@@ -737,3 +737,24 @@ def test_stop_while_the_turn_is_prepared_files_the_attempt_as_cancelled(tmp_path
     plan = original_plan(None, "IRIS-iris", default={"provider": "fake-a", "model": "alpha-1"})
     expected = "pending" if (mode, stage) == ("default", "/api/model/options") else "cancelled"
     assert conversation_state(service.store.entry(None, "IRIS-iris"), plan) == expected
+
+
+def test_a_lost_turn_refusal_mid_stream_is_named_and_never_blames_the_model(tmp_path):
+    # QA31 (2026-11-28): Hermes refuses a conversation held by a turn it lost when its gateway
+    # restarted mid-answer; IRIS used to say «el modelo … no respondió… elige otro».
+    raw = (b'event: run.started\ndata: {"run_id": "run_1"}\n\n'
+           b'event: error\ndata: {"message": "unknown_execution"}\n\nevent: done\ndata: {}\n\n')
+    bridge = make_bridge(tmp_path, FakeHermes(raw_stream=raw))
+    reply = run(bridge)
+    assert reply["_model_turn"]["status"] == "failed" and reply["_model_turn"]["error"] == "lost_turn"
+    assert reply["_provider_error"]["kind"] == "lost_turn"
+    assert "Recuperar conversación" in reply["texto_hablado"] and "modelo" not in reply["texto_hablado"]
+    assert bridge._is_available is True
+
+
+def test_a_lost_turn_refusal_before_the_stream_is_named_too(tmp_path):
+    hermes = FakeHermes(stream_status=409, stream_error={"code": "unknown_execution", "message": "unknown_execution"})
+    bridge = make_bridge(tmp_path, hermes)
+    reply = run(bridge)
+    assert reply["_model_turn"]["error"] == "lost_turn" and reply["_provider_error"]["kind"] == "lost_turn"
+    assert bridge._is_available is True

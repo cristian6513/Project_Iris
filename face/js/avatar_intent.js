@@ -1,3 +1,5 @@
+import { ARCHIVE_EXTENSIONS, extensionOf, isSplitArchiveName, prepareAvatarUpload } from './avatar_archive.js?v=1';
+
 /**
  * Quick Configuration's avatar actions: the latest one wins (Codex qa10 review, R5).
  *
@@ -35,8 +37,9 @@ export function createIntentGate() {
  * they were superseded.
  * `reserve()` returns Face's selection reservation (a function telling whether
  * it is still the latest, with `finish()`), or null while Face has none.
+ * `onStatus(message)` shows progress while a ZIP, RAR or 7z is prepared.
  */
-export function createAvatarActions({ fetchImpl, dispatch, reserve = () => null, FormDataImpl = globalThis.FormData } = {}) {
+export function createAvatarActions({ fetchImpl, dispatch, reserve = () => null, FormDataImpl = globalThis.FormData, onStatus } = {}) {
     const gate = createIntentGate();
 
     function begin() {
@@ -76,12 +79,12 @@ export function createAvatarActions({ fetchImpl, dispatch, reserve = () => null,
 
         async upload(file) {
             const intent = begin();
-            const pmx = /\.zip$/i.test(file.name);
+            // ZIP, RAR and 7z (avatar_archive.js); a VRM goes straight to Core.
+            let pmx = ARCHIVE_EXTENSIONS.has(extensionOf(file.name)) || isSplitArchiveName(file.name);
             let data, modelLabel;
             try {
                 if (pmx) {
-                    const { preparePmxUpload } = await import('./pmx_avatar.js?v=18');
-                    const prepared = await preparePmxUpload(file, intent.signal);
+                    const prepared = await prepareAvatarUpload(file, { signal: intent.signal, onStatus, fetchImpl });
                     if (!intent.isCurrent()) {
                         intent.release();
                         return { url: '', superseded: true };
@@ -90,7 +93,7 @@ export function createAvatarActions({ fetchImpl, dispatch, reserve = () => null,
                         intent.release();
                         return { url: '', superseded: false, cancelled: true };
                     }
-                    ({ file, label: modelLabel } = prepared);
+                    ({ file, label: modelLabel, pmx } = prepared);
                 }
                 const form = new FormDataImpl();
                 form.append('file', file, file.name);

@@ -60,6 +60,28 @@ a petición puede salir al proveedor elegido. La imagen validada se conserva en
 memoria para ese turno; el destino y los permisos deben comprobarse antes de
 capturar. Abrir la cámara no autoriza enviar imágenes automáticamente.
 
+## Acciones de escritorio que Iris decide hacer — desde QA32
+
+En una conversación que empezaste en este equipo, Iris puede usar unas pocas
+acciones fijas, cada una con su permiso en Permisos (todas en «Preguntar» de
+fábrica):
+
+- `desktop.media` («Controles multimedia»): las teclas multimedia de Windows
+  (reproducir o pausar, siguiente, anterior, volumen y silencio). Las recibe la
+  app que Windows elija.
+- `desktop.windows_list` («Ver tus ventanas abiertas»): el nombre de cada app y
+  el título de cada ventana llegan al proveedor de IA del chat; no ve su contenido.
+- `desktop.windows_arrange`: minimizar, restaurar o traer al frente una ventana.
+- `desktop.windows_close` («Cerrar ventanas»): como pulsar su X; si hay cambios
+  sin guardar y la app no pregunta, podrían perderse.
+
+Bloquear «Control del equipo» (`computer.control`) las bloquea todas. No hay
+ratón, teclado, lectura de ventanas, capturas ni programas nuevos. Nunca toca las
+ventanas de IRIS OS, de administrador ni de Windows. Telegram, automatizaciones,
+mensajes de apps y dispositivos de la red local no pueden pedirlas. «Preguntar»
+muestra un aviso escrito por IRIS OS; «Permitir» lo hace sin aviso. En ambos
+casos el chat dice qué hizo Iris, y Permisos lo registra sin títulos de ventana.
+
 ## Modo juego en Companion — fuente posterior a QA27
 
 `screen.game_session` autoriza una sesión con una ventana elegida y un destino

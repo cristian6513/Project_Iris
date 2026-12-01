@@ -90,6 +90,12 @@ herramientas al modelo.
 La disponibilidad de skills, MCP, delegación o rutinas se negocia con Hermes.
 La UI debe ocultar o degradar lo que el backend no anuncie.
 
+Desde QA32, Iris puede usar unas pocas acciones fijas en Windows: las teclas
+multimedia (pausar o seguir la música, volumen), ver tus ventanas abiertas y
+minimizar, traer al frente o cerrar una ventana. Cada una tiene su permiso en
+Permisos, en «Preguntar» de fábrica. Detalle en
+[Privacidad y seguridad](privacy-security.md#acciones-de-escritorio-que-iris-decide-hacer--desde-qa32).
+
 Mission Board y Async Agents sondean periódicamente su estado solo mientras su
 superficie es visible; minimizar, ocultar la página o cerrar el OS lo detiene.
 Routines y Gateway Doctor cargan historial y logs tanto en pestañas como en
@@ -155,9 +161,15 @@ siguiente respuesta sin reiniciar Core; no activa el micrófono.
 
 - IRIS viene incluida. Puedes elegir tu propio VRM desde el asistente o desde
   **Configuración rápida → Usar mi propio avatar** y volver a IRIS cuando quieras.
-  Puedes elegir un ZIP de hasta 128 MiB con modelos PMX y sus texturas o
-  arrastrarlo a la ventana principal. Si el ZIP trae varios modelos, elige
-  una variante. Iris guarda solo la elegida con sus texturas, hasta 64 MiB.
+  Un avatar MMD (PMX) se elige tal como se descargó, en **ZIP, RAR o 7z** de
+  hasta 128 MiB con sus texturas, o se arrastra a la ventana principal. No hace
+  falta descomprimirlo ni volver a comprimirlo: IRIS abre el RAR y el 7z con el
+  7-Zip que lleva incluido («Preparando tu avatar…») y lo reconoce por su
+  contenido aunque tenga otra extensión. Si el archivo trae varios modelos,
+  elige uno de la lista. Iris guarda solo el elegido con sus texturas, hasta
+  64 MiB. Un RAR o 7z que solo trae un VRM se guarda como ese VRM. Los archivos
+  divididos en partes (`.part1.rar`, `.7z.001`) o con contraseña no se abren:
+  IRIS explica cómo unirlos o descomprimirlos y elegir el ZIP.
 - Los avatares compatibles se guardan localmente y se sincronizan con Companion.
 - emociones y visemas;
 - animaciones procedurales y [95 clips de fábrica](iris-animations.md);
@@ -207,11 +219,10 @@ audio, sensores ni cambios por horario.
 
 - [Aplaybox](https://www.aplaybox.com/) reúne modelos para MMD. El sitio está en
   chino (el navegador puede traducirlo) y a veces tarda en cargar. Busca un
-  `.pmx` humanoide con sus texturas. Si viene en un RAR, extráelo y crea un ZIP
-  conservando la estructura de carpetas. Carga el ZIP desde **Configuración
-  rápida → Usar mi propio avatar**. Si el ZIP tiene varias variantes, elige
-  cuál quieres importar.
-  - El ZIP puede pesar hasta 128 MiB.
+  `.pmx` humanoide con sus texturas. Cárgalo tal como se descargó (ZIP, RAR o
+  7z, desde QA32) en **Configuración rápida → Usar mi propio avatar**. Si trae
+  varias variantes, elige cuál quieres importar.
+  - El archivo puede pesar hasta 128 MiB.
   - Iris guarda solo el modelo elegido y las texturas que usa, y eso puede pesar
     hasta 64 MiB.
 - [VRoid Hub](https://hub.vroid.com/en/models?is_downloadable=1&is_other_users_available=1)
@@ -266,6 +277,11 @@ reiniciar Core después de actualizarlo.
 La memoria local conserva contexto útil sin convertir cada conversación en una
 biografía fija. Hermes mantiene sus propios contratos de sesión y workspace;
 IRIS añade la capa de identidad, preferencias y presentación.
+
+Desde QA32, el chat de IRIS empieza una conversación nueva cada día (el primer
+mensaje después de las 4:00). Las de días anteriores se conservan y Iris puede
+buscarlas cuando le preguntas por algo que hablaron antes; si no las busca,
+puede parecer que lo olvidó. Reiniciar el mismo día continúa la de ese día.
 
 ## Desktop Companion
 

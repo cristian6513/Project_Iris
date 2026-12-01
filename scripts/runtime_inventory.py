@@ -95,6 +95,7 @@ _COMPONENTS = {
     "hermes-source",
     "audio",
     "shell",
+    "archive-tool",
     "licenses",
     "locks",
     "pin",
@@ -127,6 +128,8 @@ def _component(name: str) -> str:
         return "audio"
     if len(parts) > 2 and parts[:2] == ["tools", "shell"]:
         return "shell"
+    if len(parts) == 3 and parts[:2] == ["tools", "7zip"]:
+        return "archive-tool"
     if len(parts) > 1 and parts[0] in {"licenses", "locks"}:
         return parts[0]
     raise DistributionError(f"Runtime file outside approved layout: {name}")
@@ -344,6 +347,14 @@ def validate_pin(pin: dict) -> None:
                 or shell.get("filename") != "iris-private-shell.zip"
                 or shell.get("source_filename") != "iris-private-shell-sources.zip"):
             raise DistributionError("Invalid private shell source pin")
+    if "archive_tool" in pin:
+        tool = pin["archive_tool"]
+        if (not isinstance(tool, dict) or tool.get("producer") != "scripts/build_archive_tool.py"
+                or any(not isinstance(tool.get(key), str) or not _SHA256.fullmatch(tool[key])
+                       for key in ("sha256", "build_sources_sha256", "source_sha256"))
+                or tool.get("filename") != "iris-archive-tool.zip"
+                or tool.get("source_filename") != "iris-archive-tool-sources.zip"):
+            raise DistributionError("Invalid archive tool source pin")
     for component in ("iris", "hermes"):
         lock = pin["locks"].get(component)
         if (
@@ -419,7 +430,8 @@ def _names(root: Path, staged: frozenset[str] = frozenset()) -> set[str]:
                         and len(parts) > 1
                         and parts[1] not in {"iris", "hermes"}
                     )
-                    or (parts[0] == "tools" and parts[1:2] not in ([], ["audio"], ["shell"]))
+                    or (parts[0] == "tools" and parts[1:2] not in ([], ["audio"], ["shell"], ["7zip"]))
+                    or (parts[:2] == ["tools", "7zip"] and len(parts) > 2)
                     or (parts[:2] == ["tools", "audio"] and len(parts) > 2 and parts[2] != "bin")
                 ):
                     raise DistributionError(f"Runtime directory outside approved layout: {name}")

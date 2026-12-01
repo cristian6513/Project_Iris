@@ -91,6 +91,8 @@ class IRISAgent:
         self._running = False
         self._session_id = "default"
         self._continuity_active = False
+        # Whether the saved conversation was looked up in Hermes (needs Hermes running).
+        self._conversation_restored = False
         self.app_builder_ready = False
         # Serialises ALL TTS playback so voice, subtitles, animation,
         # and lip-sync stay ordered even when websocket turns overlap.
@@ -149,22 +151,8 @@ class IRISAgent:
         else:
             console.print("  ⚠️  Hermes offline — fallback mode", style="yellow")
 
-        # Continuity Center stores only the selected Hermes session pointer,
-        # never a parallel transcript. Restore it after both stores are ready
-        # and only when Hermes confirms the session still exists.
-        saved_session_id = await self.memory.get_preference(
-            "continuity.active_session_id",
-            "",
-        )
-        if saved_session_id:
-            restored = await self.bridge.restore_session(saved_session_id)
-            if restored:
-                self._session_id = self.bridge.session_id
-                self._continuity_active = True
-                console.print("  ✅ Continuity session restored", style="green")
-            elif self.bridge.is_available:
-                await self.memory.save_preference("continuity.active_session_id", "")
-                logger.info("Saved Continuity session no longer exists in Hermes")
+        if await self._restore_conversation():
+            console.print("  ✅ Continuity session restored", style="green")
 
         await self.tts.initialize()
         console.print(f"  ✅ Text-to-Speech ready ({self.config.tts_provider})", style="green")
@@ -212,6 +200,46 @@ class IRISAgent:
             )
         )
 
+    async def _restore_conversation(self) -> bool:
+        """Point the bridge at the conversation Iris was in; True when a saved one was restored.
+
+        Continuity Center stores only the selected Hermes session pointer, never a parallel
+        transcript. It is restored only when Hermes confirms the session still exists, and
+        Hermes also says when that conversation last spoke, so the first turn of a new day
+        starts a new session (``core.conversation_days``). Without Hermes nothing is decided:
+        the first turn that reaches it restores (``_think``).
+        """
+        if not self.bridge.is_available:
+            return False
+        self._conversation_restored = True
+        saved_session_id = await self.memory.get_preference("continuity.active_session_id", "")
+        if saved_session_id:
+            if await self.bridge.restore_session(saved_session_id):
+                self._session_id = self.bridge.session_id
+                self._continuity_active = True
+                return True
+            if self.bridge.is_available:
+                await self.memory.save_preference("continuity.active_session_id", "")
+                logger.info("Saved Continuity session no longer exists in Hermes")
+        await self.bridge.learn_activity()
+        return False
+
+    async def _start_day_conversation(self) -> None:
+        """A new day's first turn goes to a new Hermes session; yesterday's stays saved.
+
+        The pointer is saved before the turn is sent, like a Wake session, so a restart the
+        same day continues today's conversation.
+        """
+        new_session_id = self.bridge.start_day_session()
+        if not new_session_id:
+            return
+        self._session_id = new_session_id
+        self._continuity_active = True
+        try:
+            await self.memory.save_preference("continuity.active_session_id", new_session_id)
+        except Exception as exc:
+            logger.warning("Could not persist today's conversation: %s", exc)
+
     async def run(self) -> None:
         """Keep the agent alive; chat and native Hermes wake events drive turns."""
         self._running = True
@@ -241,6 +269,7 @@ class IRISAgent:
         *,
         snapshot: dict[str, Any] | None = None,
         turn_context: str = "",
+        turn_note: str = "",
     ) -> dict[str, Any]:
         """Send user input to Hermes and get IRIS's response.
 
@@ -257,6 +286,10 @@ class IRISAgent:
         ``agent.reasoning_effort`` from its config. Modern runtimes can thus
         disable reasoning just for multimodal turns on models that cannot
         combine reasoning and image input.
+
+        ``turn_note``: this turn's one-time codes (core.turn_codes), added after
+        the user's words in the message Hermes receives, and only there: never in
+        the text a vision model reads, nor in IRIS' memory or chat.
         """
 
         # Inject user-emotion context from the face layer's
@@ -295,11 +328,23 @@ class IRISAgent:
                 raise asyncio.CancelledError()  # don't move the original question to another profile
         if not available:
             return self.fallback.process(user_text)
+        if not getattr(self, "_conversation_restored", True):
+            # Hermes was not up when Core started: restore now, unless Wake or Continuity
+            # already chose a conversation since.
+            if self.bridge.conversation_context["generation"]:
+                self._conversation_restored = True
+            else:
+                await self._restore_conversation()
+        await self._start_day_conversation()
         if images:
             prepared = await self._route_turn_images(user_text, images, snapshot=snapshot)
             if "reply" in prepared:
                 return prepared["reply"]
             user_text, images = prepared["text"], prepared["images"]
+        if turn_note:
+            from core.turn_codes import with_note
+
+            user_text = with_note(user_text, turn_note)
 
         # NO context injection here. We rely on Hermes's stable session (the
         # `user` field in claw_bridge consolidates every call into ONE Hermes
@@ -960,6 +1005,11 @@ async def _run_agent_services() -> None:
 
     app_notices_task = asyncio.create_task(run_app_notices(), name="Iris-app-notices")
 
+    # Iris' generated app references (skill «iris-apps»): written now, then on every Store change.
+    from core.websocket_server import refresh_app_references
+
+    app_references_task = asyncio.create_task(refresh_app_references(), name="Iris-app-references")
+
     # F10: Google connections. Dormant: no login and no read until the person asks in Conexiones.
     from core.websocket_server import run_google_connections
 
@@ -1076,6 +1126,7 @@ async def _run_agent_services() -> None:
         automations_task.cancel()
         background_task.cancel()  # its runs keep their records; the next start recovers them
         app_notices_task.cancel()  # notices are stored; the next start shows what fell due
+        app_references_task.cancel()  # rewritten from the installed apps at the next start
         google_task.cancel()
         conversation = hermes_wake.voice_conversation
         if conversation is not None:

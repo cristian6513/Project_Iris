@@ -236,7 +236,84 @@ CAPABILITY_DEFINITIONS: tuple[dict[str, Any], ...] = (
         "default_mode": "ask",
         "hermes_tools": ["computer_use"],
         "description": "Mover el cursor, escribir o interactuar con aplicaciones visibles.",
-        "note": "No se habilita automáticamente para Vision Assistant ni tareas en segundo plano.",
+        "note": (
+            "No se habilita automáticamente para Vision Assistant ni tareas en segundo plano. "
+            "Bloquearlo también bloquea las acciones de escritorio que Iris decide hacer "
+            "(teclas multimedia y ventanas)."
+        ),
+    },
+    {
+        "id": "desktop.media",
+        "category": "actions",
+        "category_label": "Acciones",
+        "label": "Controles multimedia",
+        "risk": "low",
+        "default_mode": "ask",
+        "hermes_tools": [],
+        "description": (
+            "Iris puede pulsar las teclas multimedia de Windows: reproducir o pausar, siguiente, "
+            "anterior, subir, bajar o silenciar el volumen, en una conversación que empezaste en este equipo."
+        ),
+        "note": (
+            "Es como pulsar esas teclas: las recibe la app que Windows elija, normalmente la que suena. "
+            "Preguntar: IRIS OS te pregunta antes. Permitir: lo hace sin preguntar. Verás un aviso cada vez. "
+            "Nunca desde Telegram ni automatizaciones. Bloquear «Control del equipo» también la bloquea."
+        ),
+    },
+    {
+        "id": "desktop.windows_list",
+        "category": "actions",
+        "category_label": "Acciones",
+        "label": "Ver tus ventanas abiertas",
+        "risk": "medium",
+        "default_mode": "ask",
+        "hermes_tools": [],
+        "description": (
+            "Iris puede consultar qué ventanas tienes abiertas: el nombre de cada app y el título de cada "
+            "ventana, en una conversación que empezaste en este equipo."
+        ),
+        "note": (
+            "Los títulos llegan al proveedor de IA del chat y pueden decir qué documento, página o correo "
+            "tienes abierto; no ve lo que muestran. Las ventanas de IRIS OS, de administrador y de Windows "
+            "no aparecen. Verás un aviso cada vez. Bloquear «Control del equipo» también la bloquea."
+        ),
+    },
+    {
+        "id": "desktop.windows_arrange",
+        "category": "actions",
+        "category_label": "Acciones",
+        "label": "Minimizar, restaurar o traer ventanas al frente",
+        "risk": "medium",
+        "default_mode": "ask",
+        "hermes_tools": [],
+        "description": (
+            "Iris puede minimizar, restaurar o traer al frente una ventana que nombres, en una conversación "
+            "que empezaste en este equipo."
+        ),
+        "note": (
+            "No mueve el ratón, no escribe ni lee la ventana. Nunca toca las ventanas de IRIS OS, de "
+            "administrador ni de Windows. Preguntar: IRIS OS te pregunta antes. Permitir: lo hace sin preguntar. "
+            "Verás un aviso cada vez. Bloquear «Control del equipo» también la bloquea."
+        ),
+    },
+    {
+        "id": "desktop.windows_close",
+        "category": "actions",
+        "category_label": "Acciones",
+        "label": "Cerrar ventanas",
+        "risk": "high",
+        "default_mode": "ask",
+        "hermes_tools": [],
+        "description": (
+            "Iris puede cerrar una ventana que nombres, como si pulsaras su X, en una conversación que "
+            "empezaste en este equipo."
+        ),
+        "note": (
+            "Si hay cambios sin guardar, la app puede preguntarte; si no pregunta, podrían perderse. "
+            "Nunca cierra ventanas de IRIS OS, de administrador ni de Windows. Preguntar: IRIS OS te pregunta "
+            "antes. Permitir: lo hace sin preguntar. Verás un aviso cada vez. Bloquear «Control del equipo» "
+            "también la bloquea."
+        ),
     },
     {
         "id": "browser.control",

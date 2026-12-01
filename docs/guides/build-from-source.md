@@ -109,7 +109,8 @@ Dentro del destino encontrarás:
 | --- | --- |
 | `installer/*-setup.exe` | Instalador personal sin firma Authenticode. |
 | `installer/iris-private-shell-sources.zip` | Fuentes correspondientes del Bash incluido; conserva este archivo junto al instalador si lo distribuyes. |
-| `installer/SHA256SUMS.txt` | Huellas del EXE y del archivo de fuentes del shell. |
+| `installer/iris-archive-tool-sources.zip` | Código fuente de 7-Zip, que abre los avatares RAR y 7z; también acompaña al instalador. |
+| `installer/SHA256SUMS.txt` | Huellas del EXE y de los archivos de fuentes. |
 | `installer/*.exe.json` | Identidad, procedencia y comprobaciones del instalador. |
 | `build-result.json` | Resultado y pasos ejecutados; `completed: true` solo al finalizar. |
 | `logs/` y `native/` | Registros de compilación y reconstrucción nativa. |

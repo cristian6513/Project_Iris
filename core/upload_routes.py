@@ -26,6 +26,8 @@ MAX_PART_HEADER_BYTES = 8192
 MAX_FIELD_BYTES = 1024
 UPLOAD_LIMITS = {
     "/api/avatar/upload": (AVATAR_MAX_BYTES, None),
+    # RAR/7z avatars, converted by core.avatar_archives (its ARCHIVE_MAX_BYTES).
+    "/api/avatar/convert": (128 * 1024 * 1024, "model"),
     "/api/upload-model": (AVATAR_MAX_BYTES, None),
     "/api/upload-vrma": (ANIMATION_MAX_BYTES, "name"),
     "/api/upload-animation": (ANIMATION_MAX_BYTES, "slot"),
@@ -148,7 +150,7 @@ class AssetUploadRoute(APIRoute):
 
 
 def asset_upload_route(app, path):
-    """Register just the four asset endpoints; other APIs keep their policies."""
+    """Register just the asset endpoints in UPLOAD_LIMITS; other APIs keep their policies."""
 
     def register(handler):
         app.router.add_api_route(

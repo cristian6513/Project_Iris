@@ -370,14 +370,10 @@ def extract_audio(archive: Path, stage: Path, spec: dict) -> None:
                 shutil.copyfileobj(handle, output)
 
 
-def extract_shell(archive: Path, stage: Path, spec: dict) -> tuple[list[dict], list[str]]:
-    """Only the reviewed selection; a complete source sidecar is verified before staging."""
-    manifest = regular_file(ROOT / "scripts/shell_runtime_sources.json", spec["build_sources_sha256"])
-    sources = read_json(manifest)
-    expected = {"tools/shell/" + name for name in sources["files"]}
-    expected |= {"licenses/shell/" + name for row in sources["sources"] for name in row["notices"]}
-    expected |= {"licenses/shell/README.txt", "licenses/shell/components.json", "licenses/shell/sources.json"}
-    payload = archive_bytes(archive, spec["sha256"])
+def extract_selection(archive: Path, stage: Path, sha256: str, expected: set[str], label: str,
+                      limit: int) -> None:
+    """Exactly the ``expected`` members of a produced ZIP, never replacing staged files."""
+    payload = archive_bytes(archive, sha256)
     with zipfile.ZipFile(io.BytesIO(payload)) as source:
         entries, total = {}, 0
         for item in source.infolist():
@@ -386,13 +382,13 @@ def extract_shell(archive: Path, stage: Path, spec: dict) -> tuple[list[dict], l
             if (name not in expected or name in entries or item.is_dir() or item.flag_bits & 1
                     or stat.S_IFMT(mode) not in {0, stat.S_IFREG}
                     or item.compress_type not in {zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED}):
-                raise ValueError("Unapproved or aliased private shell member")
+                raise ValueError(f"Unapproved or aliased {label} member")
             total += item.file_size
-            if total > 64 * 1024**2:
-                raise ValueError("Private shell exceeds its size limit")
+            if total > limit:
+                raise ValueError(f"{label.capitalize()} exceeds its size limit")
             entries[name] = item
         if entries.keys() != expected:
-            raise ValueError("Private shell package is incomplete")
+            raise ValueError(f"{label.capitalize()} package is incomplete")
         for name in entries:
             output_file(stage / name)
         for name, item in entries.items():
@@ -400,8 +396,31 @@ def extract_shell(archive: Path, stage: Path, spec: dict) -> tuple[list[dict], l
             target.parent.mkdir(parents=True, exist_ok=True)
             with target.open("xb") as handle:
                 handle.write(source.read(item))
+
+
+def extract_shell(archive: Path, stage: Path, spec: dict) -> tuple[list[dict], list[str]]:
+    """Only the reviewed selection; a complete source sidecar is verified before staging."""
+    manifest = regular_file(ROOT / "scripts/shell_runtime_sources.json", spec["build_sources_sha256"])
+    sources = read_json(manifest)
+    expected = {"tools/shell/" + name for name in sources["files"]}
+    expected |= {"licenses/shell/" + name for row in sources["sources"] for name in row["notices"]}
+    expected |= {"licenses/shell/README.txt", "licenses/shell/components.json", "licenses/shell/sources.json"}
+    extract_selection(archive, stage, spec["sha256"], expected, "private shell", 64 * 1024**2)
     return (read_json(stage / "licenses/shell/components.json")["licenses"],
             sorted(name for name in expected if name.endswith(".exe")))
+
+
+def extract_archive_tool(archive: Path, stage: Path, spec: dict) -> tuple[list[dict], list[str]]:
+    """7-Zip's two reviewed files (RAR and 7z avatars) and their notices; nothing else."""
+    manifest = regular_file(ROOT / "scripts/archive_tool_sources.json", spec["build_sources_sha256"])
+    sources = read_json(manifest)
+    if set(sources["files"]) != {"7z.exe", "7z.dll"}:
+        raise ValueError("Unapproved archive tool selection")
+    expected = {"tools/7zip/" + name for name in sources["files"]}
+    expected |= {"licenses/7zip/" + name for name in sources["notices"]}
+    expected |= {"licenses/7zip/NOTICE.txt", "licenses/7zip/components.json", "licenses/7zip/sources.json"}
+    extract_selection(archive, stage, spec["sha256"], expected, "archive tool", 16 * 1024**2)
+    return read_json(stage / "licenses/7zip/components.json")["licenses"], ["tools/7zip/7z.exe"]
 
 
 def local_wheels(pin: dict) -> list[dict]:
@@ -586,6 +605,15 @@ def prepare_runtime(
         # The release must retain this source sidecar, never just the executables.
         regular_file(cache / runtime_path(shell["source_filename"]), shell["source_sha256"])
         shell_archive = regular_file(cache / runtime_path(shell["filename"]), shell["sha256"])
+    tool_archive = None
+    if "archive_tool" in pin:
+        tool = pin["archive_tool"]
+        if tool.get("producer") != "scripts/build_archive_tool.py":
+            raise ValueError("Unknown archive tool producer")
+        regular_file(ROOT / "scripts/archive_tool_sources.json", tool["build_sources_sha256"])
+        # As with the shell: 7-Zip's LGPL source sidecar must exist next to its binaries.
+        regular_file(cache / runtime_path(tool["source_filename"]), tool["source_sha256"])
+        tool_archive = regular_file(cache / runtime_path(tool["filename"]), tool["sha256"])
     hermes_archive = regular_file(
         cache / pin["hermes"]["source_archive_filename"], pin["hermes"]["source_archive_sha256"]
     )
@@ -630,6 +658,8 @@ def prepare_runtime(
     verify_dependency_overrides(pin, input_locks["hermes"].read_text("utf8"), stage / "hermes")
     extract_audio(audio_archive, stage, pin["audio"])
     shell_licenses, shell_executables = extract_shell(shell_archive, stage, pin["shell"]) if shell_archive else ([], [])
+    tool_licenses, tool_executables = (extract_archive_tool(tool_archive, stage, pin["archive_tool"])
+                                       if tool_archive else ([], []))
     for name in ("iris", "hermes"):
         destination = stage / "runtimes" / name
         extract_python(python_archives[name], destination, pythons[name])
@@ -672,7 +702,7 @@ def prepare_runtime(
     fallbacks = prepare_python_license_fallbacks(
         stage, expected_manifest_sha256=pin["license_sources_sha256"],
     )
-    licenses = list(shell_licenses)
+    licenses = list(shell_licenses) + list(tool_licenses)
     for name in ("iris", "hermes"):
         destination = stage / "runtimes" / name
         site = destination / "Lib/site-packages"
@@ -710,7 +740,7 @@ def prepare_runtime(
         # pywinpty 3 (Hermes 0.21.6) also ships the ConPTY host it starts.
         "runtimes/hermes/Lib/site-packages/winpty/OpenConsole.exe",
     ]
-    document = build_inventory(stage, pin, licenses, sorted(executables + shell_executables))
+    document = build_inventory(stage, pin, licenses, sorted(executables + shell_executables + tool_executables))
     (stage / "runtime-inventory.json").write_text(json.dumps(document, indent=2) + "\n", encoding="utf8")
     verify_runtime(stage, expected_pin=pin)
     return document

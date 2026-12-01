@@ -120,6 +120,27 @@ def sync_app_builder_to_hermes(*, hermes_home: Path | None = None) -> dict[str, 
     return _sync_skill(bundled_app_builder_source(), home / "skills" / APP_BUILDER_SKILL)
 
 
+def sync_generated_skill(files: dict[str, str], destination: Path) -> dict[str, Any]:
+    """Install a skill IRIS OS generates (``{relative path: text}``) like a bundled one.
+
+    Same policy as the bundled skills: atomic replace, ``.iris-managed.json`` marker, nothing
+    written when the content is current, and a foreign skill of that name is never overwritten.
+    """
+    import tempfile
+
+    with tempfile.TemporaryDirectory(prefix="iris-generated-skill-") as scratch:
+        source = Path(scratch) / destination.name
+        for relative, text in files.items():
+            parts = relative.split("/") if isinstance(relative, str) else [""]
+            if (not isinstance(relative, str) or not isinstance(text, str) or "\\" in relative or ":" in relative
+                    or any(part in ("", ".", "..") for part in parts) or parts[0] == _MANAGED_MARKER):
+                raise ValueError("Ruta no válida en una skill generada.")
+            target = source / relative
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(text.encode("utf-8"))
+        return _sync_skill(source, destination)
+
+
 def _sync_skill(source: Path | None, destination: Path) -> dict[str, Any]:
     name = destination.name
     if source is None:
@@ -176,7 +197,7 @@ def _sync_skill(source: Path | None, destination: Path) -> dict[str, Any]:
 
 __all__ = [
     "bundled_iris_skill_source", "installed_iris_skill_dir", "sync_iris_skill_to_hermes",
-    "bundled_app_builder_source", "sync_app_builder_to_hermes",
+    "bundled_app_builder_source", "sync_app_builder_to_hermes", "sync_generated_skill",
 ]
 
 

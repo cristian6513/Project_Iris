@@ -192,6 +192,11 @@ export function touchFace(levels, has, closure = () => 0) {
             for (const name of LIDS) lower(name, 1 - closed);
         } else {
             if (closer) raise(closer, closed * 0.7);
+            // A one-eyed wink from elsewhere (the emotion system's «cariñosa») gives way: on top of
+            // the shut lids it closed that eye twice and pushed its lashes down onto the cheek
+            // (QA31 video, 2026-11-28). Without a `blink`, the raise below still sets both sides.
+            lower('blinkLeft', 1 - closed);
+            lower('blinkRight', 1 - closed);
             if (!raise('blink', closed * 0.85)) { raise('blinkLeft', closed * 0.85); raise('blinkRight', closed * 0.85); }
         }
         for (const name of [...OPEN_EYED, 'sad', 'angry']) lower(name, 1 - closed);

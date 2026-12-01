@@ -40,6 +40,9 @@ CAPABILITY_NAMES = (
     # F09.4: runs IRIS OS apps with their own code and answers ``iris_app_intent`` (an app
     # action, or the confirmation of one that Core handles). No role has it by default.
     "hosts_iris_apps",
+    # Shows IRIS OS' own dialog for a desktop action Iris asked for (core.desktop_actions) and
+    # answers it. No role has it by default.
+    "confirms_desktop_actions",
 )
 
 _ROLE_CAPABILITIES: dict[str, dict[str, bool]] = {

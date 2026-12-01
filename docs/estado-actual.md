@@ -1,9 +1,28 @@
 # Estado actual de IRIS OS
 
-Revisión documental: **2026-11-28**. Esta matriz distingue fuente, candidato de
+Revisión documental: **2026-12-01**. Esta matriz distingue fuente, candidato de
 QA y publicación. No sustituye los criterios del
 plan A08/F01–F16 (informe interno no distribuido) ni da por
 aprobada una instalación manual por haber pasado pruebas automáticas.
+
+## Iris OS 0.9.11 beta · QA32
+
+QA32, ID `18976ddf`, para Windows x64. Incluye Companion 0.1.17, Hermes 0.23.3 con los dos parches
+revisados de QA31 y 7-Zip 26.06 para abrir avatares en RAR y 7z. El contrato registra 466 recursos
+web y el catálogo conserva 95 animaciones.
+
+- Avatares MMD en ZIP, RAR o 7z, tal como se descargan.
+- Acciones de escritorio con permiso propio en Permisos («Preguntar» de fábrica): teclas
+  multimedia, ver ventanas abiertas, minimizar, traer al frente o cerrar una ventana.
+- Las fotos y capturas que pide Iris funcionan también después del primer mensaje.
+- Una conversación por día (desde las 4:00); Iris puede buscar las de días anteriores.
+- «Recuperar conversación» cuando una respuesta quedó cortada por un cierre.
+- Iris conoce las apps instaladas; los mensajes de apps no toman fotos ni capturas por sus palabras.
+- Interfaz: fila Poses · Explorar · Mimos, selector de modelo sólido y cuadro de texto de varias líneas.
+
+Las suites del candidato pasaron con 5.892 pruebas Python y 1.798 JavaScript. Siguen
+pendientes la revisión de Codex, las pruebas con personas, las acciones de escritorio con un modelo
+y un reproductor reales, y la voz con una clave real.
 
 ## Iris OS 0.9.10 beta · QA31
 

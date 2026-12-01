@@ -143,6 +143,12 @@ def test_native_pipeline_uses_generated_outputs_and_preserves_approved_pin(tmp_p
             "source_filename": "shell-sources.zip",
             "source_sha256": "approved-sources",
         },
+        "archive_tool": {
+            "filename": "iris-archive-tool.zip",
+            "sha256": "approved-7zip",
+            "source_filename": "iris-archive-tool-sources.zip",
+            "source_sha256": "approved-7zip-sources",
+        },
         "python": {"filename": "iris-python.tar.gz", "url": "https://example.invalid/iris"},
         "hermes_python": {
             "filename": "hermes-python.tar.gz",
@@ -198,6 +204,13 @@ def test_native_pipeline_uses_generated_outputs_and_preserves_approved_pin(tmp_p
             elif module.endswith("build_pyav_wheel"):
                 assert Path(command[command.index("--ffmpeg-sdk") + 1]).is_dir()
                 outputs = {work / "pyav/dist/av.whl": b"rebuilt wheel"}
+            elif module.endswith("build_archive_tool"):
+                # The installer is read with the build's own 7-Zip, never run.
+                assert command[command.index("--seven-zip") + 1] == "fake-7zip"
+                outputs = {
+                    work / "archive-tool/iris-archive-tool.zip": b"rebuilt 7-zip",
+                    work / "archive-tool/iris-archive-tool-sources.zip": b"7-zip sources",
+                }
             else:
                 assert module.endswith("build_shell_runtime")
                 outputs = {
@@ -217,6 +230,8 @@ def test_native_pipeline_uses_generated_outputs_and_preserves_approved_pin(tmp_p
     assert actual["audio"]["sha256"] == hashlib.sha256(b"rebuilt audio").hexdigest()
     assert actual["local_wheels"][0]["sha256"] == hashlib.sha256(b"rebuilt wheel").hexdigest()
     assert (work / "runtime-inputs/shell-sources.zip").read_bytes() == b"corresponding sources"
+    assert actual["archive_tool"]["sha256"] == hashlib.sha256(b"rebuilt 7-zip").hexdigest()
+    assert (work / "runtime-inputs/iris-archive-tool-sources.zip").read_bytes() == b"7-zip sources"
     assert (work / "runtime-inputs/iris-python.tar.gz").is_file()
     assert documents["runtime_sources.json"] == approved
-    assert len(calls) == 5
+    assert len(calls) == 6

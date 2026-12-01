@@ -13,6 +13,20 @@ const reasonTail = (text) => (text ? `: ${/[.!?…]$/.test(text) ? text : `${tex
 
 export const SELECTION_SEPARATOR = '\u0000';
 
+/**
+ * Core's code for a conversation Hermes holds behind a turn it lost mid-answer (its gateway
+ * restarted: IRIS closed, the PC slept). Not the model and not the key (core/hermes_lost_turn.py).
+ */
+export const LOST_TURN = 'lost_turn';
+
+/** Whether a turn outcome (or a stored last outcome) is that pause. */
+export function isLostTurn(outcome) {
+    return safeText(outcome?.error, 40) === LOST_TURN;
+}
+
+const LOST_TURN_TEXT = 'Esta conversación quedó en pausa: una respuesta anterior se cortó a medias '
+    + '(por ejemplo, porque IRIS se cerró o el PC se suspendió). No es culpa del modelo ni de tu clave.';
+
 export function selectionValue(provider, model) {
     return `${provider}${SELECTION_SEPARATOR}${model}`;
 }
@@ -110,6 +124,7 @@ export function statusView(state, { loading = false, requestError = '' } = {}) {
         case 'confirmed':
             return { tone: 'confirmed', text: `Última respuesta confirmada con ${last?.effectiveModel || conv.model}.` };
         case 'failed':
+            if (isLostTurn(last)) return { tone: 'failed', text: `${LOST_TURN_TEXT} Pulsa «Recuperar conversación» en el chat.` };
             return {
                 tone: 'failed',
                 text: `La última respuesta falló con este modelo${reasonTail(last?.error)} Elige otro o vuelve al predeterminado.`,
@@ -210,6 +225,7 @@ export function defaultAction(state) {
 export function turnNotice(outcome = {}) {
     const status = safeText(outcome?.status, 24);
     if (status !== 'failed') return null;
+    if (isLostTurn(outcome)) return LOST_TURN_TEXT;
     const model = safeText(outcome?.model, 200);
     const error = safeText(outcome?.error, 300);
     return `${model ? `El modelo ${model}` : 'El modelo'} no respondió${reasonTail(error)} ` +

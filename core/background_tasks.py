@@ -85,7 +85,11 @@ WORKER_INSTRUCTIONS = (
 MESSAGES = {
     "started": "La tarea empezó en segundo plano. Dile al usuario que puede seguir hablando contigo y que le "
     "avisarás cuando termine.",
-    "invalid_turn": "Ese código no corresponde al turno actual. No inicies otra tarea en este turno.",
+    # QA31 (the visual code, same channel): an earlier turn's code is no reason to stop when this
+    # message brings its own.
+    "invalid_turn": "Ese código no es el de este mensaje: cada mensaje del usuario trae el suyo al final, en el "
+    "aviso «[IRIS OS · códigos de este mensaje…]», y los de mensajes anteriores ya no sirven. Si el mensaje "
+    "actual trae un código de tarea, inicia la tarea una vez con ese; si no trae ninguno, no la inicies.",
     "used": "Ya se inició una tarea en este turno.",
     "busy": "Ya hay una tarea en segundo plano en curso. No inicies otra: dile al usuario que sigue trabajando.",
     "invalid": "La tarea necesita un título corto y un encargo con todo lo que el agente de apoyo debe saber.",
@@ -221,7 +225,8 @@ def launch_context(offer: LaunchOffer, script: str, previous: dict[str, Any] | N
 
     Self-contained and tied to the tools: with a real model (real-Hermes test, 2026-10-27) an offer
     that sent it to the skill's reference first, and then a self-contained but permissive one, were
-    both passed over for browsing in the turn itself ("fue un error de procedimiento").
+    both passed over for browsing in the turn itself ("fue un error de procedimiento"). The code
+    itself is in the turn's message (core.turn_codes), so this text stays the same across turns.
     """
     return (
         "REGLA DE ESTE TURNO, tareas en segundo plano (skill iris-os): antes de usar el navegador "
@@ -229,12 +234,14 @@ def launch_context(offer: LaunchOffer, script: str, previous: dict[str, Any] | N
         "hagas en este turno. Delega el encargo y responde enseguida, para que el usuario pueda seguir "
         "hablando contigo mientras se hace. Esto incluye buscar noticias, investigar y comparar opciones "
         "o precios. Hazlo solo con estos pasos: delegate_task no sirve aquí, porque su resultado no le "
-        f"llega a IRIS OS. Tienes el código de tarea «{offer.token}», válido una sola vez:\n"
+        "llega a IRIS OS. El código de tarea, válido una sola vez, está al final del mensaje actual del "
+        "usuario, en el aviso «[IRIS OS · códigos de este mensaje…]»; cada mensaje trae uno nuevo y los "
+        "de mensajes o comandos anteriores ya no sirven:\n"
         '1. Con write_file, escribe un archivo JSON con "title" (pocas palabras; el usuario las verá) y '
         '"task" (todo lo que necesita un agente que no conoce esta conversación: qué buscar, con qué '
         "detalle y en qué idioma).\n"
-        f"2. terminal(command='python \"{script}\" --turn {offer.token} --payload-file \"<ruta del JSON>\"', "
-        "timeout=90)\n"
+        f"2. terminal(command='python \"{script}\" --turn <código de tarea del mensaje actual> "
+        "--payload-file \"<ruta del JSON>\"', timeout=90)\n"
         '3. Si imprime status "started", dile en corto que lo estás revisando, que puede seguir hablando '
         'contigo y que le avisarás al terminar. Si imprime "unconfirmed", dile que no se pudo confirmar '
         "si empezó y que IRIS OS lo sigue comprobando. Con otro status no empezó: hazlo tú o explica que "

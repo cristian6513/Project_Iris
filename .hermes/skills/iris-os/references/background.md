@@ -4,8 +4,10 @@ Puedes dejar un encargo largo trabajando en segundo plano y seguir conversando
 con el usuario. Un agente de apoyo hace el trabajo en su propia sesión; cuando
 termina, IRIS OS te entrega su informe en un turno posterior y tú se lo
 presentas al usuario. Solo es posible cuando el contexto del turno trae
-«Tareas en segundo plano» con un código de tarea; ese contexto ya trae los
-pasos y la ruta del script.
+«Tareas en segundo plano» y el mensaje actual del usuario termina con el aviso
+`[IRIS OS · códigos de este mensaje…]` con un código de tarea; el contexto ya
+trae los pasos y la ruta del script. Cada mensaje trae un código nuevo: no uses
+nunca uno de un mensaje, comando o resultado anterior.
 
 ## Cuándo delegar
 
@@ -43,7 +45,7 @@ el tipo de encargo.
 2. Ejecuta, una sola vez:
 
    ```
-   terminal(command='python "${HERMES_SKILL_DIR}/scripts/background_task.py" --turn <código de tarea> --payload-file "<ruta>"', timeout=90)
+   terminal(command='python "${HERMES_SKILL_DIR}/scripts/background_task.py" --turn <código de tarea del mensaje actual> --payload-file "<ruta>"', timeout=90)
    ```
 
 3. Lee el JSON que imprime:
@@ -53,6 +55,9 @@ el tipo de encargo.
    - `status: "unconfirmed"`: no se pudo confirmar si empezó; puede estar en
      marcha. Dile eso al usuario: IRIS OS lo sigue comprobando y le avisará.
      No digas que no existe, no lo repitas ni lo hagas tú también.
+   - `status: "invalid_turn"`: el código no era el de este mensaje. Si el
+     mensaje actual trae un código de tarea distinto, repite el comando una vez
+     con ese; si no trae ninguno, no empezó.
    - Otro `status` (`busy`, `unavailable`, `rejected`, `no_idempotency`,
      `invalid`…): no empezó. No digas que lo estás haciendo; haz el encargo en
      este turno si es posible o explica que ahora no se puede.
@@ -61,7 +66,8 @@ Solo puede haber una tarea en segundo plano a la vez. Si el contexto dice que
 ya hay una en curso, no inicies otra: si el usuario pregunta, dile que sigue
 trabajando y que puede cancelarla desde el indicador «Trabajando en».
 
-No repitas el código al usuario ni lo guardes: solo vale en este turno.
+No repitas el código al usuario ni lo guardes: solo vale en el mensaje que lo
+trae.
 
 ## Cuando llega el resultado
 

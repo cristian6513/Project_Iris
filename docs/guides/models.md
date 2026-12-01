@@ -18,6 +18,29 @@ El transporte de sesiones de F01 usa el modelo mostrado y no cambia
 silenciosamente a un modelo de respaldo. **Detener** detiene el turno; no borra
 la selección ni confirma una respuesta que no terminó.
 
+### Conversación en pausa
+
+Si el motor de IA se cierra a mitad de una respuesta (IRIS se cerró a la fuerza,
+el PC se apagó o se colgó), no puede saber si esa respuesta terminó. Por
+seguridad deja la conversación **en pausa** y no acepta mensajes nuevos en ella.
+El chat lo dice así: «Esta conversación quedó en pausa…». No es culpa del modelo
+ni de tu clave, y cambiar de modelo no lo arregla.
+
+Pulsa **Recuperar conversación** debajo de ese aviso:
+
+- la respuesta cortada se da por perdida y no se repite;
+- los mensajes que mandaste mientras estaba en pausa se descartan, para que no se
+  ejecuten todos seguidos;
+- después vuelve a escribir tu mensaje.
+
+Si el motor de IA aún no está listo, espera unos segundos y vuelve a pulsar. Como
+alternativa, **Perfiles y sesiones → Nueva conversación** abre una conversación
+limpia.
+
+Cuando IRIS reinicia el motor de IA (por ejemplo, al guardar un cambio de
+proveedor o al actualizar), le pide que termine la respuesta en curso antes de
+cerrarse. Solo fuerza el cierre si tarda más de 30 segundos.
+
 ## Predeterminado de Hermes y varios proveedores
 
 Cambiar el predeterminado es una acción aparte y pide confirmación. Puede afectar

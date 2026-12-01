@@ -28,6 +28,7 @@ export const SURFACE_CAPABILITIES = Object.freeze([
     'presents_inbox',
     'speaks_inbox',
     'hosts_iris_apps',
+    'confirms_desktop_actions',
 ]);
 
 function safeRole(role) {

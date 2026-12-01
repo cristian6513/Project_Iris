@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 
 from core.google_connections import GoogleConnectionsService
 from core.google_store import GoogleStore
+from core import mail_classification
 from core.mail_classification import MailClassificationRuntime
 from core.mail_classification_store import ClassificationStore, ClassificationError, Options
 from core.mail_classification_api import create_classification_router
@@ -221,12 +222,46 @@ def test_api_local_only_no_store_and_get_never_classifies():
         assert client.get('/api/mail/classification').status_code == 403
 
 
+class ManualDeadlines:
+    """asyncio as the runtime sees it, except that its deadlines pass when the test says so.
+
+    A real 0.5 s deadline also covers the local steps before the model call (reserve, the
+    grant rechecks), so a loaded machine could spend it before ``invoke`` was reached (QA29,
+    2026-11-28). These are real asyncio timeouts with no due time until ``expire()``.
+    """
+
+    def __init__(self):
+        self.delays, self.scopes = [], []
+
+    def __getattr__(self, name):
+        return getattr(asyncio, name)
+
+    def timeout(self, delay):
+        self.delays.append(delay)
+        self.scopes.append(asyncio.timeout(None))
+        return self.scopes[-1]
+
+    def expire(self):
+        """The job's whole deadline (the first one armed) passes now."""
+        self.scopes[0].reschedule(asyncio.get_running_loop().time())
+
+
 @pytest.mark.asyncio
-async def test_deadline_and_real_restart_leave_unknown_without_resending(tmp_path):
-    f = Fixture(tmp_path); f.runtime.deadline_seconds = .5
+async def test_deadline_and_real_restart_leave_unknown_without_resending(tmp_path, monkeypatch):
+    deadlines = ManualDeadlines()
+    monkeypatch.setattr(mail_classification, "asyncio", deadlines)
+    f = Fixture(tmp_path); f.runtime.deadline_seconds = 7
     await f.enable(); f.add("new"); f.wait = asyncio.Event()
-    await f.run(); assert len(f.calls) == 1
-    assert f.runtime._store.rows()[0]["result"] is None
+    await f.runtime.tick()
+    while not f.calls:  # the deadline passes only while the model call is outstanding
+        await asyncio.sleep(.001)
+    assert set(deadlines.delays) == {7}
+    deadlines.expire()
+    await asyncio.gather(f.runtime._task, return_exceptions=True)
+    f.now += 61
+    assert len(f.calls) == 1 and f.runtime.state == "request_unknown"
+    row = f.runtime._store.rows()[0]
+    assert row["result"] is None and row["state"] == "failed" and row["error"].endswith("_unknown")
     await f.runtime.close()
     other = MailClassificationRuntime(tmp_path, google=lambda: f.owner, hermes_home=tmp_path/'hermes-unused',
         invoke=f.runtime._invoke, clock=lambda: f.now)

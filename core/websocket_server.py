@@ -47,7 +47,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from core.static_assets import LocalWebStaticFiles
-from pydantic import BaseModel, ConfigDict, Field, StrictBool, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt, ValidationError
 from core import runtime_descriptor as runtime_policy
 
 from core.capability_permissions import (
@@ -99,7 +99,7 @@ from core.identity_api import router as identity_router
 from core.model_selection_api import model_selection_router
 from core.vision_model_api import vision_model_router
 from core import (app_messages, app_notices, background_tasks, vision_model, vision_snapshot, screen_snapshot,
-                  visual_requests, game_session)
+                  visual_requests, game_session, turn_codes, desktop_actions, desktop_control)
 from core.iris_skill_lifecycle import installed_iris_skill_dir
 from core.app_actions import AppActionBridge, AppActionRegistry, OperationRejected
 from core.google_api import create_google_router, require_local_peer
@@ -198,6 +198,8 @@ _snapshot_broker = vision_snapshot.SnapshotBroker()
 _screen_snapshot_broker = vision_snapshot.SnapshotBroker()
 _snapshot_consent = vision_snapshot.SnapshotConsent()
 _visual_gates = visual_requests.VisualRequestGates()  # Iris may ask to look once per local turn
+_desktop_gates = desktop_actions.DesktopGates()  # ...and use a few desktop actions (core.desktop_actions)
+_desktop_confirmations = vision_snapshot.SnapshotBroker()  # «Preguntar» dialogs of those actions
 
 
 async def _interrupt_game_turn(task):
@@ -256,6 +258,7 @@ def _disconnect_surface(websocket: WebSocket) -> bool:
     """Remove a socket and report whether it released the camera lease."""
     _snapshot_broker.drop_surface(websocket)
     _screen_snapshot_broker.drop_surface(websocket)
+    _desktop_confirmations.drop_surface(websocket)
     _game_sessions.drop(websocket)
     _tts_playback.disconnect(websocket)
     released_camera = _surface_registry.camera_owner() is websocket
@@ -1075,6 +1078,10 @@ async def _handle_face_message(websocket: WebSocket, message: Any) -> None:
     elif msg_type == "screen_snapshot_result":
         if not isinstance(payload, dict) or not _screen_snapshot_broker.answer(websocket, payload):
             logger.warning("Ignored an unrequested or late screen capture answer.")
+    elif msg_type == "desktop_action_answer":
+        # The person's answer to a desktop action dialog: only from the surface asked, once, in time.
+        if not isinstance(payload, dict) or not _desktop_confirmations.answer(websocket, payload):
+            logger.warning("Ignored an unrequested or late desktop action answer.")
     elif msg_type == "game_session_command":
         if _is_local_client(websocket):
             _surface_registry.mark_interaction(websocket)
@@ -1554,6 +1561,8 @@ async def _handle_user_text(
         await _game_sessions.commentary.begin_human(asyncio.current_task())
         await broadcast_to_face("turn_started", {"turn": epoch})
         _visual_gates.close(reason="superseded")  # the earlier turn's code no longer serves
+        _desktop_gates.close(reason="superseded")  # for its desktop actions either
+        await _cancel_desktop_confirmations("superseded")
         _launch_offers.close(reason="superseded")  # nor its offer to start a background task
         await _cancel_pending_snapshots("superseded")
         agent = getattr(app.state, "agent", None)
@@ -2220,6 +2229,7 @@ async def _run_visual_request(token: str, source: str) -> dict[str, Any]:
     """One photo or capture Iris asked for, analysed for the turn that offered it."""
     gate, problem = _visual_gates.claim(token, source)
     if gate is None:
+        logger.info("Iris asked to look (%s) and was refused: %s", source, problem)  # never the code
         return visual_requests.result(problem)
     agent = getattr(app.state, "agent", None)
     if agent is None:
@@ -2247,6 +2257,7 @@ async def _run_visual_request(token: str, source: str) -> dict[str, Any]:
         prompt = screen_snapshot.SNAPSHOT_PROMPT
     if "image" not in outcome:
         code = outcome.get("code", "error")
+        logger.info("Iris asked to look (%s); no image: %s", source, code)
         return visual_requests.result(code, message=outcomes.get(code, outcomes["error"]))
     route = agent.bridge.route_context()
     if not current() or route["token"] != gate.route_token or not await outcome["authorized"]():
@@ -2275,6 +2286,201 @@ async def _run_visual_request(token: str, source: str) -> dict[str, Any]:
     await broadcast_to_face("visual_request_notice", {
         "source": source, "text": visual_requests.notice_text(source, outcome["destination"], skipped_step=skipped)})
     return visual_requests.described(source, analysis["analyses"][0], analysis["route"])
+
+
+# ── Desktop actions (core.desktop_actions) ───────────────────────────────
+
+
+async def _desktop_verdicts() -> dict[str, str]:
+    """Each desktop permission's verdict; «deny» for all when «Control del equipo» is blocked."""
+    snapshot = await asyncio.to_thread(_capability_store.snapshot)
+    return desktop_actions.verdicts(snapshot["capabilities"])
+
+
+async def _offer_desktop_actions(origin: Any, agent: Any, text: str, turn_epoch: int | None,
+                                 token: str | None) -> tuple[desktop_actions.DesktopGate | None, str]:
+    """This local turn's desktop actions and their side context, or (None, "")."""
+    if not desktop_control.AVAILABLE or not agent.bridge.is_available:
+        return None, ""
+    verdicts = await _desktop_verdicts()
+    offered = tuple(capability for capability, verdict in verdicts.items() if verdict != "deny")
+    if not offered:
+        return None, ""
+    gate = _desktop_gates.open(origin=origin, text=text, epoch=turn_epoch,
+                               route_token=agent.bridge.route_context()["token"], token=token)
+    return gate, desktop_actions.context_for(_iris_skill_script("desktop_action.py"), offered)
+
+
+def _desktop_confirm_surface(origin: Any) -> Any | None:
+    """Where a «Preguntar» dialog goes: the surface the person wrote from, else a visible local one."""
+    def usable(client: Any) -> bool:
+        record = _surface_registry.get(client)
+        return bool(record and record.visible and record.supports("confirms_desktop_actions")
+                    and _is_local_client(client))
+
+    if origin is not None and usable(origin):
+        return origin
+    return _surface_registry.capability_owner("confirms_desktop_actions", allowed=usable)
+
+
+async def _cancel_desktop_confirmations(reason: str) -> None:
+    """Close every desktop action dialog still open (a new turn, a permission change)."""
+    for request in _desktop_confirmations.close_all(reason):
+        try:
+            await request.surface.send_json({"type": "desktop_action_cancel",
+                                             "payload": {"request_id": request.request_id}})
+        except Exception:
+            pass  # a closed surface has no dialog left to close
+
+
+async def _desktop_audit(request: desktop_actions.DesktopRequest, verdict: str, detail: str) -> None:
+    """Permisos' activity log: the action and the app, never a window title."""
+    try:
+        await asyncio.to_thread(_capability_store.record_event, "desktop_action",
+                                capability=request.capability, verdict=verdict, detail=detail)
+    except Exception:
+        logger.warning("Could not record the desktop action %s", request.action, exc_info=True)
+    else:
+        _invalidate_capability_center_cache()
+
+
+async def _ask_desktop_action(gate: desktop_actions.DesktopGate, request: desktop_actions.DesktopRequest,
+                              window: desktop_control.Window | None) -> str:
+    """Show IRIS OS' own dialog; "" when the person allowed it, else the result status."""
+    surface = _desktop_confirm_surface(gate.origin)
+    if surface is None:
+        return "no_surface"
+    pending = _desktop_confirmations.open(surface, {"action": request.action},
+                                          timeout=desktop_actions.DIALOG_TIMEOUT_S)
+
+    async def cancel(reason: str) -> None:
+        _desktop_confirmations.close(pending.request_id, reason)
+        try:
+            await surface.send_json({"type": "desktop_action_cancel", "payload": {"request_id": pending.request_id}})
+        except Exception:
+            pass
+
+    try:
+        await surface.send_json({"type": "desktop_action_request", "payload": {
+            "request_id": pending.request_id, **desktop_actions.confirmation(request, window, gate.question),
+            "cancel_label": "No", "timeout_s": int(desktop_actions.DIALOG_TIMEOUT_S),
+        }})
+        answer = await asyncio.wait_for(pending.future, desktop_actions.DIALOG_TIMEOUT_S)
+    except asyncio.TimeoutError:
+        await cancel("timeout")
+        return "timeout"
+    except asyncio.CancelledError:
+        if asyncio.current_task().cancelling():
+            await asyncio.shield(cancel("cancelled"))
+            raise
+        return "denied" if pending.reason == "permission_changed" else "stale"
+    except Exception:
+        await cancel("error")
+        return "no_surface"
+    return "" if answer.get("confirmed") is True else "cancelled"
+
+
+def _perform_desktop_action(request: desktop_actions.DesktopRequest,
+                            window: desktop_control.Window | None) -> dict[str, Any]:
+    """The Win32 call itself (in a worker thread)."""
+    if request.action == "windows.list":
+        return {"windows": desktop_control.list_windows()}
+    if request.action.startswith("media."):
+        return {"presses": desktop_control.press_media_key(request.action.split(".", 1)[1], request.steps),
+                "done": True}
+    act = {"windows.minimize": desktop_control.minimize, "windows.restore": desktop_control.restore,
+           "windows.focus": desktop_control.focus, "windows.close": desktop_control.close}[request.action]
+    return {"done": bool(act(window))}
+
+
+async def _run_desktop_action(token: str, payload: dict[str, Any]) -> dict[str, Any]:
+    """One desktop action Iris asked for, checked against the turn that offered it."""
+    try:
+        request = desktop_actions.validate(payload)
+    except desktop_actions.InvalidRequest as exc:
+        return desktop_actions.result("invalid", str(exc))  # nothing used up: the model can fix it
+    gate, problem = _desktop_gates.claim(token)
+    if gate is None:
+        logger.info("Iris asked for a desktop action (%s) and was refused: %s", request.action, problem)
+        return desktop_actions.result(problem)
+    agent = getattr(app.state, "agent", None)
+    if agent is None or not desktop_control.AVAILABLE:
+        return desktop_actions.result("unavailable")
+
+    def current() -> bool:
+        """The offering turn is still the one running, in its own conversation (as Codex V01)."""
+        return (gate.is_open and (gate.epoch is None or gate.epoch == _turn_epoch)
+                and agent.bridge.route_context()["token"] == gate.route_token)
+
+    if not current():
+        return desktop_actions.result("stale")
+    verdicts = await _desktop_verdicts()
+    if verdicts[request.capability] == "deny":
+        base = (await asyncio.to_thread(_capability_store.evaluate, desktop_actions.BASE_PERMISSION))["verdict"]
+        await _desktop_audit(request, "deny", f"{request.action}: bloqueada por Permisos")
+        return desktop_actions.denied(request.capability, base=base == "deny")
+    titles_allowed = verdicts["desktop.windows_list"] == "allow"
+    window = None
+    if request.targets_window:
+        try:
+            windows = await asyncio.to_thread(desktop_control.list_windows)
+        except desktop_control.DesktopUnavailable as exc:
+            return desktop_actions.result("unavailable", str(exc))
+        matches = desktop_control.match_windows(windows, window_id=request.window_id, app=request.app,
+                                                title=request.title)
+        free = [item for item in matches if not item.protected]
+        if not matches:
+            return desktop_actions.result("not_found", (
+                "Esa ventana ya no está abierta; pide la lista otra vez." if request.window_id
+                else desktop_actions.MESSAGES["not_found"]))
+        if not free:
+            await _desktop_audit(request, "deny", f"{request.action}: ventana protegida ({matches[0].app})")
+            return desktop_actions.protected(matches[0])
+        if len(free) > 1:
+            return desktop_actions.choose(free, show_titles=titles_allowed)
+        window = free[0]
+    asked = verdicts[request.capability] == "ask"
+    if asked:
+        refused = await _ask_desktop_action(gate, request, window)
+        if refused:
+            if refused in {"cancelled", "denied"}:
+                await _desktop_audit(request, "deny", f"{request.action}: no permitida en el aviso"
+                                     if refused == "cancelled" else f"{request.action}: permiso cambiado")
+            if refused == "denied":
+                return desktop_actions.denied(request.capability)
+            return desktop_actions.result(refused)
+        # A «yes» given meanwhile does not outlive a block or the end of the turn (as Codex A02).
+        if not current():
+            return desktop_actions.result("stale")
+        if (await _desktop_verdicts())[request.capability] == "deny":
+            return desktop_actions.denied(request.capability)
+    try:
+        async with asyncio.timeout(10):
+            outcome = await asyncio.to_thread(_perform_desktop_action, request, window)
+    except TimeoutError:
+        return desktop_actions.result("unconfirmed", "La acción no terminó a tiempo. Pudo haberse hecho; "
+                                                     "compruébalo antes de reintentar.")
+    except LookupError:
+        return desktop_actions.result("not_found", "La ventana se cerró antes de actuar; no se hizo nada.")
+    except PermissionError as exc:
+        return desktop_actions.result("protected", f"Esa ventana {exc}: Iris no puede tocarla. No se hizo nada.")
+    except desktop_control.DesktopUnavailable as exc:
+        return desktop_actions.result("unavailable", str(exc))
+    except Exception:
+        logger.warning("Desktop action %s failed", request.action, exc_info=True)
+        return desktop_actions.result("error")
+    detail = f"{request.action}" + (f": {window.app}" if window is not None else "")
+    await _desktop_audit(request, "allow", detail + (" (permitida en el aviso)" if asked else " (Permitir)"))
+    done = outcome.get("done", True)
+    listed = outcome.get("windows")
+    notice = desktop_actions.notice_text(
+        request, skipped_dialog=not asked, window=window, done=done,
+        count=sum(1 for item in listed if not item.protected) if listed is not None else 0)
+    await broadcast_to_face("desktop_action_notice", {"action": request.action, "text": notice})
+    if listed is not None:
+        return desktop_actions.listed(listed)
+    return desktop_actions.performed(request, window, done=done, presses=outcome.get("presses", 0),
+                                     reveal_title=titles_allowed or bool(request.window_id or request.title))
 
 
 # ── Background tasks (core.background_tasks) ─────────────────────────────
@@ -2344,6 +2550,7 @@ async def _launch_background_task(token: str, title: str, task: str) -> dict[str
     """The skill's launch: only with the open turn's code, in that turn's conversation."""
     offer, problem = _launch_offers.claim(token)
     if offer is None:
+        logger.info("Iris asked to start a background task and was refused: %s", problem)  # never the code
         return background_tasks.result(problem)
     runtime = _background_runtime
     agent = getattr(app.state, "agent", None)
@@ -2533,6 +2740,20 @@ async def _present_app_notice(store: app_notices.AppNoticeStore) -> bool:
     return True
 
 
+async def refresh_app_references() -> None:
+    """Write Iris' app references (skill «iris-apps») at Core's start (started by core.agent).
+
+    The same reconcile refreshes them on every Store install, update and uninstall, so they exist
+    even if nobody opens IRIS OS's desktop before talking to Iris.
+    """
+    try:
+        await _app_extensions.reconcile()
+    except asyncio.CancelledError:
+        raise
+    except Exception as exc:  # an unreadable store: the Store reports it when it is opened
+        logger.warning("Installed apps could not be checked at start: %s", exc)
+
+
 async def run_app_notices() -> None:
     """Show app notices when they fall due, also with the app closed (started by core.agent)."""
     global _app_notices, _app_notices_wake, _app_notices_due
@@ -2695,6 +2916,7 @@ async def _handle_user_text_unlocked(
         agent._current_turn_task = asyncio.current_task()
 
     visual_gate = None
+    desktop_gate = None
     launch_offer = None
     game_scope = None
     game_work = asyncio.current_task()
@@ -2724,7 +2946,9 @@ async def _handle_user_text_unlocked(
             else:
                 snapshot = {"source": "screen", "unavailable": outcome["code"],
                             "route_token": agent.bridge.route_context()["token"]}
-        elif local_origin and not images and screen_question:
+        # An app's message («Avisar a Iris») or a skill command's prompt never takes a photo or a
+        # capture by keyword: those words are not the person's (2026-11-30).
+        elif local_origin and memory_text is None and not images and screen_question:
             screen_token = agent.bridge.route_context()["token"]
             outcome = await screen_snapshot.take_snapshot(
                 websocket, agent, broker=_screen_snapshot_broker, store=_capability_store,
@@ -2741,8 +2965,11 @@ async def _handle_user_text_unlocked(
             else:
                 # Keep the question: absence of an image is context for the
                 # ordinary text reply, not a replacement for that reply.
+                logger.info("Turn %s keyword screen capture ended without an image: %s",
+                            turn_epoch, outcome["code"])
                 snapshot = {"source": "screen", "unavailable": outcome["code"], "route_token": screen_token}
-        elif local_origin and not images and (camera_question or vision_snapshot.is_visual_request(text)):
+        elif (local_origin and memory_text is None and not images
+              and (camera_question or vision_snapshot.is_visual_request(text))):
             # F03b: a request to look now gets one photo for this turn, or an
             # honest answer without one. Never a second chat turn. A paired LAN
             # device chats as usual but never asks this PC's camera (R03).
@@ -2750,12 +2977,22 @@ async def _handle_user_text_unlocked(
             if "image" in outcome:
                 images, snapshot = [outcome["image"]], outcome
             else:
+                # QA31: a «cancelled» photo left no trace; the outcome code says who ended it.
+                logger.info("Turn %s keyword photo ended without an image: %s", turn_epoch, outcome["code"])
                 response = _snapshot_reply(outcome["code"])
         if response is None:
             # Iris may decide to look once, only in a local turn that has no
-            # image yet and no cancelled capture (core.visual_requests).
+            # image yet and no cancelled capture (core.visual_requests). An app's
+            # message is offered it too: Iris decides and Permisos governs it, as in
+            # the person's own messages (the keyword paths above skip app messages).
             if local_origin and not images and snapshot is None:
                 visual_gate = await _offer_visual_requests(websocket, agent, text, turn_epoch)
+            # ...to use a few desktop actions, with the same turn code (core.desktop_actions). Not
+            # for an app's message: those words are the app's, not the person's.
+            desktop_context = ""
+            if local_origin and memory_text is None:
+                desktop_gate, desktop_context = await _offer_desktop_actions(
+                    websocket, agent, text, turn_epoch, token=visual_gate.token if visual_gate else None)
             # ...and to leave a long task working while the conversation goes on.
             background_context = ""
             if local_origin:
@@ -2763,10 +3000,23 @@ async def _handle_user_text_unlocked(
             context = "\n\n".join(filter(None, [
                 _game_sessions.context(game_scope) if game_scope else "",
                 visual_requests.context_for(visual_gate, _iris_skill_script("visual_request.py"))
-                if visual_gate else "", background_context,
+                if visual_gate else "", desktop_context, background_context,
                 _app_builder_context(agent, local_origin=local_origin, app_message=memory_text is not None),
             ]))
             extra = {"turn_context": context} if context else {}
+            # The codes go in this turn's message, where the model looks, and not in the
+            # context it may weigh below a history holding older codes (QA31, core.turn_codes).
+            turn_code = visual_gate.token if visual_gate else desktop_gate.token if desktop_gate else ""
+            codes = turn_codes.note(turn=turn_code, task=launch_offer.token if launch_offer else "")
+            if codes:
+                extra["turn_note"] = codes
+            if local_origin:  # which offers, never the codes: enough to tell a missing offer later
+                logger.info("Turn %s offers: look=%s, background task=%s", turn_epoch,
+                            "+".join(visual_gate.sources) if visual_gate else "no",
+                            "yes" if launch_offer else "no")
+                if desktop_control.AVAILABLE:
+                    logger.info("Turn %s desktop actions: %s", turn_epoch,
+                                "offered" if desktop_gate else "not offered")
             note, noted = await _background_history_note(agent)
             response = await agent._think(
                 f"{note}\n{text}" if note else text,
@@ -2801,6 +3051,9 @@ async def _handle_user_text_unlocked(
     finally:
         if visual_gate is not None:
             await _close_visual_gate(visual_gate)
+        if desktop_gate is not None:
+            _desktop_gates.close(desktop_gate)
+            await _cancel_desktop_confirmations("turn_ended")  # a dialog of this turn ends with it
         if launch_offer is not None:
             _launch_offers.close(launch_offer)  # a launched task keeps running; only the code ends
 
@@ -3031,7 +3284,8 @@ async def broadcast_to_face(event_type: str, payload: dict[str, Any]) -> None:
     disconnected: set[WebSocket] = set()
 
     for ws in tuple(_connected_clients):
-        if event_type.startswith(("vision_assistant_", "inbox_", "background_")):
+        # desktop_: window titles Iris acted on (core.desktop_actions).
+        if event_type.startswith(("vision_assistant_", "inbox_", "background_", "desktop_")):
             peer = getattr(getattr(ws, "client", None), "host", None)
             if not peer or not is_loopback_host(peer):
                 continue
@@ -4005,7 +4259,7 @@ async def upload_os_avatar(file: UploadFile = File(...)) -> JSONResponse:
     if suffix not in {".vrm", ".glb", ".zip"}:
         raise HTTPException(
             status_code=400,
-            detail="Elige un avatar VRM o un ZIP con un modelo PMX y sus texturas.",
+            detail="Elige un avatar VRM, o un avatar MMD (PMX) en ZIP, RAR o 7z.",
         )
     try:
         limit = PMX_ARCHIVE_MAX_BYTES if suffix == ".zip" else _OS_AVATAR_MAX_BYTES
@@ -4038,6 +4292,48 @@ async def upload_os_avatar(file: UploadFile = File(...)) -> JSONResponse:
         "avatar_url": avatar_url,
         "size_bytes": len(content),
     })
+
+
+@asset_upload_route(app, "/api/avatar/convert")
+async def convert_os_avatar_archive(
+    file: UploadFile = File(...),
+    model: str | None = Form(None),
+) -> Response:
+    """Turn a RAR or 7z avatar into the PMX ZIP the browser reads (or the VRM inside).
+
+    Nothing is stored here: the browser checks the result and saves it through
+    /api/avatar/upload, like any other avatar. Several models answer with a list
+    to choose from; the browser sends the archive again with `model`.
+    """
+    from core.avatar_archives import ARCHIVE_MAX_BYTES, MESSAGES, convert_avatar_archive, is_split_name
+
+    try:
+        filename = upload_filename(file.filename or "")
+    except AssetUploadError as exc:
+        raise HTTPException(exc.status_code, str(exc)) from exc
+    if Path(filename).suffix.casefold() not in {".rar", ".7z", ".zip"} and not is_split_name(filename):
+        raise HTTPException(400, "Elige un avatar MMD (PMX) o VRM comprimido en RAR o 7z.")
+    try:
+        if is_split_name(filename):
+            raise AssetUploadError(MESSAGES["split"])
+        content = await asyncio.to_thread(read_bounded, file.file, ARCHIVE_MAX_BYTES)
+        result = await asyncio.to_thread(convert_avatar_archive, content, filename, model=model)
+    except AssetUploadError as exc:
+        raise HTTPException(exc.status_code, str(exc)) from exc
+    if result.kind == "choose":
+        return JSONResponse({"status": "choose", "models": result.models},
+                            headers={"Cache-Control": "no-store"})
+    return Response(
+        content=result.data,
+        media_type="application/zip" if result.kind == "pmx" else "model/gltf-binary",
+        headers={
+            "Cache-Control": "no-store",
+            "X-Content-Type-Options": "nosniff",
+            "X-Iris-Avatar-Kind": result.kind,
+            "X-Iris-Avatar-Name": urllib.parse.quote(result.filename),
+            "X-Iris-Avatar-Label": urllib.parse.quote(result.label),
+        },
+    )
 
 
 @app.post("/api/os/theme-image")
@@ -4421,6 +4717,37 @@ async def visual_request_execute(payload: VisualRequestBody, request: Request) -
     if payload.contract_schema != visual_requests.SCHEMA or payload.source not in visual_requests.SOURCES:
         raise HTTPException(status_code=422, detail="Solicitud de imagen no compatible.")
     result = await _run_visual_request(payload.turn, payload.source)
+    return JSONResponse(result, headers={"Cache-Control": "no-store, private"})
+
+
+class DesktopActionBody(BaseModel):
+    """iris.desktop-action/v1: one desktop action in the turn that offered the code."""
+
+    model_config = ConfigDict(extra="forbid", populate_by_name=True)
+
+    contract_schema: str = Field(default=desktop_actions.SCHEMA, alias="schema", max_length=64)
+    turn: str = Field(min_length=16, max_length=64)
+    action: str = Field(min_length=1, max_length=32)
+    window: str | None = Field(default=None, max_length=32)
+    app: str | None = Field(default=None, max_length=64)
+    title: str | None = Field(default=None, max_length=200)
+    steps: StrictInt | None = None
+
+
+@app.post("/api/desktop-actions")
+async def desktop_action_execute(payload: DesktopActionBody, request: Request) -> JSONResponse:
+    """The skill's ``desktop_action.py``: a media key or a window action, answered with its result.
+
+    Loopback is not proof of origin (Telegram and automations run on this PC
+    too): the one-time code of a local turn is (core.desktop_actions).
+    """
+    peer = request.client.host if request.client else ""
+    if not peer or not is_loopback_host(peer):
+        raise HTTPException(status_code=403, detail="Las acciones de escritorio solo se piden desde este equipo.")
+    if payload.contract_schema != desktop_actions.SCHEMA:
+        raise HTTPException(status_code=422, detail="Solicitud de escritorio no compatible.")
+    fields = payload.model_dump(include={"action", "window", "app", "title", "steps"}, exclude_none=True)
+    result = await _run_desktop_action(payload.turn, fields)
     return JSONResponse(result, headers={"Cache-Control": "no-store, private"})
 
 
@@ -5067,6 +5394,28 @@ async def memory_clear(scope: str = "session", confirm: bool = False) -> JSONRes
     sid = agent._session_id if scope == "session" else None
     deleted = await agent.memory.clear_history(session_id=sid)
     return JSONResponse({"ok": True, "deleted": deleted, "scope": scope})
+
+
+@app.post("/api/hermes/recover-conversation")
+async def recover_hermes_conversation(request: Request, payload: dict = Body(default={})) -> JSONResponse:
+    """«Recuperar conversación»: free the active conversation from a turn Hermes lost mid-answer.
+
+    Only for this computer, and only when asked (``confirm``). Nothing changes unless Hermes
+    really holds the conversation behind a lost turn (core.hermes_lost_turn); the lost message is
+    never replayed and the ones queued behind it are retired.
+    """
+    peer = request.client.host if request.client else ""
+    if not peer or not is_loopback_host(peer):
+        raise HTTPException(status_code=403, detail="Solo se puede recuperar desde este equipo.")
+    if payload.get("confirm") is not True:
+        raise HTTPException(status_code=400, detail="confirm=true required")
+    from core.hermes_lost_turn import recover_lost_turn
+
+    agent = _agent_or_503()
+    route = agent.bridge.route_context()
+    result = await asyncio.to_thread(recover_lost_turn, route.get("session_id") or "", route.get("profile"))
+    return JSONResponse(result, status_code=200 if result["ok"] else 503,
+                        headers={"Cache-Control": "no-store"})
 
 
 @app.post("/api/memory/reset-hermes")
@@ -5949,6 +6298,9 @@ async def _reconcile_runtime_capability_policy(
         source = (None if changed_capability is None
                   else "screen" if changed_capability in {"screen.snapshot", "screen.ai_request"} else "camera")
         await _cancel_pending_snapshots("permission_changed", source=source)
+    if changed_capability is None or changed_capability in {desktop_actions.BASE_PERMISSION,
+                                                            *desktop_actions.CAPABILITIES}:
+        await _cancel_desktop_confirmations("permission_changed")
     if changed_capability in {None, "vision.context"}:
         context = await asyncio.to_thread(
             _capability_store.evaluate,

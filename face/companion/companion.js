@@ -5,7 +5,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
 import { AvatarManager } from '../js/avatar.js?v=51';
-import { TouchReactions } from '../js/touch_reactions.js?v=2';
+import { TouchReactions } from '../js/touch_reactions.js?v=3';
 import { TouchSounds } from '../js/touch_sounds.js?v=1';
 import { IRIS_AVATAR_FILE, IRIS_AVATAR_REVISION, isPmxArchive } from '../js/avatar_state.js?v=7';
 import { companionAvatarSelection, CompanionAvatarSync, disposeCompanionAvatar } from '../js/companion_avatar_sync.js?v=2';
@@ -37,7 +37,7 @@ import {
     buildSurfaceReadyPayload,
     buildSurfaceStatePayload,
     getOrCreateSurfaceId,
-} from '../js/surface_protocol.js?v=8';
+} from '../js/surface_protocol.js?v=9';
 import { TtsAudioPlayer } from '../js/tts_audio_player.js?v=6';
 import { SpeechPresentation } from '../js/speech_presentation.js?v=4';
 import { InboxNotice } from '../js/inbox_notice.js?v=2';
@@ -47,6 +47,7 @@ import { ManualVoiceController } from '../js/manual_voice.js?v=7';
 import { FrameLimiter } from '../js/frame_limiter.js?v=2';
 import { GraphicsQuality, avatarTextureLimit, graphicsQuality } from '../js/graphics_quality.js?v=3';
 import { ScreenSnapshotRequests } from '../js/screen_snapshot.js?v=2';
+import { DesktopActionRequests, desktopActionNotice } from '../js/desktop_actions.js?v=1';
 import { mountGameMode } from '../js/game_capture.js?v=4';
 import { layoutGameBubble } from '../js/game_bubble.js?v=1';
 import { BackgroundTaskBar } from '../js/background_task_bar.js?v=3';
@@ -229,6 +230,10 @@ class IrisCompanionApp {
         });
         this._screenSnapshots = new ScreenSnapshotRequests({
             send: result => this.ws?.send('screen_snapshot_result', result),
+        });
+        // A desktop action Iris asked for under «Preguntar» (core.desktop_actions).
+        this._desktopActions = new DesktopActionRequests({
+            send: result => this.ws?.send('desktop_action_answer', result),
         });
         this.gameMode = mountGameMode({
             send: (type, payload) => this.ws?.send(type, payload) ?? false,
@@ -686,6 +691,7 @@ class IrisCompanionApp {
             this.manualVoice?.setConnected(connected);
             if (!connected) this.animationDirector?.resetActivity();
             if (!connected) this._screenSnapshots?.cancel();
+            if (!connected) this._desktopActions?.cancel();
             if (!connected) { this.gameMode?.stop('Iris se desconectó.', false); this.gameMode?.setAvailable(false); }
             if (!connected) this.routines?.connectionLost();
             if (connected) {
@@ -1089,6 +1095,18 @@ class IrisCompanionApp {
                 // Iris looked through the camera or the screen to answer.
                 if (payload?.text) this._setOperationalState('tool', String(payload.text));
                 break;
+            case 'desktop_action_request':
+                void this._desktopActions?.handle(payload || {});
+                break;
+            case 'desktop_action_cancel':
+                this._desktopActions?.cancel(payload?.request_id);
+                break;
+            case 'desktop_action_notice': {
+                // Iris pressed a media key or acted on a window: said in the chat and the status.
+                const notice = desktopActionNotice(payload);
+                if (notice) { this._appendChat('system', notice); this._setOperationalState('tool', notice); }
+                break;
+            }
             case 'background_tasks':
                 this._backgroundBar?.update(payload || {});
                 break;
@@ -1144,6 +1162,7 @@ class IrisCompanionApp {
                 captures_camera: true,
                 accepts_chat: true,
                 takes_screen_snapshots: true,
+                confirms_desktop_actions: true,
             },
         }));
     }

@@ -19,8 +19,8 @@ import { bindAvatarZoomControls } from './room_avatar_zoom.js?v=1';
 import { bindRoomLifeControls } from './room_routines.js?v=7';
 import { breezeEnabled, onReducedMotionChange, prefersReducedMotion, setBreezeEnabled } from './avatar_breeze.js?v=5';
 import { loadQRCode } from './local_qr.js';
-import { ModelSelector } from './model_selector.js?v=5';
-import { createAvatarActions } from './avatar_intent.js?v=21';
+import { ModelSelector } from './model_selector.js?v=6';
+import { createAvatarActions } from './avatar_intent.js?v=22';
 import { irisConfirm } from './iris_dialog.js?v=9';
 import { BackgroundTaskBar } from './background_task_bar.js?v=3';
 import { faceGestures } from './emotions.js?v=3';
@@ -99,7 +99,7 @@ export class SidePanel {
         // control. A failed turn is also announced in the chat.
         this.modelSelector = new ModelSelector({
             host: this.reasoningPill?.parentElement || null,
-            onNotice: (text) => this.addMessage('system', text),
+            onNotice: (text, options) => this.addMessage('system', text, null, options),
         });
         void this.modelSelector.refresh();
         // Limits — keep payload + UI responsive.
@@ -167,8 +167,8 @@ export class SidePanel {
     // ── Public API ─────────────────────────────────────────
 
     /** Add a message to chat */
-    addMessage(sender, text, emotion = null) {
-        const msg = { sender, text, emotion, time: new Date() };
+    addMessage(sender, text, emotion = null, { action = null } = {}) {
+        const msg = { sender, text, emotion, time: new Date(), action };
         this.messages.push(msg);
         this._renderMessage(msg);
         this._scrollChat();
@@ -936,7 +936,28 @@ export class SidePanel {
     _autoResizeTextarea() {
         const ta = this.chatInput;
         if (!ta || ta.tagName !== 'TEXTAREA') return;
+        // Measured beside the buttons every time: one line stays there; more than one gives
+        // the text the full width with the buttons below (.is-multiline). Measuring in the
+        // compact layout keeps it from flipping back and forth (QA, 2026-12-01).
+        const row = ta.closest?.('.chat-input-row');
+        row?.classList.remove('is-multiline');
+        if (!ta.value) {
+            // Empty: one line, as when the chat opens. Measuring would size it to the
+            // placeholder, three lines tall beside the buttons once a message was sent.
+            ta.style.height = '';
+            ta.style.overflowY = '';
+            return;
+        }
         ta.style.height = 'auto';
+        if (row) {
+            const style = getComputedStyle(ta);
+            const line = parseFloat(style.lineHeight) || 18;
+            const oneLine = line * 1.5 + (parseFloat(style.paddingTop) || 0) + (parseFloat(style.paddingBottom) || 0);
+            if (ta.scrollHeight > oneLine) {
+                row.classList.add('is-multiline');
+                ta.style.height = 'auto';
+            }
+        }
         const max = 160; // px — roughly 6 lines at 12px/1.5 line-height
         ta.style.height = Math.min(ta.scrollHeight, max) + 'px';
         // Reset to '' (not 'hidden') when under the cap so the
@@ -962,7 +983,49 @@ export class SidePanel {
             </div>
         `;
 
+        if (msg.action === 'recover-conversation') this._addRecoverAction(div.querySelector('.msg-body'));
         this.chatMessages.appendChild(div);
+    }
+
+    /**
+     * «Recuperar conversación» under the notice of a turn Hermes lost mid-answer: Core frees the
+     * conversation (core/hermes_lost_turn.py); the lost message is not sent again.
+     */
+    _addRecoverAction(body) {
+        if (!body) return;
+        const row = document.createElement('div');
+        row.className = 'msg-action';
+        row.style.cssText = 'display:flex; flex-direction:column; align-items:flex-start; gap:6px; margin:8px 0 2px;';
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'setting-btn';
+        button.textContent = 'Recuperar conversación';
+        const status = document.createElement('small');
+        status.setAttribute('role', 'status');
+        status.style.cssText = 'display:block; opacity:.92;';
+        button.addEventListener('click', async () => {
+            button.disabled = true;
+            status.textContent = 'Recuperando…';
+            let data = {};
+            try {
+                const response = await fetch('/api/hermes/recover-conversation', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ confirm: true }),
+                });
+                data = await response.json().catch(() => ({}));
+                status.textContent = data.message || data.detail || 'No pude recuperar la conversación.';
+                if (response.ok && data.ok) {
+                    button.hidden = true;
+                    return;
+                }
+            } catch {
+                status.textContent = 'No pude conectar con IRIS. Vuelve a intentarlo.';
+            }
+            button.disabled = false;
+        });
+        row.append(button, status);
+        body.insertBefore(row, body.querySelector('.msg-time'));
     }
 
     _scrollChat() {
@@ -1565,10 +1628,10 @@ export class SidePanel {
                     <button id="btn-avatar-iris" class="setting-btn" style="flex:1; min-height:30px;" hidden>
                         Volver a IRIS
                     </button>
-                    <input type="file" id="vrm-file-input" accept=".vrm,.glb,.zip,model/gltf-binary,application/zip" style="display:none;">
+                    <input type="file" id="vrm-file-input" accept=".vrm,.glb,.zip,.rar,.7z,model/gltf-binary,application/zip,application/vnd.rar,application/x-rar-compressed,application/x-7z-compressed" style="display:none;">
                 </div>
                 <small id="quick-avatar-help" class="room-atmosphere-note" style="margin:2px 0 6px;">
-                    Elige un archivo VRM o un ZIP de MMD con el modelo PMX y sus texturas (hasta 128 MiB). Si el ZIP trae varias versiones, eliges una.
+                    Elige un archivo VRM o el avatar MMD (PMX) tal como lo descargaste: ZIP, RAR o 7z, con sus texturas (hasta 128 MiB). Si trae varias versiones, eliges una.
                 </small>
                 <small id="quick-vrm-status" class="room-atmosphere-note" role="status" style="margin:0; opacity:.95;"></small>
                 <small id="quick-avatar-faces" class="room-atmosphere-note" style="margin:2px 0 6px;" hidden></small>
@@ -1655,6 +1718,10 @@ export class SidePanel {
         // ── Preload the saved avatar from the backend ──
         this._preloadIdentity(section);
 
+        const avatarStatus = section.querySelector('#quick-vrm-status');
+        this._avatarSection = section;
+        const showAvatarStatus = message => { avatarStatus.textContent = message; };
+
         // The latest avatar action (apply, upload, another choice, a model dropped
         // on the page) wins: a slow "Aplicar" can never replace a model uploaded or
         // dropped after it (Codex qa10, R5 and C2). Face hands out the reservation
@@ -1667,10 +1734,9 @@ export class SidePanel {
                 window.dispatchEvent(new CustomEvent('IRIS:avatar-reserve', { detail: request }));
                 return request.isCurrent || null;
             },
+            // «Preparando tu avatar…» while Core unpacks a RAR or 7z.
+            onStatus: message => showAvatarStatus(message),
         });
-        const avatarStatus = section.querySelector('#quick-vrm-status');
-        this._avatarSection = section;
-        const showAvatarStatus = message => { avatarStatus.textContent = message; };
 
         // ── Back to IRIS' own model ──
         section.querySelector('#btn-avatar-iris')?.addEventListener('click', async () => {

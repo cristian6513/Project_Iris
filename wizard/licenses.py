@@ -44,6 +44,7 @@ GROUPS = {
     "hermes-source": "Hermes Agent",
     "hermes-runtime": "Runtime de Hermes Agent",
     "audio": "Audio privado",
+    "archive-tool": "Lector de RAR y 7z (7-Zip)",
     "web": "Interfaz web y fuentes",
     "desktop": "Iris Desktop (ventana nativa)",
     "companion": "Iris Companion",

@@ -2043,6 +2043,11 @@ body::after {
 
 .chat-input::placeholder {
     color: rgba(255,255,255,0.30);
+    /* One line with «…»: beside the buttons the hint wrapped and its second line showed cut
+       in half (QA, 2026-12-01). */
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .chat-input-actions {
@@ -2050,6 +2055,21 @@ body::after {
     gap: 4px;
     align-items: center;
     flex-shrink: 0;
+}
+
+/* More than one line of text: the text takes the composer's whole width and the buttons
+   move below it, instead of a narrow column beside them (QA, 2026-12-01). panel.js
+   decides it in _autoResizeTextarea. */
+.chat-input-row.is-multiline {
+    flex-wrap: wrap;
+}
+
+.chat-input-row.is-multiline .chat-input {
+    flex-basis: 100%;
+}
+
+.chat-input-row.is-multiline .chat-input-actions {
+    margin-left: auto;
 }
 
 .chat-icon-btn {
@@ -2256,10 +2276,10 @@ body::after {
     max-height: min(60vh, 460px);
     padding: 12px;
     border-radius: 12px;
-    background: var(--glass-bg);
+    /* Solid: the 48 % glass needed the blur behind it, and where the blur was not drawn
+       the chat showed through the list; even 97 % let bright text through (QA, 2026-12-01). */
+    background: rgb(9, 13, 23);
     border: 1px solid var(--glass-border);
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
     box-shadow: 0 18px 40px rgba(0,0,0,0.5);
     color: rgba(255,255,255,0.88);
     font: 12px/1.4 var(--font-main);
@@ -7328,14 +7348,76 @@ select.memory-input option:hover {
     display: none !important;
 }
 
-#inspect-top-toggle {
+/* Poses · Explorar · Mimos: one centred row under the room bar with even gaps. The pose tray
+   opens below the row, centred, so it never slides under «Explorar» or «Mimos». */
+#room-top-actions {
     position: fixed;
-    top: 58px;
-    left: calc(50% + 58px);
+    /* index.html sets --room-bar-bottom from the bar's real height (it wraps on narrow windows). */
+    top: calc(var(--room-bar-bottom, 56px) + 6px);
+    left: 50%;
+    translate: -50% 0;
     z-index: 151;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    animation: hud-in 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) 1.8s both;
+}
+
+#room-top-actions > #pose-menu {
+    position: static;
+    display: block;
+    max-width: none;
+    padding: 0;
+    background: none;
+    border: 0;
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    transform: none;
+    animation: none;
+}
+
+#room-top-actions > #pose-menu > .pose-items {
+    position: absolute;
+    top: calc(100% + 8px);
+    left: 50%;
+    translate: -50% 0;
+    width: min(440px, calc(100vw - 32px));
+    max-width: none;
+}
+
+#room-top-actions > #pose-menu > .pose-items.hidden {
+    display: none;
+}
+
+#room-top-actions .pose-toggle {
     min-height: 28px;
     padding-inline: 14px;
     transform: none;
+}
+
+#room-top-actions > #pose-menu > .pose-toggle {
+    display: block;
+}
+
+/* The Explorar panel opens under that row: bar + 6px gap + 28px row + 8px. */
+.inspect-room-hud {
+    top: max(96px, calc(var(--room-bar-bottom, 56px) + 42px));
+}
+
+@media (max-width: 760px) {
+    .inspect-room-hud {
+        top: calc(var(--room-bar-bottom, 86px) + 42px);
+    }
+}
+
+#room-top-actions > #pose-menu > .pose-toggle[aria-expanded="true"] {
+    color: #eafbff;
+    border-color: rgba(141,239,255,0.46);
+    background:
+        linear-gradient(180deg, rgba(141,239,255,0.16), rgba(255,184,107,0.055)),
+        rgba(4,8,18,0.72);
+    box-shadow: 0 0 22px rgba(141,239,255,0.16), inset 0 1px 0 rgba(255,255,255,0.08);
 }
 
 #inspect-top-toggle.active-mode {
@@ -10665,9 +10747,7 @@ body.IRIS-workbench-focus .workbench-shell::after {
 }
 
 @media (max-width: 980px) {
-    #inspect-top-toggle {
-        top: 56px;
-        left: calc(50% + 52px);
+    #room-top-actions .pose-toggle {
         padding-inline: 10px;
         font-size: 10px;
     }

@@ -10,7 +10,7 @@
  * focus survives re-renders through a stable key per control.
  */
 
-import { normalizeSelectorState } from './model_selector_state.js?v=4';
+import { normalizeSelectorState } from './model_selector_state.js?v=5';
 import {
     catalogView,
     draftFromState,
@@ -18,7 +18,7 @@ import {
     sameDraft,
     toggleModel,
     toggleProvider,
-} from './model_catalog_state.js?v=2';
+} from './model_catalog_state.js?v=3';
 
 function el(tag, className, text) {
     const node = document.createElement(tag);

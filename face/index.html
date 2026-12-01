@@ -12,7 +12,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Syne:wght@600;700;800&family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 
-    <link rel="stylesheet" href="css/styles.css?v=90">
+    <link rel="stylesheet" href="css/styles.css?v=92">
     <link rel="stylesheet" href="css/notifications.css?v=3">
     <link rel="stylesheet" href="css/automations.css?v=6">
     <link rel="stylesheet" href="css/inbox.css?v=3">
@@ -28,7 +28,7 @@
     <link rel="stylesheet" href="css/manual_voice.css?v=6">
     <link rel="stylesheet" href="css/async_agents.css?v=1">
     <link rel="stylesheet" href="css/iris_cursor.css?v=1">
-    <link rel="stylesheet" href="css/touch_reactions.css?v=1">
+    <link rel="stylesheet" href="css/touch_reactions.css?v=2">
 
     <script type="importmap">
     {
@@ -325,9 +325,12 @@
             </div>
         </div>
 
+        <!-- Poses · Explorar · Mimos: one row under the room bar (#room-top-actions in styles.css).
+             The pose tray opens below the row. -->
+        <div id="room-top-actions">
         <!-- Pose Menu HUD (dynamic — buttons are rebuilt from idle_system) -->
         <div id="pose-menu" title="Poses predeterminadas">
-            <button id="pose-menu-toggle" class="pose-toggle">Poses</button>
+            <button id="pose-menu-toggle" class="pose-toggle" type="button" aria-expanded="false" aria-controls="pose-menu-items">Poses</button>
             <div id="pose-menu-items" class="pose-items hidden">
                 <p class="pose-empty" style="opacity:0.65; font-size:0.85em; padding:6px 8px; margin:0;">
                     Cargando poses disponibles...
@@ -343,6 +346,7 @@
                 title="Mimos: acércate a su cara para acariciarla" aria-label="Activar el modo Mimos">
             Mimos
         </button>
+        </div>
 
         <!-- VRMA Uploader HUD — drop a .vrma file, give it a pose name,
              and the server saves it into face/animations/ and updates
@@ -514,7 +518,22 @@
             (function () {
                 const toggle = document.getElementById('pose-menu-toggle');
                 const items  = document.getElementById('pose-menu-items');
-                toggle.addEventListener('click', () => items.classList.toggle('hidden'));
+                toggle.addEventListener('click', () => {
+                    const open = !items.classList.toggle('hidden');
+                    toggle.setAttribute('aria-expanded', String(open));
+                });
+
+                // Keep the Poses · Explorar · Mimos row (and the Explorar panel) just under the room
+                // bar, however many lines it wraps to. Layout sizes, so the bar's entrance slide is ignored.
+                const bar = document.getElementById('room-selector');
+                if (bar) {
+                    const place = () => {
+                        if (bar.offsetHeight) document.documentElement.style.setProperty('--room-bar-bottom', `${bar.offsetTop + bar.offsetHeight}px`);
+                    };
+                    place();
+                    if ('ResizeObserver' in window) new ResizeObserver(place).observe(bar);
+                    window.addEventListener('resize', place);
+                }
 
                 const render = (poses) => {
                     if (!poses || poses.length === 0) {
@@ -705,7 +724,7 @@
          absolute ones where they are, so here they stay last in the installed build too. -->
     <link rel="stylesheet" href="/face/css/os_shell.css?v=3">
     <link rel="stylesheet" href="/face/css/os_fonts.css?v=2">
-    <script type="module" src="js/face_bootstrap.js?v=37"></script>
+    <script type="module" src="js/face_bootstrap.js?v=42"></script>
     <script type="module" src="js/memory_panel.js?v=4"></script>
     <script type="module" src="js/skills_panel.js?v=5"></script>
 </body>

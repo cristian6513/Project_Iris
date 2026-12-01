@@ -27,7 +27,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { AvatarManager } from './avatar.js?v=51';
 import { avatarUrl, IRIS_AVATAR_URL } from './avatar_state.js?v=7';
 import { ParticleSystem } from './particles.js?v=4';
-import { TouchReactions } from './touch_reactions.js?v=2';
+import { TouchReactions } from './touch_reactions.js?v=3';
 import { TouchSounds } from './touch_sounds.js?v=1';
 import { WebSocketManager } from './websocket.js?v=4';
 import { ManualVoiceController } from './manual_voice.js?v=7';
@@ -45,7 +45,7 @@ import { SceneActionManager } from './scene_actions.js?v=64';
 import { getRoomAction } from './room_actions.js?v=30';
 import { FloatingBook, ThinkingCloud, DataStream, MemorySymbol } from './contextual_fx.js?v=2';
 import { IdleSystem } from './idle_system.js?v=72';
-import { SidePanel } from './panel.js?v=83';
+import { SidePanel } from './panel.js?v=86';
 import { RoomSurfaceVisibility } from './room_surface_visibility.js?v=2';
 import { normalizeRoomText, ROOM_STATUS_LABELS } from './room_labels.js?v=1';
 import { AmbientAudio } from './ambient_audio.js?v=2';
@@ -62,11 +62,12 @@ import { askIrisSender } from './app_ask_iris.js?v=3';
 import { EmotionClassifier } from './emotion_classifier.js';
 import { SpeechAnimator } from './speech_animator.js?v=5';
 import { MicroLife } from './micro_life.js?v=13';
-import { HermesActivityCanvas, refreshAppCatalog } from './hermes_activity.js?v=155';
+import { HermesActivityCanvas, refreshAppCatalog } from './hermes_activity.js?v=156';
 import { loadInstalledApps } from './os_app_sources.js?v=5';
 import { openChatSurface } from './open_chat_surface.js?v=1';
 import { SnapshotPrompt, SnapshotRequests } from './vision_snapshot.js?v=4';
 import { ScreenSnapshotRequests } from './screen_snapshot.js?v=2';
+import { DesktopActionRequests, desktopActionNotice } from './desktop_actions.js?v=1';
 import { FrameLimiter } from './frame_limiter.js?v=2';
 import { GraphicsQuality, avatarTextureLimit } from './graphics_quality.js?v=3';
 import { suggestSavingOnSoftwareRendering } from './software_rendering.js?v=2';
@@ -81,7 +82,7 @@ import {
     buildSurfaceReadyPayload,
     buildSurfaceStatePayload,
     getOrCreateSurfaceId,
-} from './surface_protocol.js?v=8';
+} from './surface_protocol.js?v=9';
 
 // ── Constants ──
 // Avatars are fitted to 2.5 units tall around y = 0, so their soles start at
@@ -758,6 +759,7 @@ class IrisApp {
                 this.speechPresentation.reset();
                 this.subtitles?.hide();
                 this._screenSnapshots?.cancel();
+                this._desktopActions?.cancel();
                 this.calendarNotice.close();
                 this._setWakeUiState({ active: this.hermesWakeActive, state: 'disconnected' });
                 this._resolveCameraLease(false);
@@ -784,6 +786,10 @@ class IrisApp {
         this._snapshotPrompt.onCancel = (requestId) => this._snapshots.cancel(requestId, 'user');
         this._screenSnapshots = new ScreenSnapshotRequests({
             send: result => this.ws?.send('screen_snapshot_result', result),
+        });
+        // A desktop action Iris asked for under «Preguntar» (core.desktop_actions).
+        this._desktopActions = new DesktopActionRequests({
+            send: result => this.ws?.send('desktop_action_answer', result),
         });
         this.ws.connect();
         this._bindSurfaceProtocol();
@@ -1653,7 +1659,7 @@ class IrisApp {
         // VRM anyway. If the user needs to import an FBX rig they go
         // through the wizard's avatar step which has the proper
         // rig-model flow.
-        const SUPPORTED = new Set(['vrm', 'glb', 'gltf', 'zip']);
+        const SUPPORTED = new Set(['vrm', 'glb', 'gltf', 'zip', 'rar', '7z']);
         // Image drag-drop belongs to the chat composer. The page-level
         // handler remains reserved for avatar files (.vrm/.glb/.gltf).
         const IMAGE_EXTS = new Set(['jpg', 'jpeg', 'png', 'webp', 'gif']);
@@ -1695,9 +1701,10 @@ class IrisApp {
                 return;
             }
 
-            if (!SUPPORTED.has(ext)) {
+            // A split RAR or 7z (.7z.001, .r00) still goes to Core, which explains what to do.
+            if (!SUPPORTED.has(ext) && !/(\.part\d+\.rar|\.r\d{2}|\.(7z|zip|rar)\.\d{3}|\.z\d{2})$/i.test(file.name)) {
                 this.subtitles?.show(
-                    `Formato .${ext} no soportado. Usa un VRM o un ZIP con modelos PMX y sus texturas.`,
+                    `Formato .${ext} no soportado. Usa un VRM o un avatar MMD (PMX) en ZIP, RAR o 7z.`,
                     5000,
                 );
                 return;
@@ -1719,12 +1726,16 @@ class IrisApp {
             let url = '';
             let persisted = false;
             let modelLabel = file.name;
-            if (ext === 'vrm' || ext === 'glb' || ext === 'zip') {
+            if (ext !== 'gltf') {
                 try {
                     let upload = file;
-                    if (ext === 'zip') {
-                        const { preparePmxUpload } = await import('./pmx_avatar.js?v=18');
-                        const prepared = await preparePmxUpload(file, isCurrent.signal);
+                    if (ext !== 'vrm' && ext !== 'glb') {
+                        // ZIP, RAR and 7z, by content: Core converts RAR and 7z (avatar_archive.js).
+                        const { prepareAvatarUpload } = await import('./avatar_archive.js?v=1');
+                        const prepared = await prepareAvatarUpload(file, {
+                            signal: isCurrent.signal,
+                            onStatus: message => { if (message) this.subtitles?.show(message, 30000); },
+                        });
                         if (!isCurrent()) return;
                         if (!prepared) {
                             isCurrent.finish?.();
@@ -1992,6 +2003,7 @@ class IrisApp {
                         presents_inbox: true,
                         speaks_inbox: true,
                         hosts_iris_apps: true,
+                        confirms_desktop_actions: true,
                     },
                 }));
                 this._loadVisionAssistantState();
@@ -2032,6 +2044,18 @@ class IrisApp {
                 // Iris looked through the camera or the screen to answer: always said in the chat.
                 if (payload?.text) this.panel?.addMessage('system', String(payload.text));
                 break;
+            case 'desktop_action_request':
+                void this._desktopActions?.handle(payload || {});
+                break;
+            case 'desktop_action_cancel':
+                this._desktopActions?.cancel(payload?.request_id);
+                break;
+            case 'desktop_action_notice': {
+                // Iris pressed a media key or acted on a window: always said in the chat.
+                const notice = desktopActionNotice(payload);
+                if (notice) this.panel?.addMessage('system', notice);
+                break;
+            }
             case 'background_tasks':
                 this.panel?.showBackgroundTasks?.(payload || {});
                 break;

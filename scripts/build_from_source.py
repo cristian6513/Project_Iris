@@ -496,10 +496,16 @@ class Builder:
         )
         shell = self.work / "native/runtime-inputs" / pin["shell"]["source_filename"]
         shutil.copyfile(shell, installers / shell.name)
+        # 7-Zip's LGPL sources travel with the installer like the shell's (RAR/7z avatars).
+        sidecars = [installers / shell.name]
+        if "archive_tool" in pin:
+            tool = self.work / "native/runtime-inputs" / pin["archive_tool"]["source_filename"]
+            shutil.copyfile(tool, installers / tool.name)
+            sidecars.append(installers / tool.name)
         exes = list(installers.glob("*.exe"))
         if len(exes) != 1:
             raise ValueError("Se esperaba un único instalador personal.")
-        outputs = [exes[0], installers / shell.name]
+        outputs = [exes[0], *sidecars]
         (installers / "SHA256SUMS.txt").write_text(
             "".join(digest(path) + "  " + path.name + "\n" for path in outputs), "utf-8"
         )

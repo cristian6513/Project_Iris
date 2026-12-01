@@ -88,6 +88,22 @@ test('petted, on a face whose smile leaves the eyes open (IRIS): the lids close 
     assert.ok(face.shader.blush > 0.7);
 });
 
+test('petted with shut lids: a one-eyed wink from elsewhere gives way, so that eye is not closed twice', () => {
+    // QA31 video (2026-11-28): «cariñosa» winks her right eye; on top of the petting's blink it
+    // pushed her lashes down onto the cheek.
+    const face = touchFace({ closed: 1 }, hasAll('relaxed', 'happy', 'blink', 'blinkLeft', 'blinkRight'), (n) => (n === 'happy' ? 0.19 : 0.04));
+    assert.ok(face.set.blink > 0.8);
+    assert.equal(face.scale.blinkLeft, 0);
+    assert.equal(face.scale.blinkRight, 0);
+    const half = touchFace({ closed: 0.5 }, hasAll('happy', 'blink', 'blinkRight'), () => 0.1);
+    assert.equal(half.scale.blinkRight, 0.5, 'as much as the eyes are shut');
+    // A model with only one-eyed lids still closes both.
+    const sides = touchFace({ closed: 1 }, hasAll('happy', 'blinkLeft', 'blinkRight'), () => 0.1);
+    assert.ok(sides.set.blinkLeft > 0.8 && sides.set.blinkRight > 0.8);
+    const idle = touchFace({}, hasAll('happy', 'blink', 'blinkRight'), () => 0.1);
+    assert.equal(idle.scale.blinkRight, undefined, 'not petted: her winks are her own');
+});
+
 test('annoyed: angry, a pout from the cheek-puff morph or the shader, happiness put away', () => {
     const mmd = touchFace({ annoyed: 1 }, hasAll('angry', 'cheekPuff', 'happy', 'jitome'));
     assert.ok(mmd.set.angry > 0.8 && mmd.set.cheekPuff > 0.9);

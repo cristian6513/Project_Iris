@@ -105,7 +105,9 @@ def test_an_offer_serves_its_turn_once():
     assert first.closed == "replaced" and offers.claim(first.token) == (None, "invalid_turn")
     offers.close(second)
     assert offers.claim(second.token) == (None, "invalid_turn")
-    assert "una sola vez" in bt.launch_context(second, "x") and second.token in bt.launch_context(second, "x")
+    # QA31: the code rides in the turn's message (core.turn_codes), never in this context.
+    assert "una sola vez" in bt.launch_context(second, "x") and second.token not in bt.launch_context(second, "x")
+    assert bt.launch_context(first, "x") == bt.launch_context(second, "x")  # the same text every turn
 
 
 def test_the_offer_carries_the_whole_procedure_and_a_code_argparse_accepts(tmp_path):
@@ -114,8 +116,9 @@ def test_the_offer_carries_the_whole_procedure_and_a_code_argparse_accepts(tmp_p
     offer = bt.LaunchOffers().open(epoch=1, route_token="t", profile="", session_id="s", request="noticias")
     script = (tmp_path / "skills" / "iris-os" / "scripts" / "background_task.py").as_posix()
     text = bt.launch_context(offer, script)
-    assert CODE.search(text).group(1) == offer.token
-    assert f"python \"{script}\" --turn {offer.token} --payload-file" in text and "write_file" in text
+    assert CODE.search(text) is None and "al final del mensaje actual del usuario" in text
+    assert (f"python \"{script}\" --turn <código de tarea del mensaje actual> --payload-file" in text
+            and "write_file" in text)
     assert text.startswith("REGLA DE ESTE TURNO") and "browser_exec" in text and "detente" in text
     assert '"started"' in text and '"unconfirmed"' in text
     assert re.fullmatch(r"[0-9a-f]{32}", offer.token)  # never "-…", which argparse takes for an option
@@ -357,11 +360,13 @@ class Talking(Agent):
         super().__init__()
         self.server, self._conversation_lock, self.launches = server, asyncio.Lock(), []
 
-    async def _think(self, text, images=None, reasoning_effort=None, *, snapshot=None, turn_context=""):
-        await super()._think(text, images, reasoning_effort, snapshot=snapshot, turn_context=turn_context)
+    async def _think(self, text, images=None, reasoning_effort=None, *, snapshot=None, turn_context="",
+                     turn_note=""):
+        await super()._think(text, images, reasoning_effort, snapshot=snapshot, turn_context=turn_context,
+                             turn_note=turn_note)
         if text.startswith("[IRIS OS · resultado"):
             return {"texto_hablado": "Ya tengo las noticias: A, B y C.", "emocion": "feliz", "animacion_virtual": "idle"}
-        found = CODE.search(turn_context or "")
+        found = CODE.search(turn_note or "")  # the code rides in the turn's message (QA31)
         if "noticias" in text and found:
             answer = await self.server._launch_background_task(
                 found.group(1), "revisar noticias", "Busca las noticias más importantes de hoy, en español.")
@@ -422,8 +427,9 @@ def test_a_second_question_is_answered_before_the_delegated_task_ends(chat):
     presentation = chat.agent.thoughts[2]
     assert "Noticias: A, B y C." in presentation["text"] and "No es un mensaje del usuario" in presentation["text"]
     assert "turn_context" not in presentation  # the presenting turn gets no code to delegate again
+    assert "turn_note" not in presentation
     assert "Hay una tarea en segundo plano en curso: «revisar noticias»" in chat.agent.thoughts[1]["turn_context"]
-    assert CODE.search(chat.agent.thoughts[1]["turn_context"]) is None  # no second launch while busy
+    assert CODE.search(chat.agent.thoughts[1].get("turn_note", "")) is None  # no second launch while busy
     assert ("IRIS", "Ya tengo las noticias: A, B y C.") in chat.agent.memory.recalled
     assert not any(role == "user" and text.startswith("[IRIS OS") for role, text in chat.agent.memory.recalled)
     assert chat.rt.store.get(chat.agent.launches[0]["task_id"])["delivery"] == "delivered"
@@ -539,7 +545,8 @@ def test_after_a_cancel_the_next_turn_knows_nothing_is_running(chat):
 
     asyncio.run(scenario())
     context = chat.agent.thoughts[-1]["turn_context"]
-    assert CODE.search(context) is not None and "Hay una tarea en segundo plano en curso" not in context
+    assert CODE.search(chat.agent.thoughts[-1]["turn_note"]) is not None
+    assert "Hay una tarea en segundo plano en curso" not in context
     assert ("Estado: ahora no hay ninguna tarea en segundo plano en curso. La última, «revisar noticias», "
             "fue cancelada por el usuario.") in context
     # The context alone lost to a history that still said "te avisaré": the ending goes into the
@@ -587,9 +594,46 @@ def test_a_turn_from_the_network_gets_no_offer(chat):
 
 def test_a_code_from_a_finished_turn_or_another_conversation_starts_nothing(chat):
     asyncio.run(chat.server._handle_user_text_unlocked(chat.face, "Dime algo corto"))
-    token = CODE.search(chat.agent.thoughts[0]["turn_context"]).group(1)
+    token = CODE.search(chat.agent.thoughts[0]["turn_note"]).group(1)
     late = asyncio.run(chat.server._launch_background_task(token, "x", "Una tarea cualquiera de prueba."))
     assert late["status"] == "invalid_turn" and chat.runs.submits == []
+
+
+def test_every_local_turn_brings_fresh_codes_in_its_own_message_and_older_ones_fail(chat, caplog):
+    """QA31: the second and third turns' codes reached only the system message, and the model reused the
+    first turn's from the history. Each turn's codes now ride in its message, after the user's words."""
+    caplog.set_level("INFO", logger="IRIS.websocket")
+    look = re.compile(r"código de turno «([0-9a-f]{32})»")
+    # No keyword capture: a turn that already took its own image is offered no code to look.
+    texts = ["Dame tu opinión sincera", "Cuéntame algo más", "¿Qué hora es?"]
+
+    async def scenario():
+        for text in texts:
+            await chat.server._handle_user_text_unlocked(chat.face, text)
+
+    asyncio.run(scenario())
+    thoughts = chat.agent.thoughts[-3:]
+    looks = [look.search(t["turn_note"]).group(1) for t in thoughts]
+    tasks = [CODE.search(t["turn_note"]).group(1) for t in thoughts]
+    assert len(set(looks)) == len(set(tasks)) == 3 and not set(looks) & set(tasks)
+    assert [t["text"] for t in thoughts] == texts  # the user's words travel apart from the note
+    contexts = [t["turn_context"] for t in thoughts]
+    assert contexts[0] == contexts[1] == contexts[2]  # the same system context every turn: cacheable
+    assert not any(code in contexts[0] for code in looks + tasks)
+    # An earlier turn's codes are refused, with a message that points at the current one.
+    stale_look = asyncio.run(chat.server._run_visual_request(looks[0], "camera"))
+    stale_task = asyncio.run(chat.server._launch_background_task(tasks[1], "x", "Una tarea cualquiera de prueba."))
+    assert stale_look["status"] == stale_task["status"] == "invalid_turn" and chat.runs.submits == []
+    assert "cada mensaje del usuario trae el suyo al final" in stale_look["message"]
+    assert "cada mensaje del usuario trae el suyo al final" in stale_task["message"]
+    # Neither the chat nor IRIS' memory ever holds a note.
+    shown = json.dumps([chat.events, chat.face.sent], ensure_ascii=False, default=str)
+    assert "códigos de este mensaje" not in shown and not any(code in shown for code in looks + tasks)
+    assert [text for role, text in chat.agent.memory.recalled if role == "user"][-3:] == texts
+    # The log tells later whether a turn was offered anything, never with the codes.
+    offers = [r.getMessage() for r in caplog.records if "offers:" in r.getMessage()]
+    assert len(offers) == 3 and all(o.endswith("offers: look=camera, background task=yes") for o in offers)
+    assert not any(code in caplog.text for code in looks + tasks)
 
 
 # ── Endpoint, script and packaging ───────────────────────────────────────

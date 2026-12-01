@@ -12,11 +12,11 @@
     "license": "Python-2.0"
   },
   "iris": {
-    "version": "0.9.10",
-    "pyproject_sha256": "3b152c0b2218f5df6b3f6761ca711dc1c3da5f1a2b63a321bfd0dfbcd7225c48",
+    "version": "0.9.11",
+    "pyproject_sha256": "f4d0dec5548fb21ee0d337b9c4dc2e791505c82e46e7614631caa7e8f5b92bd3",
     "uv_lock_sha256": "e6bab5e7c5ee9fd4ad2d30c3643deec27cc07e4a2e71d6dd20eeaa33da4b4725",
-    "wheel_sha256": "bf45023c5093ef578763d652a64c8fe23a8129679f1a0c9ad2688fcb0d479610",
-    "wheel_filename": "iris_os-0.9.10-py3-none-any.whl"
+    "wheel_sha256": "0ac9f0ae6fc809d538a87b4842c41ab101d0357a7b7a66a8a4e230f060a6f1fd",
+    "wheel_filename": "iris_os-0.9.11-py3-none-any.whl"
   },
   "hermes": {
     "version": "0.23.3",
@@ -371,5 +371,15 @@
     "build_sources_sha256": "33b4d02363ccb0ff26c79128ab64dd787b20ad03ae767c94010b653bb78baa05",
     "source_filename": "iris-private-shell-sources.zip",
     "source_sha256": "4b1554321b910acdc4395a6f575e56db6786bda0403569fd6076b57acb639f8c"
+  },
+  "archive_tool": {
+    "version": "26.06",
+    "filename": "iris-archive-tool.zip",
+    "url": "https://github.com/ip7z/7zip/releases/tag/26.06",
+    "sha256": "04c24c27e86c9037cd5383068d208ca0d462ee0d4702ca6f8c1f9587fef23853",
+    "producer": "scripts/build_archive_tool.py",
+    "build_sources_sha256": "7a575bdb7c9e14db9b397d859ba5a8bcc5270fe9b6c55acbe39a143412ca8e27",
+    "source_filename": "iris-archive-tool-sources.zip",
+    "source_sha256": "0cb61285d06fccc8e053a002090f37f5b11a2f0ec72c202b4482084222a288ea"
   }
 }

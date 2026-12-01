@@ -9,7 +9,7 @@
     "apps": {
       "directory": "Aplicaciones Iris", "label": "Kit para crear aplicaciones",
       "prefixes": ["apps/_plantilla/", "apps/_plantilla-servicio/", "apps/player/", "examples/apps/contador/", "tools/skills/iris-app-contributor/", "tools/skills/iris-os-design/"],
-      "files": ["LICENSE", ".gitattributes", "apps/README.md", "docs/guides/community-apps-python.md", "docs/guides/contributing-apps.md", "docs/guides/widgets.md", "docs/guides/iris-store.md", "docs/guides/iris-player.md", "core/app_manifest.py", "core/app_extension_contract.py", "core/app_actions.py", "core/app_packages.py", "core/app_extensions.py", "core/app_worker.py", "core/app_services.py", "core/app_notices.py", "core/app_messages.py", "core/widget_catalog.py", "face/js/os_app_manifest.js", "face/js/os_icons.js", "face/js/os_theme.js", "face/js/os_app_client.js", "face/js/app_ask_iris.js", "face/js/app_notice.js", "face/js/inbox_state.js"]
+      "files": ["LICENSE", ".gitattributes", "apps/README.md", "docs/guides/community-apps-python.md", "docs/guides/contributing-apps.md", "docs/guides/widgets.md", "docs/guides/iris-store.md", "docs/guides/iris-player.md", "core/app_manifest.py", "core/app_extension_contract.py", "core/app_actions.py", "core/app_packages.py", "core/app_extensions.py", "core/app_references.py", "core/app_worker.py", "core/app_services.py", "core/app_notices.py", "core/app_messages.py", "core/widget_catalog.py", "face/js/os_app_manifest.js", "face/js/os_icons.js", "face/js/os_theme.js", "face/js/os_app_client.js", "face/js/app_ask_iris.js", "face/js/app_notice.js", "face/js/inbox_state.js"]
     },
     "transitions": {
       "directory": "Transiciones iris", "label": "Kit para crear transiciones",
