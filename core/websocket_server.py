@@ -200,6 +200,7 @@ _snapshot_consent = vision_snapshot.SnapshotConsent()
 _visual_gates = visual_requests.VisualRequestGates()  # Iris may ask to look once per local turn
 _desktop_gates = desktop_actions.DesktopGates()  # ...and use a few desktop actions (core.desktop_actions)
 _desktop_confirmations = vision_snapshot.SnapshotBroker()  # «Preguntar» dialogs of those actions
+_background_approvals = vision_snapshot.SnapshotBroker()  # approvals a background task waits for
 
 
 async def _interrupt_game_turn(task):
@@ -259,6 +260,7 @@ def _disconnect_surface(websocket: WebSocket) -> bool:
     _snapshot_broker.drop_surface(websocket)
     _screen_snapshot_broker.drop_surface(websocket)
     _desktop_confirmations.drop_surface(websocket)
+    _background_approvals.drop_surface(websocket)
     _game_sessions.drop(websocket)
     _tts_playback.disconnect(websocket)
     released_camera = _surface_registry.camera_owner() is websocket
@@ -1082,6 +1084,11 @@ async def _handle_face_message(websocket: WebSocket, message: Any) -> None:
         # The person's answer to a desktop action dialog: only from the surface asked, once, in time.
         if not isinstance(payload, dict) or not _desktop_confirmations.answer(websocket, payload):
             logger.warning("Ignored an unrequested or late desktop action answer.")
+    elif msg_type == "background_approval_answer":
+        # The person's answer to an approval a background task needs: from the local surface asked, once.
+        if (not isinstance(payload, dict) or not _is_local_client(websocket)
+                or not _background_approvals.answer(websocket, payload)):
+            logger.warning("Ignored an unrequested or late background task approval answer.")
     elif msg_type == "game_session_command":
         if _is_local_client(websocket):
             _surface_registry.mark_interaction(websocket)
@@ -2537,7 +2544,7 @@ async def _offer_background_task(agent: Any, text: str, turn_epoch: int | None
         return None, ""
     active = await asyncio.to_thread(runtime.store.active)
     if active:
-        return None, background_tasks.busy_context(active[0], time.time())
+        return None, runtime.context_while_busy(active[0])
     route = agent.bridge.route_context()
     previous = await asyncio.to_thread(runtime.store.last_finished, profile=route["profile"] or "",
                                        session_id=route["session_id"])
@@ -2560,6 +2567,71 @@ async def _launch_background_task(token: str, title: str, task: str) -> dict[str
             or agent.bridge.route_context()["token"] != offer.route_token):
         return background_tasks.result("invalid_turn")  # the user moved on before it was posted
     return await runtime.launch(offer, title=title, task=task)
+
+
+def _background_approval_surface() -> Any | None:
+    """Where an approval dialog goes: a visible Iris window on this PC that shows them."""
+    def usable(client: Any) -> bool:
+        record = _surface_registry.get(client)
+        return bool(record and record.visible and record.supports("confirms_background_approvals")
+                    and _is_local_client(client))
+
+    return _surface_registry.capability_owner("confirms_background_approvals", allowed=usable)
+
+
+async def _background_approval_audit(task: dict[str, Any], verdict: str, detail: str) -> None:
+    """Permisos' activity log: the task's title and the answer, never the command."""
+    try:
+        await asyncio.to_thread(_capability_store.record_event, "background_approval", verdict=verdict,
+                                detail=f"Tarea en segundo plano «{task['title']}»: {detail}")
+    except Exception:
+        logger.warning("Could not record a background task approval", exc_info=True)
+    else:
+        _invalidate_capability_center_cache()
+
+
+async def _ask_background_approval(task: dict[str, Any], request: dict[str, Any]) -> str:
+    """IRIS OS' dialog for an approval a background task waits for (core.background_tasks).
+
+    Local surfaces only: the command can hold private text. Returns "once", "deny", "timeout" or
+    "no_surface". Cancelled when the run no longer waits for it; its dialog closes then.
+    """
+    surface = _background_approval_surface()
+    if surface is None:
+        await _background_approval_audit(task, "deny", "sin ventana de Iris para preguntar")
+        return "no_surface"
+    timeout = background_tasks.approval_timeout(request)
+    pending = _background_approvals.open(surface, {"task": task["id"]}, timeout=timeout)
+
+    async def close(reason: str) -> None:
+        _background_approvals.close(pending.request_id, reason)
+        try:
+            await surface.send_json({"type": "background_approval_cancel",
+                                     "payload": {"request_id": pending.request_id}})
+        except Exception:
+            pass  # a closed surface has no dialog left to close
+
+    try:
+        await surface.send_json({"type": "background_approval_request", "payload": {
+            "request_id": pending.request_id, **background_tasks.approval_dialog(task, request),
+            "timeout_s": int(timeout)}})
+        answer = await asyncio.wait_for(pending.future, timeout)
+    except asyncio.TimeoutError:
+        await close("timeout")
+        await _background_approval_audit(task, "deny", "nadie respondió al aviso")
+        return "timeout"
+    except asyncio.CancelledError:
+        if asyncio.current_task().cancelling():
+            await asyncio.shield(close("closed"))
+            raise
+        return "no_surface"  # the window closed or disconnected before answering
+    except Exception:
+        await close("error")
+        return "no_surface"
+    allowed = answer.get("confirmed") is True
+    await _background_approval_audit(task, "allow" if allowed else "deny",
+                                     "permitido una vez en el aviso" if allowed else "no permitido en el aviso")
+    return "once" if allowed else "deny"
 
 
 def _background_tasks_changed() -> None:
@@ -2696,6 +2768,7 @@ async def run_background_tasks() -> None:
                             lambda: (_hermes_api_base_url(), _hermes_api_token())),
         changed=lambda: loop.call_soon_threadsafe(_background_tasks_changed),
         finished=lambda task_id: loop.call_soon_threadsafe(_schedule_background_delivery, task_id),
+        ask_approval=_ask_background_approval,
     )
     _background_runtime = runtime
     await runtime.run()

@@ -43,6 +43,9 @@ CAPABILITY_NAMES = (
     # Shows IRIS OS' own dialog for a desktop action Iris asked for (core.desktop_actions) and
     # answers it. No role has it by default.
     "confirms_desktop_actions",
+    # Shows IRIS OS' dialog for an approval a background task waits for (core.background_tasks)
+    # and answers it. No role has it by default.
+    "confirms_background_approvals",
 )
 
 _ROLE_CAPABILITIES: dict[str, dict[str, bool]] = {

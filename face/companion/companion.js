@@ -37,7 +37,7 @@ import {
     buildSurfaceReadyPayload,
     buildSurfaceStatePayload,
     getOrCreateSurfaceId,
-} from '../js/surface_protocol.js?v=9';
+} from '../js/surface_protocol.js?v=10';
 import { TtsAudioPlayer } from '../js/tts_audio_player.js?v=6';
 import { SpeechPresentation } from '../js/speech_presentation.js?v=4';
 import { InboxNotice } from '../js/inbox_notice.js?v=2';
@@ -50,7 +50,7 @@ import { ScreenSnapshotRequests } from '../js/screen_snapshot.js?v=2';
 import { DesktopActionRequests, desktopActionNotice } from '../js/desktop_actions.js?v=1';
 import { mountGameMode } from '../js/game_capture.js?v=4';
 import { layoutGameBubble } from '../js/game_bubble.js?v=1';
-import { BackgroundTaskBar } from '../js/background_task_bar.js?v=3';
+import { BackgroundApprovalRequests, BackgroundTaskBar } from '../js/background_task_bar.js?v=4';
 
 const THEME_STORAGE_KEY = 'irisOsTheme.v1';
 // «Mimos» on the desktop (touch_reactions.js): how far beside her head a press still counts, in
@@ -234,6 +234,10 @@ class IrisCompanionApp {
         // A desktop action Iris asked for under «Preguntar» (core.desktop_actions).
         this._desktopActions = new DesktopActionRequests({
             send: result => this.ws?.send('desktop_action_answer', result),
+        });
+        // An approval a background task waits for (core.background_tasks).
+        this._backgroundApprovals = new BackgroundApprovalRequests({
+            send: result => this.ws?.send('background_approval_answer', result),
         });
         this.gameMode = mountGameMode({
             send: (type, payload) => this.ws?.send(type, payload) ?? false,
@@ -691,7 +695,7 @@ class IrisCompanionApp {
             this.manualVoice?.setConnected(connected);
             if (!connected) this.animationDirector?.resetActivity();
             if (!connected) this._screenSnapshots?.cancel();
-            if (!connected) this._desktopActions?.cancel();
+            if (!connected) { this._desktopActions?.cancel(); this._backgroundApprovals?.cancel(); }
             if (!connected) { this.gameMode?.stop('Iris se desconectó.', false); this.gameMode?.setAvailable(false); }
             if (!connected) this.routines?.connectionLost();
             if (connected) {
@@ -1101,6 +1105,12 @@ class IrisCompanionApp {
             case 'desktop_action_cancel':
                 this._desktopActions?.cancel(payload?.request_id);
                 break;
+            case 'background_approval_request':
+                void this._backgroundApprovals?.handle(payload || {});
+                break;
+            case 'background_approval_cancel':
+                this._backgroundApprovals?.cancel(payload?.request_id);
+                break;
             case 'desktop_action_notice': {
                 // Iris pressed a media key or acted on a window: said in the chat and the status.
                 const notice = desktopActionNotice(payload);
@@ -1163,6 +1173,7 @@ class IrisCompanionApp {
                 accepts_chat: true,
                 takes_screen_snapshots: true,
                 confirms_desktop_actions: true,
+                confirms_background_approvals: true,
             },
         }));
     }

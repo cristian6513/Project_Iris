@@ -94,6 +94,8 @@ class IRISAgent:
         # Whether the saved conversation was looked up in Hermes (needs Hermes running).
         self._conversation_restored = False
         self.app_builder_ready = False
+        # Background request that makes open Hermes conversations see an updated iris-os skill.
+        self._skill_prompt_refresh: asyncio.Task | None = None
         # Serialises ALL TTS playback so voice, subtitles, animation,
         # and lip-sync stay ordered even when websocket turns overlap.
         self._speak_lock = asyncio.Lock()
@@ -137,6 +139,7 @@ class IRISAgent:
         await self.memory.initialize()
         console.print("  ✅ Memory system ready", style="green")
 
+        await self._sync_iris_skill()
         if is_loopback_url(self.config.hermes_url):
             try:
                 builder = await asyncio.to_thread(sync_app_builder_to_hermes)
@@ -199,6 +202,50 @@ class IRISAgent:
                 title=f"[bold white]{p.name} Online[/]",
             )
         )
+
+    async def _sync_iris_skill(self) -> dict[str, Any]:
+        """Bring the iris-os skill in the local Hermes profile up to this IRIS OS version.
+
+        Turn contexts name its scripts by the installed copy (``installed_iris_skill_dir``), so
+        an old copy left after an update without the wizard sent the model to scripts that were
+        not there. Same policy as the wizard (``core.iris_skill_lifecycle``). When the skill
+        changed, open Hermes conversations are asked, in the background, to rebuild their stored
+        prompt so they list it; the gateway keeps running.
+        """
+        from core import iris_skill_lifecycle as skills
+
+        if not is_loopback_url(self.config.hermes_url):
+            result = {"ok": True, "status": "remote",
+                      "detail": "El motor de IA es remoto; su skill se instala en ese equipo."}
+            skills.record_start_sync(result)
+            return result
+        result = await asyncio.to_thread(skills.sync_iris_skill_at_start)
+        status = str(result.get("status") or "")
+        if status in {"installed", "current", "skipped"}:
+            logger.info("iris-os skill in the Hermes profile: %s", status)
+        else:
+            logger.warning("iris-os skill in the Hermes profile: %s (%s)", status, result.get("detail"))
+        console.print(
+            f"  {'✅' if result.get('ok') else '⚠️ '} IRIS OS skill: {status}",
+            style="green" if result.get("ok") else "yellow",
+        )
+        if status == "installed":
+            self._skill_prompt_refresh = asyncio.create_task(
+                self._refresh_hermes_prompts(), name="Iris-skill-prompt-refresh",
+            )
+        return result
+
+    async def _refresh_hermes_prompts(self) -> None:
+        from core import iris_skill_lifecycle as skills
+
+        try:
+            answer = await asyncio.to_thread(skills.request_prompt_refresh)
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:  # the next new conversation lists the skill anyway
+            logger.info("Hermes prompt refresh after the iris-os update failed: %s", type(exc).__name__)
+            return
+        logger.info("Hermes prompt refresh after the iris-os update: %s", answer.get("status"))
 
     async def _restore_conversation(self) -> bool:
         """Point the bridge at the conversation Iris was in; True when a saved one was restored.

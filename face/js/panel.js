@@ -22,7 +22,7 @@ import { loadQRCode } from './local_qr.js';
 import { ModelSelector } from './model_selector.js?v=6';
 import { createAvatarActions } from './avatar_intent.js?v=22';
 import { irisConfirm } from './iris_dialog.js?v=9';
-import { BackgroundTaskBar } from './background_task_bar.js?v=3';
+import { BackgroundTaskBar } from './background_task_bar.js?v=4';
 import { faceGestures } from './emotions.js?v=3';
 import { setTouchSoundsEnabled, touchSoundsEnabled } from './touch_sounds.js?v=1';
 
@@ -325,7 +325,23 @@ export class SidePanel {
         await pending;
         if (token !== this._cameraRequestToken) return null;
         if (!this.camActive) this._cameraConsumers.delete(key);
+        // A feature that joins a camera a photo opened still gets its local analysis.
+        else if (!this._isPhotoOnlyConsumer(key)) {
+            window.dispatchEvent(new CustomEvent('IRIS:camera-analysis-wanted', {
+                detail: { videoEl: this.videoEl, stream: this.camStream },
+            }));
+        }
         return this.camStream;
+    }
+
+    /** One photo (vision_snapshot.js names it «snapshot:<id>») needs a frame, not local analysis. */
+    _isPhotoOnlyConsumer(consumer) {
+        return /^snapshot(?::|$)/.test(String(consumer || ''));
+    }
+
+    /** True while a consumer other than a one-shot photo holds the camera. */
+    wantsCameraAnalysis() {
+        return [...this._cameraConsumers].some((consumer) => !this._isPhotoOnlyConsumer(consumer));
     }
 
     releaseCamera(consumer = 'panel') {
@@ -393,7 +409,7 @@ export class SidePanel {
             void attachCameraPreview(this.videoEl, stream);
             this._setModuleStatus('camera', 'online', 'Cámara activa');
             window.dispatchEvent(new CustomEvent('IRIS:camera-started', {
-                detail: { videoEl: this.videoEl, stream },
+                detail: { videoEl: this.videoEl, stream, analysis: this.wantsCameraAnalysis() },
             }));
         } catch (err) {
             stream?.getTracks().forEach(track => track.stop());

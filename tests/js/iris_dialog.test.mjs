@@ -87,6 +87,11 @@ test('an update shows its notes and size; missing data never invents a version',
     assert.equal(systemUpdateDialog({ available: { version: '1.0.0' } }).details.text, 'Esta versión no trae notas.');
 });
 
+// 2026-12-01: «Perfiles y sesiones» still called globalThis.confirm?.() and prompt?.(),
+// which the first patterns missed; global-object and optional calls count too.
+const GLOBAL_DIALOG = /\b(window|globalThis|self)\s*(\?\.|\.)\s*(confirm|alert|prompt)\b/;
+const BARE_DIALOG_CALL = /(^|[^\w.$])(confirm|alert|prompt)\s*(\?\.)?\s*\(/;
+
 test('no IRIS OS module opens a browser dialog any more', () => {
     const folder = new URL('../../face/js/', import.meta.url);
     const offenders = [];
@@ -95,10 +100,34 @@ test('no IRIS OS module opens a browser dialog any more', () => {
         const lines = source.split('\n');
         lines.forEach((line, index) => {
             if (/^\s*(\/\/|\*)/.test(line)) return;
-            if (/(^|[^\w.$])(window\.)?(confirm|alert|prompt)\s*\(/.test(line) || /window\.(confirm|alert|prompt)\b/.test(line)) {
+            if (BARE_DIALOG_CALL.test(line) || GLOBAL_DIALOG.test(line)) {
                 offenders.push(`${name}:${index + 1}`);
             }
         });
+    }
+    assert.deepEqual(offenders, []);
+    assert.ok(GLOBAL_DIALOG.test('if (!globalThis.confirm?.(`¿Seguir?`)) return;'));
+    assert.ok(BARE_DIALOG_CALL.test("const title = prompt?.('Nombre', '');"));
+    assert.ok(!BARE_DIALOG_CALL.test('await this.dialogs.confirm({ title });'));
+});
+
+test('bundled apps ask through the injected IRIS dialog, never the browser global', () => {
+    // Their «confirm» is the app context's IRIS dialog (apps/calendar), so only the
+    // browser's global object counts here.
+    const offenders = [];
+    for (const [base, sub] of [['../../apps/', 'ui/'], ['../../face/apps/', '']]) {
+        const root = new URL(base, import.meta.url);
+        for (const app of readdirSync(root, { withFileTypes: true }).filter((entry) => entry.isDirectory())) {
+            const folder = new URL(`${app.name}/${sub}`, root);
+            let files = [];
+            try { files = readdirSync(folder).filter((file) => /\.(m?js|html)$/.test(file)); } catch { continue; }
+            for (const name of files) {
+                readFileSync(new URL(name, folder), 'utf8').split('\n').forEach((line, index) => {
+                    if (/^\s*(\/\/|\*)/.test(line)) return;
+                    if (GLOBAL_DIALOG.test(line)) offenders.push(`${base}${app.name}/${sub}${name}:${index + 1}`);
+                });
+            }
+        }
     }
     assert.deepEqual(offenders, []);
 });

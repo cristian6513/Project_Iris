@@ -130,6 +130,10 @@ def test_doctor_embeds_the_iris_compatibility_report() -> None:
         config = home / "config.yaml"
         env = home / ".env"
         config.write_text("agent: {}\n", encoding="utf-8")
+        # A ready profile has IRIS' skill at this version (Core's start syncs it).
+        from core.iris_skill_lifecycle import sync_iris_skill_to_hermes
+
+        assert sync_iris_skill_to_hermes(hermes_home=home)["status"] == "installed"
         compatibility = {
             "overall_status": "ready",
             "summary": {"label": "Compatible con IRIS", "headline": "Runtime validado."},
@@ -168,6 +172,8 @@ def test_doctor_embeds_the_iris_compatibility_report() -> None:
     env_check = next(check for check in report["checks"] if check["id"] == "env_file")
     assert env_check["status"] == "info"
     assert env_check not in report["issues"]
+    skill_check = next(check for check in report["checks"] if check["id"] == "iris_skill")
+    assert skill_check["status"] == "ok" and skill_check["label"] == "Skill de IRIS OS"
 
 
 def test_managed_launcher_wins_over_an_old_global_path_entry() -> None:

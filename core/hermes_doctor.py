@@ -175,6 +175,46 @@ def _kanban_probe() -> dict[str, Any]:
     }
 
 
+_SKILL_RETRY = "Detén IRIS (Configuración, botón «Stop») y vuelve a abrirla: IRIS OS la actualiza al arrancar."
+
+
+def _iris_skill_check(home: Path) -> dict[str, Any]:
+    """The iris-os skill IRIS OS keeps in the motor de IA's profile (core.iris_skill_lifecycle)."""
+    from core.iris_skill_lifecycle import inspect_iris_skill, last_start_sync
+
+    found = inspect_iris_skill(hermes_home=home)
+    start = last_start_sync() or {}
+    state = found.get("state")
+    installed = found.get("installed_version") or "?"
+    bundled = found.get("bundled_version") or "?"
+    failed = ("" if start.get("ok", True) else str(start.get("detail") or "")) or str(found.get("detail") or "")
+    meta = {**found, "start_sync": start}
+
+    def check(status: str, summary: str, recommendation: str = "") -> dict[str, Any]:
+        return _check("iris_skill", "Skill de IRIS OS", status, summary, detail=failed,
+                      recommendation=recommendation, meta=meta)
+
+    if start.get("status") == "remote":
+        return check("info", "El motor de IA es remoto; IRIS OS no instala su skill en este equipo.")
+    if state == "current":
+        return check("ok", f"La skill de IRIS OS está al día en el motor de IA (versión {bundled}).")
+    if state == "no_profile":
+        return check("info", "El motor de IA todavía no tiene perfil; la skill se instala al terminar la configuración.")
+    if state == "unavailable":
+        return check("error", "Esta instalación de IRIS OS no incluye su skill completa.",
+                     "Vuelve a instalar IRIS OS con su instalador.")
+    if state == "conflict":
+        return check("warning", "Hay otra skill llamada iris-os que IRIS OS no instaló; se dejó sin cambios.",
+                     "Si no la necesitas, cambia el nombre de su carpeta; luego detén IRIS (Configuración, "
+                     "botón «Stop») y vuelve a abrirla para que IRIS OS instale la suya.")
+    if state == "stale":
+        return check("warning", f"La skill de IRIS OS del motor de IA no es la de esta versión "
+                                f"(tiene {installed}; IRIS OS trae {bundled}).", _SKILL_RETRY)
+    if state == "missing":
+        return check("warning", "El motor de IA no tiene la skill de IRIS OS.", _SKILL_RETRY)
+    return check("warning", "No se pudo revisar la skill de IRIS OS del motor de IA.", _SKILL_RETRY)
+
+
 def _overall_status(checks: list[dict[str, Any]]) -> str:
     statuses = {str(c.get("status")) for c in checks}
     if "error" in statuses:
@@ -326,6 +366,7 @@ def hermes_doctor() -> dict[str, Any]:
         recommendation="" if skills.get("success") else "Prueba `hermes skills list --source all` para validar el catalogo local.",
         meta={"summary": skills_summary, "command": _command_summary(skills)},
     ))
+    checks.append(_iris_skill_check(home))
     checks.append(_check(
         "skills_marketplace",
         "Skills marketplace",

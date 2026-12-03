@@ -1,13 +1,13 @@
 {
   "schema": 1,
   "component": "main",
-  "candidate": "QA32",
-  "version": "0.9.11",
+  "candidate": "QA33",
+  "version": "0.9.12",
   "source_base_commit": "49951db0042405b7a60a0c4dd3d7896bdd920784",
   "source_has_uncommitted_changes": true,
-  "frozen_source_tree_sha256": "333824b35ae58fd646da003486b3ab22345889e466dbb559a0fc9d157e038c76",
-  "build_tree_sha256": "970e453b40a18a589fea9f02a96c03f45694c47603f5fb006aee30941c862167",
-  "public_base_commit": "658969ddb5501dab5848a8903340f4b4ddf33c4f",
+  "frozen_source_tree_sha256": "6825c25dc2cdab90c14f439149b05ca39f68d0061cb20e98af10152f775540c5",
+  "build_tree_sha256": "34e2df4401d0b2a0889c6b880d3afb2c3c91e4942b0e248dd5015121661b9d98",
+  "public_base_commit": "2b8301dde5b09e8976c236028114217a2aaf6725",
   "public_adaptations": [
     "Release version metadata",
     "Public Markdown references and release documentation",
@@ -16,15 +16,15 @@
     "Factory animation manifest uses the same 95 clips as the shipped package"
   ],
   "qa_artifacts": {
-    "candidate": "QA32",
-    "version": "0.9.11",
-    "build_id": "18976ddf",
-    "installer_sha256": "51f5ae95ce545ce7fc5dfce374b3ca2617c0b0028589fafa20bb40c59bcd8a38",
-    "package_sha256": "93cd88683d9f5a642257490c4fc98cb792417d11a2a196504314de6b56757932",
-    "staging_sha256": "18976ddf12a4f931a0d9f485263ec0e8a72a9d003caa0dbd6ae02c3188f8b725"
+    "candidate": "QA33",
+    "version": "0.9.12",
+    "build_id": "107ff105",
+    "installer_sha256": "9c9fc26e877846e2c7a7f0d11d3353cc13b181ff761917da543826cfa1e25580",
+    "package_sha256": "0e0a7c33bdf223bbf11f87c15345934e0bb61b46a91a4c4684227b647284c08a",
+    "staging_sha256": "107ff105f2e538512d640c24da1876bcb79d5f9dc7bfe5016854affa603cbf26"
   },
   "installer_acceptance": false,
-  "payload_files": 1542,
-  "content_tree_sha256": "a08686b48c87332129a2e1ace15ece971708e3f86833a51b4276e343d2b18c73",
+  "payload_files": 1545,
+  "content_tree_sha256": "0d3109982405359e3367ab6e23ab8c60e71e9afed6f3771c0b85637750fda02c",
   "content_tree_definition": "Sorted Git blob paths and SHA-256 values, excluding SOURCE.json"
 }

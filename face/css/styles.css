@@ -3493,6 +3493,11 @@ select.memory-input option:hover {
 }
 .background-task-bar[data-state="stopping"] .background-task-pulse { animation: none; opacity: 0.5; }
 .background-task-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+/* The step under the title («Usando la consola: …»): one line, cut with an ellipsis. */
+.background-task-copy { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.background-task-step { font-size: 11px; opacity: 0.78; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.background-task-step[hidden] { display: none; }
+.background-task-bar[data-state="approval"] .background-task-pulse { background: var(--iris-os-accent-2, #ff74d4); }
 .background-task-cancel {
     flex: none;
     padding: 4px 10px;
@@ -3769,10 +3774,8 @@ select.memory-input option:hover {
 }
 
 @media (max-width: 760px) {
+    /* Centred by the «Top controls» rule below (left/right 0 + auto margins). */
     #room-selector {
-        left: 50%;
-        right: auto;
-        transform: translateX(-50%);
         max-width: calc(100vw - 24px);
         overflow-x: auto;
     }
@@ -4787,8 +4790,14 @@ select.memory-input option:hover {
 
 /* Top controls: quieter glass, clear active theme, compact pose tray. */
 #room-selector {
-    /* Keep centering independent of the HUD entrance animation's transform. */
-    translate: -50% 0;
+    /* Centred with no transform at all (left/right 0 + auto margins): the HUD entrance animation
+       owns `transform`, and in the desktop app the bar's `translate: -50%` was lost, leaving its
+       left edge in the middle of the window (QA32, 2026-12-03). */
+    left: 0;
+    right: 0;
+    margin-inline: auto;
+    width: fit-content;
+    translate: none;
     transform: none;
     top: 18px;
     padding: 6px 8px;
@@ -7354,8 +7363,11 @@ select.memory-input option:hover {
     position: fixed;
     /* index.html sets --room-bar-bottom from the bar's real height (it wraps on narrow windows). */
     top: calc(var(--room-bar-bottom, 56px) + 6px);
-    left: 50%;
-    translate: -50% 0;
+    /* Centred like the room bar: no transform (see #room-selector under «Top controls»). */
+    left: 0;
+    right: 0;
+    margin-inline: auto;
+    width: fit-content;
     z-index: 151;
     display: flex;
     align-items: center;

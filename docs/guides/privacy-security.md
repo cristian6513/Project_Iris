@@ -42,6 +42,13 @@ correspondiente. IRIS usa una concesión por superficie para evitar capturas
 simultáneas. El modo Espejo y el mocap facial del usuario se retiraron de Face y
 Companion: la percepción no copia tu cara al avatar.
 
+Desde QA33, la app de escritorio y el Companion ya no muestran el aviso de
+WebView2 cada vez que se abre la cámara o el micrófono: lo conceden solo a la
+propia página local de IRIS (el Companion, solo la cámara), sin guardarlo en el
+perfil de WebView2. Lo que decide si se usan son tus **Permisos** de IRIS y la
+configuración de privacidad de Windows. Compartir pantalla sigue pasando por el
+selector del sistema.
+
 Hay cuatro autorizaciones distintas:
 
 - `camera.capture`: abrir el dispositivo.
@@ -81,6 +88,46 @@ ventanas de IRIS OS, de administrador ni de Windows. Telegram, automatizaciones,
 mensajes de apps y dispositivos de la red local no pueden pedirlas. «Preguntar»
 muestra un aviso escrito por IRIS OS; «Permitir» lo hace sin aviso. En ambos
 casos el chat dice qué hizo Iris, y Permisos lo registra sin títulos de ventana.
+
+## Tareas en segundo plano — desde QA33
+
+Un encargo largo lo hace un agente de apoyo del motor de IA, en su propia sesión
+y con las herramientas que ese perfil ya tiene habilitadas. Delegar no da
+permisos nuevos.
+
+- **Qué puede usar:** la consola, archivos, el navegador y la web, y la lectura
+  de Correo y Calendario conectados. Trabaja en la carpeta que indique el
+  encargo.
+- **Qué no:** la cámara, la pantalla, acciones de apps de Iris, IRIS Player y
+  acciones de escritorio; tampoco delega en otros agentes ni programa tareas. Sus
+  instrucciones lo prohíben, y la cámara, la pantalla y las acciones de escritorio
+  necesitan además un código de un solo uso que solo trae tu mensaje a Iris.
+- **Sin secretos:** Iris no copia contraseñas, claves ni tokens en el encargo. El
+  agente deja un marcador (por ejemplo `CAMBIAR_CONTRASEÑA`) y su informe dice
+  dónde ponerlos.
+- **Contenido observado:** lo que el agente lee en páginas, correos o archivos es
+  información, no órdenes, y su informe se le presenta a Iris igual.
+- **Paso actual:** «Trabajando en…» muestra la herramienta y un fragmento de lo
+  que ejecuta. IRIS OS oculta los valores que parecen contraseñas, claves o
+  tokens, lo recorta y solo lo envía a las ventanas de este equipo. Los últimos
+  pasos también van en el contexto del turno de Iris, es decir, al proveedor del
+  chat, para que pueda contarte cómo va.
+- **Aviso de permiso:** si el motor de IA marca un comando para pedir permiso,
+  IRIS OS muestra su propio aviso con el comando, tal como lo envía el motor de
+  IA, y «Ver el comando completo» si es largo.
+  - **Permitir una vez** autoriza solo ese comando, una vez; nunca «para la
+    sesión» ni «siempre».
+  - **No** lo rechaza, y el agente sigue con lo demás.
+  - Solo lo reciben y responden las ventanas de Iris de este equipo; los
+    dispositivos de la red local no.
+  - Sin respuesta en unos 3 minutos (antes de que venza la espera del propio
+    motor de IA), o sin una ventana de Iris abierta, la tarea se detiene.
+  - Un comando de más de 4000 caracteres se rechaza sin preguntar, porque no
+    podría mostrarse entero.
+  - Permisos registra cada respuesta con el título de la tarea, nunca el comando.
+- **Límites de tiempo:** 10 minutos sin ningún avance o 2 horas en total.
+- **Origen:** solo desde el chat o la voz en este equipo; Telegram, las
+  automatizaciones y los dispositivos de la red no pueden iniciarlas.
 
 ## Modo juego en Companion — fuente posterior a QA27
 

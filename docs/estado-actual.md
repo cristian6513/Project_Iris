@@ -1,9 +1,28 @@
 # Estado actual de IRIS OS
 
-Revisión documental: **2026-12-01**. Esta matriz distingue fuente, candidato de
+Revisión documental: **2026-12-03**. Esta matriz distingue fuente, candidato de
 QA y publicación. No sustituye los criterios del
 plan A08/F01–F16 (informe interno no distribuido) ni da por
 aprobada una instalación manual por haber pasado pruebas automáticas.
+
+## Iris OS 0.9.12 beta · QA33
+
+QA33, ID `107ff105`, para Windows x64. Incluye Companion 0.1.18, Hermes 0.23.3 con los dos parches
+revisados de QA31 y 7-Zip 26.06. El contrato registra 466 recursos web y el catálogo conserva 95
+animaciones.
+
+- Tareas largas delegadas con una regla general (más de un minuto o varios pasos), skill iris-os
+  0.8.0, avance en la barra del chat, cancelar, límite de 10 minutos sin actividad y 2 horas en total.
+- Permisos de esas tareas en un aviso de IRIS OS («Permitir una vez» o «No», con el comando completo).
+- Sin el aviso de WebView2 para cámara y micrófono en la app de escritorio y el Companion.
+- Las fotos que pide Iris no encienden el seguimiento de cara; el indicador explica el motivo.
+- «Perfiles y sesiones» con los avisos de IRIS OS.
+- La skill iris-os se sincroniza en cada arranque de Core, con su comprobación en Diagnóstico.
+- La barra de habitaciones y la fila Poses · Explorar · Mimos centradas sin transformaciones.
+
+Las suites del candidato pasaron con 5.927 pruebas Python y 1.820 JavaScript. Siguen
+pendientes la revisión de Codex, las pruebas con personas, una tarea larga real con un modelo, el aviso
+de permisos en WebView2 y el Companion, y la voz con una clave real.
 
 ## Iris OS 0.9.11 beta · QA32
 

@@ -283,17 +283,19 @@ function panelMethod(name, deps) {
 
 function realPanel() {
     const pending = [];
+    const events = [];
     const deps = { document: { visibilityState: 'visible', getElementById: () => ({}) }, attachCameraPreview, hasLiveCameraStream,
-        CustomEvent: class { constructor(type) { this.type = type; } }, CAMERA_ERROR_MESSAGES, cameraErrorReason,
+        CustomEvent: class { constructor(type, init = {}) { this.type = type; this.detail = init.detail; } }, CAMERA_ERROR_MESSAGES, cameraErrorReason,
         navigator: { mediaDevices: { getUserMedia() { let resolve; const p = new Promise((r) => { resolve = r; }); pending.push(resolve); return p; } } },
-        window: { dispatchEvent() {} } };
+        window: { dispatchEvent(event) { events.push(event); } } };
     const panel = { videoEl: { srcObject: null, play: async () => {}, pause() {} }, camStream: null, camActive: false,
         camStarting: false, _cameraConsumers: new Set(), _cameraRequestToken: 0, cameraError: '', cameraLeaseDenied: false,
         requestCameraLease: async () => true, releaseCameraLease() {}, _setModuleStatus() {}, addMessage() {} };
-    for (const name of ['acquireCamera', 'releaseCamera', '_startCamera', '_stopCamera', '_syncCameraControls']) {
+    for (const name of ['acquireCamera', 'releaseCamera', '_startCamera', '_stopCamera', '_syncCameraControls',
+        '_isPhotoOnlyConsumer', 'wantsCameraAnalysis']) {
         panel[name] = panelMethod(name, deps);
     }
-    return { panel, pending };
+    return { panel, pending, events };
 }
 
 function trackStream() {
@@ -347,6 +349,28 @@ test('a photo releases only its own consumer: Vision Assistant keeps the camera'
     await requests.handle(request('snap-3'));
     assert.equal(stream.track.readyState, 'live');
     assert.deepEqual([...panel._cameraConsumers], ['vision-assistant']);
+});
+
+// 2026-12-01: the photo's camera no longer loads the local analysis (MediaPipe), whose
+// failure showed «La cámara sigue activa; no se pudo preparar el análisis local.»
+test('a photo opens the camera without asking for the local analysis', async () => {
+    const { panel, pending, events } = realPanel();
+    const requests = new SnapshotRequests({
+        send() {}, acquire: (consumer) => panel.acquireCamera(consumer, { confirmed: true }),
+        release: (consumer) => panel.releaseCamera(consumer), isCameraActive: () => panel.camActive,
+        prompt: { ask: async () => ({ confirmed: true }), capturing() {}, close() {} },
+        capture: async () => ({ image: 'data:image/jpeg;base64,AAA', width: 640, height: 480 }),
+    });
+    const photo = requests.handle(request('snap-4'));
+    await settle();
+    const stream = trackStream();
+    pending[0](stream);
+    await photo;
+    const started = events.filter(({ type }) => type === 'IRIS:camera-started');
+    assert.equal(started.length, 1);
+    assert.equal(started[0].detail.analysis, false);
+    assert.equal(events.some(({ type }) => type === 'IRIS:camera-analysis-wanted'), false);
+    assert.equal(stream.track.readyState, 'ended'); // released after the photo
 });
 
 test('a photo Iris asks for says so in its own words and never offers to remember', async () => {

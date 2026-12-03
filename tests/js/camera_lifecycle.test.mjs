@@ -26,13 +26,14 @@ function panelHarness() {
     const requests = [], events = [], button = {}, document = { visibilityState: 'visible', getElementById: () => button };
     const deps = { document, attachCameraPreview, hasLiveCameraStream, CustomEvent, CAMERA_ERROR_MESSAGES, cameraErrorReason,
         navigator: { mediaDevices: { getUserMedia() { const d = deferred(); requests.push(d); return d.promise; } } },
-        window: { dispatchEvent: e => events.push(e.type) } };
+        window: { dispatchEvent: e => events.push({ type: e.type, detail: e.detail }) } };
     const state = { videoEl: video(), camStream: null, camActive: false, camStarting: false,
         _cameraConsumers: new Set(), _cameraRequestToken: 0, releases: 0, kills: 0,
         requestCameraLease: async () => true, releaseCameraLease() { this.releases++; },
         onCameraKillSwitch() { this.kills++; }, _setModuleStatus() {}, messages: [], cameraError: '',
         addMessage(role, text) { this.messages.push(text); } };
-    for (const name of ['showCamera', 'toggleCamera', 'acquireCamera', 'releaseCamera', '_startCamera', '_stopCamera', '_syncCameraControls']) state[name] = method('panel', name, deps);
+    for (const name of ['showCamera', 'toggleCamera', 'acquireCamera', 'releaseCamera', '_startCamera', '_stopCamera', '_syncCameraControls',
+        '_isPhotoOnlyConsumer', 'wantsCameraAnalysis']) state[name] = method('panel', name, deps);
     return { state, requests, events, document, button };
 }
 
@@ -197,4 +198,88 @@ test('closing the Camera window with only its own view turns the camera off', as
     shell._stopCameraPreview = method('hermes_activity', '_stopCameraPreview', { attachCameraPreview });
     method('hermes_activity', '_closeWindow').call(shell, 'camera');
     assert.equal(s.track.stops, 1); assert.equal(h.state.camActive, false);
+});
+
+// 2026-12-01: a photo Iris asked for (or the chat's camera button) opened the camera, the
+// local analysis started too and its failure showed «La cámara sigue activa; no se pudo
+// preparar el análisis local.» A one-shot photo now never asks for the analysis.
+
+test('a camera opened only for a photo does not ask for the local analysis', async () => {
+    const { snapshotConsumer } = await import('../../face/js/vision_snapshot.js');
+    const h = panelHarness(), s = stream();
+    const photo = h.state.acquireCamera(snapshotConsumer('r1')); await tick();
+    h.requests[0].resolve(s); assert.equal(await photo, s);
+    const started = h.events.find(({ type }) => type === 'IRIS:camera-started');
+    assert.equal(started.detail.analysis, false);
+    assert.equal(h.events.some(({ type }) => type === 'IRIS:camera-analysis-wanted'), false);
+    assert.equal(h.state.wantsCameraAnalysis(), false);
+    h.state.releaseCamera(snapshotConsumer('r1'));
+    assert.equal(s.track.stops, 1); // the photo was the only consumer
+});
+
+test('the panel, Vision Assistant and the Camera window keep their local analysis', async () => {
+    for (const consumer of ['panel', 'vision-assistant', 'os-camera']) {
+        const h = panelHarness(), s = stream();
+        const start = h.state.acquireCamera(consumer); await tick();
+        h.requests[0].resolve(s); await start;
+        assert.equal(h.events.find(({ type }) => type === 'IRIS:camera-started').detail.analysis, true, consumer);
+    }
+});
+
+test('a feature that joins a camera a photo opened asks for the analysis then', async () => {
+    const h = panelHarness(), s = stream();
+    const photo = h.state.acquireCamera('snapshot:r2'); await tick();
+    h.requests[0].resolve(s); await photo;
+    await h.state.acquireCamera('vision-assistant');
+    assert.equal(h.requests.length, 1); // same stream, no second hardware request
+    const wanted = h.events.filter(({ type }) => type === 'IRIS:camera-analysis-wanted');
+    assert.equal(wanted.length, 1);
+    assert.equal(wanted[0].detail.stream, s);
+    assert.equal(wanted[0].detail.videoEl, h.state.videoEl);
+    h.state.releaseCamera('snapshot:r2');
+    assert.equal(s.track.stops, 0); // Vision Assistant still uses it
+});
+
+function analysisHarness({ assistant = false, start = async () => {} } = {}) {
+    const shown = [], warnings = [];
+    const indicator = { hidden: true, dataset: {}, title: '', querySelector: () => ({ textContent: '' }),
+        removeAttribute(name) { if (name === 'title') this.title = ''; } };
+    const document = { getElementById: (id) => (id === 'vision-privacy-indicator' ? indicator : null) };
+    class CameraMocap { constructor() { this.running = false; } async start(v) { await start(v); this.running = true; } }
+    const deps = { document, CameraMocap, console: { warn: (...a) => warnings.push(a) } };
+    const app = { panel: { camActive: true }, visionAssistant: { enabled: assistant, paused_until: 0 },
+        _visionAnalyzerState: 'off', _visionAnalyzerError: '', _cameraAnalysisGeneration: 0,
+        _cameraAnalysisNoticeShown: false, mocap: null, subtitles: { show: (text) => shown.push(text) } };
+    for (const name of ['_startCameraAnalysis', '_noticeCameraAnalysisFailure', '_renderVisionPrivacyIndicator']) {
+        app[name] = method('app', name, deps);
+    }
+    return { app, shown, warnings, indicator };
+}
+
+test('a failed analysis stays quiet unless Vision Assistant needs it', async () => {
+    const fail = async () => { throw new Error('MediaPipe failed with both GPU and CPU delegates'); };
+    const quiet = analysisHarness({ start: fail });
+    await quiet.app._startCameraAnalysis(video());
+    assert.equal(quiet.app._visionAnalyzerState, 'error');
+    assert.deepEqual(quiet.shown, []);
+    assert.equal(quiet.warnings.length, 1); // still in the console
+
+    const needed = analysisHarness({ assistant: true, start: fail });
+    await needed.app._startCameraAnalysis(video());
+    await needed.app._startCameraAnalysis(video()); // a later consumer: no retry, no second notice
+    assert.deepEqual(needed.shown, ['La cámara funciona, pero Vision Assistant no pudo arrancar en este equipo. '
+        + 'Puedes seguir usando la cámara y las fotos.']);
+    assert.doesNotMatch(needed.shown[0], /análisis local|Hermes/);
+    assert.equal(needed.indicator.dataset.state, 'error');
+    assert.match(needed.indicator.title, /both GPU and CPU delegates/);
+});
+
+test('the analysis starts once per camera and reaches ready', async () => {
+    let starts = 0;
+    const h = analysisHarness({ start: async () => { starts++; } });
+    await Promise.all([h.app._startCameraAnalysis(video()), h.app._startCameraAnalysis(video())]);
+    await h.app._startCameraAnalysis(video());
+    assert.equal(starts, 1);
+    assert.equal(h.app._visionAnalyzerState, 'ready');
+    assert.equal(h.indicator.title, '');
 });

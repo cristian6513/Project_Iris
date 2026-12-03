@@ -1,7 +1,7 @@
 ---
 name: iris-os
 description: "Iris OS: apps, Google, música, visión, escritorio y tareas largas. Controla las apps de Iris OS, consulta las cuentas de Google, Correo y Calendario conectados en Iris, reproduce música local con IRIS Player, responde sobre fotos de cámara y capturas de pantalla, pide una cuando IRIS OS lo ofrece en el turno, usa las teclas multimedia y las ventanas de Windows cuando IRIS OS lo ofrece, y deja encargos largos trabajando en segundo plano."
-version: 0.7.0
+version: 0.8.0
 author: IRIS OS Contributors
 license: MIT
 platforms: [windows, linux, macos]
@@ -60,10 +60,13 @@ los de mensajes anteriores ya no sirven.
   cuando el contexto del turno dice «Acciones de escritorio», lee
   [references/desktop.md](references/desktop.md). Su único script es
   `scripts/desktop_action.py`; nunca uses la terminal ni PowerShell para eso.
-- Para dejar un encargo largo trabajando en segundo plano cuando el contexto
-  del turno dice «Tareas en segundo plano», o para presentar el resultado de
-  una, lee [references/background.md](references/background.md). Su script es
-  `scripts/background_task.py`.
+- Cuando el contexto del turno dice «Tareas en segundo plano», todo encargo que
+  probablemente tardará más de un minuto o necesita varios pasos o herramientas
+  (investigar, instalar o configurar programas o servidores, descargas,
+  compilar, procesar muchos archivos, escribir documentos o código largos) se
+  delega en segundo plano, no se hace en el turno. Para eso, o para presentar
+  el resultado de una tarea, lee [references/background.md](references/background.md).
+  Su script es `scripts/background_task.py`.
 
 Carga solo la referencia necesaria; para una operación del Player normalmente se
 necesitan las dos primeras y ninguna otra.

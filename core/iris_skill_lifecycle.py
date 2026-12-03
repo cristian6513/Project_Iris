@@ -10,9 +10,11 @@ from __future__ import annotations
 import hashlib
 import importlib.metadata
 import json
+import re
 import shutil
 import sys
 import uuid
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -21,8 +23,22 @@ from core.workspace_sync import get_hermes_home
 _SKILL_NAME = "iris-os"
 APP_BUILDER_SKILL = "iris-app-builder"
 APP_TEMPLATE_FILES = ("app.json", "ui/main.js", "ui/style.css", "ui/widget.js")
+# Every file a complete iris-os bundle has: the scripts the turn contexts tell the model to run
+# from the installed copy (core.websocket_server._iris_skill_script) and the action contracts.
+_IRIS_SKILL_REQUIRED = (
+    "SKILL.md",
+    "scripts/control_player.py",
+    "scripts/app_action.py",
+    "scripts/visual_request.py",
+    "scripts/background_task.py",
+    "scripts/desktop_action.py",
+    "references/action-contracts.md",
+)
 _MANAGED_MARKER = ".iris-managed.json"
 _MAX_BUNDLE_BYTES = 1_048_576
+_VERSION_LINE = re.compile(r"^version:\s*[\"']?([0-9A-Za-z.+-]{1,32})", re.MULTILINE)
+# Result of the sync Core ran at its start (sync_iris_skill_at_start), for diagnostics.
+_start_sync: dict[str, Any] | None = None
 
 
 def _source_candidates(name: str = _SKILL_NAME) -> list[Path]:
@@ -43,12 +59,7 @@ def _source_candidates(name: str = _SKILL_NAME) -> list[Path]:
 def bundled_iris_skill_source() -> Path | None:
     """Return a complete bundled skill, preferring the editable checkout."""
     for candidate in _source_candidates():
-        if (
-            (candidate / "SKILL.md").is_file()
-            and (candidate / "scripts" / "control_player.py").is_file()
-            and (candidate / "scripts" / "app_action.py").is_file()
-            and (candidate / "references" / "action-contracts.md").is_file()
-        ):
+        if all((candidate / name).is_file() for name in _IRIS_SKILL_REQUIRED):
             return candidate
     return None
 
@@ -111,6 +122,115 @@ def installed_iris_skill_dir(*, hermes_home: Path | None = None) -> Path:
 def sync_iris_skill_to_hermes(*, hermes_home: Path | None = None) -> dict[str, Any]:
     """Install or update IRIS' skill and return a UI-friendly result."""
     return _sync_skill(bundled_iris_skill_source(), installed_iris_skill_dir(hermes_home=hermes_home))
+
+
+def sync_iris_skill_at_start(*, hermes_home: Path | None = None) -> dict[str, Any]:
+    """Core's start: bring the iris-os skill in Hermes' profile up to this IRIS OS version.
+
+    Only the wizard used to install it, so an update without a wizard pass kept the old copy and
+    the turn contexts named scripts the profile did not have (QA32 ran with 0.6.1 of 2026-11-05).
+    Same policy as the wizard's sync: atomic replace, marker, nothing written when current, and a
+    foreign skill of that name is kept. A profile that does not exist yet is left alone (the
+    wizard creates it). Never raises; the result stays available to diagnostics.
+    """
+    try:
+        home = Path(hermes_home) if hermes_home is not None else get_hermes_home()
+        if home.is_dir():
+            result = sync_iris_skill_to_hermes(hermes_home=home)
+        else:
+            result = {"ok": False, "status": "skipped",
+                      "detail": "El perfil del motor de IA todavía no existe."}
+    except Exception as exc:  # a failed sync must never stop Core's start
+        result = {"ok": False, "status": "error",
+                  "detail": f"No se pudo actualizar la skill iris-os: {_safe_error(exc)}"}
+    record_start_sync(result)
+    return result
+
+
+def record_start_sync(result: dict[str, Any]) -> None:
+    """Keep what Core's start did with the iris-os skill (status and text only, no paths)."""
+    global _start_sync
+    _start_sync = {
+        "ok": bool(result.get("ok")),
+        "status": str(result.get("status") or ""),
+        "detail": str(result.get("detail") or ""),
+        "at": datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z"),
+    }
+
+
+def last_start_sync() -> dict[str, Any] | None:
+    return dict(_start_sync) if _start_sync is not None else None
+
+
+def inspect_iris_skill(*, hermes_home: Path | None = None) -> dict[str, Any]:
+    """Read-only state of the iris-os skill in Hermes' profile, for diagnostics.
+
+    ``state`` is current, stale (a copy IRIS OS manages with other content), missing, conflict (a
+    folder IRIS OS did not install), unavailable (this installation has no complete bundle),
+    no_profile or unreadable. Writes nothing and returns no paths.
+    """
+    source = bundled_iris_skill_source()
+    found: dict[str, Any] = {
+        "state": "unavailable",
+        "installed_version": "",
+        "bundled_version": _skill_version(source / "SKILL.md") if source is not None else "",
+    }
+    if source is None:
+        return found
+    try:
+        destination = installed_iris_skill_dir(hermes_home=hermes_home)
+        if not destination.parent.parent.is_dir():
+            found["state"] = "no_profile"
+        elif not destination.exists():
+            found["state"] = "missing"
+        else:
+            found["installed_version"] = _skill_version(destination / "SKILL.md")
+            if not _is_first_party_destination(destination, _SKILL_NAME):
+                found["state"] = "conflict"
+            elif destination.is_dir() and _bundle_digest(destination) == _bundle_digest(source):
+                found["state"] = "current"
+            else:
+                found["state"] = "stale"
+    except (OSError, ValueError) as exc:
+        found.update(state="unreadable", detail=_safe_error(exc))
+    return found
+
+
+def request_prompt_refresh() -> dict[str, Any]:
+    """Ask Hermes to rebuild the stored system prompt of its open conversations, once.
+
+    Hermes replays a continuing session's stored prompt verbatim (provider prefix cache), so a
+    skill installed or changed after the session started stays out of that session's skill index
+    until a new session. ``hermes sessions refresh-prompts`` (Hermes 0.23) records a refresh epoch
+    in the profile's state.db: it works with the gateway running, keeps history and session ids,
+    and each session rebuilds its prompt on its next turn (one prompt-cache miss). Neither the
+    gateway nor its agent cache needs a restart: warm agents adopt the epoch too, and skill files
+    (skill_view, the scripts) are read from disk on every use.
+    """
+    from core.hermes_runtime import run_hermes_cli
+
+    result = run_hermes_cli(["sessions", "refresh-prompts", "--json"], timeout=60)
+    if result.get("success"):
+        return {"ok": True, "status": "requested",
+                "detail": "Las conversaciones abiertas verán la skill actualizada en su próximo turno."}
+    return {"ok": False, "status": "failed",
+            "detail": "El motor de IA no aceptó refrescar sus conversaciones; las nuevas ya verán la skill."}
+
+
+def _skill_version(skill_md: Path) -> str:
+    try:
+        head = skill_md.read_bytes()[:4096].decode("utf-8", "replace")
+    except OSError:
+        return ""
+    match = _VERSION_LINE.search(head)
+    return match.group(1) if match else ""
+
+
+def _safe_error(exc: BaseException) -> str:
+    """Error text for logs and diagnostics, without the file paths an OSError carries."""
+    if isinstance(exc, OSError):
+        return exc.strerror or type(exc).__name__
+    return str(exc) or type(exc).__name__
 
 
 def sync_app_builder_to_hermes(*, hermes_home: Path | None = None) -> dict[str, Any]:
@@ -197,6 +317,8 @@ def _sync_skill(source: Path | None, destination: Path) -> dict[str, Any]:
 
 __all__ = [
     "bundled_iris_skill_source", "installed_iris_skill_dir", "sync_iris_skill_to_hermes",
+    "sync_iris_skill_at_start", "record_start_sync", "last_start_sync", "inspect_iris_skill",
+    "request_prompt_refresh",
     "bundled_app_builder_source", "sync_app_builder_to_hermes", "sync_generated_skill",
 ]
 

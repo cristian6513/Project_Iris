@@ -85,6 +85,31 @@ cuentas, voz y hardware conserva el alcance del candidato y de cada informe.
 La clasificación está apagada por defecto; no procesa historial ni concede
 herramientas al modelo.
 
+## Tareas largas en segundo plano — desde QA33
+
+Todo lo que probablemente tarde más de un minuto o necesite varios pasos Iris
+lo deja a un agente de apoyo en segundo plano y sigue conversando contigo:
+investigar, revisar muchos correos o documentos, instalar o configurar programas
+o servidores (también de juegos), descargas grandes, compilar, procesar muchos
+archivos, escribir documentos o código largos. Lo rápido y sus propias acciones
+(cámara, pantalla, acciones de apps, IRIS Player, acciones de escritorio) los
+hace ella en el turno.
+
+- Antes de delegar te pregunta lo que falte, porque el agente no puede
+  preguntarte nada. Nunca le pasa contraseñas: el agente deja un marcador y su
+  informe dice dónde ponerlas.
+- El agente puede usar la consola, archivos, el navegador y la web, y leer Correo
+  y Calendario conectados. Trabaja en la carpeta que diga el encargo.
+- **Trabajando en…** muestra el paso actual (por ejemplo «Usando la consola:
+  steamcmd…») y **Cancelar**. Si pides otra cosa larga mientras tanto, Iris te
+  ofrece esperar a que termine o cancelar la actual.
+- Si el motor de IA pide permiso para un comando, IRIS OS te pregunta con su
+  propio aviso: **Permitir una vez** o **No**.
+- Se detiene si pasa 10 minutos sin avanzar, y a las 2 horas como máximo.
+
+Detalles en [Async Agents](async-agents.md#tareas-en-segundo-plano-desde-la-conversación)
+y en [Privacidad y seguridad](privacy-security.md#tareas-en-segundo-plano--fuente-posterior-a-qa32).
+
 ## Apps existentes y capacidades de Hermes
 
 La disponibilidad de skills, MCP, delegación o rutinas se negocia con Hermes.

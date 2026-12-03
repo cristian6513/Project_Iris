@@ -6,6 +6,8 @@ detected machine is a roomy one unless a test passes its own.
 """
 from __future__ import annotations
 
+import uuid
+
 import pytest
 
 
@@ -27,22 +29,34 @@ def pytest_configure(config):
     config.addinivalue_line(
         "markers", "real_app_references: let core.app_references write the iris-apps skill for real")
     config.addinivalue_line(
+        "markers", "real_iris_skill_sync: let core.iris_skill_lifecycle resolve the real Hermes home "
+        "and run Hermes to refresh prompts")
+    config.addinivalue_line(
         "markers", "desktop_actions: offer Iris' desktop actions in local turns (core.desktop_actions)")
 
 
 @pytest.fixture(autouse=True)
-def _no_real_hermes_profile_write(request, monkeypatch):
+def _no_real_hermes_profile_write(request, monkeypatch, tmp_path_factory):
     """Starting the gateway or Wake writes ``nous.guest`` to the Hermes profile (Hermes 0.23),
     and the voice runtime writes ``stt.language``. Every reconcile of installed apps writes the
-    ``iris-apps`` skill (core.app_references).
+    ``iris-apps`` skill (core.app_references). Core's start syncs the ``iris-os`` skill and may
+    run Hermes to refresh its conversations (core.iris_skill_lifecycle).
 
     Tests do not isolate HERMES_HOME by default, so a test that reaches those starts would edit
     the profile of the PC running them. Only tests marked ``real_nous_guest_default``,
-    ``real_stt_language_default`` or ``real_app_references`` (which set their own HERMES_HOME)
-    run the real writer.
+    ``real_stt_language_default``, ``real_app_references`` or ``real_iris_skill_sync`` (which set
+    their own HERMES_HOME) run the real writer. The others see, for IRIS' skills, a Hermes home
+    that does not exist; a test that passes its own ``hermes_home`` uses that one.
     """
-    from core import app_references
+    from core import app_references, iris_skill_lifecycle
     from wizard import hermes_config
+
+    monkeypatch.setattr(iris_skill_lifecycle, "_start_sync", None)  # each test starts like a fresh Core
+    if request.node.get_closest_marker("real_iris_skill_sync") is None:
+        absent = tmp_path_factory.getbasetemp() / "no-hermes-profile" / uuid.uuid4().hex
+        monkeypatch.setattr(iris_skill_lifecycle, "get_hermes_home", lambda: absent)
+        monkeypatch.setattr(iris_skill_lifecycle, "request_prompt_refresh",
+                            lambda: {"ok": False, "status": "failed", "detail": "pruebas"})
 
     if request.node.get_closest_marker("real_nous_guest_default") is None:
         monkeypatch.setattr(hermes_config, "ensure_nous_guest_default", lambda: "absent")

@@ -26,7 +26,7 @@ import {
 } from './marketplace_state.js?v=2';
 import { companionLocomotionStatus } from './companion_locomotion_policy.js?v=2';
 import { IrisPlayerApp } from './iris_player.js?v=7';
-import { ContinuityCenterApp } from './continuity_center.js?v=9';
+import { ContinuityCenterApp } from './continuity_center.js?v=10';
 import { ModelCatalogApp } from './model_catalog.js?v=3';
 import { VisionModelApp } from './vision_model_settings.js?v=1';
 import { RenderSettings } from './render_settings.js?v=5';

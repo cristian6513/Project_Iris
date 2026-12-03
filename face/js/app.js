@@ -45,7 +45,7 @@ import { SceneActionManager } from './scene_actions.js?v=64';
 import { getRoomAction } from './room_actions.js?v=30';
 import { FloatingBook, ThinkingCloud, DataStream, MemorySymbol } from './contextual_fx.js?v=2';
 import { IdleSystem } from './idle_system.js?v=72';
-import { SidePanel } from './panel.js?v=86';
+import { SidePanel } from './panel.js?v=88';
 import { RoomSurfaceVisibility } from './room_surface_visibility.js?v=2';
 import { normalizeRoomText, ROOM_STATUS_LABELS } from './room_labels.js?v=1';
 import { AmbientAudio } from './ambient_audio.js?v=2';
@@ -62,12 +62,13 @@ import { askIrisSender } from './app_ask_iris.js?v=3';
 import { EmotionClassifier } from './emotion_classifier.js';
 import { SpeechAnimator } from './speech_animator.js?v=5';
 import { MicroLife } from './micro_life.js?v=13';
-import { HermesActivityCanvas, refreshAppCatalog } from './hermes_activity.js?v=156';
+import { HermesActivityCanvas, refreshAppCatalog } from './hermes_activity.js?v=157';
 import { loadInstalledApps } from './os_app_sources.js?v=5';
 import { openChatSurface } from './open_chat_surface.js?v=1';
 import { SnapshotPrompt, SnapshotRequests } from './vision_snapshot.js?v=4';
 import { ScreenSnapshotRequests } from './screen_snapshot.js?v=2';
 import { DesktopActionRequests, desktopActionNotice } from './desktop_actions.js?v=1';
+import { BackgroundApprovalRequests } from './background_task_bar.js?v=4';
 import { FrameLimiter } from './frame_limiter.js?v=2';
 import { GraphicsQuality, avatarTextureLimit } from './graphics_quality.js?v=3';
 import { suggestSavingOnSoftwareRendering } from './software_rendering.js?v=2';
@@ -82,7 +83,7 @@ import {
     buildSurfaceReadyPayload,
     buildSurfaceStatePayload,
     getOrCreateSurfaceId,
-} from './surface_protocol.js?v=9';
+} from './surface_protocol.js?v=10';
 
 // ── Constants ──
 // Avatars are fitted to 2.5 units tall around y = 0, so their soles start at
@@ -266,6 +267,8 @@ class IrisApp {
         this._visionCameraRequestToken = 0;
         this._visionResumeTimer = null;
         this._visionAnalyzerState = 'off';
+        this._visionAnalyzerError = '';
+        this._cameraAnalysisNoticeShown = false;
         this.subtitles = null;
         this.lipSync = null;
         /** @type {TtsAudioPlayer} */
@@ -760,6 +763,7 @@ class IrisApp {
                 this.subtitles?.hide();
                 this._screenSnapshots?.cancel();
                 this._desktopActions?.cancel();
+                this._backgroundApprovals?.cancel();
                 this.calendarNotice.close();
                 this._setWakeUiState({ active: this.hermesWakeActive, state: 'disconnected' });
                 this._resolveCameraLease(false);
@@ -790,6 +794,10 @@ class IrisApp {
         // A desktop action Iris asked for under «Preguntar» (core.desktop_actions).
         this._desktopActions = new DesktopActionRequests({
             send: result => this.ws?.send('desktop_action_answer', result),
+        });
+        // An approval a background task waits for (core.background_tasks).
+        this._backgroundApprovals = new BackgroundApprovalRequests({
+            send: result => this.ws?.send('background_approval_answer', result),
         });
         this.ws.connect();
         this._bindSurfaceProtocol();
@@ -877,32 +885,25 @@ class IrisApp {
             this._setWakeUiState(ev.detail || {});
         });
 
-        // Camera preview and local analysis have independent lifetimes.
-        window.addEventListener('IRIS:camera-started', async (ev) => {
+        // Camera preview and local analysis have independent lifetimes. A one-shot
+        // photo (Iris asked for it, or the chat's camera button) needs a frame only,
+        // so it never loads the local analysis; a feature that joins later does.
+        window.addEventListener('IRIS:camera-started', (ev) => {
             const videoEl = ev.detail?.videoEl;
             if (!videoEl) return;
-            const generation = ++this._cameraAnalysisGeneration;
             this.activityCanvas?.setSharedCameraStream?.(ev.detail?.stream || this.panel?.camStream || null);
-            this._visionAnalyzerState = 'loading';
-            this._renderVisionPrivacyIndicator();
-            try {
-                if (!this.mocap) this.mocap = new CameraMocap();
-                await this.mocap.start(videoEl);
-                if (generation !== this._cameraAnalysisGeneration || !this.panel?.camActive) return;
-                this._visionAnalyzerState = this.mocap.running ? 'ready' : 'off';
-                this._renderVisionPrivacyIndicator();
-            } catch (err) {
-                if (generation !== this._cameraAnalysisGeneration || !this.panel?.camActive) return;
-                this._visionAnalyzerState = 'error';
-                this._renderVisionPrivacyIndicator();
-                console.warn('[vision] local analysis unavailable:', err);
-                this.subtitles?.show('La cámara sigue activa; no se pudo preparar el análisis local.', 3500);
-            }
+            if (ev.detail?.analysis === false) this._renderVisionPrivacyIndicator();
+            else void this._startCameraAnalysis(videoEl);
+        });
+        window.addEventListener('IRIS:camera-analysis-wanted', (ev) => {
+            void this._startCameraAnalysis(ev.detail?.videoEl);
         });
         window.addEventListener('IRIS:camera-stopped', () => {
             this._cameraAnalysisGeneration += 1;
+            this._cameraAnalysisNoticeShown = false;
             this.mocap?.stop();
             this._visionAnalyzerState = 'off';
+            this._visionAnalyzerError = '';
             this.activityCanvas?.setSharedCameraStream?.(null);
             this._renderVisionPrivacyIndicator();
         });
@@ -1478,6 +1479,40 @@ class IrisApp {
         }
     }
 
+    /** Local analysis (MediaPipe) once per camera session; a failure is retried next time. */
+    async _startCameraAnalysis(videoEl) {
+        if (!videoEl || !this.panel?.camActive) return;
+        if (this._visionAnalyzerState === 'error') { this._noticeCameraAnalysisFailure(); return; }
+        if (this._visionAnalyzerState !== 'off') return;  // loading or ready for this camera
+        const generation = ++this._cameraAnalysisGeneration;
+        this._visionAnalyzerState = 'loading';
+        this._renderVisionPrivacyIndicator();
+        try {
+            if (!this.mocap) this.mocap = new CameraMocap();
+            await this.mocap.start(videoEl);
+            if (generation !== this._cameraAnalysisGeneration || !this.panel?.camActive) return;
+            this._visionAnalyzerState = this.mocap.running ? 'ready' : 'off';
+            this._renderVisionPrivacyIndicator();
+        } catch (err) {
+            if (generation !== this._cameraAnalysisGeneration || !this.panel?.camActive) return;
+            this._visionAnalyzerState = 'error';
+            // Kept for the indicator's tooltip: the packaged app has no console to read.
+            this._visionAnalyzerError = String(err?.message || err || 'error').slice(0, 160);
+            this._renderVisionPrivacyIndicator();
+            console.warn('[vision] local analysis unavailable:', err);
+            this._noticeCameraAnalysisFailure();
+        }
+    }
+
+    /** Only Vision Assistant needs the analysis: the indicator shows the rest quietly. */
+    _noticeCameraAnalysisFailure() {
+        const paused = Number(this.visionAssistant.paused_until || 0) > Date.now() / 1000;
+        if (!this.visionAssistant.enabled || paused || this._cameraAnalysisNoticeShown) return;
+        this._cameraAnalysisNoticeShown = true;
+        this.subtitles?.show('La cámara funciona, pero Vision Assistant no pudo arrancar en este equipo. '
+            + 'Puedes seguir usando la cámara y las fotos.', 6000);
+    }
+
     _renderVisionPrivacyIndicator() {
         const indicator = document.getElementById('vision-privacy-indicator');
         if (!indicator) return;
@@ -1498,6 +1533,9 @@ class IrisApp {
                             : 'waiting';
         indicator.hidden = !this.visionAssistant.enabled && !cameraActive;
         indicator.dataset.state = state;
+        if (state === 'error' && this._visionAnalyzerError) {
+            indicator.title = `El análisis local no pudo arrancar: ${this._visionAnalyzerError}`;
+        } else indicator.removeAttribute?.('title');
         const label = indicator.querySelector('.vision-privacy-state');
         if (label) {
             const labels = {
@@ -2004,6 +2042,7 @@ class IrisApp {
                         speaks_inbox: true,
                         hosts_iris_apps: true,
                         confirms_desktop_actions: true,
+                        confirms_background_approvals: true,
                     },
                 }));
                 this._loadVisionAssistantState();
@@ -2049,6 +2088,12 @@ class IrisApp {
                 break;
             case 'desktop_action_cancel':
                 this._desktopActions?.cancel(payload?.request_id);
+                break;
+            case 'background_approval_request':
+                void this._backgroundApprovals?.handle(payload || {});
+                break;
+            case 'background_approval_cancel':
+                this._backgroundApprovals?.cancel(payload?.request_id);
                 break;
             case 'desktop_action_notice': {
                 // Iris pressed a media key or acted on a window: always said in the chat.

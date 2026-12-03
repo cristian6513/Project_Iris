@@ -17,6 +17,7 @@ use tauri::{
 };
 use tauri_plugin_window_state::StateFlags;
 mod game_hotkeys;
+mod media_permission;
 
 static EXITING: AtomicBool = AtomicBool::new(false);
 static WINDOW_READY: AtomicBool = AtomicBool::new(false);
@@ -710,6 +711,16 @@ pub fn run() {
                 tray = tray.icon(icon.clone());
             }
             tray.build(app)?;
+
+            // IRIS decides about the camera itself (Capability Center lease);
+            // WebView2's bubble would be a second question. Best effort: if this
+            // fails, WebView2 asks with its own bubble, as before.
+            #[cfg(windows)]
+            if let Some(window) = app.get_webview_window("companion") {
+                window.with_webview(|webview| {
+                    let _ = media_permission::install(&webview);
+                })?;
+            }
 
             // A hidden transparent WebView2 window may need one event-loop turn
             // before it accepts native show/position messages. Retry briefly on
