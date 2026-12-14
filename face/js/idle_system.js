@@ -25,12 +25,15 @@ import { VRMAnimationPlayer } from './vrm_animation_loader.js?v=10';
 //   • 'custom' → always shown; defined purely in our code, no rig assumption
 //
 // `label` is the Spanish UI label for the pose menu button.
-// Room units per second the walk clip covers at speed 1: 0.75 m/s on the default avatar.
-const WALK_CLIP_SPEED = 1.0945;
+// Room units per second each walk clip covers at speed 1 on the default avatar: `walk` 0.75 m/s,
+// `walk_2` (Tripo's catwalk, rebuilt as a room cycle) 0.58 m/s.
+const WALK_CLIP_SPEEDS = Object.freeze({ walk: 1.0945, walk_2: 0.847 });
+const WALK_CLIP_SPEED = WALK_CLIP_SPEEDS.walk;
 
 // Seats with clips of their own: `trigger` sits her into the loop, `standUp` plays her out.
 // `drape` is how far the skirt rests over her thighs: while held, and at [second, weight]
-// through each clip, following the thighs as they rise and fall. `joins` takes her here
+// through each clip, following the thighs as they rise and fall (IRIS' panels, seat_drape.js, and
+// a PMX skirt's joints, pmx_physics.js setDrape). `joins` takes her here
 // straight from another seat, by a clip from second `at`, with no need to get up first.
 // `prop` is what she holds: the clips it comes `in` and goes `out` with and its `loop`, the
 // second she `take`s and `release`s it, and how it `open`s and `close`s.
@@ -50,6 +53,30 @@ const SEATED_HEAD_GESTURES = Object.freeze({
 });
 const STANDING_DRAPE = Object.freeze({ held: 0, sit: [[0, 0]], stand: [[0, 0]] });
 const USE_TABLET = Object.freeze({ id: 'tablet', take: 1.37, open: [[0, 0]], close: [[0, 0]], release: 1.17 });
+const BED_LYING_DRAPE = Object.freeze({
+    held: 0,
+    sit: [[0.7, 0], [1.6, 1], [3.0, 1], [4.2, 0]],
+    stand: [[0.7, 0], [1.7, 1], [2.8, 1], [3.5, 0]],
+});
+const BED_LYING_LIES = Object.freeze({ held: 1, sit: [[2.6, 0], [4.6, 1]], stand: [[0.4, 1], [2.0, 0]] });
+// From how far she lies back a PMX avatar's hair is held to her head (pmx_physics.js holdHair).
+const HAIR_HOLD_FROM = 0.02;
+// Rolling back from face down, wherever her feet are in the loop: they come down to where the roll
+// starts over this long (s), the stretch where her hips have not begun to turn. 0.2 s flicked
+// her shins through some 85 degrees.
+const PRONE_EXIT_FADE = 0.6;
+
+// What a PMX avatar's clothes leave out of their physics while she sits on it (furniture_colliders.js
+// box names; app.js _furnishSeat). Sitting down, her lap comes down into the seat's box and what
+// hangs beside it (a scarf's ends, ribbons, a skirt) was pushed out sideways and stayed there, stiff,
+// like wings (2026-11-25); the desk's top caught her lap's cloth as the chair rolled in. Without the
+// box it sinks into the cushion. On the bed the mattress stays out until she stands, lying and face
+// down too: under her it pushed her skirt and bows out on top of it like wings, worst on skirts like
+// Denia's, and put back under her cloth it would throw it out (the user's pick, 2026-11-25). Her
+// hair, held to her head on her back (pmx_physics.js holdHair), needs no mattress.
+const SOFA_FREES = Object.freeze(['sofa_seat']);
+const BED_FREES = Object.freeze(['bed']);
+const DESK_FREES = Object.freeze(['desk']);
 
 const SEATS = Object.freeze({
     sofa_seated: Object.freeze({
@@ -61,6 +88,7 @@ const SEATS = Object.freeze({
             sofa_tablet: Object.freeze({ clip: 'sofa_tablet_close', at: 0, drape: [[0, 1]] }),
         }),
         drape: SOFA_DRAPE,
+        frees: SOFA_FREES,
     }),
     sofa_reading: Object.freeze({
         sit: 'sofa_sit_down',
@@ -70,6 +98,7 @@ const SEATS = Object.freeze({
         base: 'sofa_seated',
         joins: Object.freeze({ sofa_seated: Object.freeze({ clip: 'sofa_read_open', at: 0 }) }),
         drape: SOFA_DRAPE,
+        frees: SOFA_FREES,
         prop: Object.freeze({ ...READ_SEATED, in: 'sofa_read_open', loop: 'sofa_read_idle', out: 'sofa_read_close' }),
     }),
     desk_seated: Object.freeze({
@@ -78,6 +107,7 @@ const SEATS = Object.freeze({
         joins: Object.freeze({ desk_typing: Object.freeze({ clip: 'desk_type_close', at: 0, drape: [[0, 1]] }) }),
         drape: DESK_DRAPE,
         chair: DESK_CHAIR,
+        frees: DESK_FREES,
     }),
     desk_typing: Object.freeze({
         sit: 'desk_sit_down',
@@ -88,7 +118,9 @@ const SEATS = Object.freeze({
         joins: Object.freeze({ desk_seated: Object.freeze({ clip: 'desk_type_open', at: 0 }) }),
         drape: DESK_DRAPE,
         chair: DESK_CHAIR,
-        touch: Object.freeze({ in: 'desk_type_open', loop: 'desk_type_idle', out: 'desk_type_close' }),
+        frees: DESK_FREES,
+        // soft: the keyboard comes in and out of reach of shorter arms (arm_reach.js softReach).
+        touch: Object.freeze({ in: 'desk_type_open', loop: 'desk_type_idle', out: 'desk_type_close', soft: true }),
     }),
     // Standing, like the shelf's book: one clip in and one out, nothing to sit on.
     stand_reading: Object.freeze({
@@ -118,6 +150,7 @@ const SEATS = Object.freeze({
         base: 'sofa_seated',
         joins: Object.freeze({ sofa_seated: Object.freeze({ clip: 'sofa_tablet_open', at: 0 }) }),
         drape: SOFA_DRAPE,
+        frees: SOFA_FREES,
         prop: Object.freeze({ ...USE_TABLET, in: 'sofa_tablet_open', loop: 'sofa_tablet_idle', out: 'sofa_tablet_close' }),
     }),
     bed_tablet: Object.freeze({
@@ -128,6 +161,7 @@ const SEATS = Object.freeze({
         base: 'bed_seated',
         joins: Object.freeze({ bed_seated: Object.freeze({ clip: 'bed_tablet_open', at: 0 }) }),
         drape: BED_EDGE_DRAPE,
+        frees: BED_FREES,
         prop: Object.freeze({ ...USE_TABLET, in: 'bed_tablet_open', loop: 'bed_tablet_idle', out: 'bed_tablet_close' }),
     }),
     bed_reading: Object.freeze({
@@ -138,6 +172,7 @@ const SEATS = Object.freeze({
         base: 'bed_seated',
         joins: Object.freeze({ bed_seated: Object.freeze({ clip: 'bed_read_open', at: 0 }) }),
         drape: BED_EDGE_DRAPE,
+        frees: BED_FREES,
         prop: Object.freeze({ ...READ_SEATED, in: 'bed_read_open', loop: 'bed_read_idle', out: 'bed_read_close' }),
     }),
     book_reading: Object.freeze({
@@ -154,21 +189,49 @@ const SEATS = Object.freeze({
         stand: 'bed_stand_up',
         reads: 'bed_reading',
         joins: Object.freeze({
-            bed_lying: Object.freeze({ clip: 'bed_sit_up', at: 0, drape: [[0.7, 0], [1.7, 1]] }),
+            bed_lying: Object.freeze({ clip: 'bed_sit_up', at: 0, drape: [[0.7, 0], [1.7, 1]], lies: [[0.4, 1], [2.0, 0]] }),
             bed_reading: Object.freeze({ clip: 'bed_read_close', at: 0, drape: [[0, 1]] }),
             bed_tablet: Object.freeze({ clip: 'bed_tablet_close', at: 0, drape: [[0, 1]] }),
         }),
         drape: BED_EDGE_DRAPE,
+        frees: BED_FREES,
     }),
     bed_lying: Object.freeze({
         sit: 'bed_lie_down',
         stand: 'bed_get_up',
-        joins: Object.freeze({ bed_seated: Object.freeze({ clip: 'bed_lie_down', at: 2.3 }) }),
-        drape: Object.freeze({
-            held: 0,
-            sit: [[0.7, 0], [1.6, 1], [3.0, 1], [4.2, 0]],
-            stand: [[0.7, 0], [1.7, 1], [2.8, 1], [3.5, 0]],
+        joins: Object.freeze({
+            bed_seated: Object.freeze({ clip: 'bed_lie_down', at: 2.3 }),
+            bed_prone: Object.freeze({ clip: 'bed_roll_supine', at: 0, drape: [[0, 0]], lies: [[0, 1]], fade: PRONE_EXIT_FADE }),
         }),
+        drape: BED_LYING_DRAPE,
+        // How far her back rests on the bed, as her hips tip back from upright to flat
+        // (LyingHips in lying_hips.js). Same shape as `drape`. `rests`: on what, once held.
+        lies: BED_LYING_LIES,
+        frees: BED_FREES,
+        rests: 'back',
+    }),
+    // Face down, her feet swinging (Tripo's two takes in one loop). She lies down on her back
+    // first and rolls over (`then`), and rolls back before she gets up (`closes`).
+    bed_prone: Object.freeze({
+        sit: 'bed_lie_down',
+        then: 'bed_roll_prone',
+        closes: 'bed_roll_supine',
+        closesFade: PRONE_EXIT_FADE,
+        stand: 'bed_get_up',
+        base: 'bed_lying',
+        joins: Object.freeze({ bed_lying: Object.freeze({ clip: 'bed_roll_prone', at: 0, drape: [[0, 0]], lies: [[0, 1]] }) }),
+        drape: BED_LYING_DRAPE,
+        lies: BED_LYING_LIES,
+        frees: BED_FREES,
+        rests: 'front',
+    }),
+    // On the edge of the desk, swinging her legs (Tripo's take). No clip takes her up there:
+    // she comes and goes in a line of light (`teleport`, scene_actions.js). Her feet hang, so
+    // her hips keep IRIS' height on the desk whatever the avatar (`lies`).
+    desk_edge: Object.freeze({
+        teleport: true,
+        drape: Object.freeze({ held: 1, sit: [[0, 1]], stand: [[0, 1]] }),
+        lies: Object.freeze({ held: 1, sit: [[0, 1]], stand: [[0, 1]] }),
     }),
 });
 
@@ -202,6 +265,26 @@ const IDLE_POSES = [
     { name: 'attention', tier: 'risky', weight: 0, duration: 3000, continuous: false, label: 'Llamar la atención' },
     { name: 'point', tier: 'risky', weight: 0, duration: 3000, continuous: false, label: 'Señalar' },
     { name: 'stretch', tier: 'risky', weight: 1, duration: 3000, continuous: false, label: 'Estirarse' },
+    // Added in November 2026 from Tripo motions. Several gestures above also play variants
+    // (manifest `variants`); weight is only for the rest clips she picks on her own.
+    { name: 'idle_yawn', tier: 'risky', weight: 2, duration: 3000, continuous: false, label: 'Bostezar' },
+    { name: 'hair_touch', tier: 'risky', weight: 3, duration: 3000, continuous: false, label: 'Arreglarse el pelo' },
+    { name: 'idle_waiting', tier: 'risky', weight: 1, duration: 3000, continuous: false, label: 'Esperar' },
+    { name: 'sad', tier: 'risky', weight: 0, duration: 3000, continuous: false, label: 'Triste' },
+    { name: 'laugh', tier: 'risky', weight: 0, duration: 3000, continuous: false, label: 'Reír' },
+    { name: 'shy', tier: 'risky', weight: 0, duration: 3000, continuous: false, label: 'Tímida' },
+    { name: 'scared', tier: 'risky', weight: 0, duration: 3000, continuous: false, label: 'Asustada' },
+    { name: 'clap', tier: 'risky', weight: 0, duration: 3000, continuous: false, label: 'Aplaudir' },
+    { name: 'heart', tier: 'risky', weight: 0, duration: 3000, continuous: false, label: 'Corazón' },
+    { name: 'apologize', tier: 'risky', weight: 0, duration: 3000, continuous: false, label: 'Disculparse' },
+    { name: 'shrug', tier: 'risky', weight: 0, duration: 3000, continuous: false, label: 'No sé' },
+    { name: 'idea', tier: 'risky', weight: 0, duration: 3000, continuous: false, label: '¡Ya sé!' },
+    { name: 'annoyed', tier: 'risky', weight: 0, duration: 3000, continuous: false, label: 'No me molestes' },
+    { name: 'wave_cute', tier: 'risky', weight: 0, duration: 3000, continuous: false, label: 'Saludo adorable' },
+    { name: 'wave_flirty', tier: 'risky', weight: 0, duration: 3000, continuous: false, label: 'Saludo coqueto' },
+    { name: 'dance', tier: 'risky', weight: 0, duration: 3000, continuous: false, label: 'Bailar' },
+    { name: 'dance_sexy', tier: 'risky', weight: 0, duration: 3000, continuous: false, label: 'Baile sexy' },
+    { name: 'jump', tier: 'risky', weight: 0, duration: 3000, continuous: false, label: 'Salto de alegría' },
     // Continuous background animations (not selectable)
     { name: 'breathe',       tier: 'safe',  weight: 0,  duration: 0,    continuous: true,  label: null },
     { name: 'blink',         tier: 'safe',  weight: 0,  duration: 0,    continuous: true,  label: null },
@@ -222,10 +305,10 @@ const IDLE_POSES = [
     // ── Risky: move arms or legs, need VRMA (or proper cloth rig) ────
     { name: 'pc_focus_idle', tier: 'safe',  weight: 0,  duration: 18000, continuous: false, label: null },
     { name: 'pc_seated_idle', tier: 'safe',  weight: 0, duration: 86400000, continuous: false, label: null },
-    { name: 'pc_seated_idle_v2', tier: 'safe', weight: 0, duration: 86400000, continuous: false, label: null },
     { name: 'sofa_seated',   tier: 'custom', weight: 0, duration: Infinity, continuous: false, label: null },
     { name: 'bed_lying',     tier: 'custom', weight: 0, duration: Infinity, continuous: false, label: null },
-    { name: 'bed_seated',    tier: 'custom', weight: 0, duration: Infinity, continuous: false, label: null },
+    { name: 'bed_prone',     tier: 'custom', weight: 0, duration: Infinity, continuous: false, label: null },
+    { name: 'bed_seated',   tier: 'custom', weight: 0, duration: Infinity, continuous: false, label: null },
     { name: 'book_reading',  tier: 'custom', weight: 0, duration: Infinity, continuous: false, label: null },
     { name: 'sofa_reading',  tier: 'custom', weight: 0, duration: Infinity, continuous: false, label: null },
     { name: 'bed_reading',   tier: 'custom', weight: 0, duration: Infinity, continuous: false, label: null },
@@ -236,13 +319,12 @@ const IDLE_POSES = [
     { name: 'stand_reading', tier: 'custom', weight: 0, duration: Infinity, continuous: false, label: null },
     { name: 'stand_tablet',  tier: 'custom', weight: 0, duration: Infinity, continuous: false, label: null },
     { name: 'window_looking', tier: 'custom', weight: 0, duration: Infinity, continuous: false, label: null },
+    { name: 'desk_edge',     tier: 'custom', weight: 0, duration: Infinity, continuous: false, label: null },
     { name: 'thinking_pose', tier: 'risky', weight: 6,  duration: 3200, continuous: false, label: 'Pensar' },
-    { name: 'hair_touch',    tier: 'risky', weight: 4,  duration: 2600, continuous: false, label: 'Tocar pelo' },
     { name: 'stretch_arms',  tier: 'risky', weight: 3,  duration: 2800, continuous: false, label: 'Estirar' },
     { name: 'wave_hand',     tier: 'risky', weight: 3,  duration: 2200, continuous: false, label: 'Saludar' },
     { name: 'sit_chair',     tier: 'risky', weight: 2,  duration: 6000, continuous: false, label: 'Sentarse' },
     { name: 'lie_bed',       tier: 'risky', weight: 1,  duration: 8000, continuous: false, label: 'Acostarse' },
-    { name: 'dance',         tier: 'risky', weight: 0,  duration: 4000, continuous: false, label: '💃 Bailar' },
 
     // ── Wonderful VRMA Set (4 idol-style 3-second poses) ───────────
     // Each gets its own selector button; they also feed the idle pool.
@@ -606,9 +688,35 @@ export class IdleSystem {
         return this._startActivityClip(next);
     }
 
+    /**
+     * The clip a gesture plays this time: one of its `variants` in the manifest, drawn by
+     * `variant_weights` (1 when absent). The one it played last weighs a quarter, so a gesture
+     * seldom repeats yet its first choice stays first; `repeat` keeps its full weight.
+     * A gesture without loaded variants plays its own clip.
+     */
+    _variantFor(name, { repeat = false } = {}) {
+        const options = (this._vrmaManifest?.variants?.[name] || [])
+            .filter(clip => typeof clip === 'string' && this._vrmaPlayer?.hasAnimation(clip));
+        if (!options.length) return name;
+        const last = this._lastVariants?.get(name);
+        const weights = this._vrmaManifest?.variant_weights || {};
+        const weightOf = clip => {
+            const weight = Number(weights[clip]);
+            const base = Number.isFinite(weight) && weight > 0 ? weight : 1;
+            return clip === last && !repeat && options.length > 1 ? base / 4 : base;
+        };
+        let draw = Math.random() * options.reduce((sum, clip) => sum + weightOf(clip), 0);
+        const clip = options.find(option => (draw -= weightOf(option)) < 0) ?? options.at(-1);
+        (this._lastVariants ??= new Map()).set(name, clip);
+        return clip;
+    }
+
     _startActivityClip(state) {
         const config = this._vrmaManifest?.activity_clips?.[state];
         if (!config || !this._vrmaPlayer?.hasAnimation(config.clip)) return false;
+        // Each response speaks with one of the variants, kept for the whole response. The
+        // favourite may speak response after response.
+        const clip = this._variantFor(config.clip, { repeat: true });
         this._detachVrmaFinishedHandler();
         this.currentPose = null;
         this._manualPoseActive = false;
@@ -616,11 +724,11 @@ export class IdleSystem {
         this._boneReturning = false;
         this._vrmaPoseManagedByMixer = null;
         this._animationTransitionRemaining = 0;
-        if (!this._vrmaPlayer.play(config.clip, { loop: config.loop === true, fadeIn: 0.3 })) {
+        if (!this._vrmaPlayer.play(clip, { loop: config.loop === true, fadeIn: 0.3 })) {
             return false;
         }
-        this._activityClip = config.clip;
-        this._vrmaExternalClip = config.clip;
+        this._activityClip = clip;
+        this._vrmaExternalClip = clip;
         this._vrmaActive = true;
         this._setAnimationBlinkSuppressed(true);
         // Non-looping listening actions clamp on their final sample. There is
@@ -786,6 +894,7 @@ export class IdleSystem {
         then = null,
     } = {}) {
         if (!this._vrmaPlayer) return false;
+        clip = this._variantFor(clip);
         this._detachVrmaFinishedHandler();
         // Cancel any stale procedural return before the mixer takes ownership.
         // Otherwise `_lerpBonesToRest()` keeps pulling against the new clip.
@@ -892,7 +1001,7 @@ export class IdleSystem {
         return true;
     }
 
-    _startSeatedSequence(seatedClip, { sitClip = 'pc_sit_down', clipKey = 'pc_seated_idle', thenClip = null } = {}) {
+    _startSeatedSequence(seatedClip, { sitClip = 'pc_sit_down', clipKey = 'pc_seated_idle', thenClip = null, sitFade = 0.28 } = {}) {
         if (!this._vrmaPlayer) return false;
         if (!this._vrmaPlayer.hasAnimation?.(sitClip)) {
             return this._startLoopingInteractionClip(seatedClip, clipKey, {
@@ -904,7 +1013,7 @@ export class IdleSystem {
         this._detachVrmaFinishedHandler();
         const ok = this._vrmaPlayer.play(sitClip, {
             loop: false,
-            fadeIn: 0.28,
+            fadeIn: sitFade ?? 0.28,
             fadeOut: 0.18,
         });
         if (!ok) {
@@ -951,23 +1060,36 @@ export class IdleSystem {
     }
 
     isWalking() {
-        return this._walking === true && this._vrmaPlayer?.currentName === 'walk';
+        return this._walking === true && this._vrmaPlayer?.currentName === (this._walkClip || 'walk');
+    }
+
+    /**
+     * Pick the clip and relative pace together so the room can keep them on the route.
+     */
+    chooseWalk() {
+        const player = this._vrmaPlayer;
+        // The plain walk most trips (variant_weights), not turn and turn about.
+        const clip = player?.hasAnimation?.('walk') ? this._variantFor('walk', { repeat: true }) : 'walk';
+        const pace = (WALK_CLIP_SPEEDS[clip] ?? WALK_CLIP_SPEED) / WALK_CLIP_SPEED;
+        return { clip, pace };
     }
 
     /**
      * Start or stop the walk clip. `speed` is in room units per second, so a foot on the
      * ground stands still in the room. False without the clip: the caller walks her.
      */
-    setWalking(walking, speed = 0) {
+    setWalking(walking, speed = 0, plannedClip = 'walk') {
         const player = this._vrmaPlayer;
         if (!player?.hasAnimation?.('walk')) return false;
         if (walking) {
-            if (player.currentName !== 'walk' && !this._startLoopingClip('walk', { fadeIn: 0.22, fadeOut: 0.2 })) return false;
+            const clip = player.hasAnimation(plannedClip) ? plannedClip : 'walk';
+            if (player.currentName !== clip && !this._startLoopingClip(clip, { fadeIn: 0.22, fadeOut: 0.2 })) return false;
+            this._walkClip = clip;
             this._walking = true;
-            player.current.setEffectiveTimeScale(THREE.MathUtils.clamp(speed / WALK_CLIP_SPEED, 0.35, 1.5));
+            player.current.setEffectiveTimeScale(THREE.MathUtils.clamp(speed / (WALK_CLIP_SPEEDS[clip] ?? WALK_CLIP_SPEED), 0.35, 1.5));
         } else if (this._walking) {
             this._walking = false;
-            if (player.currentName === 'walk') this._returnToIdleClipAfterGesture(0.25);
+            if (player.currentName === this._walkClip) this._returnToIdleClipAfterGesture(0.25);
         }
         return true;
     }
@@ -996,6 +1118,11 @@ export class IdleSystem {
         if (!closing && !seats.some(seat => seat.stand === name)) return false;
         const rise = closing ? player.clips.get(closing.stand)?.duration ?? 0 : 0;
         return player.current.getClip().duration - player.current.time + rise > seconds;
+    }
+
+    /** Is she in a seat she can only leave in a line of light? */
+    leavesByLight() {
+        return Boolean(SEATS[this.currentPose]?.teleport);
     }
 
     /** Is she held in this seat? Without a name: in any seat. */
@@ -1049,7 +1176,7 @@ export class IdleSystem {
             this.currentPose = null;
             this._shiftAfterClosing = name;
             return this._startOneShotClip(here.closes, here.closes, {
-                fadeIn: 0.2,
+                fadeIn: here.closesFade ?? 0.2,
                 then: () => {
                     this.currentPose = here.base;
                     if (this._shiftAfterClosing === name) this.shiftSeat(name);
@@ -1064,7 +1191,9 @@ export class IdleSystem {
         const step = seat.joins?.[this.currentPose] ?? through;
         if (!step || !this._vrmaPlayer.hasAnimation(step.clip)) return false;
         this.currentPose = name;
-        this._startSeatedSequence(seated, { sitClip: step.clip, clipKey: name, thenClip: through && step === through ? seat.then : null });
+        this._startSeatedSequence(seated, {
+            sitClip: step.clip, clipKey: name, thenClip: through && step === through ? seat.then : null, sitFade: step.fade,
+        });
         this._vrmaPlayer.current.time = step.at;
         return true;
     }
@@ -1075,12 +1204,13 @@ export class IdleSystem {
      */
     standUp() {
         const seat = SEATS[this.currentPose];
-        if (!seat) return false;
+        // A seat reached in a line of light has no clip to get up: the room takes her away.
+        if (!seat || seat.teleport) return false;
         this.currentPose = null;
         this._manualPoseActive = false;
         this.poseTimer = 0;
         const rise = () => this._startOneShotClip(seat.stand, seat.stand, { fadeIn: 0.2, fadeOut: 0.25 });
-        return seat.closes ? this._startOneShotClip(seat.closes, seat.closes, { fadeIn: 0.2, then: rise }) : rise();
+        return seat.closes ? this._startOneShotClip(seat.closes, seat.closes, { fadeIn: seat.closesFade ?? 0.2, then: rise }) : rise();
     }
 
     resume() {
@@ -1134,7 +1264,7 @@ export class IdleSystem {
         const group = this.avatar?.avatar?.group;
         if (!group) return false;
         const clip = this._vrmaClipFor(pose.name);
-        const playableClip = pose.name === 'pc_seated_idle_v2' ? null : clip;
+        const playableClip = clip;
 
         // Block body-movement poses (arms/legs/walking) unless a VRMA clip
         // is available. The procedural fallbacks look broken on most rigs
@@ -1172,22 +1302,6 @@ export class IdleSystem {
         this.poseDuration = pose.duration;
         this._captureReturnBaseline(group);
         this._setAnimationBlinkSuppressed(true);
-
-        // The draft Blender/GLB PC clip is useful as reference, but its
-        // retarget axes are not stable across our VRM0 avatars yet. Drive
-        // Use PC 2 procedurally through normalized bones so the pose stays
-        // seated, feet-flat, and screen-facing instead of drifting into a
-        // T-pose/head-up posture.
-        if (pose.name === 'pc_seated_idle_v2') {
-            this._detachVrmaFinishedHandler();
-            this._vrmaActive = false;
-            this._vrmaExternalClip = null;
-            this._vrmaPoseManagedByMixer = null;
-            this._resetBoneTargetsToRest();
-            this.timer = 0;
-            this.nextAction = this._randomInterval();
-            return true;
-        }
 
         // Prefer a VRMA clip if one is available for this pose.
         // Routing through `_startOneShotClip` guarantees the
@@ -1288,7 +1402,17 @@ export class IdleSystem {
         this._pendingVrmaFinish = null;
         finish?.();
         this.avatar?.avatar?.setSeatDrape?.(this._seatDrapeWeight());
-        this.avatar?.avatar?.setHandReach?.(this._handReachWeight());
+        // Eased, so a lie-down cut short does not drop her hips in one frame.
+        this._lying = THREE.MathUtils.damp(this._lying ?? 0, this._lyingWeight(), 8, delta);
+        // Held lying on her back or front with her hips in IRIS' place: read where her body
+        // rests, once per avatar and way of lying (LyingHips fits her body to IRIS' from then on).
+        const rests = SEATS[this.currentPose]?.rests;
+        if (rests && this._lying > 0.98 && this._vrmaPlayer?.currentName === this._vrmaClipFor(this.currentPose)) {
+            this.avatar?.avatar?.measureLyingHips?.(rests);
+        }
+        this.avatar?.avatar?.setLyingHips?.(this._lying < 1e-3 ? 0 : this._lying, delta);
+        this.avatar?.avatar?.holdHair?.(this._holdsHair());
+        this.avatar?.avatar?.setHandReach?.(this._handReachWeight(), { soft: this._handReachSoft() });
 
         // Smooth return runs even while paused (so interrupting lie_bed still
         // brings the character back upright during speech).
@@ -1376,7 +1500,7 @@ export class IdleSystem {
             ? Math.max(0, (this.poseDuration - this.poseTimer) / 800)
             : 1;
         const ease = (enter * enter * (3 - 2 * enter)) * exit;
-        const seatDrop = this.currentPose === 'pc_seated_idle_v2' ? 0.58 : 0.50;
+        const seatDrop = 0.50;
         group.position.y = this._savedPosition.y - seatDrop * ease;
     }
 
@@ -1389,6 +1513,18 @@ export class IdleSystem {
             if (player?.currentName === seat.sit) return (player.current?.time ?? 0) >= seat.chair.low;
         }
         return this.isSeated();
+    }
+
+    /**
+     * The furniture a PMX avatar's clothes leave out while she sits on it (`frees`): from the first
+     * frame of sitting down to the last of getting up, and while she is on the seat.
+     */
+    seatFurniture() {
+        const name = this._vrmaPlayer?.currentName;
+        for (const seat of Object.values(SEATS)) {
+            if (seat.frees && (name === seat.sit || name === seat.stand)) return seat.frees;
+        }
+        return SEATS[this.currentPose]?.frees ?? null;
     }
 
     /** Where a clip has the desk chair, 1 out and 0 home, or null if no clip is moving it. */
@@ -1420,13 +1556,24 @@ export class IdleSystem {
         return 0;
     }
 
+    /** True while a clip whose touch asks for it plays: the last of the reach is eased. */
+    _handReachSoft() {
+        const name = this._vrmaPlayer?.currentName;
+        if (!name) return false;
+        for (const seat of Object.values(SEATS)) {
+            const touch = seat.prop ?? seat.touch;
+            if (touch?.soft && (name === touch.in || name === touch.loop || name === touch.out)) return true;
+        }
+        return false;
+    }
+
     /** 0 with her thighs down, 1 with them raised. */
     _seatDrapeWeight() {
         const player = this._vrmaPlayer;
         const time = player?.current?.time ?? 0;
         for (const seat of Object.values(SEATS)) {
-            if (player?.currentName === seat.sit) return curveAt(seat.drape.sit, time);
-            if (player?.currentName === seat.stand) return curveAt(seat.drape.stand, time);
+            if (seat.sit && player?.currentName === seat.sit) return curveAt(seat.drape.sit, time);
+            if (seat.stand && player?.currentName === seat.stand) return curveAt(seat.drape.stand, time);
             for (const join of Object.values(seat.joins || {})) {
                 if (join.drape && player?.currentName === join.clip) return curveAt(join.drape, time);
             }
@@ -1434,14 +1581,41 @@ export class IdleSystem {
         return SEATS[this.currentPose]?.drape.held ?? 0;
     }
 
+    /**
+     * Lying on the bed, a PMX avatar's hair keeps its modelled shape (pmx_physics.js holdHair): on
+     * her back its stiff joints arced it over the mattress or caught it under her. Face down it fell
+     * free over the mattress; with the mattress out of her physics on the bed (`frees`, 2026-11-25)
+     * it fell through the bed and hung under it, so it is held face down too, over her back. The
+     * desk edge's `lies` only lifts her hips.
+     */
+    _holdsHair() {
+        const seat = SEATS[this.currentPose];
+        return !seat?.teleport && this._lyingWeight() > HAIR_HOLD_FROM;
+    }
+
+    /** 0 upright, 1 with her back on the bed. */
+    _lyingWeight() {
+        const player = this._vrmaPlayer;
+        const name = player?.currentName, time = player?.current?.time ?? 0;
+        for (const seat of Object.values(SEATS)) {
+            if (seat.lies && seat.sit && name === seat.sit) return curveAt(seat.lies.sit, time);
+            if (seat.lies && seat.stand && name === seat.stand) return curveAt(seat.lies.stand, time);
+            for (const join of Object.values(seat.joins || {})) {
+                if (join.lies && name === join.clip) return curveAt(join.lies, time);
+            }
+        }
+        return SEATS[this.currentPose]?.lies?.held ?? 0;
+    }
+
     _randomInterval() {
         // Energy modulates gesture cadence:
         //   energy = 0.0  →  slow ≈ 8-22 s   (calm, daydreamy)
         //   energy = 0.5  →  base ≈ 4-14 s   (default — old behavior)
         //   energy = 1.0  →  brisk ≈ 2-7 s   (alert, expressive)
+        // With six rest clips she fidgeted at the old 4-14 s: 8-20 s at the default energy.
         const energy = this.params?.energy ?? 0.5;
-        const baseMin = 4 + (1 - energy) * 8;     // 4 → 12
-        const span    = 6 + (1 - energy) * 14;    // 6 → 20
+        const baseMin = 6 + (1 - energy) * 4;     // 6 → 10
+        const span    = 8 + (1 - energy) * 8;     // 8 → 16
         return baseMin + Math.random() * span;
     }
 
@@ -1471,7 +1645,7 @@ export class IdleSystem {
 
         const biased = eligible.map(p => ({
             pose: p,
-            weight: p.weight * this._moodBiasFor(p.name, mood),
+            weight: p.weight * this._moodBiasFor(p.name, mood) * this._restBiasFor(p.name, mood),
         }));
         const totalWeight = biased.reduce((s, b) => s + b.weight, 0);
         if (totalWeight <= 0) return eligible[0];   // mood collapsed all weights — fallback
@@ -1496,6 +1670,26 @@ export class IdleSystem {
      *   • Neutral poses (head_tilt/look_around/micro_head/subtle_nod)
      *     — flat 1.0 at all moods (always available).
      */
+    /**
+     * The rest clips answer the moment: she yawns at night and after a long quiet, taps her
+     * foot when her question goes unanswered or the quiet drags on, and touches her hair when
+     * she is happy. `restContext()` (set by the room) gives `quiet` seconds without a person,
+     * `asked` seconds since a question of hers still unanswered (or null) and the local `hour`.
+     */
+    _restBiasFor(name, mood) {
+        const { quiet = 0, asked = null, hour = new Date().getHours() } = this.restContext?.() ?? {};
+        if (name === 'idle_yawn') {
+            const night = hour >= 23 || hour < 6;
+            return (night ? 3 : 1) * (quiet >= 300 ? 2 : quiet < 60 ? 0.5 : 1);
+        }
+        if (name === 'idle_waiting') {
+            if (asked !== null && asked >= 15) return 6;
+            return quiet >= 120 ? 2 : quiet < 30 ? 0.3 : 1;
+        }
+        if (name === 'hair_touch') return mood > 0.3 ? 2 : 1;
+        return 1;
+    }
+
     _moodBiasFor(name, mood) {
         const upbeat = new Set([
             'pose_smile', 'pose_love', 'pose_noble', 'pose_weave',
@@ -1552,6 +1746,19 @@ export class IdleSystem {
             excited:   { mood:  0.6, energy: 0.85 },
             calm:      { mood:  0.2, energy: 0.35 },
             neutral:   { mood:  0.0, energy: 0.5  },
+            // Her replies name emotions in Spanish (emotions.js); the English keys above never
+            // matched them, so her own mood did not move these (2026-11-24).
+            feliz:       { mood:  0.7, energy: 0.7  },
+            triste:      { mood: -0.7, energy: 0.25 },
+            pensativa:   { mood:  0.1, energy: 0.45 },
+            sorprendida: { mood:  0.2, energy: 0.85 },
+            enojada:     { mood: -0.4, energy: 0.8  },
+            avergonzada: { mood:  0.2, energy: 0.4  },
+            'cariñosa':  { mood:  0.7, energy: 0.5  },
+            emocionada:  { mood:  0.7, energy: 0.9  },
+            confundida:  { mood: -0.1, energy: 0.45 },
+            nerviosa:    { mood: -0.2, energy: 0.7  },
+            somnolienta: { mood:  0.1, energy: 0.15 },
         };
         const target = map[label?.toLowerCase?.()] ?? null;
         if (!target) return;
@@ -1962,50 +2169,6 @@ export class IdleSystem {
                     this._setBone('rightHand',     -0.34 * ease - handPulse * 0.25, -0.02 * ease, 0);
                 } else {
                     group.rotation.x = this._savedRotation.x - 0.04 * ease;
-                }
-                break;
-            }
-
-            case 'pc_seated_idle_v2': {
-                // Stable Use PC 2 pose. This intentionally bypasses the draft
-                // GLB clip until we have a verified Blender export pipeline for
-                // VRM0 axes. The root drop seats IRIS; normalized bone offsets
-                // keep both hands forward over the keyboard without crossing.
-                const poseSeconds = this.poseTimer / 1000;
-                const enter = Math.min(poseSeconds / 0.65, 1);
-                const ease = enter * enter * (3 - 2 * enter);
-                const breath = Math.sin(elapsed * 1.15) * 0.006 * ease;
-                const typing = Math.sin(elapsed * 9.0) * 0.018 * ease;
-
-                group.position.y = this._savedPosition.y - 0.60 * ease;
-                this._resetBoneTargetsToRest();
-
-                if (boneMode) {
-                    // Lower body: seated, knees bent, feet left at rest so the
-                    // high-heel bones do not point backward or float.
-                    this._setBone('hips',          -0.10 * ease, 0, 0);
-                    this._setBone('leftUpperLeg',   1.42 * ease, 0,  0.018 * ease);
-                    this._setBone('rightUpperLeg',  1.42 * ease, 0, -0.018 * ease);
-                    this._setBone('leftLowerLeg',  -1.48 * ease, 0, 0);
-                    this._setBone('rightLowerLeg', -1.48 * ease, 0, 0);
-
-                    // Upright workstation focus: slight forward attention, no
-                    // yaw, so the head does not snap left/right or look upward.
-                    this._setBone('spine', -0.020 * ease + breath, 0, 0);
-                    this._setBone('chest', -0.014 * ease + breath, 0, 0);
-                    this._setBone('neck',  -0.018 * ease, 0, 0);
-                    this._setBone('head',  -0.030 * ease, 0, 0);
-
-                    // VRM normalized arm X is mirrored: left -X forward, right
-                    // +X forward. Keep Z close to rest to avoid open/T-pose arms.
-                    this._setBone('leftUpperArm',  -0.72 * ease, -0.015 * ease, 0);
-                    this._setBone('rightUpperArm',  0.72 * ease,  0.015 * ease, 0);
-                    this._setBone('leftLowerArm',  -0.86 * ease + typing, 0.018 * ease, 0);
-                    this._setBone('rightLowerArm',  0.86 * ease - typing, -0.018 * ease, 0);
-                    this._setBone('leftHand',       0.08 * ease + typing, 0, 0);
-                    this._setBone('rightHand',     -0.08 * ease - typing, 0, 0);
-                } else {
-                    group.rotation.x = this._savedRotation.x - 0.018 * ease;
                 }
                 break;
             }

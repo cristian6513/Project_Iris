@@ -15,7 +15,7 @@ test('Companion packages only the approved factory assets and playable context f
     const original = await readFile(join(source, 'manifest.json'));
     const assets = await prepareAnimationAssets(source);
     const manifest = JSON.parse(assets.get('manifest.json'));
-    assert.equal(Object.keys(manifest.clips).length, 59);
+    assert.equal(Object.keys(manifest.clips).length, 95); // 59 until the Tripo gestures of 2026-11-09, 92 until face down on the bed
     assert.deepEqual([...assets.keys()].sort(), [
         ...Object.values(factoryContract.clips).map((item) => item.filename),
         'manifest.json', 'contexts.json', 'emotions.json', 'README.md',
@@ -52,7 +52,7 @@ for (const filename of ['/absolute.vrma', 'C:/file.vrma', '../outside.vrma', '..
 
 test("IRIS' avatar is pinned like the clips and travels with its licence", async () => {
     assert.deepEqual(factoryContract.avatar, { filename: 'iris.vrm',
-        sha256: 'c1dc7d03e96b4e166f13bced882ae20c09e13bb3129dd2ea42b56aae0ccd3531', license: 'LICENSE-IRIS-VRM.txt' });
+        sha256: '0424e0566e7782d885e1e8c3b76ac10184dfa360b1c52bf3017eb508c4b0d445', license: 'LICENSE-IRIS-VRM.txt' });
     const assets = await prepareAnimationAssets(source);
     assert.match(assets.get('LICENSE-IRIS-VRM.txt').toString('utf8'), /NO forma parte de la licencia MIT/);
     for (const avatar of [{ ...factoryContract.avatar, sha256: '0'.repeat(64) }]) {

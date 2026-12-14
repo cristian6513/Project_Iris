@@ -5,6 +5,7 @@ import {
     filterContinuitySessions,
     normalizeContinuitySnapshot,
 } from './continuity_state.js?v=4';
+import { irisConfirm, irisForm } from './iris_dialog.js?v=9';
 
 const escapeHtml = (value = '') => String(value ?? '')
     .replace(/&/g, '&amp;')
@@ -14,9 +15,16 @@ const escapeHtml = (value = '') => String(value ?? '')
     .replace(/'/g, '&#039;');
 
 export class ContinuityCenterApp {
-    constructor({ root = null, fetchImpl = globalThis.fetch?.bind(globalThis) } = {}) {
+    constructor({
+        root = null,
+        fetchImpl = globalThis.fetch?.bind(globalThis),
+        dialogs = { confirm: irisConfirm, form: irisForm },
+    } = {}) {
         this.root = root;
         this.fetchImpl = fetchImpl;
+        // IRIS OS' own dialogs: the browser's confirm/prompt would show as
+        // «Una página incrustada en 127.0.0.1 dice…» in the desktop app.
+        this.dialogs = dialogs;
         this.snapshot = normalizeContinuitySnapshot();
         this.loading = false;
         this.notice = '';
@@ -391,7 +399,15 @@ export class ContinuityCenterApp {
     }
 
     async _activateProfile(name) {
-        if (!name || !globalThis.confirm?.(`Hermes usará “${name}” en próximos procesos. El Gateway actual deberá reiniciarse. ¿Continuar?`)) return;
+        if (!name) return;
+        const agreed = await this.dialogs.confirm({
+            title: 'Cambiar de perfil',
+            icon: 'swap',
+            message: `El motor de IA usará «${name}» cuando se reinicie. Hasta entonces sigue con el perfil actual.`,
+            question: '¿Continuar?',
+            confirmLabel: 'Usar al reiniciar',
+        });
+        if (!agreed) return;
         this.notice = `Activando ${name} en Hermes…`;
         this.render();
         try {
@@ -458,7 +474,14 @@ export class ContinuityCenterApp {
     async _resumeSession() {
         const session = this.snapshot.sessions.find(({ id }) => id === this.selectedSessionId);
         if (!session || session.isCurrent || this.busyAction) return;
-        if (!globalThis.confirm?.(`IRIS reemplazará el chat visible por “${session.title}”. La conversación actual seguirá guardada en Hermes. ¿Continuar?`)) return;
+        const agreed = await this.dialogs.confirm({
+            title: 'Continuar conversación',
+            icon: 'chat',
+            message: `El chat mostrará «${session.title}». La conversación actual queda guardada en el motor de IA.`,
+            question: '¿Continuar?',
+            confirmLabel: 'Continuar aquí',
+        });
+        if (!agreed || this.busyAction) return;
         this.busyAction = 'resume';
         this.error = '';
         this.notice = `Hermes está abriendo ${session.title}…`;
@@ -481,8 +504,14 @@ export class ContinuityCenterApp {
 
     async _createSession() {
         if (this.busyAction) return;
-        const title = globalThis.prompt?.('Nombre opcional para la nueva conversación:', '');
-        if (title == null) return;
+        const answer = await this.dialogs.form({
+            title: 'Nueva conversación',
+            icon: 'plus',
+            fields: [{ name: 'title', label: 'Nombre (opcional)', placeholder: 'Sin nombre' }],
+            confirmLabel: 'Crear',
+        });
+        if (answer == null || this.busyAction) return;
+        const title = String(answer.title ?? '');
         this.busyAction = 'create';
         this.error = '';
         this.notice = 'Hermes está creando una conversación limpia…';
@@ -506,9 +535,16 @@ export class ContinuityCenterApp {
     async _forkSession() {
         const session = this.snapshot.sessions.find(({ id }) => id === this.selectedSessionId);
         if (!session || this.busyAction) return;
-        const title = globalThis.prompt?.('Nombre opcional para la nueva rama:', '');
-        if (title == null) return;
-        if (!globalThis.confirm?.('Hermes copiará el transcript a una rama nueva. La conversación original se conserva. ¿Crear y abrir la rama?')) return;
+        // One dialog: what happens, the optional name and an explicit «Crear y abrir».
+        const answer = await this.dialogs.form({
+            title: 'Crear rama',
+            icon: 'continuity',
+            message: 'El motor de IA copiará esta conversación a una rama nueva y la abrirá. La original se conserva.',
+            fields: [{ name: 'title', label: 'Nombre de la rama (opcional)', placeholder: 'Sin nombre' }],
+            confirmLabel: 'Crear y abrir',
+        });
+        if (answer == null || this.busyAction) return;
+        const title = String(answer.title ?? '');
         this.busyAction = 'fork';
         this.error = '';
         this.notice = `Hermes está ramificando ${session.title}…`;
@@ -534,9 +570,15 @@ export class ContinuityCenterApp {
         if (!session) return;
         let body = {};
         if (action === 'rename') {
-            const title = globalThis.prompt?.('Nuevo título de la sesión:', session.title);
-            if (title == null || !title.trim() || title.trim() === session.title) return;
-            body = { title: title.trim() };
+            const answer = await this.dialogs.form({
+                title: 'Renombrar sesión',
+                icon: 'edit',
+                fields: [{ name: 'title', label: 'Nuevo título', value: session.title, required: true }],
+                confirmLabel: 'Renombrar',
+            });
+            const title = String(answer?.title ?? '').trim();
+            if (answer == null || !title || title === session.title) return;
+            body = { title };
         } else if (action === 'pin') {
             body = { pinned: !session.pinned };
         } else {

@@ -318,6 +318,13 @@ La skill describe flujos, no concede permisos. Reutiliza el adaptador
 personales, claves, SOUL.md ni archivos de configuración al paquete. Las apps
 sencillas no necesitan una skill propia: `iris-os` ya consulta el catálogo.
 
+Con skill o sin ella, Iris recibe una ficha generada de tu app (skill
+`iris-apps`) con `name`, `description`, la `label`, el efecto, el público y los
+argumentos de cada operación, y la carpeta de datos si tienes backend. Escribe
+esos textos para que Iris entienda qué hace cada operación. No pongas órdenes en
+ellos: la ficha los muestra entre «» como texto del autor y le dice a Iris que no
+los siga.
+
 Iris registra el propietario y perfil de la skill. No sobrescribe una skill
 ajena con el mismo nombre ni una copia administrada que hayas editado. Una
 actualización con conflicto se rechaza; al desinstalar se conserva la copia

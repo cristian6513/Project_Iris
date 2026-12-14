@@ -141,6 +141,22 @@ def build(work: Path, cache: Path, msvc: Path, sdk: Path, seven_zip: Path, jobs:
         "--sources-cache",
         cache,
     )
+    if "archive_tool" in runtime:  # 7-Zip for RAR and 7z avatars, read with the build's 7z.exe
+        run(
+            "archive-tool",
+            sys.executable,
+            "-B",
+            "-m",
+            "scripts.build_archive_tool",
+            "--output",
+            work / "archive-tool",
+            "--cache-root",
+            cache,
+            "--sources-cache",
+            cache,
+            "--seven-zip",
+            seven_zip,
+        )
 
     # Hashes of locally produced files belong to this build's pin. Upstream
     # source versions, producer names, source hashes and dependency locks stay fixed.
@@ -157,6 +173,8 @@ def build(work: Path, cache: Path, msvc: Path, sdk: Path, seven_zip: Path, jobs:
     )
     for name, digest in [("filename", "sha256"), ("source_filename", "source_sha256")]:
         produced.append((work / "shell" / runtime["shell"][name], runtime["shell"], name, digest))
+        if "archive_tool" in runtime:
+            produced.append((work / "archive-tool" / runtime["archive_tool"][name], runtime["archive_tool"], name, digest))
     for source, entry, filename_key, hash_key in produced:
         source = regular_file(source)
         target = runtime_cache / entry[filename_key]

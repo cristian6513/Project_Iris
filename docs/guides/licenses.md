@@ -10,6 +10,13 @@ Hermes Agent (Nous Research, MIT), dos runtimes privados de Python con sus
 paquetes, bibliotecas nativas de audio y aceleración, y las bibliotecas y fuentes
 de la interfaz. Cada componente conserva su propia licencia.
 
+Para abrir avatares en RAR y 7z, el runtime incluye `7z.exe` y `7z.dll` de
+7-Zip 26.06 sin modificar (Igor Pavlov; GNU LGPL 2.1 o posterior, partes BSD de
+3 y 2 cláusulas y la restricción unRAR del descompresor RAR). Sus avisos están
+en `licenses/7zip/` y aparecen en el Manual como **Lector de RAR y 7z (7-Zip)**.
+Su código fuente, `iris-archive-tool-sources.zip`, acompaña al instalador; véase
+[Lector de RAR y 7z](archive-tool-build.md).
+
 Revisión documental: 2026-10-16. Inventarios y cantidades dependen del candidato;
 no reutilices los conteos de A08.6 como inventario del paquete actual.
 

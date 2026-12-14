@@ -13,6 +13,7 @@ from datetime import datetime
 from typing import Any
 
 from core.response_text import visible_response_text
+from core.turn_codes import strip as strip_turn_note
 
 _ANSI_RE = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")
 _PROFILE_NAME_RE = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$")
@@ -163,7 +164,8 @@ def normalize_messages(payload: Any, *, limit: int = 120) -> list[dict[str, Any]
         if raw_role not in {"user", "assistant", "iris"}:
             continue
         content = (
-            _message_text(item.get("content")) if raw_role == "user"
+            # A local turn's one-time codes went to Hermes after the user's words; never shown.
+            strip_turn_note(_message_text(item.get("content"))) if raw_role == "user"
             else visible_response_text(item.get("content"), maximum=12_000)
         )
         if not content:
@@ -207,8 +209,8 @@ def normalize_sessions(
         workspace_id, workspace_label = _workspace_projection(item)
         sessions.append({
             "id": session_id,
-            "title": _clean_cell(item.get("title"), maximum=140) or "Sesión sin título",
-            "preview": _clean_cell(item.get("preview"), maximum=260),
+            "title": strip_turn_note(_clean_cell(item.get("title"), maximum=140)) or "Sesión sin título",
+            "preview": strip_turn_note(_clean_cell(item.get("preview"), maximum=260)),
             "profile": profile,
             "model": _clean_cell(item.get("model"), maximum=160),
             "source": _clean_cell(item.get("source"), maximum=48) or "Hermes",

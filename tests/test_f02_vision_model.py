@@ -391,6 +391,9 @@ class TurnBridge:
         return {"profile": self.active_profile, "session_id": "s", "generation": self.generation,
                 "token": f"{self.active_profile or 'default'}:{self.generation}", "api_key": ""}
 
+    def start_day_session(self):
+        return ""  # the same day: the conversation continues
+
     async def send_message(self, text, **kwargs):
         self.sent.append({"text": text, "images": kwargs.get("images")})
         return {"texto_hablado": "Es una manzana.", "emocion": "feliz", "animacion_virtual": "idle"}

@@ -17,13 +17,16 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import json
 import logging
 import threading
 import time
 import urllib.parse
+from collections.abc import AsyncIterator, Iterable
 from pathlib import Path
 from typing import Any, Callable
 
+import httpx
 from fastapi import APIRouter, Body, HTTPException
 from pydantic import ValidationError
 
@@ -55,6 +58,55 @@ SOURCE_PENDING = {
 }
 
 
+RUN_EVENTS_READ_S = 45.0  # Hermes writes a keepalive every 10 s; silence this long is a dead stream
+RUN_PROGRESS_FIELDS = ("last_event", "updated_at", "progress_at", "tool", "approval", "pending_controls",
+                       "execution_generation")
+RUN_EVENT_LINE_CHARS = 64_000  # an event line longer than this is not a run event: skipped
+
+
+def parse_sse(lines: Iterable[str]) -> list[dict[str, Any]]:
+    """Run events in SSE lines (``id:``, ``event:``, ``data: <json>``, comments, blank separators)."""
+    parser = _SseParser()
+    return [event for line in lines for event in parser.feed(line)] + parser.close()
+
+
+class _SseParser:
+    """Frame by frame: ``data`` lines join until a blank line; ``id`` becomes ``seq`` if absent."""
+
+    def __init__(self) -> None:
+        self._data: list[str] = []
+        self._id: str | None = None
+
+    def feed(self, line: str) -> list[dict[str, Any]]:
+        line = line.rstrip("\r")
+        if not line:
+            return self.close()
+        if line.startswith(":") or len(line) > RUN_EVENT_LINE_CHARS:
+            return []
+        name, _, value = line.partition(":")
+        value = value[1:] if value.startswith(" ") else value
+        if name == "data":
+            self._data.append(value)
+        elif name == "id":
+            self._id = value.strip()
+        return []
+
+    def close(self) -> list[dict[str, Any]]:
+        data, frame_id = "\n".join(self._data), self._id
+        self._data, self._id = [], None
+        if not data:
+            return []
+        try:
+            event = json.loads(data)
+        except ValueError:
+            return []
+        if not isinstance(event, dict):
+            return []
+        if "seq" not in event and frame_id is not None and frame_id.isdigit():
+            event["seq"] = int(frame_id)
+        return [event]
+
+
 class HermesRunsTransport:
     """``POST/GET /v1/runs`` of the profile's Hermes, through Core's request helper.
 
@@ -63,11 +115,15 @@ class HermesRunsTransport:
     whose fingerprint is what the executor stores and compares, and every call
     sends to exactly that destination: the configuration is not read again in
     between. ``identity`` gives the Hermes base URL and the default profile's key.
+    ``stream_client`` opens the HTTP client of ``events`` (tests pass a mock).
     """
 
     def __init__(self, request: Callable[..., dict[str, Any]], route: Callable[[str], tuple[str, str | None, str]],
-                 identity: Callable[[], tuple[str, str | None]] = lambda: ("", None)):
+                 identity: Callable[[], tuple[str, str | None]] = lambda: ("", None),
+                 stream_client: Callable[[], httpx.AsyncClient] | None = None):
         self._request, self._route, self._identity = request, route, identity
+        self._stream_client = stream_client or (lambda: httpx.AsyncClient(
+            timeout=httpx.Timeout(10.0, read=RUN_EVENTS_READ_S), follow_redirects=False, trust_env=False))
 
     def resolve(self, profile: str) -> RunDestination | None:
         """Where and as whom a run of ``profile`` is admitted now (None: unknown or unsafe)."""
@@ -107,12 +163,60 @@ class HermesRunsTransport:
         data = result.get("data") if isinstance(result.get("data"), dict) else {}
         if not result.get("ok") or not data.get("status"):
             return {"status": "lost"}
-        return {"status": str(data["status"]), "output": data.get("output"), "error": str(data.get("error") or "")}
+        answer = {"status": str(data["status"]), "output": data.get("output"), "error": str(data.get("error") or "")}
+        # What background tasks read for progress and approvals (core.background_tasks), in either
+        # Hermes 0.23.3 shape: the runs bridge and the session authority's projection.
+        for key in RUN_PROGRESS_FIELDS:
+            if key in data:
+                answer[key] = data[key]
+        return answer
 
     def stop(self, destination: RunDestination, run_id: str) -> bool:
         result = self._call(destination, "POST", "/v1/runs/" + urllib.parse.quote(run_id, safe="") + "/stop",
                             timeout=8)
         return bool(result.get("ok"))
+
+    def approve(self, destination: RunDestination, run_id: str, request: dict[str, Any], choice: str) -> bool:
+        """Answer the approval ``request`` (``core.background_tasks.approval_request``) once.
+
+        Only ``once`` or ``deny``: a background task never widens an approval to the session or
+        for good. The session authority needs exactly ``request_id``, ``execution_generation``
+        and ``choice``; the runs bridge reads ``request_id`` and ``choice``.
+        """
+        if choice not in ("once", "deny"):
+            raise ValueError("choice")
+        body: dict[str, Any] = {"request_id": str(request["request_id"]), "choice": choice}
+        if request.get("generation") is not None:
+            body["execution_generation"] = int(request["generation"])
+        result = self._call(destination, "POST", "/v1/runs/" + urllib.parse.quote(run_id, safe="") + "/approval",
+                            payload=body, timeout=8)
+        return bool(result.get("ok"))
+
+    async def events(self, destination: RunDestination, run_id: str,
+                     last_seq: int | None = None) -> AsyncIterator[dict[str, Any]]:
+        """``GET /v1/runs/{id}/events``: the run's events as they come, after ``last_seq``.
+
+        Ends when Hermes closes the stream (the run ended, or it dropped a slow reader); raises
+        when it cannot be opened. Sent only to the destination already resolved, with its key.
+        """
+        if not destination.base_url:
+            raise RuntimeError("no Hermes endpoint")
+        url = (destination.base_url.rstrip("/") + destination.prefix + "/v1/runs/"
+               + urllib.parse.quote(run_id, safe="") + "/events")
+        headers = {"Accept": "text/event-stream"}
+        if destination.token:
+            headers["Authorization"] = f"Bearer {destination.token}"
+        if last_seq is not None:
+            headers["Last-Event-ID"] = str(int(last_seq))
+        parser = _SseParser()
+        async with self._stream_client() as client, client.stream("GET", url, headers=headers) as response:
+            if response.status_code != 200:
+                raise RuntimeError(f"HTTP {response.status_code}")
+            async for line in response.aiter_lines():
+                for event in parser.feed(line):
+                    yield event
+        for event in parser.close():
+            yield event
 
     def idempotency(self, destination: RunDestination) -> dict[str, Any]:
         """``features.runs_idempotency`` of ``/v1/capabilities`` (``{}``: unknown, so nothing is sent)."""

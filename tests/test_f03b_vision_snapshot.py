@@ -179,6 +179,9 @@ class Bridge:
         return {"profile": None, "session_id": "s", "generation": self.generation,
                 "token": f"default:{self.generation}", "api_key": ""}
 
+    def start_day_session(self):
+        return ""  # the same day: the conversation continues
+
 
 @pytest.fixture
 def core(monkeypatch, tmp_path):
@@ -360,10 +363,13 @@ class Agent:
     async def _remember(self, role, text, **kwargs):
         self.memory.recalled.append((role, text))
 
-    async def _think(self, text, images=None, reasoning_effort=None, *, snapshot=None, turn_context=""):
+    async def _think(self, text, images=None, reasoning_effort=None, *, snapshot=None, turn_context="",
+                     turn_note=""):
         thought = {"text": text, "images": images, "snapshot": snapshot}
         if turn_context:  # a local turn's offers: to look, to work in the background
             thought["turn_context"] = turn_context
+        if turn_note:  # their one-time codes, added after the user's words for Hermes only
+            thought["turn_note"] = turn_note
         self.thoughts.append(thought)
         return {"texto_hablado": "Parece una manzana.", "emocion": "feliz", "animacion_virtual": "idle"}
 

@@ -2,19 +2,20 @@ import { desktopStatus } from './os_desktop_status.js?v=2';
 import { ThemeFonts } from './os_fonts.js?v=2';
 import { FontStudio } from './os_font_studio.js?v=3';
 import { publishDesktopTheme } from './desktop_host.js';
-import { DesktopWidgets } from './os_widgets.js?v=12';
-import { ThemeHomePreview } from './os_theme_home_preview.js?v=13';
+import { DesktopWidgets } from './os_widgets.js?v=13';
+import { ThemeHomePreview } from './os_theme_home_preview.js?v=14';
 import { TransitionStudio } from './os_transition_studio.js?v=1';
 import { TransitionPlayer } from './os_transition_player.js?v=1';
 import { themeTransitions } from './os_transition_format.js?v=1';
-import { decodeThemeFile, encodeThemeFile, normalizeStoredTheme, managedThemeImage, THEME_FILE_MAX_BYTES } from './os_theme_file.js?v=3';
+import { decodeThemeFile, encodeThemeFile, normalizeStoredTheme, managedThemeImage, THEME_FILE_MAX_BYTES } from './os_theme_file.js?v=4';
 import { DesktopHome, HomePreferences } from './os_desktop_home.js?v=10';
 import { OS_ICON_PATHS, osIconSvg } from './os_icons.js?v=3';
 // F17: bundled apps plus the ones installed from Iris Store, read once when the desktop loads.
-import { OS_APP_CATALOG, OS_APP_MODULES, OS_APP_STYLES, OS_WIDGET_CATALOG, INSTALLED_APPS, reloadInstalledApps } from './os_app_sources.js?v=4';
+import { OS_APP_CATALOG, OS_APP_MODULES, OS_APP_STYLES, OS_WIDGET_CATALOG, INSTALLED_APPS, reloadInstalledApps } from './os_app_sources.js?v=5';
 import { createAppHost } from './os_app_host.js?v=5';
 import { createAppRegistry } from './os_app_registry.js?v=6';
-import { OS_THEME_DEFAULT, OS_THEME_PRESETS } from './os_theme.js?v=3';
+import { OS_THEME_DEFAULT, OS_THEME_PRESETS } from './os_theme.js?v=4';
+import { installIrisCursor } from './iris_cursor.js?v=1';
 import { CAMERA_ERROR_MESSAGES, attachCameraPreview, hasLiveCameraStream } from './camera_preview.js?v=2';
 import * as THREE from 'three';
 import {
@@ -23,12 +24,12 @@ import {
     marketplacePage,
     marketplaceSummary,
 } from './marketplace_state.js?v=2';
-import { companionLocomotionStatus } from './companion_locomotion_policy.js?v=1';
+import { companionLocomotionStatus } from './companion_locomotion_policy.js?v=2';
 import { IrisPlayerApp } from './iris_player.js?v=7';
-import { ContinuityCenterApp } from './continuity_center.js?v=9';
-import { ModelCatalogApp } from './model_catalog.js?v=2';
+import { ContinuityCenterApp } from './continuity_center.js?v=10';
+import { ModelCatalogApp } from './model_catalog.js?v=3';
 import { VisionModelApp } from './vision_model_settings.js?v=1';
-import { RenderSettings } from './render_settings.js?v=4';
+import { RenderSettings } from './render_settings.js?v=5';
 import { CapabilityCenterApp } from './capability_center.js?v=7';
 import { NotificationCenterApp } from './notification_center.js?v=7';
 import { InboxApp } from './inbox_app.js?v=6';
@@ -38,9 +39,11 @@ import {
     mergeWakeSettingsSnapshot,
     wakeReadinessState,
 } from './wake_settings_state.js?v=1';
-import { irisAlert, irisConfirm, irisChoice, irisForm, systemUpdateDialog } from './iris_dialog.js?v=9';
+import { irisAlert, irisConfirm, irisChoice, irisForm } from './iris_dialog.js?v=9';
+import { formatUpdateSize, systemUpdateDialog, systemUpdateProgress } from './system_update_view.js?v=1';
 import { askIrisPreview, askIrisRequest, askIrisTrust } from './app_ask_iris.js?v=3';
-import { appNoticeModes } from './app_notice.js?v=1';
+import { appNoticeModes } from './app_notice.js?v=2';
+import { SttLanguageField, saveSttSettings, sttLanguageLabel, sttSettingsReady } from './stt_language.js?v=1';
 
 /** The routine form: name, schedule and what Hermes must do (all three required). */
 function routineForm(title, values, confirmLabel) {
@@ -433,9 +436,11 @@ export class HermesActivityCanvas {
         this._hoveredMonitor = false;
         this._themePanelOpen = false;
         this._osTheme = this._loadOsTheme(initialTheme);
+        this._applyCursor = installIrisCursor(document);
         this._transitionPlayer = new TransitionPlayer({ reduced: () => !!this._osTheme.reducedMotion });
         this._systemUpdates = null;
         this._systemUpdateLoading = false;
+        this._systemUpdateResume = null;
         this._systemUpdateApplying = false;
         this._systemUpdateError = '';
         this._wakeSettings = {
@@ -449,6 +454,10 @@ export class HermesActivityCanvas {
         this._wakeSettingsLoading = false;
         this._wakeSettingsError = '';
         this._wakeSettingsDirty = false;
+        this._sttSettings = null; // «Idioma al hablar»: Hermes stt.language via /api/hermes-voice/*
+        this._sttSettingsBusy = '';
+        this._sttSettingsError = '';
+        this._sttSettingsSaved = false;
         this._companionSettings = {
             companion_always_on_top: true,
             companion_scale: 1,
@@ -581,9 +590,10 @@ export class HermesActivityCanvas {
                         <small data-voice-profile-detail>El micrófono no se inicia solo</small>
                     </button>
                 </aside>
+                <!-- Panel lives in the dock only: the sidebar keeps Inicio, Ajustes and Cámara, the
+                     ways back from any view (user's choice, UX review of 2026-11-17). -->
                 <nav class="workbench-tabs" aria-label="Vistas de IRIS OS">
                     <button class="active" type="button" data-workbench-tab="desktop" aria-label="Inicio" aria-current="page">${osIcon('desktop')}<span>Inicio</span></button>
-                    <button type="button" data-os-desktop-mode="dashboard" aria-label="Panel">${osIcon('activity')}<span>Panel</span></button>
                     <button type="button" data-workbench-tab="settings" aria-label="Ajustes">${osIcon('settings')}<span>Ajustes</span></button>
                     <button type="button" data-workbench-tab="camera" aria-label="Cámara">${osIcon('camera')}<span>Cámara</span></button>
                     <button class="os-sidebar-toggle" type="button" aria-label="Contraer navegación" title="Contraer navegación">‹‹</button>
@@ -1177,6 +1187,7 @@ export class HermesActivityCanvas {
                             <label><div>${osIcon('desktop')}<span><strong>Modo compacto</strong><small>Reduce el espaciado para ver más contenido.</small></span></div><input type="checkbox" data-os-theme-field="compactMode"></label>
                             <label><div>${osIcon('tools')}<span><strong>Brillo animado</strong><small>Activa animaciones sutiles en la interfaz.</small></span></div><input type="checkbox" data-os-theme-field="animatedGlow"></label>
                             <label><div>${osIcon('activity')}<span><strong>Reducir movimiento</strong><small>Minimiza animaciones y efectos.</small></span></div><input type="checkbox" data-os-theme-field="reducedMotion"></label>
+                            <label><div>${osIcon('desktop')}<span><strong>Cursor del sistema</strong><small>Usa el puntero de Windows dentro de Iris.</small></span></div><input type="checkbox" data-os-theme-field="systemCursor"></label>
                             <label><div>${osIcon('doctor')}<span><strong>Paneles transparentes</strong><small>Aplica transparencia a los paneles.</small></span></div><input type="checkbox" data-os-theme-field="transparentCards"></label>
                             <label class="os-theme-range-row"><span>Intensidad del fondo animado</span><input type="range" min="0" max="100" data-os-theme-field="liveIntensity" value="70"><b data-os-theme-readout="liveIntensity">70%</b></label>
                         </aside>
@@ -1323,19 +1334,30 @@ ${this._moduleViewsHtml()}
                              <button type="button" data-settings-jump="settings-apps">Aplicaciones</button>
                             <button type="button" data-settings-jump="settings-companion">Companion</button>
                             <button type="button" data-settings-jump="settings-voice">Activación por voz</button>
+                            <button type="button" data-settings-jump="settings-stt">Idioma al hablar</button>
                         </nav>
                         <div class="os-advanced-grid">
                             <section class="os-theme-card os-system-update-zone" id="settings-system">
                                 <header><span>Actualizaciones del sistema</span><strong class="os-update-pill" data-update-summary>En espera</strong></header>
-                                <p data-update-message>Comprueba IRIS OS y sus componentes antes de instalar cambios.</p>
-                                <p class="os-update-last" data-update-last hidden></p>
+                                <p data-update-message role="status">Comprueba IRIS OS y sus componentes antes de instalar cambios.</p>
+                                <p class="os-update-last" data-update-last role="status" hidden></p>
+                                <div class="os-update-progress" hidden>
+                                    <div class="os-update-progress-head">
+                                        <strong id="os-update-phase" role="status"></strong>
+                                        <span data-update-percent aria-hidden="true"></span>
+                                    </div>
+                                    <progress max="100" aria-labelledby="os-update-phase" aria-describedby="os-update-progress-detail"></progress>
+                                    <span class="os-update-progress-detail" id="os-update-progress-detail"></span>
+                                </div>
                                 <div class="os-update-components" data-update-components>
                                     <article><span>IRIS OS</span><strong>No verificado</strong><small>Esperando revision.</small></article>
                                     <article><span>Hermes Agent</span><strong>No verificado</strong><small>Esperando revision.</small></article>
                                 </div>
-                                <div class="os-update-actions">
+                                <div class="os-update-actions os-system-update-actions">
+                                    <button type="button" data-system-update-action="apply" hidden>
+                                        ${osIcon('download')}<span data-update-apply-label>Actualizar</span>
+                                    </button>
                                     <button type="button" data-system-update-action="check">Buscar actualizaciones</button>
-                                    <button type="button" data-system-update-action="apply" disabled>Actualizar</button>
                                     <button type="button" data-system-update-action="rollback" hidden>Volver a la versión anterior</button>
                                 </div>
                                 <details class="os-about">
@@ -1463,6 +1485,16 @@ ${this._moduleViewsHtml()}
                                     <button type="button" data-voice-action="save">Guardar</button>
                                 </div>
                                 <div class="os-status-line os-voice-save-status">Sin cambios pendientes.</div>
+                            </section>
+                            <section class="os-theme-card os-stt-settings" id="settings-stt" style="display:grid; gap:10px;">
+                                <header><span>Idioma al hablar</span><strong class="os-update-pill" data-stt-settings-pill>…</strong></header>
+                                <p>El idioma en que se transcribe lo que le dices a Iris por micrófono: aquí, en el Companion y con «Hey Hermes».</p>
+                                <label class="os-voice-phrase-field">
+                                    <span>Idioma</span>
+                                    <select data-stt-field="language" aria-describedby="settings-stt-note"></select>
+                                    <small id="settings-stt-note" data-stt-language-note></small>
+                                </label>
+                                <div class="os-status-line os-stt-save-status" role="status" aria-live="polite">Comprobando…</div>
                             </section>
                         </div>
                     </div>
@@ -1689,6 +1721,13 @@ ${this._moduleViewsHtml()}
             }
             this._markCompanionSettingsDirty();
         });
+        const sttSelect = this.panel.querySelector('[data-stt-field="language"]');
+        if (sttSelect) {
+            this._sttLanguageField = new SttLanguageField({ select: sttSelect,
+                note: this.panel.querySelector('[data-stt-language-note]'),
+                onChoose: (language) => { void this._saveSttLanguage(language); } });
+            this._renderSttSettings();
+        }
         window.addEventListener('IRIS:hermes-wake-state', (ev) => {
             this._wakeRuntime = { ...this._wakeRuntime, ...(ev.detail || {}) };
             this._renderWakeSettings();
@@ -2305,6 +2344,65 @@ ${this._moduleViewsHtml()}
         }
     }
 
+    /** «Idioma al hablar» reads Hermes' STT settings (never keys) from the voice runtime. */
+    async _loadSttSettings() {
+        if (this._sttSettingsBusy) return;
+        this._sttSettingsBusy = 'loading';
+        this._sttSettingsError = '';
+        this._sttSettingsSaved = false;
+        this._renderSttSettings();
+        try {
+            const response = await fetch('/api/hermes-voice/status', { cache: 'no-store' });
+            const data = await this._responseJson(response, 'Idioma al hablar');
+            this._sttSettings = data.settings || null;
+            this._sttSettingsError = data.settings?.error || '';
+        } catch (error) {
+            this._sttSettingsError = error?.message || 'No pude leer el idioma de la transcripción.';
+        } finally {
+            this._sttSettingsBusy = '';
+            this._renderSttSettings();
+        }
+    }
+
+    async _saveSttLanguage(language) {
+        if (this._sttSettingsBusy || !sttSettingsReady(this._sttSettings)) { this._renderSttSettings(); return; }
+        this._sttSettingsBusy = 'saving';
+        this._sttSettingsError = '';
+        this._sttSettingsSaved = false;
+        this._renderSttSettings();
+        try {
+            const saved = await saveSttSettings((...args) => fetch(...args), { language });
+            this._sttSettings = { ...this._sttSettings, ...saved };
+            this._sttSettingsSaved = true;
+        } catch (error) {
+            this._sttSettingsError = error?.message || 'No pude guardar el idioma de la transcripción.';
+        } finally {
+            this._sttSettingsBusy = '';
+            this._renderSttSettings();
+        }
+    }
+
+    _renderSttSettings() {
+        const card = this.panel?.querySelector('.os-stt-settings');
+        if (!card || !this._sttLanguageField) return;
+        const settings = this._sttSettings;
+        const ready = sttSettingsReady(settings);
+        this._sttLanguageField.render(settings, { disabled: Boolean(this._sttSettingsBusy) });
+        const pill = card.querySelector('[data-stt-settings-pill]');
+        if (pill) pill.textContent = this._sttSettingsBusy
+            ? 'SYNC'
+            : !ready ? (this._sttSettingsError ? 'ERROR' : '…') : (settings.language || 'auto').toUpperCase();
+        const status = card.querySelector('.os-stt-save-status');
+        if (status) status.textContent = this._sttSettingsBusy === 'saving'
+            ? 'Guardando…'
+            : this._sttSettingsBusy
+                ? 'Comprobando…'
+                : this._sttSettingsError
+                    || (this._sttSettingsSaved && ready
+                        ? `Guardado: ${sttLanguageLabel(settings.language)}. Se usa desde la próxima grabación.`
+                        : ready ? 'Vale para todo lo que Iris escucha con este perfil.' : '');
+    }
+
     _wakeNameFromPhrase(value = '') {
         return String(value || '').trim().replace(/^hey\s+/i, '').trim();
     }
@@ -2648,6 +2746,7 @@ ${this._moduleViewsHtml()}
         const theme = normalizeStoredTheme({ ...OS_THEME_DEFAULT, ...this._osTheme });
         this._themeRevision = (this._themeRevision || 0) + 1;
         this._osTheme = theme;
+        this._applyCursor?.(theme);
         this._themeFonts?.apply(theme);
         this.panel.style.setProperty('--iris-os-accent', theme.accent);
         this.panel.style.setProperty('--iris-os-accent-2', theme.accent2);
@@ -3625,8 +3724,11 @@ ${this._moduleViewsHtml()}
             camera: reload((force) => this.loadVisionAssistant(force)),
             settings: {
                 load: () => {
-                    void this._checkSystemUpdates(false, { resumeOnly: true });
+                    if (!this._systemUpdateLoading) {
+                        this._systemUpdateResume = this._checkSystemUpdates(false, { resumeOnly: true });
+                    }
                     this._loadWakeSettings();
+                    this._loadSttSettings();
                     void this._renderSettings?.load();
                     this._loadCompanionSettings();
                     this._loadCompanionLifecycle();
@@ -3893,8 +3995,18 @@ ${this._moduleViewsHtml()}
         const view = this.panel?.querySelector(`[data-app-view="${id}"]`);
         if (!view || this._appHost.state(id) !== 'ready') return null;
         view.querySelector(':scope > .os-app-status')?.remove();
+        let root = view;
+        if (INSTALLED.has(id)) {
+            // The shell moves and hides the view. Installed apps may style
+            // their root without changing how the shell displays that view.
+            root = view.firstElementChild;
+            if (!root) {
+                root = el('div', 'os-app-root');
+                view.append(root);
+            }
+        }
         try {
-            this._appHost.mount(id, view);
+            this._appHost.mount(id, root);
         } catch (error) {
             // The host retired the instance; whatever it drew is cleared and the error shown.
             console.warn(`[IRIS OS] La app ${id} no pudo mostrarse:`, error);
@@ -4523,7 +4635,8 @@ ${this._moduleViewsHtml()}
     }
 
     _resetOsTheme() {
-        const next = { ...OS_THEME_DEFAULT, transitionLibrary: themeTransitions(this._osTheme).transitionLibrary };
+        const next = { ...OS_THEME_DEFAULT, systemCursor: this._osTheme.systemCursor,
+            transitionLibrary: themeTransitions(this._osTheme).transitionLibrary };
         if (!this._commitTransitionTheme(next)) {
             void irisAlert({ title: 'Tema no restaurado', icon: 'warning', message: 'No se pudo guardar. Tu tema anterior se conserva.' });
         }
@@ -4640,6 +4753,7 @@ ${this._moduleViewsHtml()}
                     confirmLabel: 'Importar ajustes' })) return;
                 if (!current()) return;
                 if (!hasLibrary) next.transitionLibrary = themeTransitions(this._osTheme).transitionLibrary;
+                next.systemCursor = this._osTheme.systemCursor;
                 if (!this._commitTransitionTheme(next)) throw new Error('No pude guardar ese tema. Se conserva el anterior.');
             } catch (error) {
                 if (current()) await irisAlert({ title: 'Tema no importado', icon: 'warning', message: error.message || 'No pude importar ese tema.' });
@@ -4661,8 +4775,24 @@ ${this._moduleViewsHtml()}
         }
     }
 
+    /**
+     * «Buscar actualizaciones» from the room's control center: IRIS OS opens at Ajustes, at its
+     * updates section, and checks the channel right away. Opening Ajustes alone only shows the
+     * installed state (resumeOnly): a tester read that as «no updates» and didn't know updates
+     * live in IRIS OS → Ajustes (2026-11-18). Core caches a check for 60 s; installing stays a
+     * button of its own.
+     */
+    async openSystemUpdates() {
+        this.open();
+        this._setTab('settings');
+        this.panel?.querySelector('#settings-system')?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+        // The first local read can exceed three seconds on a slow disk.
+        await this._systemUpdateResume;
+        if (!this._systemUpdateApplying) await this._checkSystemUpdates(false);
+    }
+
     async _checkSystemUpdates(force = false, { resumeOnly = false } = {}) {
-        if (this._systemUpdateLoading) return;
+        if (this._systemUpdateLoading || this._systemUpdateApplying) return;
         this._systemUpdateLoading = true;
         this._systemUpdateError = '';
         this._renderSystemUpdates();
@@ -4671,8 +4801,9 @@ ${this._moduleViewsHtml()}
             let job = null;
             if (status.ok) {
                 job = await status.json();
-                if (job.active || (resumeOnly && ['completed', 'failed'].includes(job.phase))) {
-                    this._systemUpdateApplying = Boolean(job.active);
+                const restarting = job.phase === 'activating' && job.snapshot?.summary === 'updating';
+                if (job.active || restarting || (resumeOnly && ['completed', 'failed'].includes(job.phase))) {
+                    this._systemUpdateApplying = Boolean(job.active || restarting);
                     await this._followSystemUpdate(job);
                     return;
                 }
@@ -4687,7 +4818,10 @@ ${this._moduleViewsHtml()}
             const res = await fetch(url, { cache: 'no-store' });
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
             this._systemUpdates = await res.json();
+            // The control center's update dot follows a manual check too (update_notice.js).
+            window.dispatchEvent(new CustomEvent('IRIS:system-updates', { detail: this._systemUpdates }));
         } catch (err) {
+            this._systemUpdateJob = null;
             this._systemUpdateError = err?.message || 'No se pudieron buscar actualizaciones.';
         } finally {
             this._systemUpdateLoading = false;
@@ -4698,7 +4832,7 @@ ${this._moduleViewsHtml()}
 
     async _followSystemUpdate(job = {}) {
         this._systemUpdateJob = job;
-        while (job.active) {
+        while (job.active || (job.phase === 'activating' && job.snapshot?.summary === 'updating')) {
             this._renderSystemUpdates();
             await new Promise(resolve => setTimeout(resolve, 1500));
             const response = await fetch('/api/system-updates/status', { cache: 'no-store' });
@@ -4710,15 +4844,19 @@ ${this._moduleViewsHtml()}
         this._systemUpdates = job.snapshot || this._systemUpdates;
         if (job.ok === false) {
             this._systemUpdateError = job.message || 'La actualización no se completó.';
-        } else if (job.message && this._systemUpdates) {
+        } else if (job.phase === 'completed' && job.message && this._systemUpdates) {
             this._systemUpdates.message = job.message;
         }
     }
 
     async _applySystemUpdates(kind = 'apply') {
         const rollback = kind === 'rollback';
-        if (this._systemUpdateApplying || !(rollback ? this._systemUpdates?.can_rollback : this._systemUpdates?.can_update)) return;
+        if (this._systemUpdateApplying || this._systemUpdateLoading
+            || !(rollback ? this._systemUpdates?.can_rollback : this._systemUpdates?.can_update)) return;
+        const snapshot = this._systemUpdates;
         if (!await irisConfirm(systemUpdateDialog(this._systemUpdates, rollback))) return;
+        if (this._systemUpdateApplying || this._systemUpdateLoading || this._systemUpdates !== snapshot) return;
+        this._systemUpdateJob = { phase: 'checking', operation: rollback ? 'rollback' : 'upgrade' };
         this._systemUpdateApplying = true;
         this._systemUpdateError = '';
         this._renderSystemUpdates();
@@ -4728,7 +4866,8 @@ ${this._moduleViewsHtml()}
             if (!res.ok) throw new Error(payload?.detail || `HTTP ${res.status}`);
             await this._followSystemUpdate(payload);
         } catch (err) {
-            this._systemUpdateError = err?.message || 'No se pudo instalar la actualizacion.';
+            this._systemUpdateJob = null;
+            this._systemUpdateError = err?.message || 'No se pudo instalar la actualización.';
         } finally {
             this._systemUpdateApplying = false;
             this._renderSystemUpdates();
@@ -4745,11 +4884,14 @@ ${this._moduleViewsHtml()}
         const applyBtn = root.querySelector('[data-system-update-action="apply"]');
         const rollbackBtn = root.querySelector('[data-system-update-action="rollback"]');
         const last = root.querySelector('[data-update-last]');
-        const busy = this._systemUpdateLoading || this._systemUpdateApplying;
         const snapshot = this._systemUpdates;
+        const job = this._systemUpdateJob;
+        const applying = this._systemUpdateApplying;
+        const busy = this._systemUpdateLoading || applying;
+        const progress = root.querySelector('.os-update-progress');
         const state = this._systemUpdateError
             ? 'error'
-            : this._systemUpdateApplying
+            : applying
                 ? 'applying'
                 : this._systemUpdateLoading
                     ? 'checking'
@@ -4757,7 +4899,7 @@ ${this._moduleViewsHtml()}
 
         root.dataset.updateState = state;
         if (summary) {
-            summary.textContent = this._systemUpdateApplying
+            summary.textContent = applying
                 ? 'Actualizando'
                 : this._systemUpdateLoading
                     ? 'Comprobando'
@@ -4766,31 +4908,46 @@ ${this._moduleViewsHtml()}
                         : this._updateSummaryLabel(snapshot?.summary);
         }
         if (message) {
-            const job = this._systemUpdateJob;
-            const progress = job?.progress?.total
-                ? ` ${Math.min(100, Math.floor((job.progress.done / job.progress.total) * 100))} %`
-                : '';
-            message.textContent = this._systemUpdateError
-                || (this._systemUpdateApplying && job?.message ? `${job.message}${progress}` : '')
-                || snapshot?.message
+            message.hidden = applying;
+            let text = this._systemUpdateError || snapshot?.message
                 || 'Comprueba IRIS OS y sus componentes antes de instalar cambios.';
+            if (!this._systemUpdateError && snapshot?.can_update && snapshot.available?.size > 0) {
+                text += ` Descarga de ${formatUpdateSize(snapshot.available.size)}.`;
+            }
+            if (message.textContent !== text) message.textContent = text;
+        }
+        if (progress) {
+            progress.hidden = !applying;
+            if (applying) {
+                const { title, detail, percent } = systemUpdateProgress(job, snapshot);
+                const heading = progress.querySelector('#os-update-phase');
+                if (heading.textContent !== title) heading.textContent = title;
+                progress.querySelector('#os-update-progress-detail').textContent = detail;
+                progress.querySelector('[data-update-percent]').textContent = percent === null ? '' : `${percent} %`;
+                const bar = progress.querySelector('progress');
+                if (percent === null) bar.removeAttribute('value');
+                else bar.value = percent;
+            }
         }
         if (last) {
             // A08.8: what the previous activation did, shown after Iris restarts.
             const outcome = snapshot?.last_activation;
-            last.hidden = !outcome?.message || this._systemUpdateApplying;
-            last.textContent = outcome?.message || '';
+            last.hidden = !outcome?.message || applying;
+            if (last.textContent !== (outcome?.message || '')) last.textContent = outcome?.message || '';
             last.dataset.outcome = outcome?.outcome || '';
         }
         if (checkBtn) {
             checkBtn.disabled = busy;
-            checkBtn.textContent = this._systemUpdateLoading ? 'Buscando...' : 'Buscar actualizaciones';
+            checkBtn.textContent = this._systemUpdateLoading && !applying ? 'Buscando…' : 'Buscar actualizaciones';
         }
         if (applyBtn) {
             applyBtn.disabled = busy || !snapshot?.can_update;
-            applyBtn.textContent = this._systemUpdateApplying
-                ? 'Actualizando...'
-                : snapshot?.available?.version ? `Actualizar a ${snapshot.available.version}` : 'Actualizar';
+            const upgrading = applying && job?.operation !== 'rollback';
+            applyBtn.hidden = !snapshot?.can_update && !upgrading;
+            const version = upgrading ? job?.target?.version || snapshot?.available?.version : snapshot?.available?.version;
+            const action = upgrading ? 'Actualizando' : 'Actualizar';
+            applyBtn.querySelector('[data-update-apply-label]').textContent =
+                `${action}${version ? ` a ${version}` : ''}${upgrading ? '…' : ''}`;
         }
         if (rollbackBtn) {
             rollbackBtn.hidden = !snapshot?.can_rollback;
@@ -4799,7 +4956,8 @@ ${this._moduleViewsHtml()}
                 ? `Volver a ${snapshot.previous.version}`
                 : 'Volver a la versión anterior';
         }
-        if (list) {
+        if (list) list.hidden = applying;
+        if (list && !applying) {
             const items = snapshot?.items?.length ? snapshot.items : [
                 { label: 'IRIS OS', status: 'standby', detail: 'Esperando revisión.' },
                 { label: 'Hermes Agent', status: 'standby', detail: 'Esperando revisión.' },
@@ -4851,9 +5009,7 @@ ${this._moduleViewsHtml()}
         const hit = this._intersectsMonitor(ev, false);
         if (hit === this._hoveredMonitor) return;
         this._hoveredMonitor = hit;
-        if (this.renderer?.domElement) {
-            this.renderer.domElement.style.cursor = hit ? 'pointer' : '';
-        }
+        this.renderer?.domElement?.classList.toggle('iris-monitor-hover', hit);
     }
 
     _intersectsMonitor(ev, consume = true) {

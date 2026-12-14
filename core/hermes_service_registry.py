@@ -18,9 +18,18 @@ from urllib.parse import urlsplit
 
 from core import runtime_descriptor as runtime_policy
 from core.request_security import is_loopback_url
+from core.service_start_lock import recorded_process_gone
 
 RECEIPT_NAME = "iris-hermes-runtime.json"
 MAX_RECEIPT_BYTES = 16 * 1024
+# Hermes' own Windows stop grace (hermes_cli/gateway_windows.py _windows_stop_drain_timeout).
+GRACEFUL_STOP_SECONDS = 30.0
+_PLANNED_STOP = (
+    "import sys\n"
+    "sys.path.insert(0, sys.argv[1])\n"
+    "from gateway.status import write_planned_stop_marker\n"
+    "print('IRIS_PLANNED_STOP=' + str(bool(write_planned_stop_marker(int(sys.argv[2])))))\n"
+)
 
 
 def _path_key(value: str | Path) -> str:
@@ -102,19 +111,6 @@ def _fingerprint(pid: int, profile: Path, *, port: int | None = None, process=No
     return created
 
 
-def _recorded_process_gone(pid: int, created: float) -> bool:
-    """True only when the recorded process provably no longer runs."""
-    import psutil
-
-    try:
-        live_created = float(psutil.Process(pid).create_time())
-    except psutil.NoSuchProcess:
-        return True
-    except (psutil.Error, OSError, ValueError):
-        return False  # Uninspectable: keep failing closed.
-    return math.isfinite(live_created) and abs(live_created - created) > 0.001
-
-
 def record_spawned_gateway(profile: Path, pid: int) -> None:
     """Called only with the PID returned by our successful Popen."""
     created = _fingerprint(pid, profile)
@@ -182,11 +178,46 @@ def gateway_registry_state(profile: Path, base_url: str | None = None) -> dict[s
             # with its Core, a restart or an update left such receipts, and the
             # new version refused to start Hermes and rolled back (qa9). A live
             # recorded process that is not ours still fails closed below.
-            if recorded is not None and _recorded_process_gone(*recorded):
+            if recorded is not None and recorded_process_gone(*recorded):
                 return {"verified": False, "state": "stale", "pid": None}
         except ImportError:
             pass
         return {"verified": False, "state": "unverified", "pid": None}
+
+
+def request_graceful_stop(profile: Path, pid: int) -> bool:
+    """Ask the gateway ``pid`` to drain and exit through Hermes' own graceful-stop IPC.
+
+    On Windows a terminate is TerminateProcess: the turn Hermes is answering dies mid-way, is fenced
+    ``unknown`` at the next start and holds its conversation (``unknown_execution``, QA31). Hermes'
+    ``hermes gateway stop`` writes the planned-stop marker first; its watcher refuses new turns,
+    drains and exits (gateway/run.py ``_run_planned_stop_watcher``). Written by Hermes' Python so the
+    marker's place and format stay Hermes' own. False when it could not be written.
+    """
+    import subprocess
+
+    from core.hermes_runtime import (
+        NO_WINDOW,
+        get_hermes_repo,
+        hermes_python_prefix,
+        hermes_subprocess_env,
+    )
+
+    try:
+        prefix = hermes_python_prefix()
+        if not prefix or pid <= 0:
+            return False
+        repo = get_hermes_repo().resolve()
+        env = hermes_subprocess_env()
+        env["HERMES_HOME"] = str(profile)
+        result = subprocess.run(
+            [*prefix, "-B", "-c", _PLANNED_STOP, str(repo), str(int(pid))],
+            cwd=str(repo), env=env, capture_output=True, text=True, encoding="utf-8",
+            errors="replace", timeout=30, creationflags=NO_WINDOW, check=False,
+        )
+    except (OSError, ValueError, TypeError, subprocess.SubprocessError):
+        return False
+    return "IRIS_PLANNED_STOP=True" in result.stdout
 
 
 def stop_owned_gateway(profile: Path) -> dict[str, Any]:
@@ -203,14 +234,24 @@ def stop_owned_gateway(profile: Path) -> dict[str, Any]:
         process = psutil.Process(pid)
         if abs(_fingerprint(pid, profile, process=process) - state["created_at"]) > 0.001:
             raise ValueError("Gateway PID was reused")
-        process.terminate()
-        try:
-            process.wait(timeout=4)
-        except psutil.TimeoutExpired:
-            if abs(_fingerprint(pid, profile, process=process) - state["created_at"]) > 0.001:
-                raise ValueError("Gateway PID was reused")
-            process.kill()
-            process.wait(timeout=4)
+        drained = False
+        if request_graceful_stop(profile, pid):
+            # Let a turn in progress settle instead of leaving it lost; force only past the grace.
+            try:
+                process.wait(timeout=GRACEFUL_STOP_SECONDS)
+                drained = True
+            except psutil.TimeoutExpired:
+                if abs(_fingerprint(pid, profile, process=process) - state["created_at"]) > 0.001:
+                    raise ValueError("Gateway PID was reused") from None
+        if not drained:
+            process.terminate()
+            try:
+                process.wait(timeout=4)
+            except psutil.TimeoutExpired:
+                if abs(_fingerprint(pid, profile, process=process) - state["created_at"]) > 0.001:
+                    raise ValueError("Gateway PID was reused")
+                process.kill()
+                process.wait(timeout=4)
     except psutil.NoSuchProcess:
         pass
     except Exception:

@@ -4,13 +4,15 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
-import { AvatarManager } from '../js/avatar.js?v=23';
-import { IRIS_AVATAR_FILE, IRIS_AVATAR_REVISION } from '../js/avatar_state.js?v=4';
+import { AvatarManager } from '../js/avatar.js?v=51';
+import { TouchReactions } from '../js/touch_reactions.js?v=3';
+import { TouchSounds } from '../js/touch_sounds.js?v=1';
+import { IRIS_AVATAR_FILE, IRIS_AVATAR_REVISION, isPmxArchive } from '../js/avatar_state.js?v=7';
 import { companionAvatarSelection, CompanionAvatarSync, disposeCompanionAvatar } from '../js/companion_avatar_sync.js?v=2';
 import {
     createCompanionBridge,
     localAnimationBase,
-} from '../js/companion_native_bridge.js?v=4';
+} from '../js/companion_native_bridge.js?v=8';
 import { AnimationDirector } from '../js/animation_director.js?v=6';
 import { loadAnimationContexts } from '../js/animation_context_resolver.js?v=2';
 import {
@@ -27,27 +29,35 @@ import {
 } from '../js/companion_policy.js?v=2';
 import { companionLocomotionDecision } from '../js/companion_locomotion_policy.js?v=2';
 import { CompanionBody, CompanionProps } from '../js/companion_body.js';
-import { RoomRoutines } from '../js/room_routines.js?v=5';
-import { IdleSystem } from '../js/idle_system.js?v=54';
-import { LipSyncEngine } from '../js/lipsync.js?v=3';
+import { RoomRoutines } from '../js/room_routines.js?v=7';
+import { IdleSystem } from '../js/idle_system.js?v=72';
+import { LipSyncEngine } from '../js/lipsync.js?v=4';
 import { SpeechAnimator } from '../js/speech_animator.js?v=5';
 import {
     buildSurfaceReadyPayload,
     buildSurfaceStatePayload,
     getOrCreateSurfaceId,
-} from '../js/surface_protocol.js?v=8';
-import { TtsAudioPlayer } from '../js/tts_audio_player.js?v=4';
-import { SpeechPresentation } from '../js/speech_presentation.js?v=1';
+} from '../js/surface_protocol.js?v=10';
+import { TtsAudioPlayer } from '../js/tts_audio_player.js?v=6';
+import { SpeechPresentation } from '../js/speech_presentation.js?v=4';
 import { InboxNotice } from '../js/inbox_notice.js?v=2';
-import { InboxVoicePlayer } from '../js/inbox_voice.js?v=1';
-import { WebSocketManager } from '../js/websocket.js?v=3';
-import { ManualVoiceController } from '../js/manual_voice.js?v=3';
+import { InboxVoicePlayer } from '../js/inbox_voice.js?v=2';
+import { WebSocketManager } from '../js/websocket.js?v=4';
+import { ManualVoiceController } from '../js/manual_voice.js?v=7';
 import { FrameLimiter } from '../js/frame_limiter.js?v=2';
-import { GraphicsQuality, avatarTextureLimit } from '../js/graphics_quality.js?v=2';
+import { GraphicsQuality, avatarTextureLimit, graphicsQuality } from '../js/graphics_quality.js?v=3';
 import { ScreenSnapshotRequests } from '../js/screen_snapshot.js?v=2';
-import { BackgroundTaskBar } from '../js/background_task_bar.js?v=3';
+import { DesktopActionRequests, desktopActionNotice } from '../js/desktop_actions.js?v=1';
+import { mountGameMode } from '../js/game_capture.js?v=4';
+import { layoutGameBubble } from '../js/game_bubble.js?v=1';
+import { BackgroundApprovalRequests, BackgroundTaskBar } from '../js/background_task_bar.js?v=4';
 
 const THEME_STORAGE_KEY = 'irisOsTheme.v1';
+// «Mimos» on the desktop (touch_reactions.js): how far beside her head a press still counts, in
+// pixels, and how long the close-up waits for a touch before it goes back on its own.
+const COMPANION_TOUCH_TOLERANCE = 16;
+const COMPANION_CLOSE_UP_IDLE_MS = 25000;
+const COMPANION_CLOSE_UP_HINT = 'Mimos: acaricia su cabeza o toca sus cachetes. Esc o «Volver» para alejarte.';
 const THEME_DEFAULT = Object.freeze({
     accent: '#73f7ff',
     accent2: '#ff74d4',
@@ -135,8 +145,13 @@ class IrisCompanionApp {
         this.cameraPrivacy = document.getElementById('camera-privacy');
         this.cameraPreview = document.getElementById('camera-preview');
         this.cameraPrivacyLabel = document.getElementById('camera-privacy-label');
-        this.dragRegion = document.querySelector('.signal-header');
+        this.dragRegion = document.getElementById('companion-header');
         this.hideButton = document.getElementById('hide-companion');
+        this.controlRail = document.getElementById('companion-controls');
+        this.viewToggle = document.getElementById('toggle-companion-controls');
+        this.viewSensorStatus = document.getElementById('companion-sensor-status');
+        this.viewFeedback = document.getElementById('companion-view-feedback');
+        this.touchBack = document.getElementById('touch-back');
 
         this.surfaceId = getOrCreateSurfaceId('desktop_companion');
         this.config = { avatar_vrm_path: '', visual_theme: 'iris' };
@@ -159,6 +174,8 @@ class IrisCompanionApp {
         this.wakeState = 'off';
         this.wakePhrase = 'hey hermes';
         this.showControlsPreference = true;
+        this._controlsOverride = null;
+        this._controlsRevision = 0;
         this.locomotionEnabled = false;
         this.quietMode = false;
         this.life = 'calm';
@@ -208,9 +225,27 @@ class IrisCompanionApp {
         this._frameLimiter = new FrameLimiter();
         this.graphicsQuality = new GraphicsQuality({
             getRenderer: () => this.renderer, getComposer: () => this.composer,
+            getSize: () => [this.stage.clientWidth, this.stage.clientHeight],
+            getAvatarPhysics: () => this.avatarManager?.avatar?.vrm?.pmxPhysics,
         });
         this._screenSnapshots = new ScreenSnapshotRequests({
             send: result => this.ws?.send('screen_snapshot_result', result),
+        });
+        // A desktop action Iris asked for under «Preguntar» (core.desktop_actions).
+        this._desktopActions = new DesktopActionRequests({
+            send: result => this.ws?.send('desktop_action_answer', result),
+        });
+        // An approval a background task waits for (core.background_tasks).
+        this._backgroundApprovals = new BackgroundApprovalRequests({
+            send: result => this.ws?.send('background_approval_answer', result),
+        });
+        this.gameMode = mountGameMode({
+            send: (type, payload) => this.ws?.send(type, payload) ?? false,
+            onText: text => { this._appendChat('IRIS', text); this._showSpeech(text); this._setOperationalState('idle'); },
+            onSilence: () => this.speechPresentation.reset(),
+            onSessionEnd: () => this._hideSpeech(),
+            onAskText: () => this._setChatOpen(true),
+            onNotice: text => this._showSpeech(text),
         });
         // «Trabajando en …» over the avatar; its Cancelar stops the background task only.
         this._backgroundBar = new BackgroundTaskBar({
@@ -233,10 +268,26 @@ class IrisCompanionApp {
 
     async init() {
         this.bridge = await createCompanionBridge();
+        await this.gameMode.connectNative(this.bridge);
         this.config = { ...this.config, ...(this.bridge.preferences || {}) };
         await this._fetchConfig();
         this._applyIdentityAndTheme();
+        this._setupViewToggle();
         this._setupThree();
+        // Clicking her head or cheeks on the desktop is a touch (touch_reactions.js); a press
+        // anywhere else still moves the window. Her head is small here: a press that misses it by
+        // a little still counts, and a double click on it brings her face close («Mimos»).
+        this.touchSounds = new TouchSounds({ reduced: () => document.body.dataset.reducedMotion === 'true' });
+        this.touch = new TouchReactions({
+            canvas: this.canvas,
+            camera: this.camera,
+            getAvatar: () => this.avatarManager?.avatar,
+            sounds: this.touchSounds,
+            tolerance: COMPANION_TOUCH_TOLERANCE,
+            onMood: (emotion) => this._touchMood(emotion),
+            onTouch: () => this._onTouch(),
+            onDoubleTouch: () => { if (!this.touch.active) this._setTouchCloseUp(true); },
+        });
         this._setupRoutines();
 
         // Transport and privacy controls must become truthful immediately.
@@ -286,6 +337,7 @@ class IrisCompanionApp {
 
     async _fetchConfig() {
         const renderRevision = this._renderRevision || 0;
+        const controlsRevision = this._controlsRevision;
         try {
             const response = await this.bridge.apiFetch('/api/config', { cache: 'no-store' });
             if (!response.ok) return;
@@ -294,6 +346,7 @@ class IrisCompanionApp {
                 delete config.render_fps_limit;
                 delete config.render_quality;
             }
+            if (controlsRevision !== this._controlsRevision) delete config.companion_show_controls;
             if (config && typeof config === 'object') this.config = { ...this.config, ...config };
             this._frameLimiter.setLimit(this.config.render_fps_limit);
             this.graphicsQuality?.setQuality(this.config.render_quality);
@@ -306,12 +359,16 @@ class IrisCompanionApp {
      * reply's render preferences, or the model would load with the old texture limit. */
     async _readAvatarConfig() {
         const renderRevision = this._renderRevision || 0;
+        const controlsRevision = this._controlsRevision;
         const response = await this.bridge.apiFetch('/api/config', { cache: 'no-store' });
         if (!response.ok) throw new Error('No pude consultar el avatar guardado.');
         const config = await response.json();
-        if (config && typeof config === 'object' && renderRevision !== (this._renderRevision || 0)) {
-            delete config.render_fps_limit;
-            delete config.render_quality;
+        if (config && typeof config === 'object') {
+            if (renderRevision !== (this._renderRevision || 0)) {
+                delete config.render_fps_limit;
+                delete config.render_quality;
+            }
+            if (controlsRevision !== this._controlsRevision) delete config.companion_show_controls;
         }
         return config;
     }
@@ -319,6 +376,7 @@ class IrisCompanionApp {
     _applyIdentityAndTheme() {
         this.assistantName = cleanAssistantName(this.config.assistant_name);
         this.theme = readTheme(this.config);
+        this.avatarRimLight?.color.set(this.theme.accent2);
         const root = document.documentElement;
         root.style.setProperty('--companion-accent', this.theme.accent);
         root.style.setProperty('--companion-accent-2', this.theme.accent2);
@@ -382,7 +440,7 @@ class IrisCompanionApp {
         this.quietMode = quietMode;
         this.life = read('life', 'companion_life', this.life);
         document.documentElement.style.setProperty('--companion-avatar-scale', String(scale));
-        this._syncControlRailVisibility();
+        this._syncControlsVisibility();
         if (!locomotionEnabled || quietMode || reducedMotion) this._cancelWindowWalk();
 
         if (this.bridge?.native && this._appliedAlwaysOnTop !== alwaysOnTop) {
@@ -394,29 +452,96 @@ class IrisCompanionApp {
         }
     }
 
-    _syncControlRailVisibility() {
-        const visible = Boolean(
-            this.showControlsPreference
-            || this.manualVoice?.state.busy
-            || this.wakeActive
-            || this.cameraStream
-            || this.cameraLeasePending,
-        );
+    _syncControlsVisibility() {
+        const visible = this._controlsOverride ?? this.showControlsPreference;
+        const focused = document.activeElement;
         document.body.dataset.controls = visible ? 'visible' : 'hidden';
-        const rail = document.querySelector('.signal-rail');
-        if (rail) rail.hidden = !visible;
+        this.dragRegion.hidden = !visible;
+        this.controlRail.hidden = !visible;
+        this.viewToggle.setAttribute('aria-expanded', String(visible));
+        const label = visible ? 'Ocultar controles' : 'Mostrar controles';
+        this.viewToggle.setAttribute('aria-label', label);
+        this.viewToggle.title = label;
+        if (!visible) {
+            this._setChatOpen(false);
+            this.inboxNotice?.close();
+            if (focused?.closest('.signal-header, .signal-rail, .companion-chat, .avatar-stage, .manual-voice-panel, .inbox-notice-host')) {
+                this.viewToggle.focus();
+            }
+        }
+
+        const indicators = [];
+        if (!this.manualVoice?.conversation && this.manualVoice?.ownsCapture && this.manualVoice.state.busy
+            && !['transcribing', 'processing'].includes(this.manualVoice.state.state)) {
+            indicators.push('Micrófono en uso');
+        }
+        if (this.wakeActive) indicators.push('Activación por voz activa');
+        if (this.cameraStream) indicators.push('Cámara activa');
+        else if (this.cameraLeasePending) indicators.push('Preparando cámara');
+        const status = visible ? '' : indicators.join(' · ');
+        if (this.viewSensorStatus.textContent !== status) this.viewSensorStatus.textContent = status;
+        this.viewSensorStatus.hidden = !status;
+    }
+
+    _setupViewToggle() {
+        document.body.dataset.nativeWindow = String(this.bridge.native);
+        this.viewToggle.hidden = false;
+        this.viewToggle.addEventListener('click', () => {
+            this._setControlsVisible(!(this._controlsOverride ?? this.showControlsPreference));
+        });
+        if (this.bridge.native) {
+            void this.bridge.onWindowEvent('iris-show-companion-controls', () => {
+                this._setControlsVisible(true);
+            }).catch(error => {
+                console.warn('[companion] Could not listen for the tray controls action:', error);
+            });
+        }
+    }
+
+    _setControlsVisible(visible) {
+        if ((this._controlsOverride ?? this.showControlsPreference) === visible) return;
+        this._controlsOverride = visible;
+        this._syncControlsVisibility();
+        this._controlsSave = (this._controlsSave ?? Promise.resolve()).then(() => {
+            if (this._controlsOverride === visible) return this._saveControlsVisibility(visible);
+        });
+    }
+
+    async _saveControlsVisibility(visible) {
+        const revision = this._controlsRevision;
+        clearTimeout(this._viewFeedbackTimer);
+        this.viewFeedback.hidden = true;
+        try {
+            const response = await this.bridge.apiFetch('/api/companion/settings', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ companion_show_controls: visible }),
+                signal: AbortSignal.timeout(4000),
+            });
+            const saved = await response.json();
+            if (!response.ok || saved.companion_show_controls !== visible) throw new Error('Preference was not saved');
+            if (revision === this._controlsRevision) {
+                this._controlsRevision++;
+                this.config.companion_show_controls = visible;
+                this.showControlsPreference = visible;
+            }
+            if (this._controlsOverride === visible) this._controlsOverride = null;
+            this._syncControlsVisibility();
+        } catch {
+            if (this._controlsOverride !== visible) return;
+            this.viewFeedback.hidden = false;
+            this.viewFeedback.textContent = 'Cambio aplicado en esta ventana. No se pudo guardar la preferencia.';
+            this._viewFeedbackTimer = setTimeout(() => { this.viewFeedback.hidden = true; }, 4200);
+        }
     }
 
     _setupThree() {
         this.scene = new THREE.Scene();
-        this.camera = new THREE.PerspectiveCamera(
-            42,
-            Math.max(1, window.innerWidth) / Math.max(1, window.innerHeight),
-            0.1,
-            100,
-        );
-        this.camera.position.set(0.25, 1.3, 4.75);
-        this.camera.lookAt(0.03, 0.58, 0);
+        this.camera = new THREE.PerspectiveCamera(44, 1, 0.1, 100);
+        this.camera.position.set(0.34, 1.38, 4.8);
+        this.camera.lookAt(0.08, 0.68, 0);
+        // Where the «Mimos» close-up comes back to.
+        this._cameraHome = { position: this.camera.position.clone(), quaternion: this.camera.quaternion.clone() };
 
         this.renderer = new THREE.WebGLRenderer({
             canvas: this.canvas,
@@ -439,21 +564,23 @@ class IrisCompanionApp {
         this.composer.addPass(output);
         this.graphicsQuality.setQuality(this.config.render_quality);
 
-        this.scene.add(new THREE.AmbientLight(0xcfe6ff, 0.34));
-        this.scene.add(new THREE.HemisphereLight(0xcfefff, 0x24142f, 0.36));
-        const key = new THREE.DirectionalLight(0xf2f8ff, 0.48);
-        key.position.set(2.2, 3.3, 5.2);
+        // Neutral fill keeps the VRM colours legible. The theme tints the rim.
+        this.scene.add(new THREE.AmbientLight(0xe8edff, 0.34));
+        this.scene.add(new THREE.HemisphereLight(0xe9f3ff, 0x342331, 0.43));
+        const key = new THREE.DirectionalLight(0xfff4f4, 0.56);
+        key.position.set(1.8, 2.4, 5);
         this.scene.add(key);
-        const fill = new THREE.DirectionalLight(new THREE.Color(this.theme.accent), 0.24);
-        fill.position.set(-3, 1.2, 2.4);
+        const fill = new THREE.DirectionalLight(0xe1efff, 0.24);
+        fill.position.set(-3.2, 1.15, 2.2);
         this.scene.add(fill);
-        const rim = new THREE.PointLight(new THREE.Color(this.theme.accent2), 0.58, 12);
-        rim.position.set(-0.7, 1.9, -3.2);
-        this.scene.add(rim);
+        this.avatarRimLight = new THREE.PointLight(this.theme.accent2, 0.95, 6.3);
+        this.avatarRimLight.position.set(-0.28, 1.55, -2.35);
+        this.scene.add(this.avatarRimLight);
     }
 
     _setupControls() {
-        this.dragRegion?.addEventListener('pointerdown', (event) => {
+        document.getElementById('speech-dismiss').addEventListener('click', () => this._hideSpeech());
+        const startDrag = (event) => {
             if (
                 !this.bridge?.native
                 || !event.isPrimary
@@ -462,8 +589,12 @@ class IrisCompanionApp {
             ) return;
             this._cancelWindowWalk();
             this.bridge.startWindowDrag().catch(() => {
-                this._showError('No pude mover la ventana. Intenta arrastrar de nuevo desde la barra superior.');
+                this._showError('No pude mover la ventana. Vuelve a intentar arrastrarla.');
             });
+        };
+        this.dragRegion.addEventListener('pointerdown', startDrag);
+        this.canvas.addEventListener('pointerdown', (event) => {
+            if (document.body.dataset.controls === 'hidden') startDrag(event);
         });
         this.hideButton?.addEventListener('click', async () => {
             if (!this.bridge?.native) {
@@ -483,14 +614,26 @@ class IrisCompanionApp {
         });
         this.manualVoice = new ManualVoiceController({
             button: document.getElementById('voice-manual'),
+            sendConversation: payload => this.ws?.send('voice_conversation', payload),
+            openPermissions: () => this.bridge.openIrisOs('permissions'),
+            openVoiceSettings: this.bridge.native || ['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname)
+                ? () => this.ws?.send('launch_wizard', { section: 'voice' }) === true
+                : null,
+            focusFallback: () => this.viewToggle.focus(),
             fetchImpl: (...args) => this.bridge.apiFetch(...args),
             notice: (text) => this._showError(text),
             onState: (state) => {
                 if (this.ws?.connected) this.animationDirector?.handleRuntimeEvent('hermes_voice_state', state);
-                this._syncControlRailVisibility();
+                this._syncControlsVisibility();
             },
         });
         this.manualVoice.setConnected(this.ws?.connected);
+        if (this.bridge.native) {
+            void this.bridge.onWindowEvent('iris-companion-hidden', () => {
+                void this.manualVoice.cancel();
+                this.gameMode.stop('Modo juego detenido al ocultar Companion.');
+            }).catch(error => console.warn('[companion] Could not listen for native hide:', error));
+        }
         this.cameraButton.addEventListener('click', () => this._toggleCamera());
         document.getElementById('chat-toggle').addEventListener('click', () => {
             this._setChatOpen(this.chatPanel.hidden);
@@ -509,8 +652,11 @@ class IrisCompanionApp {
             });
         });
         window.addEventListener('keydown', (event) => {
-            if (event.key === 'Escape' && !this.chatPanel.hidden) this._setChatOpen(false);
+            if (event.key !== 'Escape') return;
+            if (!this.chatPanel.hidden) this._setChatOpen(false);
+            else if (this.touch?.active) this._setTouchCloseUp(false);
         });
+        this.touchBack?.addEventListener('click', () => this._setTouchCloseUp(false));
         document.body.addEventListener('pointerenter', () => {
             this._pointerHovered = true;
             this._cancelWindowWalk();
@@ -534,7 +680,8 @@ class IrisCompanionApp {
                 life: this.quietMode ? 'off' : this.life,
                 reducedMotion: document.body.dataset.reducedMotion === 'true',
                 visible: document.visibilityState !== 'hidden',
-                exploring: false,
+                // In the «Mimos» close-up she stays where she is, as in the room.
+                exploring: this.touch?.active === true,
                 activity: this.animationDirector?.activity.state ?? 'idle',
             }),
         });
@@ -548,6 +695,8 @@ class IrisCompanionApp {
             this.manualVoice?.setConnected(connected);
             if (!connected) this.animationDirector?.resetActivity();
             if (!connected) this._screenSnapshots?.cancel();
+            if (!connected) { this._desktopActions?.cancel(); this._backgroundApprovals?.cancel(); }
+            if (!connected) { this.gameMode?.stop('Iris se desconectó.', false); this.gameMode?.setAvailable(false); }
             if (!connected) this.routines?.connectionLost();
             if (connected) {
                 this._setOperationalState('connected');
@@ -587,6 +736,10 @@ class IrisCompanionApp {
 
     async _applyAvatarConfig(config, isCurrent) {
         this.config = { ...this.config, ...config };
+        const quality = graphicsQuality(this.config.render_quality);
+        if (this.graphicsQuality && this.graphicsQuality.quality !== quality) {
+            this.graphicsQuality.setQuality(quality);
+        }
         this._applyIdentityAndTheme();
         const irisUrl = `${localAnimationBase()}/${IRIS_AVATAR_FILE}?v=${IRIS_AVATAR_REVISION}`;
         const selection = companionAvatarSelection(this.config, irisUrl);
@@ -600,7 +753,7 @@ class IrisCompanionApp {
             if (this.bridge.native && selection.own && url.startsWith('/')) url = await this.bridge.coreAssetUrl(url);
             if (!isCurrent()) return;
             candidate = new AvatarManager(staging, url, irisUrl,
-                { textureLimit: () => avatarTextureLimit(this.config.render_quality) });
+                { textureLimit: () => avatarTextureLimit(this.config.render_quality), pmxBlob: isPmxArchive(selection.resource) });
             await candidate.init({ fallback: !this.avatarManager });
             if (!isCurrent()) return;
             // The person's model could not be loaded and IRIS shows instead.
@@ -617,6 +770,7 @@ class IrisCompanionApp {
             candidate.avatar.scene = this.scene;
             this.scene.add(candidate.avatar.group);
             this.avatarManager = candidate;
+            this.graphicsQuality?.applyAvatarPhysics();
             this.props?.drop();   // on the old avatar's hand, about to go
             this.idle = new IdleSystem(candidate, { animationBaseUrl: localAnimationBase() });
             if (!this.animationLibrary) {
@@ -682,11 +836,16 @@ class IrisCompanionApp {
         }, 15000);
         window.addEventListener('blur', () => sendState(false));
         window.addEventListener('resize', () => this._onResize());
+        // The controls also resize the stage without changing the window.
+        const stageResize = new ResizeObserver(() => this._onResize());
+        stageResize.observe(this.stage);
         window.addEventListener('pointerdown', () => this._markInteraction(), {
             capture: true,
             passive: true,
         });
         window.addEventListener('beforeunload', () => {
+            stageResize.disconnect();
+            clearTimeout(this._viewFeedbackTimer);
             if (this.cameraStream || this.cameraLeasePending) {
                 this.ws?.send('camera_lease_release', {});
                 this._stopLocalPerception();
@@ -695,6 +854,7 @@ class IrisCompanionApp {
             this.inboxVoice?.stop();
             this.inboxNotice?.close();
             this.speechPresentation.dispose();
+            this.gameMode.dispose();
             clearTimeout(this._bubbleTimer);
             this._cancelWindowWalk();
             this.ws?.disconnect();
@@ -724,7 +884,8 @@ class IrisCompanionApp {
         switch (type) {
             case 'inbox_presentation':
                 this.inboxNotice.present(payload, { surfaceId: this.surfaceId, documentLike: document,
-                    quiet: this.quietMode, status: this.manualVoice?.state.busy ? 'listening' : document.body.dataset.operationalState });
+                    quiet: this.quietMode || document.body.dataset.controls === 'hidden',
+                    status: this.manualVoice?.state.busy ? 'listening' : document.body.dataset.operationalState });
                 break;
             case 'inbox_voice':
                 this.inboxVoice.present(payload);
@@ -739,6 +900,8 @@ class IrisCompanionApp {
                 void this.animationLibrary?.refresh();
                 break;
             case 'hello':
+                this.gameMode?.setAvailable(payload.game_session === true);
+                this.manualVoice?.setConversationAvailable(payload.voice_conversation === true);
                 this._setOperationalState('idle');
                 this._setWakeState({
                     active: Boolean(payload.hermes_wake_active),
@@ -782,11 +945,16 @@ class IrisCompanionApp {
                 this.speechPresentation.end();
                 this._setOperationalState('idle');
                 clearTimeout(this._bubbleTimer);
-                this._bubbleTimer = setTimeout(() => this._hideSpeech(), 4200);
+                this._scheduleSpeechHide();
                 break;
 
             case 'voice_unavailable':
-                this._showError(payload.message);
+                if (this.manualVoice) this.manualVoice.showNotice(payload.message, payload.code || 'voice_unavailable');
+                else this._showError(payload.message);
+                break;
+
+            case 'wizard_launch_failed':
+                if (payload.section === 'voice') this.manualVoice?.showNotice(payload.message, 'voice_unavailable');
                 break;
 
             case 'turn_started':
@@ -825,9 +993,12 @@ class IrisCompanionApp {
                 this.routines?.toolRunning(payload.turn);
                 break;
 
+            case 'voice_conversation_state':
+                this.manualVoice?.applyConversation(payload);
+                break;
             case 'hermes_voice_state':
                 this.manualVoice?.apply(payload);
-                this._syncControlRailVisibility();
+                this._syncControlsVisibility();
                 break;
 
             case 'hermes_wake_state':
@@ -909,6 +1080,18 @@ class IrisCompanionApp {
             case 'screen_snapshot_request':
                 void this._screenSnapshots?.handle(payload || {});
                 break;
+            case 'game_session_prepared':
+                void this.gameMode.prepared(payload);
+                break;
+            case 'game_session_state':
+                this.gameMode.update(payload);
+                break;
+            case 'game_session_frame':
+                void this.gameMode.take(payload);
+                break;
+            case 'game_session_answer':
+                this.gameMode.answer(payload);
+                break;
             case 'screen_snapshot_cancel':
                 this._screenSnapshots?.cancel(payload?.request_id);
                 break;
@@ -916,6 +1099,24 @@ class IrisCompanionApp {
                 // Iris looked through the camera or the screen to answer.
                 if (payload?.text) this._setOperationalState('tool', String(payload.text));
                 break;
+            case 'desktop_action_request':
+                void this._desktopActions?.handle(payload || {});
+                break;
+            case 'desktop_action_cancel':
+                this._desktopActions?.cancel(payload?.request_id);
+                break;
+            case 'background_approval_request':
+                void this._backgroundApprovals?.handle(payload || {});
+                break;
+            case 'background_approval_cancel':
+                this._backgroundApprovals?.cancel(payload?.request_id);
+                break;
+            case 'desktop_action_notice': {
+                // Iris pressed a media key or acted on a window: said in the chat and the status.
+                const notice = desktopActionNotice(payload);
+                if (notice) { this._appendChat('system', notice); this._setOperationalState('tool', notice); }
+                break;
+            }
             case 'background_tasks':
                 this._backgroundBar?.update(payload || {});
                 break;
@@ -935,6 +1136,7 @@ class IrisCompanionApp {
                 break;
 
             case 'companion_preferences':
+                if (typeof payload.companion_show_controls === 'boolean') this._controlsRevision++;
                 this.config = { ...this.config, ...payload };
                 this._applyCompanionPreferences(payload);
                 break;
@@ -970,6 +1172,8 @@ class IrisCompanionApp {
                 captures_camera: true,
                 accepts_chat: true,
                 takes_screen_snapshots: true,
+                confirms_desktop_actions: true,
+                confirms_background_approvals: true,
             },
         }));
     }
@@ -1055,16 +1259,27 @@ class IrisCompanionApp {
     }
 
     _showSpeech(text) {
-        const clean = truncateText(text);
+        const clean = truncateText(text, this.gameMode?.state.active ? 1400 : 420);
         if (!clean) return;
         clearTimeout(this._bubbleTimer);
         this.speechText.textContent = clean;
         this.speechBubble.hidden = false;
+        layoutGameBubble();
+        if (!this.speechPresentation.speaking) this._scheduleSpeechHide();
+    }
+
+    _scheduleSpeechHide() {
+        clearTimeout(this._bubbleTimer);
+        const duration = this.gameMode?.state.active
+            ? Math.min(25000, Math.max(6000, this.speechText.textContent.length * 55)) : 4200;
+        this._bubbleTimer = setTimeout(() => this._hideSpeech(), duration);
     }
 
     _hideSpeech() {
+        clearTimeout(this._bubbleTimer);
         this.speechBubble.hidden = true;
         this.speechText.textContent = '';
+        layoutGameBubble();
     }
 
     _showError(message) {
@@ -1173,7 +1388,7 @@ class IrisCompanionApp {
         this.wakeActive = active;
         this.wakeState = state;
         if (payload.phrase) this.wakePhrase = payload.phrase;
-        this._syncControlRailVisibility();
+        this._syncControlsVisibility();
         if (ACTIVE_WAKE_STATES.has(state) && ['detected', 'recording'].includes(state)) {
             this._setOperationalState('listening');
         } else if (state === 'processing') {
@@ -1358,7 +1573,7 @@ class IrisCompanionApp {
         );
         this.cameraPrivacy.hidden = !active;
         if (!active) this._setCameraPrivacyState('off');
-        this._syncControlRailVisibility();
+        this._syncControlsVisibility();
     }
 
     _setCameraPrivacyState(state) {
@@ -1456,12 +1671,63 @@ class IrisCompanionApp {
     }
 
     _onResize() {
-        if (!this.renderer || !this.camera) return;
-        const width = Math.max(1, window.innerWidth);
-        const height = Math.max(1, window.innerHeight);
-        this.graphicsQuality.resize();
-        this.camera.aspect = width / height;
+        layoutGameBubble();
+        const layout = this.graphicsQuality.resize();
+        if (!layout) return;
+        this.camera.aspect = layout.width / layout.height;
         this.camera.updateProjectionMatrix();
+    }
+
+    /** A touch on her: activity for Core, and the first one says how to see her up close. */
+    _onTouch() {
+        this._markInteraction();
+        this._touchSeenAt = performance.now();
+        if (!this.touch?.active && !this._touchHintShown) {
+            this._touchHintShown = true;
+            this._showTouchHint('Doble clic en su cabeza para verla de cerca.');
+        }
+    }
+
+    _showTouchHint(text) {
+        clearTimeout(this._viewFeedbackTimer);
+        this.viewFeedback.textContent = text;
+        this.viewFeedback.hidden = false;
+        this._viewFeedbackTimer = setTimeout(() => { this.viewFeedback.hidden = true; }, 4200);
+    }
+
+    /**
+     * The Companion's «Mimos» close-up: the camera comes to her face so her head and cheeks are
+     * easy to touch. «Volver», Esc, or a while without touching her take it back; a press away
+     * from her still moves the window.
+     */
+    _setTouchCloseUp(on) {
+        if (!this.touch || this.touch.active === Boolean(on)) return;
+        this.touch.setActive(on);
+        document.body.dataset.touchCloseUp = on ? 'true' : 'false';
+        if (this.touchBack) this.touchBack.hidden = !on;
+        if (on) {
+            this._cancelWindowWalk();
+            this._touchSeenAt = performance.now();
+            this._showTouchHint(COMPANION_CLOSE_UP_HINT);
+        } else if (!this.viewFeedback.hidden && this.viewFeedback.textContent === COMPANION_CLOSE_UP_HINT) {
+            // Back to her usual framing: the close-up's hint goes with it.
+            clearTimeout(this._viewFeedbackTimer);
+            this.viewFeedback.hidden = true;
+        }
+    }
+
+    /** Touch moods go through the emotion system, without covering one the agent gave her. */
+    _touchMood(emotion) {
+        const current = this.speechPresentation?.emotion ?? 'neutral';
+        if (emotion) {
+            if (current !== 'neutral' && current !== this._touchEmotion) return;
+            this._touchEmotion = emotion;
+            this.speechPresentation?.setEmotion(emotion);
+        } else if (this._touchEmotion) {
+            const ours = current === this._touchEmotion;
+            this._touchEmotion = null;
+            if (ours) this.speechPresentation?.setEmotion('neutral');
+        }
     }
 
     _animate() {
@@ -1500,6 +1766,15 @@ class IrisCompanionApp {
             avatar.vrm.lookAt.autoUpdate = !avatar.animationOwnsBlink
                 && avatar.poseFacialProfile?.eyes?.gaze === 'natural';
         }
+        // «Mimos» close-up: from her usual framing to her face and back, every frame from home.
+        if (this.touch && (this.touch.active || this.touch.closeUp.blend > 0)) {
+            if (this.touch.active && performance.now() - (this._touchSeenAt ?? 0) > COMPANION_CLOSE_UP_IDLE_MS) this._setTouchCloseUp(false);
+            this.camera.position.copy(this._cameraHome.position);
+            this.camera.quaternion.copy(this._cameraHome.quaternion);
+            this.touch.updateCamera(delta, { reducedMotion: document.body.dataset.reducedMotion === 'true' });
+            if (this.touch.closeUp.blend <= 0) this.camera.updateMatrixWorld();
+        }
+        this.touch?.update();
         this.avatarManager?.finalizeFrame(delta);
         this.composer?.render();
     }

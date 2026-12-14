@@ -11,22 +11,49 @@ El panel de Face tiene dos pestañas:
 
 Cada pestaña tiene sus contadores y recuerda su selección mientras el panel está abierto. Los estados se actualizan cada 12 segundos mientras la aplicación está visible, o al pulsar **Actualizar**. Al seleccionar una tarea se muestra su resultado. Este cambio no reproduce automáticamente los resultados por voz ni añade respuestas al chat.
 
+La pestaña **Desde el chat** consulta el registro de delegación interna de
+Hermes, incluido su historial. Es distinta de las tareas de Iris con indicador
+y Bandeja descritas a continuación.
+
 ## Tareas en segundo plano desde la conversación
 
-En fuente posterior a QA16, Iris puede dejar un encargo largo trabajando y seguir
+En QA22, Iris puede dejar un encargo largo trabajando y seguir
 conversando contigo. Por ejemplo: «Busca las noticias más importantes de hoy». Iris
 responde «Voy a revisarlas; puedes seguir hablando conmigo». Puedes preguntarle
 la hora mientras tanto, y al terminar te presenta el resultado con su voz.
 
-- **Lo decide Iris** por el tipo de encargo: investigar, comparar o revisar mucho
-  contenido. Lo rápido y lo que ya está a mano lo responde directamente. No hace
-  falta mencionar agentes.
+- **Lo decide Iris** por el tipo de encargo. Desde QA33
+  (QA 2026-12-02) la regla es general: todo lo que probablemente tarde más de un
+  minuto o necesite varios pasos o herramientas se delega. Por ejemplo:
+  investigar o comparar, revisar muchos correos o documentos, instalar o
+  configurar programas o servidores (también de juegos), descargas grandes,
+  compilar, procesar muchos archivos o escribir documentos o código largos. Lo
+  rápido, lo que ya está a mano y las acciones propias de Iris (cámara, pantalla,
+  acciones de apps, IRIS Player, acciones de escritorio) los hace ella en el
+  turno. No hace falta mencionar agentes.
+- **Pregunta antes de delegar.** El agente de apoyo no puede preguntarte nada,
+  así que Iris te pide primero lo que falte (carpeta, puerto, versión…). No copia
+  contraseñas ni claves en el encargo: el agente deja un marcador y su informe
+  dice dónde ponerlas.
 - **Solo promete avisar cuando la tarea ya empezó.** Core la envía al motor de IA
   como una ejecución propia, con su propia sesión, y espera a que el motor la
   acepte.
 - **«Trabajando en…»** aparece sobre el cuadro de texto del chat y en el
   Companion, con **Cancelar**. Cancelar detiene la tarea. Un mensaje nuevo o
   «Detener» solo detienen la respuesta en curso, nunca la tarea.
+  - Debajo del título muestra el paso actual, por ejemplo «Usando la consola:
+    steamcmd +app_update…»: recortado, con los valores que parecen contraseñas,
+    claves o tokens ocultos, y solo en las ventanas de este equipo.
+  - Si le preguntas a Iris cómo va, ella ve esos últimos pasos y te lo cuenta.
+- **Permisos del motor de IA:** si el agente necesita ejecutar algo que el motor
+  de IA marca para pedir permiso, IRIS OS muestra su propio aviso con el comando:
+  **Permitir una vez** o **No**. El indicador dice «Esperando tu permiso».
+  - «No» no detiene la tarea: el agente sigue con lo demás y lo cuenta en su
+    informe.
+  - Si nadie responde en unos 3 minutos, o no hay una ventana de Iris abierta en
+    este equipo, la tarea se detiene como antes y se te dice por qué.
+  - Un comando demasiado largo para mostrarlo entero (más de 4000 caracteres) se
+    rechaza sin preguntar.
 - **Entrega:**
   - Al terminar, Iris espera un hueco: nunca interrumpe una respuesta ni su voz.
     Entonces te presenta el resultado.
@@ -39,10 +66,16 @@ la hora mientras tanto, y al terminar te presenta el resultado con su voz.
     vez, en una nota al principio del siguiente mensaje de esa conversación; esa
     nota no se guarda en la memoria de Iris.
 - **Límites:**
-  - Una tarea a la vez, y 10 minutos como máximo.
-  - Una tarea que espera una aprobación se detiene, porque en segundo plano
-    nadie puede darla.
-  - Delegar no da permisos nuevos.
+  - Una tarea a la vez. Si pides otra cosa larga mientras tanto, Iris te lo dice
+    y te ofrece esperar a que termine (te avisa y se lo vuelves a pedir) o
+    cancelar la actual. No hay cola de espera.
+  - Se detiene si pasa 10 minutos sin ningún avance (un comando de consola que
+    sigue en marcha tiene 5 minutos más) y, en todo caso, a las 2 horas. Antes
+    de QA 2026-12-02 el límite era 10 minutos en total.
+  - Delegar no da permisos nuevos. El agente puede usar la consola, archivos, el
+    navegador y la web, y leer Correo y Calendario conectados; no usa la cámara,
+    la pantalla, acciones de apps de Iris, IRIS Player ni acciones de escritorio,
+    no delega en otros agentes y no programa tareas.
   - El turno que presenta el resultado no puede iniciar otra tarea.
   - El informe del agente se trata como información, nunca como órdenes.
 - **Inicio sin confirmar:** si el motor de IA no responde al iniciar una tarea,
@@ -62,6 +95,25 @@ la hora mientras tanto, y al terminar te presenta el resultado con su voz.
   automatizaciones y los dispositivos de la red no pueden iniciarlas.
 
 Informe: tareas en segundo plano (informe interno no distribuido).
+
+## Corrección posterior a QA22
+
+El chat de Iris con un Hermes local propio utiliza su sistema de tareas; no
+ofrece la herramienta interna delegate_task, cuyos resultados no despiertan
+un turno de Iris en el servidor API. También retira execute_code de ese chat,
+donde Hermes no puede ejecutarla. Recomendaciones y opiniones se responden
+directamente cuando no necesitan investigación.
+
+La comprobación se hace por el perfil de destino y usa la resolución de
+herramientas de Hermes, incluyendo listas all/* y combinaciones de categorías.
+Telegram y otras plataformas conservan su selección. Si cambia config.yaml,
+el entorno o la política administrada, se vuelve a verificar; con archivos
+sin cambios se reutiliza la comprobación. Si falla, Iris informa del problema
+sin enviar un turno con herramientas que no pudo verificar.
+
+Esta corrección está en la fuente y no modifica QA22 ya entregado. La prueba
+con un proveedor real corresponde al próximo instalador. Véase el
+informe del arreglo (informe interno no distribuido).
 
 ## Almacenamiento y compatibilidad
 

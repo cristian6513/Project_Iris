@@ -93,7 +93,9 @@ Además de IRIS Player, IRIS OS puede ofrecer acciones de otras apps incluidas y
 de apps que la persona instaló explícitamente desde Iris Store. Estar en el
 catálogo no convierte una app comunitaria en una app oficial o revisada.
 Solo existen las que devuelve el catálogo; no supongas acciones por el nombre de
-una app ni por lo que se ve en pantalla.
+una app ni por lo que se ve en pantalla. La ficha de cada app en la skill
+`iris-apps` dice cuáles son para ti y cuáles solo de su ventana; el catálogo
+sigue siendo la autoridad.
 
 Una skill opcional `iris-app-<id>` puede explicar un flujo particular, pero no
 concede permisos: usa el mismo catálogo y adaptador de abajo. No ejecutes su
@@ -130,3 +132,35 @@ diga: `denied` significa que no se hizo; `unavailable` puede significar que la
 app no está abierta o que no confirmó a tiempo; en ese caso **pudo haberse
 hecho**, así que no lo repitas automáticamente y pide a la persona que lo
 compruebe. Para IRIS Player sigue usando `control_player.py`.
+
+## Acciones de escritorio (teclas multimedia y ventanas)
+
+No son acciones de apps: no pasan por `app_action.py` ni por el catálogo. Solo
+existen en un turno cuyo contexto trae «Acciones de escritorio», con el código de
+turno del mensaje actual, y se piden con `scripts/desktop_action.py`
+(detalle en [desktop.md](desktop.md)). El script envía a `POST /api/desktop-actions`,
+solo por loopback, este objeto canónico:
+
+```json
+{
+  "schema": "iris.desktop-action/v1",
+  "turn": "<código de turno del mensaje actual>",
+  "action": "windows.minimize",
+  "window": "<id de windows.list>"
+}
+```
+
+| `action` | Campos admitidos | Permiso en Permisos |
+| --- | --- | --- |
+| `media.play_pause`, `media.next`, `media.previous`, `media.mute` | ninguno | «Controles multimedia» (`desktop.media`) |
+| `media.volume_up`, `media.volume_down` | `steps` entero 1–10 (opcional, 2 por defecto) | «Controles multimedia» (`desktop.media`) |
+| `windows.list` | ninguno | «Ver tus ventanas abiertas» (`desktop.windows_list`) |
+| `windows.minimize`, `windows.restore`, `windows.focus` | `window`, o `app` y/o `title` | «Minimizar, restaurar o traer ventanas al frente» (`desktop.windows_arrange`) |
+| `windows.close` | `window`, o `app` y/o `title` | «Cerrar ventanas» (`desktop.windows_close`) |
+
+Bloquear «Control del equipo» (`computer.control`) bloquea todas. Con
+«Preguntar», IRIS OS pregunta en su propia ventana con un texto que escribe Core;
+tú no escribes ese texto ni puedes confirmarlo. La respuesta es
+`iris.desktop-result/v1` con `status`, `message` y `data`; solo `ok` confirma
+que se hizo. No hay acciones de ratón, teclado, lectura de ventanas, capturas ni
+programas: no las sustituyas por la terminal, PowerShell u otra herramienta.

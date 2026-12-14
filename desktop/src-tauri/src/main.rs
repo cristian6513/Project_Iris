@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod launcher;
+mod media_permission;
 mod runtime;
 
 use std::{
@@ -8,7 +9,7 @@ use std::{
     io::{BufRead, BufReader},
     path::PathBuf,
     process::{Child, Command, Stdio},
-    sync::{atomic::{AtomicBool, Ordering}, Arc, Mutex},
+    sync::{atomic::{AtomicBool, AtomicU16, Ordering}, Arc, Mutex},
     time::Duration,
 };
 use tauri::{
@@ -22,6 +23,9 @@ struct RuntimeState {
     error: Mutex<Option<String>>,
     exiting: AtomicBool,
     launcher_error: Mutex<Option<String>>,
+    /// Port of this run's launcher page while its controller is alive, else 0.
+    /// The only origin that gets the camera and microphone without WebView2's bubble.
+    launcher_port: Arc<AtomicU16>,
 }
 
 fn is_local_url(url: &tauri::Url) -> bool {
@@ -126,6 +130,7 @@ fn launch_runtime(app: tauri::AppHandle, state: Arc<RuntimeState>) {
             return Err("El servicio devolvió una dirección no válida.".into());
         }
         if state.exiting.load(Ordering::SeqCst) { return Ok(()); }
+        state.launcher_port.store(url.port().unwrap_or(0), Ordering::SeqCst);
         if let Some(window) = app.get_webview_window("main") {
             window.navigate(url).map_err(|e| e.to_string())?;
         }
@@ -149,6 +154,8 @@ fn launch_runtime(app: tauri::AppHandle, state: Arc<RuntimeState>) {
 }
 
 fn stop_controller(state: &RuntimeState) {
+    // A stopped controller frees its port for any other program.
+    state.launcher_port.store(0, Ordering::SeqCst);
     if let Some(mut child) = state.child.lock().unwrap().take() {
         drop(child.stdin.take()); // EOF asks Python to close its own HTTP server.
         for _ in 0..30 {
@@ -197,7 +204,7 @@ fn main() {
                 | tauri_plugin_window_state::StateFlags::MAXIMIZED).build())
         .setup(move |app| {
             let error_state = setup_state.clone();
-            WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
+            let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
                 .title("Iris OS").theme(Some(tauri::Theme::Dark)).inner_size(1280.0, 840.0).min_inner_size(800.0, 600.0)
                 .background_color(tauri::window::Color(16, 17, 16, 255))
                 .on_navigation(|url| {
@@ -214,6 +221,16 @@ fn main() {
                         ));
                     }
                 }).build()?;
+            // IRIS asks about the camera and microphone itself (Permisos); WebView2's
+            // bubble would be a second question. Best effort: if this fails, WebView2
+            // asks with its own bubble, as before.
+            #[cfg(windows)]
+            {
+                let launcher_port = setup_state.launcher_port.clone();
+                window.with_webview(move |webview| { let _ = media_permission::install(&webview, launcher_port); })?;
+            }
+            #[cfg(not(windows))]
+            let _ = window;
             let open = MenuItem::with_id(app, "open", "Abrir Iris", true, None::<&str>)?;
             let exit = MenuItem::with_id(app, "exit", "Salir de Iris Desktop", true, None::<&str>)?;
             let menu = Menu::with_items(app, &[&open, &exit])?;

@@ -3,19 +3,23 @@
 Este índice separa las guías de uso y desarrollo de los registros de diseño y
 validación. **Consulta primero el [estado actual](estado-actual.md)** para saber
 qué está en fuente, qué contiene cada candidato y qué falta por aprobar.
-Las guías pueden describir funciones aún no integradas en un instalador.
+La beta de referencia es **0.9.4 QA25**. El [estado actual](estado-actual.md) recoge su alcance,
+lo que quedó en la fuente posterior y la QA pendiente; el [plan del 17 de noviembre](iris_plan_auditoria_2026-11-17.md)
+ordena las prioridades.
 
 ## Guías
 
 | Necesito… | Documento |
 | --- | --- |
+| Leer la ayuda que viene con Iris | [Manual integrado](../wizard/ui/help.html) |
 | Instalar IRIS o reparar Hermes | [Instalación y primeros pasos](guides/getting-started.md) |
 | Elegir proveedor, modelo, voz o personalidad | [Configuración](guides/configuration.md) |
+| Hablar con Iris, usar Wake o iniciar una conversación por voz | [Micrófono y Wake](guides/manual-voice.md) |
 | Cambiar el modelo del chat o de visión | [Modelos](guides/models.md) |
 | Crear reglas por inactividad y consultar sus resultados | [Automatizaciones y Bandeja](guides/automations.md) |
 | Conectar WhatsApp, Telegram y otros canales de Hermes | [Mensajería](guides/messaging.md) |
 | Entender qué puede hacer IRIS | [Funcionalidades](guides/features.md) |
-| Configurar permisos y comprobar guards de Hermes | [Capability & Permission Center](guides/capability-permission-center.md) |
+| Configurar permisos y comprobar los controles de Hermes | [Capability & Permission Center](guides/capability-permission-center.md) |
 | Administrar perfiles y sesiones | [Continuity Center](guides/continuity-center.md) |
 | Usar o extender el reproductor local | [IRIS Player](guides/iris-player.md) |
 | Ejemplo comunitario sin cuentas: app, widget y skill | [Player](../apps/player/README.md) |
@@ -26,11 +30,12 @@ Las guías pueden describir funciones aún no integradas en un instalador.
 | Clic derecho, pulsación prolongada y galería con vistas previas | Interacción de Inicio (informe interno no distribuido) |
 | Buscar apps, organizar el inicio y recuperar iconos ocultos (en fuente) | [Inicio y aplicaciones](guides/desktop-home.md) |
 | Instalar o desinstalar apps desde un .zip o una carpeta (F17, en fuente) | [Iris Store](guides/iris-store.md) |
-| Crear una app externa con Python, acciones, widget y skill opcional (SDK 2, incluido en QA15/QA16) | [SDK comunitario y Contador](guides/community-apps-python.md) |
+| Crear una app externa con Python, acciones, widget y skill opcional (SDK 2) | [SDK comunitario y Contador](guides/community-apps-python.md) |
 | Revisar la propuesta de fuentes, transiciones y temas compartibles | [Theme Studio: diagnóstico y diseño](iris_theme_studio_extension_plan_2026-10-18.md) |
 | Importar/exportar ajustes sin cargar imágenes externas (en fuente) | [Temas de Theme Studio](guides/theme-studio.md) |
 | Importar, crear y compartir transiciones CSS/JSON (en fuente) | [Transiciones de Theme Studio](guides/theme-transitions.md) |
-| Explorar la habitación y sus vistas | [Habitación 3D](guides/room.md) |
+| Gestos, expresiones y biblioteca de fábrica | [Animaciones](guides/iris-animations.md) |
+| Explorar la habitación, Vida propia y teletransporte | [Habitación 3D](guides/room.md) |
 | Comprender los componentes y flujos | [Arquitectura](guides/architecture.md) |
 | Revisar micrófono, cámara, claves y acceso LAN | [Privacidad y seguridad](guides/privacy-security.md) |
 | Hablar con el micrófono sin usar una frase de activación | [Micrófono manual y Wake](guides/manual-voice.md) |
@@ -52,6 +57,13 @@ fechados describen la revisión que probaron; sus conteos y «siguientes pasos»
 no son un estado vivo. El plan coordinador registra el alcance y la aceptación;
 el [estado actual](estado-actual.md) facilita la lectura de las últimas entregas.
 
+- [Plan para subir la puntuación de la auditoría del 17 de noviembre](iris_plan_auditoria_2026-11-17.md)
+- QA24 y mejoras posteriores (informe interno no distribuido)
+- QA22: construcción, comprobaciones y límites (informe interno no distribuido)
+- Cambio de voz en vivo: revisión y cierre (informe interno no distribuido)
+- Rutinas de sala, Companion y teletransporte (informe interno no distribuido)
+- Avatar V12 y alcance de su revisión (informe interno no distribuido)
+- Actualización documental y NeuroMapa del 2026-11-06 (informe interno no distribuido)
 - [Documento maestro de producto y arquitectura](iris_os_master.md)
 - Medición del avatar Ligera v10: rendimiento, memoria y alcance (informe interno no distribuido)
 - [Ideas diferidas: cuenta Iris, créditos y Android](iris_future_services_notes_2026-10-26.md)
@@ -65,6 +77,11 @@ el [estado actual](estado-actual.md) facilita la lectura de las últimas entrega
 - Tareas en segundo plano: Iris delega encargos largos y sigue conversando (informe interno no distribuido)
 - A08: plan coordinador por entregas — distribución Windows y ampliaciones posteriores (informe interno no distribuido)
 - F09: kit de apps propias y contribuciones — diseño por etapas (informe interno no distribuido)
+- [Modo juego en el Companion: plan y fases 1–3 en la fuente](iris_plan_modo_juego_2026-11-21.md)
+- Modo juego: implementación de fase 1 y validación de Codex (informe interno no distribuido)
+- Modo juego: comentarista automático, fase 2 y evidencia (informe interno no distribuido)
+- Modo juego: atajos, memoria y globo, fase 3 (informe interno no distribuido)
+- [Guía general de pruebas: HTML sin conexión](qa/iris_pruebas_funcionales_2026-11-22.html) · [Markdown](qa/iris_pruebas_funcionales_2026-11-22.md)
 - [Ampliación de Iris Store: alcance de Python, acciones y skills](iris_store_python_skills_plan_2026-10-23.md)
 - Iris Store SDK 2: implementación en fuente, pruebas y límites (informe interno no distribuido)
 - F10: conexiones Google — correcciones de la revisión de Codex (informe interno no distribuido)

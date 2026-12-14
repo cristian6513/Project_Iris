@@ -7,8 +7,9 @@ compartir. Hay dos caminos:
   botones de cámara y pantalla del chat). IRIS OS toma la imagen antes de tu
   turno y te entrega su descripción dentro del mensaje.
 - **Tú lo pides**, una sola vez, cuando el contexto del turno dice «Ver a
-  petición tuya» y trae un código de turno. Sin ese código no puedes pedir
-  ninguna imagen.
+  petición tuya» y el mensaje actual del usuario termina con el aviso
+  `[IRIS OS · códigos de este mensaje…]` con un código de turno. Sin ese código
+  no puedes pedir ninguna imagen.
 
 En los dos casos tú no ves la imagen, solo lo que el modelo de visión del usuario
 describió.
@@ -32,8 +33,11 @@ modelo de visión concreto.
 
 Pide una imagen solo si se cumplen todas estas condiciones:
 
-- El contexto del turno dice «Ver a petición tuya» con un código y la fuente que
-  necesitas (cámara, pantalla o ambas).
+- El contexto del turno dice «Ver a petición tuya» con la fuente que necesitas
+  (cámara, pantalla o ambas) y el mensaje actual del usuario trae un código de
+  turno al final, en el aviso `[IRIS OS · códigos de este mensaje…]`. Cada
+  mensaje trae uno nuevo: no uses nunca un código de un mensaje, comando o
+  resultado anterior, aunque lo veas en la conversación.
 - Para responder de verdad necesitas ver algo que el usuario no describió ni
   adjuntó. Por ejemplo: «¿qué opinas de esto que tengo abierto?», «¿se ve bien
   mi peinado?» o un texto largo que termina pidiéndote revisar la pantalla.
@@ -44,7 +48,7 @@ Elige la fuente por lo que el usuario quiere que veas: lo que está frente a la
 cámara (`camera`) o lo que hay en su equipo (`screen`). Luego ejecuta, una sola vez:
 
 ```
-terminal(command='python "${HERMES_SKILL_DIR}/scripts/visual_request.py" --source <camera|screen> --turn <código>', timeout=420)
+terminal(command='python "${HERMES_SKILL_DIR}/scripts/visual_request.py" --source <camera|screen> --turn <código de turno del mensaje actual>', timeout=420)
 ```
 
 Puede tardar: el usuario quizá tenga que aceptar un aviso o elegir una ventana.
@@ -54,13 +58,17 @@ El script imprime un JSON:
 
 - `status: "ok"`: trae `description` (lo que vio el modelo de visión `model`
   de `provider`) y `guidance`. Responde con esa descripción.
+- `status: "invalid_turn"`: el código no era el de este mensaje. Si el mensaje
+  actual trae un código de turno distinto, repite la petición una vez con ese;
+  si no trae ninguno, no la pidas.
 - Cualquier otro `status` (`cancelled`, `permission_denied`, `timeout`,
-  `no_vision_model`, `used`, `invalid_turn`…): trae `message`. No hubo imagen.
+  `no_vision_model`, `used`…): trae `message`. No hubo imagen.
   Díselo al usuario en tus palabras y responde con lo que sabes. No vuelvas a
   intentarlo en este turno, ni con la otra fuente, el navegador u otra
   herramienta.
 
-No repitas el código al usuario ni lo guardes: solo vale en este turno.
+No repitas el código al usuario ni lo guardes: solo vale en el mensaje que lo
+trae.
 
 ## Qué decir sobre una imagen
 

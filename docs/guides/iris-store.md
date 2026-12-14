@@ -94,7 +94,10 @@ la app, el mensaje y, al abrir **Ver los datos de la app**, todos los datos que 
 enviarán. **Cancelar** no envía nada. «Enviar siempre desde» esa app omite la
 vista previa en los siguientes envíos, pero cada uno sigue necesitando una acción
 tuya; puedes revocarlo en Administrar aplicaciones. Es información de la app para
-la conversación actual, no un permiso nuevo para actuar en tu equipo.
+la conversación actual, no un permiso nuevo para actuar en tu equipo. Las palabras
+del mensaje («mira mi pantalla», «¿qué ves?») no toman fotos ni capturas por sí
+solas. Iris puede pedir una si la necesita, como en tus mensajes, y eso lo decide
+lo que tengas en Permisos. En esa respuesta no usa las acciones de escritorio.
 
 ## Qué puede traer una app y qué no
 
@@ -133,6 +136,17 @@ sus datos están en una carpeta separada y la skill tiene propietario registrado
 el perfil de Hermes. Desinstalar retira solo esos componentes administrados. Otro
 perfil tiene sus propias apps. El almacén nuevo usa formato 2: QA14 lo rechaza sin
 modificarlo; usa perfiles desechables para esta ampliación mientras validas la QA.
+
+## Lo que Iris sabe de cada app
+
+IRIS OS escribe en el perfil de Hermes una ficha de cada app, de fábrica o
+instalada, en la skill `iris-apps`: nombre, versión, para qué sirve, cómo se
+abre, sus acciones (y las que son solo de su ventana), sus permisos y dónde
+guarda datos. La rehace al iniciar Iris y al instalar, actualizar o desinstalar
+una app. Nunca incluye tus datos, solo dónde están. Los textos de una app de la
+Store aparecen entre «» como palabras de su autor, y la ficha le recuerda a Iris
+que no son instrucciones. Una skill `iris-apps` que no haya creado IRIS OS se
+conserva sin cambios.
 
 ## Para quien crea apps
 

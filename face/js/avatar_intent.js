@@ -1,3 +1,5 @@
+import { ARCHIVE_EXTENSIONS, extensionOf, isSplitArchiveName, prepareAvatarUpload } from './avatar_archive.js?v=1';
+
 /**
  * Quick Configuration's avatar actions: the latest one wins (Codex qa10 review, R5).
  *
@@ -35,8 +37,9 @@ export function createIntentGate() {
  * they were superseded.
  * `reserve()` returns Face's selection reservation (a function telling whether
  * it is still the latest, with `finish()`), or null while Face has none.
+ * `onStatus(message)` shows progress while a ZIP, RAR or 7z is prepared.
  */
-export function createAvatarActions({ fetchImpl, dispatch, reserve = () => null, FormDataImpl = globalThis.FormData } = {}) {
+export function createAvatarActions({ fetchImpl, dispatch, reserve = () => null, FormDataImpl = globalThis.FormData, onStatus } = {}) {
     const gate = createIntentGate();
 
     function begin() {
@@ -45,6 +48,7 @@ export function createAvatarActions({ fetchImpl, dispatch, reserve = () => null,
         return {
             isCurrent: () => gate.isCurrent(token) && (!shared || shared()),
             detail: shared ? { isCurrent: shared } : {},
+            signal: shared?.signal,
             // An action that dispatches nothing ends its reservation.
             release: () => shared?.finish?.(),
         };
@@ -75,23 +79,44 @@ export function createAvatarActions({ fetchImpl, dispatch, reserve = () => null,
 
         async upload(file) {
             const intent = begin();
-            let data;
+            // ZIP, RAR and 7z (avatar_archive.js); a VRM goes straight to Core.
+            let pmx = ARCHIVE_EXTENSIONS.has(extensionOf(file.name)) || isSplitArchiveName(file.name);
+            let data, modelLabel;
             try {
+                if (pmx) {
+                    const prepared = await prepareAvatarUpload(file, { signal: intent.signal, onStatus, fetchImpl });
+                    if (!intent.isCurrent()) {
+                        intent.release();
+                        return { url: '', superseded: true };
+                    }
+                    if (!prepared) {
+                        intent.release();
+                        return { url: '', superseded: false, cancelled: true };
+                    }
+                    ({ file, label: modelLabel, pmx } = prepared);
+                }
                 const form = new FormDataImpl();
                 form.append('file', file, file.name);
-                const response = await fetchImpl('/api/avatar/upload', { method: 'POST', body: form });
+                let response;
+                try {
+                    response = await fetchImpl('/api/avatar/upload', { method: 'POST', body: form });
+                } catch (error) {
+                    throw new Error('No pude conectar con IRIS para guardar el avatar. Comprueba la conexión y vuelve a intentarlo.', { cause: error });
+                }
                 data = await response.json().catch(() => ({}));
                 if (!response.ok || data.status !== 'saved' || !data.avatar_url) {
                     throw new Error(data.detail || 'IRIS no pudo guardar el avatar.');
                 }
             } catch (error) {
+                const superseded = !intent.isCurrent();
                 intent.release();
+                if (superseded) return { url: '', superseded: true };
                 throw error;
             }
             const superseded = !intent.isCurrent();
-            if (!superseded) dispatch({ vrmUrl: data.avatar_url, ...intent.detail });
+            if (!superseded) dispatch({ vrmUrl: data.avatar_url, ...intent.detail, ...(pmx ? { reload: true } : {}) });
             else intent.release();
-            return { url: data.avatar_url, superseded };
+            return { url: data.avatar_url, superseded, ...(modelLabel ? { modelLabel } : {}) };
         },
     };
 }

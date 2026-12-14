@@ -21,3 +21,9 @@ serde_json = "1"
 tauri = { version = "=2.11.5", features = ["tray-icon"] }
 tauri-plugin-single-instance = "=2.4.3"
 tauri-plugin-window-state = "=2.4.1"
+
+# WebView2's PermissionRequested event (QA32). Both are already in Cargo.lock
+# through tauri/wry, at these exact versions: nothing new is downloaded.
+[target.'cfg(windows)'.dependencies]
+webview2-com = "=0.38.2"
+windows-core = "=0.61.2"

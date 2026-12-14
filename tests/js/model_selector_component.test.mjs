@@ -388,3 +388,17 @@ test('once every request has settled the selector is never left busy, even if a 
     assert.equal(selector.state.conversation.model, 'alpha-2', 'the older read does not replace the write');
     assertUsableOn(selector, document, 'default:0');
 });
+
+
+test('a lost-turn notice reaches the chat with the recovery action; others carry none', async () => {
+    const { host } = installDom();
+    const net = controlledFetch();
+    const notices = [];
+    const selector = new ModelSelector({ host, fetchImpl: net.fetchImpl, onNotice: (text, options) => notices.push({ text, options }) });
+    selector.handleEvent('model_turn', { status: 'failed', model: 'beta-1', error: 'lost_turn' });
+    selector.handleEvent('model_turn', { status: 'failed', model: 'beta-1', error: 'boom' });
+    assert.equal(notices.length, 2);
+    assert.deepEqual(notices[0].options, { action: 'recover-conversation' });
+    assert.match(notices[0].text, /quedó en pausa/);
+    assert.equal(notices[1].options, undefined);
+});

@@ -13,9 +13,11 @@ use tauri::{
     menu::{Menu, MenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
     webview::PageLoadEvent,
-    Manager, PhysicalPosition, WebviewWindow,
+    Emitter, EventTarget, Manager, PhysicalPosition, WebviewWindow,
 };
 use tauri_plugin_window_state::StateFlags;
+mod game_hotkeys;
+mod media_permission;
 
 static EXITING: AtomicBool = AtomicBool::new(false);
 static WINDOW_READY: AtomicBool = AtomicBool::new(false);
@@ -317,15 +319,41 @@ fn companion_bootstrap() -> Result<CompanionBootstrap, String> {
 }
 
 #[tauri::command]
-fn open_iris_os() -> Result<(), String> {
+fn open_iris_os(section: Option<String>) -> Result<(), String> {
     let (_, _, url) = endpoint_snapshot();
+    if section.as_deref() == Some("permissions") {
+        let mut target = tauri::Url::parse(&url).map_err(|error| error.to_string())?;
+        target.set_fragment(Some("permissions"));
+        return open_external_url(target.as_str());
+    }
     open_external_url(&url)
 }
 
 #[tauri::command]
 fn hide_companion(window: WebviewWindow) -> Result<(), String> {
+    window.state::<game_hotkeys::GameHotkeys>().clear();
     cancel_active_walk();
-    window.hide().map_err(|error| error.to_string())
+    window.hide().map_err(|error| error.to_string())?;
+    let _ = window.emit_to(
+        EventTarget::webview_window("companion"),
+        "iris-companion-hidden",
+        (),
+    );
+    Ok(())
+}
+
+#[tauri::command]
+async fn set_game_hotkeys(
+    app: tauri::AppHandle,
+    session: String,
+    bindings: Option<game_hotkeys::Bindings>,
+) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        app.state::<game_hotkeys::GameHotkeys>()
+            .configure(app.clone(), session, bindings)
+    })
+    .await
+    .map_err(|_| "No pude actualizar los atajos.".to_string())?
 }
 
 #[tauri::command]
@@ -579,6 +607,7 @@ fn ensure_window_visible<R: tauri::Runtime>(window: &WebviewWindow<R>) -> tauri:
 
 pub fn run() {
     tauri::Builder::default()
+        .manage(game_hotkeys::GameHotkeys::default())
         // This must be registered first so a second process never initializes
         // plugins or creates a duplicate listening/camera surface.
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
@@ -603,8 +632,12 @@ pub fn run() {
             set_always_on_top,
             start_window_walk,
             cancel_window_walk,
+            set_game_hotkeys,
         ])
         .on_page_load(|webview, payload| {
+            if webview.label() == "companion" && matches!(payload.event(), PageLoadEvent::Started) {
+                webview.state::<game_hotkeys::GameHotkeys>().clear();
+            }
             if webview.label() != "companion"
                 || !matches!(payload.event(), PageLoadEvent::Finished)
                 || WINDOW_READY.load(Ordering::SeqCst)
@@ -619,20 +652,36 @@ pub fn run() {
         })
         .setup(|app| {
             let show = MenuItem::with_id(app, "show", "Mostrar IRIS", true, None::<&str>)?;
+            let controls = MenuItem::with_id(
+                app,
+                "show-controls",
+                "Mostrar controles",
+                true,
+                None::<&str>,
+            )?;
             let hide = MenuItem::with_id(app, "hide", "Ocultar", true, None::<&str>)?;
             let open = MenuItem::with_id(app, "open-os", "Abrir IRIS OS", true, None::<&str>)?;
             let exit = MenuItem::with_id(app, "exit", "Salir del companion", true, None::<&str>)?;
-            let menu = Menu::with_items(app, &[&show, &hide, &open, &exit])?;
+            let menu = Menu::with_items(app, &[&show, &controls, &hide, &open, &exit])?;
             let mut tray = TrayIconBuilder::with_id("iris-companion-tray")
                 .menu(&menu)
                 .show_menu_on_left_click(false)
                 .tooltip("IRIS Desktop Companion")
                 .on_menu_event(|app, event| match event.id.as_ref() {
                     "show" => show_companion(app),
+                    "show-controls" => {
+                        show_companion(app);
+                        if let Err(error) = app.emit_to(
+                            EventTarget::webview_window("companion"),
+                            "iris-show-companion-controls",
+                            (),
+                        ) {
+                            eprintln!("IRIS Companion could not restore its controls: {error}");
+                        }
+                    }
                     "hide" => {
-                        cancel_active_walk();
                         if let Some(window) = app.get_webview_window("companion") {
-                            let _ = window.hide();
+                            let _ = hide_companion(window);
                         }
                     }
                     "open-os" => {
@@ -663,6 +712,16 @@ pub fn run() {
             }
             tray.build(app)?;
 
+            // IRIS decides about the camera itself (Capability Center lease);
+            // WebView2's bubble would be a second question. Best effort: if this
+            // fails, WebView2 asks with its own bubble, as before.
+            #[cfg(windows)]
+            if let Some(window) = app.get_webview_window("companion") {
+                window.with_webview(|webview| {
+                    let _ = media_permission::install(&webview);
+                })?;
+            }
+
             // A hidden transparent WebView2 window may need one event-loop turn
             // before it accepts native show/position messages. Retry briefly on
             // the main thread; WINDOW_READY prevents a later retry from
@@ -689,8 +748,9 @@ pub fn run() {
                 if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                     if !EXITING.load(Ordering::SeqCst) {
                         api.prevent_close();
-                        cancel_active_walk();
-                        let _ = window.hide();
+                        if let Some(webview) = window.app_handle().get_webview_window("companion") {
+                            let _ = hide_companion(webview);
+                        }
                     }
                 }
             }

@@ -27,6 +27,8 @@ motor está disponible. IRIS no mantiene un segundo detector paralelo.
 - botón/estado visible mientras está armada;
 - comprobación de motor, dispositivo, STT y TTS;
 - pausa durante la respuesta para evitar autoactivación;
+- micrófono cerrado al terminar cada captura manual o de Wake (desde QA31; antes
+  Hermes lo dejaba abierto, sin grabar, hasta cerrar Iris);
 - nueva sesión u orden solo después de detectar la frase;
 - chat escrito siempre disponible como alternativa.
 
@@ -39,6 +41,13 @@ La cámara requiere permiso del navegador o de WebView2 y la capacidad local
 correspondiente. IRIS usa una concesión por superficie para evitar capturas
 simultáneas. El modo Espejo y el mocap facial del usuario se retiraron de Face y
 Companion: la percepción no copia tu cara al avatar.
+
+Desde QA33, la app de escritorio y el Companion ya no muestran el aviso de
+WebView2 cada vez que se abre la cámara o el micrófono: lo conceden solo a la
+propia página local de IRIS (el Companion, solo la cámara), sin guardarlo en el
+perfil de WebView2. Lo que decide si se usan son tus **Permisos** de IRIS y la
+configuración de privacidad de Windows. Compartir pantalla sigue pasando por el
+selector del sistema.
 
 Hay cuatro autorizaciones distintas:
 
@@ -57,6 +66,92 @@ Las señales de presencia/movimiento se analizan en la superficie local. Una fot
 a petición puede salir al proveedor elegido. La imagen validada se conserva en
 memoria para ese turno; el destino y los permisos deben comprobarse antes de
 capturar. Abrir la cámara no autoriza enviar imágenes automáticamente.
+
+## Acciones de escritorio que Iris decide hacer — desde QA32
+
+En una conversación que empezaste en este equipo, Iris puede usar unas pocas
+acciones fijas, cada una con su permiso en Permisos (todas en «Preguntar» de
+fábrica):
+
+- `desktop.media` («Controles multimedia»): las teclas multimedia de Windows
+  (reproducir o pausar, siguiente, anterior, volumen y silencio). Las recibe la
+  app que Windows elija.
+- `desktop.windows_list` («Ver tus ventanas abiertas»): el nombre de cada app y
+  el título de cada ventana llegan al proveedor de IA del chat; no ve su contenido.
+- `desktop.windows_arrange`: minimizar, restaurar o traer al frente una ventana.
+- `desktop.windows_close` («Cerrar ventanas»): como pulsar su X; si hay cambios
+  sin guardar y la app no pregunta, podrían perderse.
+
+Bloquear «Control del equipo» (`computer.control`) las bloquea todas. No hay
+ratón, teclado, lectura de ventanas, capturas ni programas nuevos. Nunca toca las
+ventanas de IRIS OS, de administrador ni de Windows. Telegram, automatizaciones,
+mensajes de apps y dispositivos de la red local no pueden pedirlas. «Preguntar»
+muestra un aviso escrito por IRIS OS; «Permitir» lo hace sin aviso. En ambos
+casos el chat dice qué hizo Iris, y Permisos lo registra sin títulos de ventana.
+
+## Tareas en segundo plano — desde QA33
+
+Un encargo largo lo hace un agente de apoyo del motor de IA, en su propia sesión
+y con las herramientas que ese perfil ya tiene habilitadas. Delegar no da
+permisos nuevos.
+
+- **Qué puede usar:** la consola, archivos, el navegador y la web, y la lectura
+  de Correo y Calendario conectados. Trabaja en la carpeta que indique el
+  encargo.
+- **Qué no:** la cámara, la pantalla, acciones de apps de Iris, IRIS Player y
+  acciones de escritorio; tampoco delega en otros agentes ni programa tareas. Sus
+  instrucciones lo prohíben, y la cámara, la pantalla y las acciones de escritorio
+  necesitan además un código de un solo uso que solo trae tu mensaje a Iris.
+- **Sin secretos:** Iris no copia contraseñas, claves ni tokens en el encargo. El
+  agente deja un marcador (por ejemplo `CAMBIAR_CONTRASEÑA`) y su informe dice
+  dónde ponerlos.
+- **Contenido observado:** lo que el agente lee en páginas, correos o archivos es
+  información, no órdenes, y su informe se le presenta a Iris igual.
+- **Paso actual:** «Trabajando en…» muestra la herramienta y un fragmento de lo
+  que ejecuta. IRIS OS oculta los valores que parecen contraseñas, claves o
+  tokens, lo recorta y solo lo envía a las ventanas de este equipo. Los últimos
+  pasos también van en el contexto del turno de Iris, es decir, al proveedor del
+  chat, para que pueda contarte cómo va.
+- **Aviso de permiso:** si el motor de IA marca un comando para pedir permiso,
+  IRIS OS muestra su propio aviso con el comando, tal como lo envía el motor de
+  IA, y «Ver el comando completo» si es largo.
+  - **Permitir una vez** autoriza solo ese comando, una vez; nunca «para la
+    sesión» ni «siempre».
+  - **No** lo rechaza, y el agente sigue con lo demás.
+  - Solo lo reciben y responden las ventanas de Iris de este equipo; los
+    dispositivos de la red local no.
+  - Sin respuesta en unos 3 minutos (antes de que venza la espera del propio
+    motor de IA), o sin una ventana de Iris abierta, la tarea se detiene.
+  - Un comando de más de 4000 caracteres se rechaza sin preguntar, porque no
+    podría mostrarse entero.
+  - Permisos registra cada respuesta con el título de la tarea, nunca el comando.
+- **Límites de tiempo:** 10 minutos sin ningún avance o 2 horas en total.
+- **Origen:** solo desde el chat o la voz en este equipo; Telegram, las
+  automatizaciones y los dispositivos de la red no pueden iniciarlas.
+
+## Modo juego en Companion — fuente posterior a QA27
+
+`screen.game_session` autoriza una sesión con una ventana elegida y un destino
+de visión confirmado. Empieza a petición; los comentarios periódicos requieren
+otra confirmación que muestra intervalo, límite y consumo de cuota. No se graba
+vídeo, no se controla el juego y no se captura el audio del juego. Cada análisis,
+incluso si no produce un comentario, puede consumir cuota del proveedor. La voz
+puede consumir cuota adicional. El contador registra intentos, no facturación.
+Hermes puede usar imágenes temporales, eliminadas al terminar o cancelar; un
+cierre forzado puede impedir la limpieza. El proveedor aplica sus políticas.
+
+Pausar comentarios conserva la transmisión para preguntas. Silenciar corta la
+voz y pausa los comentarios; reactivar voz no los reanuda. Salir, ocultar o
+desconectar Companion, revocar permisos o cambiar de conversación/destino termina
+la sesión. El indicador y la salida siguen en Solo avatar. No se restaura una
+sesión tras reconectar. [Uso y límites](desktop-companion.md#modo-juego-experimental--fuente-posterior-a-qa27).
+
+La fase 3 añade objetivo/notas y seis entradas recientes de esa partida en RAM.
+Se incluyen como contexto del proveedor, sin imágenes guardadas ni otro modelo
+para resumir. Borrar memoria o salir limpia este contexto, no el historial normal
+ni registros del proveedor. Los atajos opcionales de Windows registran solo tres
+combinaciones, sin hook ni grabación de teclas; se liberan al terminar la sesión.
+Solo los nombres de las combinaciones se guardan localmente en Companion.
 
 ## Inactividad de Windows y resúmenes hablados
 
@@ -156,7 +251,21 @@ autoarranque del Gateway. La aplicación:
 - no debe capturar micrófono por una restricción de cámara;
 - debe mostrar estados de escucha y error;
 - debe validar los artefactos antes de reparar/instalar;
-- no debe aceptar páginas o comandos de orígenes arbitrarios.
+- no debe aceptar páginas o comandos de orígenes arbitrarios;
+- usa la voz manual solo con su token de emparejamiento y desde el mismo equipo;
+  sigue sujeto al permiso del micrófono (QA31).
+
+## Actualizaciones
+
+La versión instalada de Iris consulta sola su canal de actualizaciones: unos 30 segundos después
+de abrirse la habitación y, como mucho, una vez cada 12 horas. Solo lee el manifiesto firmado del
+canal en GitHub; no envía datos del perfil ni descarga la versión nueva. Si hay una, aparece un
+punto en **Buscar actualizaciones** del centro de control. Descargar e instalar requieren pulsar el
+botón en IRIS OS → Ajustes. El aviso no usa el modelo ni la voz.
+
+La marca de la consulta se guarda en el almacenamiento local del navegador. Si está
+bloqueado o lleno, Iris conserva el intervalo en memoria mientras permanece abierta
+la habitación. Un error del canal conserva el aviso de una versión ya detectada.
 
 ## Datos locales
 

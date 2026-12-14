@@ -16,13 +16,15 @@ import { IrisCommandPalette } from './command_palette.js?v=8';
 import { commandCenterSummary, gatewayViewFromProbe } from './command_center_state.js?v=3';
 import { bindRoomAtmosphereControls } from './room_atmosphere_controls.js?v=2';
 import { bindAvatarZoomControls } from './room_avatar_zoom.js?v=1';
-import { bindRoomLifeControls } from './room_routines.js?v=5';
-import { breezeEnabled, onReducedMotionChange, prefersReducedMotion, setBreezeEnabled } from './avatar_breeze.js?v=4';
+import { bindRoomLifeControls } from './room_routines.js?v=7';
+import { breezeEnabled, onReducedMotionChange, prefersReducedMotion, setBreezeEnabled } from './avatar_breeze.js?v=5';
 import { loadQRCode } from './local_qr.js';
-import { ModelSelector } from './model_selector.js?v=5';
-import { createAvatarActions } from './avatar_intent.js?v=3';
+import { ModelSelector } from './model_selector.js?v=6';
+import { createAvatarActions } from './avatar_intent.js?v=22';
 import { irisConfirm } from './iris_dialog.js?v=9';
-import { BackgroundTaskBar } from './background_task_bar.js?v=3';
+import { BackgroundTaskBar } from './background_task_bar.js?v=4';
+import { faceGestures } from './emotions.js?v=3';
+import { setTouchSoundsEnabled, touchSoundsEnabled } from './touch_sounds.js?v=1';
 
 export class SidePanel {
     constructor() {
@@ -97,7 +99,7 @@ export class SidePanel {
         // control. A failed turn is also announced in the chat.
         this.modelSelector = new ModelSelector({
             host: this.reasoningPill?.parentElement || null,
-            onNotice: (text) => this.addMessage('system', text),
+            onNotice: (text, options) => this.addMessage('system', text, null, options),
         });
         void this.modelSelector.refresh();
         // Limits — keep payload + UI responsive.
@@ -165,8 +167,8 @@ export class SidePanel {
     // ── Public API ─────────────────────────────────────────
 
     /** Add a message to chat */
-    addMessage(sender, text, emotion = null) {
-        const msg = { sender, text, emotion, time: new Date() };
+    addMessage(sender, text, emotion = null, { action = null } = {}) {
+        const msg = { sender, text, emotion, time: new Date(), action };
         this.messages.push(msg);
         this._renderMessage(msg);
         this._scrollChat();
@@ -323,7 +325,23 @@ export class SidePanel {
         await pending;
         if (token !== this._cameraRequestToken) return null;
         if (!this.camActive) this._cameraConsumers.delete(key);
+        // A feature that joins a camera a photo opened still gets its local analysis.
+        else if (!this._isPhotoOnlyConsumer(key)) {
+            window.dispatchEvent(new CustomEvent('IRIS:camera-analysis-wanted', {
+                detail: { videoEl: this.videoEl, stream: this.camStream },
+            }));
+        }
         return this.camStream;
+    }
+
+    /** One photo (vision_snapshot.js names it «snapshot:<id>») needs a frame, not local analysis. */
+    _isPhotoOnlyConsumer(consumer) {
+        return /^snapshot(?::|$)/.test(String(consumer || ''));
+    }
+
+    /** True while a consumer other than a one-shot photo holds the camera. */
+    wantsCameraAnalysis() {
+        return [...this._cameraConsumers].some((consumer) => !this._isPhotoOnlyConsumer(consumer));
     }
 
     releaseCamera(consumer = 'panel') {
@@ -391,7 +409,7 @@ export class SidePanel {
             void attachCameraPreview(this.videoEl, stream);
             this._setModuleStatus('camera', 'online', 'Cámara activa');
             window.dispatchEvent(new CustomEvent('IRIS:camera-started', {
-                detail: { videoEl: this.videoEl, stream },
+                detail: { videoEl: this.videoEl, stream, analysis: this.wantsCameraAnalysis() },
             }));
         } catch (err) {
             stream?.getTracks().forEach(track => track.stop());
@@ -934,7 +952,28 @@ export class SidePanel {
     _autoResizeTextarea() {
         const ta = this.chatInput;
         if (!ta || ta.tagName !== 'TEXTAREA') return;
+        // Measured beside the buttons every time: one line stays there; more than one gives
+        // the text the full width with the buttons below (.is-multiline). Measuring in the
+        // compact layout keeps it from flipping back and forth (QA, 2026-12-01).
+        const row = ta.closest?.('.chat-input-row');
+        row?.classList.remove('is-multiline');
+        if (!ta.value) {
+            // Empty: one line, as when the chat opens. Measuring would size it to the
+            // placeholder, three lines tall beside the buttons once a message was sent.
+            ta.style.height = '';
+            ta.style.overflowY = '';
+            return;
+        }
         ta.style.height = 'auto';
+        if (row) {
+            const style = getComputedStyle(ta);
+            const line = parseFloat(style.lineHeight) || 18;
+            const oneLine = line * 1.5 + (parseFloat(style.paddingTop) || 0) + (parseFloat(style.paddingBottom) || 0);
+            if (ta.scrollHeight > oneLine) {
+                row.classList.add('is-multiline');
+                ta.style.height = 'auto';
+            }
+        }
         const max = 160; // px — roughly 6 lines at 12px/1.5 line-height
         ta.style.height = Math.min(ta.scrollHeight, max) + 'px';
         // Reset to '' (not 'hidden') when under the cap so the
@@ -960,7 +999,49 @@ export class SidePanel {
             </div>
         `;
 
+        if (msg.action === 'recover-conversation') this._addRecoverAction(div.querySelector('.msg-body'));
         this.chatMessages.appendChild(div);
+    }
+
+    /**
+     * «Recuperar conversación» under the notice of a turn Hermes lost mid-answer: Core frees the
+     * conversation (core/hermes_lost_turn.py); the lost message is not sent again.
+     */
+    _addRecoverAction(body) {
+        if (!body) return;
+        const row = document.createElement('div');
+        row.className = 'msg-action';
+        row.style.cssText = 'display:flex; flex-direction:column; align-items:flex-start; gap:6px; margin:8px 0 2px;';
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'setting-btn';
+        button.textContent = 'Recuperar conversación';
+        const status = document.createElement('small');
+        status.setAttribute('role', 'status');
+        status.style.cssText = 'display:block; opacity:.92;';
+        button.addEventListener('click', async () => {
+            button.disabled = true;
+            status.textContent = 'Recuperando…';
+            let data = {};
+            try {
+                const response = await fetch('/api/hermes/recover-conversation', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ confirm: true }),
+                });
+                data = await response.json().catch(() => ({}));
+                status.textContent = data.message || data.detail || 'No pude recuperar la conversación.';
+                if (response.ok && data.ok) {
+                    button.hidden = true;
+                    return;
+                }
+            } catch {
+                status.textContent = 'No pude conectar con IRIS. Vuelve a intentarlo.';
+            }
+            button.disabled = false;
+        });
+        row.append(button, status);
+        body.insertBefore(row, body.querySelector('.msg-time'));
     }
 
     _scrollChat() {
@@ -1556,18 +1637,29 @@ export class SidePanel {
                     <strong id="quick-avatar-model" style="font-weight:600; color:rgba(255,255,255,0.86); text-align:right; overflow-wrap:anywhere; margin-left:12px;">IRIS (incluida)</strong>
                 </div>
                 <div class="setting-row" style="gap:8px; padding-top:2px;">
-                    <button id="btn-upload-vrm" class="setting-btn" style="flex:1; min-height:30px; border-color:#D4A017; color:#D4A017; background:rgba(212,160,23,0.08);"
-                            title="Copia tu modelo .vrm a IRIS y lo conserva al recargar">
-                        Usar mi propio VRM
+                    <button type="button" id="btn-upload-vrm" class="setting-btn" style="flex:1; min-height:30px; border-color:#D4A017; color:#D4A017; background:rgba(212,160,23,0.08);"
+                            aria-describedby="quick-avatar-help">
+                        Usar mi propio avatar
                     </button>
                     <button id="btn-avatar-iris" class="setting-btn" style="flex:1; min-height:30px;" hidden>
                         Volver a IRIS
                     </button>
-                    <input type="file" id="vrm-file-input" accept=".vrm,.glb,model/gltf-binary" style="display:none;">
+                    <input type="file" id="vrm-file-input" accept=".vrm,.glb,.zip,.rar,.7z,model/gltf-binary,application/zip,application/vnd.rar,application/x-rar-compressed,application/x-7z-compressed" style="display:none;">
                 </div>
-                <small id="quick-vrm-status" role="status" style="display:block; margin:2px 0 6px; font-size:10px; line-height:1.45; opacity:0.7;">
-                    IRIS viene incluida. Dale tu estilo con tu propio modelo .vrm (VRoid Studio, VRoid Hub, Booth) o arrástralo a la ventana.
+                <small id="quick-avatar-help" class="room-atmosphere-note" style="margin:2px 0 6px;">
+                    Elige un archivo VRM o el avatar MMD (PMX) tal como lo descargaste: ZIP, RAR o 7z, con sus texturas (hasta 128 MiB). Si trae varias versiones, eliges una.
                 </small>
+                <small id="quick-vrm-status" class="room-atmosphere-note" role="status" style="margin:0; opacity:.95;"></small>
+                <small id="quick-avatar-faces" class="room-atmosphere-note" style="margin:2px 0 6px;" hidden></small>
+                <nav class="avatar-model-sources" aria-labelledby="quick-avatar-sources-title">
+                    <span id="quick-avatar-sources-title" class="room-atmosphere-note">Descargar avatares</span>
+                    <div class="avatar-model-links">
+                        <a href="https://www.aplaybox.com/" target="_blank" rel="noopener noreferrer">Aplaybox (PMX)</a>
+                        <a href="https://hub.vroid.com/en/models?is_downloadable=1&amp;is_other_users_available=1" target="_blank" rel="noopener noreferrer">VRoid Hub (VRM)</a>
+                        <a href="https://booth.pm/en/browse/3D%20Models?q=VRM" target="_blank" rel="noopener noreferrer">BOOTH (VRM)</a>
+                    </div>
+                    <small class="room-atmosphere-note" style="margin-top:2px;">Aplaybox está en chino y puede tardar en cargar. Tu navegador puede traducirlo.</small>
+                </nav>
 
                 <div class="avatar-zoom-controls" id="quick-avatar-zoom-controls">
                     <div class="setting-row"><label for="quick-avatar-zoom">Acercar el avatar</label></div>
@@ -1579,14 +1671,14 @@ export class SidePanel {
 
                 <div class="setting-row">
                     <label for="quick-room-life">Vida propia</label>
-                    <select id="quick-room-life" class="setting-select">
+                    <select id="quick-room-life" class="setting-select" aria-describedby="quick-room-life-help">
                         <option value="off">Apagada</option>
                         <option value="calm">Tranquila</option>
                         <option value="active">Activa</option>
                     </select>
                 </div>
-                <small style="display:block; margin:2px 0 6px; font-size:10px; line-height:1.45; opacity:.7;">
-                    Cuando no hablan, IRIS lee, usa la tablet o va al sofá, la cama o la PC. Si la mandas a un sitio, se queda ahí.
+                <small id="quick-room-life-help" class="room-atmosphere-note" style="margin:2px 0 6px;">
+                    A solas, IRIS lee, usa la tablet o recorre la habitación. Puede mirar por la ventana, sentarse en el borde del escritorio y descansar boca abajo. Si la mandas a un sitio, se queda ahí.
                 </small>
 
                 <!-- divider -->
@@ -1623,6 +1715,10 @@ export class SidePanel {
                     <button id="btn-ambient" class="setting-btn">OFF</button>
                 </div>
                 <div class="setting-row">
+                    <label for="btn-touch-sounds" title="Un «pop» suave al picar sus cachetes y un sonido al soltar un estirón. Siguen el volumen de abajo.">Sonidos de mimos</label>
+                    <button id="btn-touch-sounds" class="setting-btn" aria-pressed="true">ON</button>
+                </div>
+                <div class="setting-row">
                     <label>Volumen</label>
                     <input type="range" id="ambient-volume" min="0" max="100" value="15" class="setting-range">
                 </div>
@@ -1638,6 +1734,10 @@ export class SidePanel {
         // ── Preload the saved avatar from the backend ──
         this._preloadIdentity(section);
 
+        const avatarStatus = section.querySelector('#quick-vrm-status');
+        this._avatarSection = section;
+        const showAvatarStatus = message => { avatarStatus.textContent = message; };
+
         // The latest avatar action (apply, upload, another choice, a model dropped
         // on the page) wins: a slow "Aplicar" can never replace a model uploaded or
         // dropped after it (Codex qa10, R5 and C2). Face hands out the reservation
@@ -1650,6 +1750,8 @@ export class SidePanel {
                 window.dispatchEvent(new CustomEvent('IRIS:avatar-reserve', { detail: request }));
                 return request.isCurrent || null;
             },
+            // «Preparando tu avatar…» while Core unpacks a RAR or 7z.
+            onStatus: message => showAvatarStatus(message),
         });
 
         // ── Back to IRIS' own model ──
@@ -1661,14 +1763,12 @@ export class SidePanel {
             const { ok, superseded } = await avatarActions.useIris();
             btn.disabled = false;
             btn.textContent = og;
-            if (ok && !superseded) this._showAvatarModel(section, '');
-            else if (!ok) {
-                const status = section.querySelector('#quick-vrm-status');
-                if (status) status.textContent = 'No pude volver a IRIS. Inténtalo de nuevo.';
-            }
+            if (superseded) return;
+            if (ok) this._showAvatarModel(section, '');
+            showAvatarStatus(ok ? '' : 'No pude volver a IRIS. Inténtalo de nuevo.');
         });
 
-        // VRM direct upload
+        // Avatar file selection
         section.querySelector('#btn-upload-vrm')?.addEventListener('click', () => {
             section.querySelector('#vrm-file-input').click();
         });
@@ -1677,38 +1777,27 @@ export class SidePanel {
             const file = input.files?.[0];
             if (!file) return;
             const button = section.querySelector('#btn-upload-vrm');
-            const original = button?.textContent || 'Usar mi propio VRM';
-            if (button) {
-                button.disabled = true;
-                button.textContent = 'Guardando modelo...';
-            }
+            const original = button.textContent;
+            button.disabled = true;
+            button.textContent = 'Revisando avatar…';
+            showAvatarStatus('');
             try {
-                const { url, superseded } = await avatarActions.upload(file);
-                if (!superseded) this._showAvatarModel(section, decodeURIComponent(url));
-                if (button) {
-                    button.textContent = 'Modelo guardado';
-                    button.style.borderColor = '#4CAF50';
-                    button.style.color = '#4CAF50';
+                const { url, superseded, cancelled, modelLabel } = await avatarActions.upload(file);
+                if (superseded) return;
+                if (cancelled) {
+                    showAvatarStatus('Importación cancelada.');
+                    return;
                 }
+                this._showAvatarModel(section, decodeURIComponent(url));
                 // Stays visible: the user knows the upload finished (qa7, qa9).
-                const status = section.querySelector('#quick-vrm-status');
-                if (status) status.textContent = `Modelo guardado: ${file.name}`;
+                showAvatarStatus(`Modelo guardado: ${modelLabel || file.name}`);
             } catch (error) {
                 console.warn('[panel] persistent VRM upload failed:', error);
-                if (button) {
-                    button.textContent = error?.message || 'No se pudo guardar';
-                    button.style.borderColor = '#ff6f91';
-                    button.style.color = '#ff6f91';
-                }
+                showAvatarStatus(error?.message || 'No se pudo guardar el avatar.');
             } finally {
                 input.value = '';
-                setTimeout(() => {
-                    if (!button) return;
-                    button.disabled = false;
-                    button.textContent = original;
-                    button.style.borderColor = '';
-                    button.style.color = '';
-                }, 2400);
+                button.disabled = false;
+                button.textContent = original;
             }
         });
 
@@ -1749,6 +1838,21 @@ export class SidePanel {
         onReducedMotionChange(renderBreeze);
         renderBreeze();
 
+        // Touch sounds (touch_sounds.js): on unless switched off, saved for next time.
+        const touchSoundsButton = section.querySelector('#btn-touch-sounds');
+        const renderTouchSounds = () => {
+            if (!touchSoundsButton) return;
+            const on = touchSoundsEnabled();
+            touchSoundsButton.textContent = on ? 'ON' : 'OFF';
+            touchSoundsButton.classList.toggle('active', on);
+            touchSoundsButton.setAttribute('aria-pressed', String(on));
+        };
+        touchSoundsButton?.addEventListener('click', () => {
+            setTouchSoundsEnabled(!touchSoundsEnabled());
+            renderTouchSounds();
+        });
+        renderTouchSounds();
+
         // Volume slider
         section.querySelector('#ambient-volume')?.addEventListener('input', (e) => {
             if (this.ambientAudio) this.ambientAudio.setVolume(e.target.value / 100);
@@ -1758,6 +1862,7 @@ export class SidePanel {
         const avatarZoomControls = bindAvatarZoomControls(section.querySelector('#quick-avatar-zoom-controls'), () => this.avatarZoom);
         const roomLifeControls = bindRoomLifeControls(section.querySelector('#quick-room-life'), () => this.roomLife);
         const syncVisualSettings = () => {
+            this._showAvatarFaces(section);
             atmosphereControls.refresh();
             avatarZoomControls.refresh();
             roomLifeControls.refresh();
@@ -1767,6 +1872,7 @@ export class SidePanel {
                 themeSelect.value = roomTheme;
             }
             renderBreeze();
+            renderTouchSounds();
             const ambientButton = section.querySelector('#btn-ambient');
             const enabled = Boolean(this.ambientAudio?.enabled);
             if (ambientButton) {
@@ -1781,6 +1887,24 @@ export class SidePanel {
         this._moduleRefreshers.set('settings', syncVisualSettings);
     }
 
+
+    /**
+     * The gestures the avatar on stage can show (emotions.js faceGestures): which emotions, marks and
+     * vowels its face has, so a missing blush or ZZZ is not a mystery. `avatarExpressionNames` is
+     * wired by the app.
+     */
+    _showAvatarFaces(section = this._avatarSection) {
+        const line = section?.querySelector?.('#quick-avatar-faces');
+        if (!line) return;
+        const labels = faceGestures(this.avatarExpressionNames?.() ?? []);
+        line.hidden = labels.length === 0;
+        line.textContent = labels.length ? `Gestos del modelo: ${labels.join(', ')}.` : '';
+    }
+
+    /** The avatar changed: its gestures line follows. */
+    refreshAvatarFaces() {
+        this._showAvatarFaces();
+    }
 
     /**
      * Show which model is on stage: the person's own VRM or IRIS' (an empty path).
@@ -2524,7 +2648,7 @@ export class SidePanel {
             <div class="panel-section-body">
                 <div class="lan-launcher">
                     <p class="dim" style="margin:0 0 10px 0; font-size:12px; line-height:1.45">
-                        Abre IRIS desde tu telefono, tablet o cualquier
+                        Abre IRIS desde tu teléfono, tablet o cualquier
                         dispositivo en la misma red Wi-Fi escaneando el
                         QR o copiando la URL.
                     </p>
@@ -2670,7 +2794,7 @@ export class SidePanel {
         const remoteDisabled = isPC ? 'disabled' : '';
         const hostDisabled = isPC ? '' : 'disabled';
         const remoteHint = isPC
-            ? 'Abre IRIS en tu telefono desde el QR de arriba para activar este modo.'
+            ? 'Abre IRIS en tu teléfono desde el QR de arriba para activar este modo.'
             : '';
         const hostHint = isPC
             ? ''
@@ -2686,7 +2810,7 @@ export class SidePanel {
                 <div class="webrtc-mode-card" data-mode="host">
                     <button id="btn-webrtc-host" class="action-btn webrtc-mode-btn" style="width:100%;justify-content:center" ${hostDisabled}>
                         <span>PC</span>
-                        <span class="btn-label">Modo Host - Recibir camara y mic del telefono</span>
+                        <span class="btn-label">Modo Host - Recibir cámara y mic del teléfono</span>
                     </button>
                     <p class="dim webrtc-mode-hint" style="margin:6px 0 0 0;font-size:11px;line-height:1.4">${hostHint}</p>
                     <p id="webrtc-host-status" class="dim" style="margin:6px 0 0 0;font-size:11px;text-align:center"></p>
@@ -2700,14 +2824,14 @@ export class SidePanel {
                 <div class="webrtc-mode-card" data-mode="remote" style="margin-top:12px">
                     <button id="btn-webrtc-remote" class="action-btn webrtc-mode-btn" style="width:100%;justify-content:center" ${remoteDisabled}>
                         <span>MB</span>
-                        <span class="btn-label">Modo Remoto - Usar camara y mic de este dispositivo</span>
+                        <span class="btn-label">Modo Remoto - Usar cámara y mic de este dispositivo</span>
                     </button>
                     <p class="dim webrtc-mode-hint" style="margin:6px 0 0 0;font-size:11px;line-height:1.4">${remoteHint}</p>
                     <p id="webrtc-remote-status" class="dim" style="margin:6px 0 0 0;font-size:11px;text-align:center"></p>
                     <div id="webrtc-remote-controls" class="webrtc-controls" style="display:none; margin-top:10px; gap:6px; flex-wrap:wrap">
-                        <button id="btn-remote-cam"   class="action-btn webrtc-toggle">Camara: ON</button>
+                        <button id="btn-remote-cam"   class="action-btn webrtc-toggle">Cámara: ON</button>
                         <button id="btn-remote-mic"   class="action-btn webrtc-toggle">Mic: ON</button>
-                        <button id="btn-remote-flip"  class="action-btn webrtc-toggle">Cambiar camara</button>
+                        <button id="btn-remote-flip"  class="action-btn webrtc-toggle">Cambiar cámara</button>
                         <button id="btn-remote-stop"  class="action-btn webrtc-toggle webrtc-stop">Desconectar</button>
                     </div>
                 </div>
@@ -2729,7 +2853,7 @@ export class SidePanel {
 
         hostBtn?.addEventListener('click', async () => {
             hostBtn.disabled = true;
-            hostStatus.textContent = 'Cargando modulo WebRTC...';
+            hostStatus.textContent = 'Cargando módulo WebRTC…';
             try {
                 if (!window.HostClient) await import('./webrtc_host.js');
             } catch (err) {
@@ -2744,7 +2868,7 @@ export class SidePanel {
                 return;
             }
 
-            hostStatus.textContent = 'Esperando que el telefono se conecte...';
+            hostStatus.textContent = 'Esperando que el teléfono se conecte…';
             try {
                 const canvas = document.getElementById('IRIS-canvas')
                     || document.getElementById('canvas-3d')
@@ -2757,15 +2881,15 @@ export class SidePanel {
 
                 host.onStateChange = (state) => {
                     if (state === 'connected') {
-                        hostStatus.textContent = 'Conectado - el telefono esta enviando camara y mic';
+                        hostStatus.textContent = 'Conectado: el teléfono está enviando cámara y mic';
                         hostBtn.innerHTML = '<span>ON</span><span class="btn-label">Host activo</span>';
                         hostControls.style.display = 'flex';
                     } else if (state === 'closed' || state === 'failed' || state === 'disconnected') {
                         hostStatus.textContent = state === 'failed'
-                            ? 'Conexion perdida'
+                            ? 'Conexión perdida'
                             : 'Host detenido';
                         hostBtn.disabled = false;
-                        hostBtn.innerHTML = '<span>PC</span><span class="btn-label">Modo Host - Recibir camara y mic del telefono</span>';
+                        hostBtn.innerHTML = '<span>PC</span><span class="btn-label">Modo Host - Recibir cámara y mic del teléfono</span>';
                         hostControls.style.display = 'none';
                         window._irisHostClient = null;
                     }
@@ -2807,13 +2931,13 @@ export class SidePanel {
         const refreshRemoteButtons = () => {
             const c = window._irisRemoteClient;
             if (!c) return;
-            camBtn.textContent  = c.isCameraEnabled() ? 'Camara: ON' : 'Camara: OFF';
+            camBtn.textContent  = c.isCameraEnabled() ? 'Cámara: ON' : 'Cámara: OFF';
             micBtn.textContent  = c.isMicEnabled()    ? 'Mic: ON'    : 'Mic: OFF';
         };
 
         rtcBtn?.addEventListener('click', async () => {
             rtcBtn.disabled = true;
-            rtcStatus.textContent = 'Cargando modulo WebRTC...';
+            rtcStatus.textContent = 'Cargando módulo WebRTC…';
             try {
                 if (!window.RemoteClient) await import('./webrtc_remote.js');
             } catch (err) {
@@ -2828,7 +2952,7 @@ export class SidePanel {
                 return;
             }
 
-            rtcStatus.textContent = 'Pidiendo permiso de camara y microfono...';
+            rtcStatus.textContent = 'Pidiendo permiso de cámara y micrófono…';
             try {
                 const remote = new window.RemoteClient(window._irisWs);
                 window._irisRemoteClient = remote;
@@ -2841,17 +2965,17 @@ export class SidePanel {
                         refreshRemoteButtons();
                     } else if (state === 'closed' || state === 'failed' || state === 'disconnected') {
                         rtcStatus.textContent = state === 'failed'
-                            ? 'Conexion perdida'
+                            ? 'Conexión perdida'
                             : 'Desconectado';
                         rtcBtn.disabled = false;
-                        rtcBtn.innerHTML = '<span>MB</span><span class="btn-label">Modo Remoto - Usar camara y mic de este dispositivo</span>';
+                        rtcBtn.innerHTML = '<span>MB</span><span class="btn-label">Modo Remoto - Usar cámara y mic de este dispositivo</span>';
                         rtcControls.style.display = 'none';
                         window._irisRemoteClient = null;
                     }
                 };
 
                 await remote.connect({ video: true, audio: true, facingMode: 'user' });
-                rtcStatus.textContent = 'Negociando conexion con la PC...';
+                rtcStatus.textContent = 'Negociando conexión con la PC…';
             } catch (err) {
                 rtcStatus.textContent = `Error: ${err.message || err}`;
                 rtcBtn.disabled = false;

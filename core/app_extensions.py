@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import os
 from pathlib import Path
 import secrets
@@ -14,12 +15,15 @@ import subprocess
 import sys
 import uuid
 
+from core import app_references
 from core.app_actions import AppActionRegistry, AppOperation, OperationRejected
 from core.app_extension_contract import CALLERS, bounded_json, callable_by, validate_arguments
 from core.app_extension_files import (SkillChange, decode_files, encode_files, read_tree, write_tree,
                                       _plain_directory, validate_profile_home, plain_bytes, remove_tree)
 from core.app_manifest import validate_app_manifest
 from core.profile_sqlite import StoreLock
+
+logger = logging.getLogger(__name__)
 
 
 def _components(files, kind):
@@ -181,6 +185,8 @@ class AppExtensions:
         self.profile = None
         self.registered = {}
         self.workers = {}
+        # What the app references last written were made from (core.app_references).
+        self.references = None
 
     async def _retire(self, app_id):
         registered = self.registered.pop(app_id, None)
@@ -263,7 +269,34 @@ class AppExtensions:
                     remember_args=False, describe=describe_action_args))
             keys = self.registry.register_all(operations)
             self.registered[app_id] = (row['installation'], keys)
+        await self._refresh_references(rows)
         return store
+
+    async def _refresh_references(self, rows):
+        """Keep Iris' generated app references (skill «iris-apps») equal to the apps installed now.
+
+        Runs with every reconcile, so install, update, uninstall, a profile change and Core's start
+        all reach it; it writes only when the result changed. A failure never blocks apps.
+        """
+        try:
+            home = Path(self.hermes_home())
+            catalog = self.registry.catalog()
+            # What the references depend on; the bundled apps only change with IRIS OS itself.
+            key = (str(home), tuple(sorted((str(row.get('id')), str(row.get('installation'))) for row in rows)),
+                   tuple((op['app'], op['action'], op['version']) for op in catalog))
+            if key == self.references:
+                return
+            files = app_references.reference_files(installed_rows=rows, operations=catalog)
+            answer = await _thread_to_the_end(app_references.write_references, home, files)
+            if answer.get('ok'):
+                self.references = key
+            elif answer.get('status') == 'conflict':
+                self.references = key  # a foreign skill of that name is kept; say so once
+                logger.warning('%s', answer.get('detail'))
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:
+            logger.warning('No se pudieron actualizar las fichas de apps para Iris: %s', exc)
 
     async def reconcile(self):
         async with self.lock:

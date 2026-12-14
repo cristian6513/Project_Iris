@@ -738,3 +738,31 @@ async def test_development_schema2_explicit_hermes_is_authoritative_for_wizard_a
     assert spawn.call_args.args[0] == expected + ["gateway", "run"]
     assert spawn.call_args.kwargs["cwd"] == str(runtime.hermes.root)
     effect.assert_not_called()
+
+
+def test_stop_asks_hermes_to_drain_first_so_a_turn_in_progress_is_not_lost(packaged_runtime, owned_gateway, monkeypatch):
+    # On Windows a terminate is TerminateProcess: the turn being answered was fenced «unknown»
+    # and held its conversation (QA31). Hermes' planned-stop marker drains it instead.
+    asked = []
+    monkeypatch.setattr(registry, "request_graceful_stop", lambda profile, pid: asked.append(pid) or True)
+    assert registry.stop_owned_gateway(packaged_runtime.hermes_home)["stopped"] is True
+    assert asked == [24680]
+    owned_gateway.wait.assert_called_once_with(timeout=registry.GRACEFUL_STOP_SECONDS)
+    owned_gateway.terminate.assert_not_called()
+    owned_gateway.kill.assert_not_called()
+
+
+def test_a_gateway_that_does_not_drain_in_time_is_still_stopped(packaged_runtime, owned_gateway, monkeypatch):
+    monkeypatch.setattr(registry, "request_graceful_stop", lambda profile, pid: True)
+    owned_gateway.wait.side_effect = [psutil.TimeoutExpired(30, pid=24680), None]
+    assert registry.stop_owned_gateway(packaged_runtime.hermes_home)["stopped"] is True
+    owned_gateway.terminate.assert_called_once()
+    owned_gateway.kill.assert_not_called()
+
+
+def test_a_pid_reused_during_the_drain_is_never_terminated(packaged_runtime, owned_gateway, monkeypatch):
+    monkeypatch.setattr(registry, "request_graceful_stop", lambda profile, pid: True)
+    owned_gateway.wait.side_effect = psutil.TimeoutExpired(30, pid=24680)
+    owned_gateway.create_time.side_effect = [1_700_000_000.125, 1_700_000_000.125, 1_700_000_001.125]
+    assert registry.stop_owned_gateway(packaged_runtime.hermes_home)["blocked"] is True
+    owned_gateway.terminate.assert_not_called()

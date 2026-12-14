@@ -51,6 +51,7 @@ from core.asset_uploads import (
 from core.upload_routes import asset_upload_route
 from core.config import IRISConfig, get_iris_home
 from core.file_lock import interprocess_file_lock
+from core.fish_audio import IRIS_VOICE_ID, IRIS_VOICE_NAME
 from core.hermes_runtime import (
     hermes_command_prefix,
     get_hermes_config_path,
@@ -305,8 +306,8 @@ class ConfigUpdate(BaseModel):
     elevenlabs_voice_id: str = ""
     minimax_api_key: str = ""
     fish_audio_api_key: str = ""
-    fish_audio_voice_id: str = ""
-    fish_audio_voice_name: str = Field("", max_length=120)
+    fish_audio_voice_id: str = IRIS_VOICE_ID
+    fish_audio_voice_name: str = Field(IRIS_VOICE_NAME, max_length=120)
     fish_audio_model: Literal["s2.1-pro-free", "s2.1-pro", "s2-pro"] = "s2.1-pro-free"
     minimax_voice_id: str = "Spanish_Wiselady"
     minimax_tts_model: str = "speech-2.8-hd"
@@ -1762,6 +1763,20 @@ async def _provider_preflight(cfg: IRISConfig, existing_env: dict[str, str]) -> 
     return credentials
 
 
+async def _ensure_nous_guest_default() -> str:
+    """``wizard.hermes_config.ensure_nous_guest_default`` off the event loop; never blocks a start."""
+    from wizard.hermes_config import ensure_nous_guest_default
+
+    try:
+        result = await asyncio.to_thread(ensure_nous_guest_default)
+    except Exception as exc:  # config text can hold secrets: report the type only
+        print(f"[Hermes sync] Nous guest default not applied: {type(exc).__name__}")
+        return "failed"
+    if result == "written":
+        print("[Hermes sync] nous.guest: false (the profile had not chosen)")
+    return result
+
+
 async def _start_gateway_impl() -> JSONResponse:
     """Start Hermes' gateway in the background.
 
@@ -1782,6 +1797,11 @@ async def _start_gateway_impl() -> JSONResponse:
         # Read what's currently in ~/.hermes/.env so we only write if needed.
         existing_env = await asyncio.to_thread(read_hermes_dotenv)
         cfg = IRISConfig.load()
+        # Nous' free-tier guest stays off for a profile that never chose, before any gateway
+        # entry point (a channel, a scheduled task) can reach a hosted connector (Codex review
+        # 2026-11-20). Hermes re-reads config.yaml when it changes, so this also covers a
+        # gateway that is already up.
+        await _ensure_nous_guest_default()
         # Idempotency and port ownership come before spawning. Besides avoiding
         # a second Hermes process on a double-click, the HTTP health probe keeps
         # an unrelated process on :8642 from being mistaken for Hermes.
@@ -2839,7 +2859,7 @@ async def test_tts_audio(
                 cfg.fish_audio_model = validate_model(model or cfg.fish_audio_model)
             except FishAudioError as exc:
                 return JSONResponse({"status": "error", "message": str(exc)}, status_code=400)
-            cfg.fish_audio_voice_id = voice or cfg.fish_audio_voice_id
+            cfg.fish_audio_voice_id = voice or cfg.fish_audio_voice_id or IRIS_VOICE_ID
             cfg.fish_audio_api_key = tts_api_key or cfg.fish_audio_api_key
             fish_error = _tts_config_error(cfg)
             if fish_error:
@@ -3642,14 +3662,23 @@ async def upload_model(file: UploadFile = File(...)) -> JSONResponse:
 # (CMU, Mixamo exports, Truebones, MMD) without Blender round-trips.
 # ─────────────────────────────────────────────────────────────────────
 
-# Clip slots the avatar's idle_system/emote pipeline knows about.
-# Must stay in sync with face/animations/manifest.json → clips keys and
-# face/js/idle_system.js pose_map lookups.
-ANIMATION_SLOTS: tuple[str, ...] = (
-    "idle", "idle_casual", "idle_smile", "idle_love", "idle_noble", "idle_weave",
-    "wave", "think", "nod", "shake", "look_around",
-    "stretch", "hair_touch", "shy", "sit", "lie", "dance",
+# Gestures and rests the person may replace from the wizard, by group: each is one factory
+# clip (face/animations/manifest.json), and once replaced it plays alone, without the factory's
+# variants or timed facial moments (core.animation_library). Room sequences (sitting, reading,
+# the tablet, the bed, the desk, the window) are not offered: their clips are timed to the
+# furniture and the props. The old empty slots (idle_smile, idle_love, idle_noble, idle_weave,
+# look_around, sit, lie) went 2026-11-11 (QA23); clips already uploaded to them stay.
+ANIMATION_SLOT_GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("Reposo", ("idle", "idle_casual", "idle_lazy", "idle_waiting", "idle_yawn", "stretch", "hair_touch")),
+    ("Conversación", ("listen", "think", "talk", "nod", "shake", "confirm", "confused", "point", "attention")),
+    ("Emociones", (
+        "laugh", "sad", "angry", "surprised", "scared", "shy", "annoyed",
+        "celebrate", "heart", "clap", "apologize", "shrug", "idea", "jump",
+    )),
+    ("Saludos y baile", ("wave", "wave_big", "wave_cute", "wave_flirty", "dance", "dance_sexy")),
 )
+ANIMATION_SLOTS: tuple[str, ...] = tuple(slot for _, slots in ANIMATION_SLOT_GROUPS for slot in slots)
+_ANIMATION_SLOT_GROUP = {slot: group for group, slots in ANIMATION_SLOT_GROUPS for slot in slots}
 # Extensions the per-slot uploader will accept. Must stay in sync with
 # ``face/js/vrm_animation_loader.js`` dispatch table (.vrma/.bvh/.fbx/
 # .glb/.gltf). Adding a new format here ONLY makes the wizard accept
@@ -3708,6 +3737,7 @@ def list_animation_slots() -> JSONResponse:
             file_path = None
         slots.append({
             "slot": slot,
+            "group": _ANIMATION_SLOT_GROUP[slot],
             "filename": filename,
             "present": bool(file_path and file_path.exists()),
             "format": filename.rsplit(".", 1)[-1].lower() if "." in filename else "",
@@ -3855,7 +3885,8 @@ def _tts_config_error(config: IRISConfig) -> tuple[str, str] | None:
             return "missing_tts_api_key", "Fish Audio requiere tu API key para generar voz."
         try:
             validate_model(config.fish_audio_model)
-            validate_voice_id(config.fish_audio_voice_id)
+            # No voice yet means Iris's official one, as core/tts.py speaks it.
+            validate_voice_id(config.fish_audio_voice_id or IRIS_VOICE_ID)
         except FishAudioError as exc:
             return "invalid_tts_voice", str(exc)
     elif config.tts_provider == "neutts":
@@ -4693,6 +4724,31 @@ async def llm_setup() -> JSONResponse:
                         headers={"Cache-Control": "no-store"})
 
 
+class ProviderResponseCheck(BaseModel):
+    provider: Literal["openai", "nous", "xai"]
+    model: str = Field(min_length=1, max_length=240)
+
+
+@app.post("/api/provider-response-check")
+async def provider_response_check(payload: ProviderResponseCheck, request: Request) -> JSONResponse:
+    """Verify the saved OAuth route with a short inference, separate from account login."""
+    from wizard.hermes_config import has_hermes_auth_profile
+    from wizard.provider_models import check_provider_response
+    from wizard.providers import hermes_id_for
+
+    _enforce_local_install_request(request, "check-provider-response", "la prueba de respuesta")
+    if not request.client or not is_loopback_host(request.client.host):
+        raise HTTPException(status_code=403, detail="La prueba solo está disponible en este equipo.")
+    cfg = IRISConfig.load()
+    if not cfg.llm_use_oauth or (cfg.llm_provider, cfg.llm_model) != (payload.provider, payload.model):
+        return JSONResponse({"status": "error", "code": "selection_changed"}, status_code=409)
+    slug = hermes_id_for(payload.provider, use_oauth=True)
+    if not await asyncio.to_thread(has_hermes_auth_profile, slug, auth_type="oauth"):
+        return JSONResponse({"status": "error", "code": "missing_oauth"}, status_code=400)
+    result = await check_provider_response(slug=slug, model=payload.model)
+    return JSONResponse(result)
+
+
 class AdditionalProviderRequest(BaseModel):
     """Body for /api/add-llm-provider: one more provider, never the main one."""
     model_config = ConfigDict(extra="forbid")
@@ -5358,6 +5414,38 @@ if __name__ == "__main__":
     import webbrowser
     import threading
     import time
+
+    if "--voice" in sys.argv[1:]:
+        import socket
+        from urllib.request import urlopen
+
+        base = "http://127.0.0.1:8000"
+
+        with socket.socket() as listener:
+            try:
+                listener.bind(("127.0.0.1", 8000))
+            except OSError:
+                try:
+                    with urlopen(base, timeout=0.75) as response:
+                        existing = json.loads(response.read(512))
+                    if existing == {"message": "IRIS Setup Wizard", "ui": "/ui/index.html"}:
+                        webbrowser.open(base + "/ui/?section=voice")
+                        raise SystemExit(0)
+                except (ValueError, OSError):
+                    pass
+                listener.bind(("127.0.0.1", 0))
+            port = listener.getsockname()[1]
+            server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port))
+
+            def open_voice_when_ready():
+                while not server.started and not server.should_exit:
+                    time.sleep(0.05)
+                if server.started:
+                    webbrowser.open(f"http://127.0.0.1:{port}/ui/?section=voice")
+
+            threading.Thread(target=open_voice_when_ready, daemon=True).start()
+            server.run(sockets=[listener])
+        raise SystemExit(0 if server.started else 1)
     
     # Abrir el navegador tras esperar 1 segundo a que uvicorn inicie
     def open_browser():

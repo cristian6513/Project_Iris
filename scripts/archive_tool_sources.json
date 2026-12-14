@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "package": "7-Zip",
+  "version": "26.06",
+  "license": "LGPL-2.1-or-later AND BSD-3-Clause AND BSD-2-Clause AND LicenseRef-unRAR-restriction",
+  "homepage": "https://www.7-zip.org/",
+  "installer": {
+    "filename": "7z2606-x64.exe",
+    "url": "https://github.com/ip7z/7zip/releases/download/26.06/7z2606-x64.exe",
+    "sha256": "9b697f65ecc2d9b0152f5ee96d72dde522a7827690349d9307935dacf40f42ec"
+  },
+  "source": {
+    "filename": "7z2606-src.7z",
+    "url": "https://github.com/ip7z/7zip/releases/download/26.06/7z2606-src.7z",
+    "sha256": "e0364d39e8208557d939472c9a12d02ed1c12f45ca402e3b408bcaa63b36dd93"
+  },
+  "files": {
+    "7z.exe": "dc0493429fe28136fcb177a0e77c9875cbb3b0bff5f2f8eeba4df302e98cef76",
+    "7z.dll": "500db9eb17f3c21b729ba41dd02ecfe1823da05028c7e4ba129084cc74cc364e"
+  },
+  "notices": {
+    "License.txt": "519ac0a4bded9c18ea02e0afb71f663d8c47373bd9facd3ac96a79f51d77765d",
+    "readme.txt": "de4a45e9dcdabfd21e5e0e31e29079998f216db15079217b6160e92b1c151e40"
+  }
+}

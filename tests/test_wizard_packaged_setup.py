@@ -47,7 +47,7 @@ REVIEWED = {
     ("GET", "/api/hermes-wake/settings"), ("POST", "/api/hermes-wake/settings"),
     ("POST", "/api/hermes-wake/runtime"), ("GET", "/api/hermes-voice/status"),
     ("POST", "/api/hermes-voice/runtime"),
-    # F16: edits the profile's stt.streaming only; no install/update or capture.
+    # F16: edits the profile's stt.streaming and stt.language only; no install/update or capture.
     ("POST", "/api/hermes-voice/settings"),
     ("GET", "/api/companion/lifecycle"), ("POST", "/api/companion/install"),
     ("POST", "/api/companion/autostart"), ("POST", "/api/companion/launch"), ("POST", "/api/companion/stop"),
@@ -64,6 +64,8 @@ REVIEWED = {
     ("POST", "/api/start-gateway"), ("POST", "/api/restart-gateway"), ("GET", "/api/autostart-status"),
     ("GET", "/api/providers"), ("POST", "/api/providers/refresh"), ("GET", "/api/auth-provider-stream"),
     ("POST", "/api/provider-models"),  # Metadata only; private engine probe, no installer or draft credential write.
+    # Explicit local request for a short response through the saved OAuth route.
+    ("POST", "/api/provider-response-check"),
     ("GET", "/api/hermes-status"), ("GET", "/api/test-hermes"), ("GET", "/api/voices"),
     ("POST", "/api/test-audio"), ("POST", "/api/test-tts-audio"), ("POST", "/api/test-tts"),
     ("GET", "/api/tts-voices"), ("POST", "/api/clone-voice"), ("POST", "/api/upload-model"),
@@ -317,7 +319,7 @@ def test_whatsapp_qr_needs_the_bridge_and_node(fake_hermes):
     bridge.parent.mkdir(parents=True)
     bridge.write_text("// bridge", encoding="utf-8")
     assert worker.requirements("whatsapp", fake_hermes.repo)["code"] == "missing_program"
-    node = fake_hermes.home / "node" / "node.exe"
+    node = fake_hermes.home / "node" / ("node.exe" if os.name == "nt" else "node")
     node.parent.mkdir()
     node.write_bytes(b"MZ")
     assert worker.requirements("whatsapp", fake_hermes.repo)["available"] is True

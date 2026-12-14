@@ -4,6 +4,8 @@ import { readFileSync } from 'node:fs';
 
 import {
     defaultAction,
+    isLostTurn,
+    LOST_TURN,
     normalizeSelectorState,
     optionGroups,
     parseSelectionValue,
@@ -170,4 +172,22 @@ test('a Gateway that is not this machine\'s cannot have its default changed from
 
 test('the conversation context travels with the state', () => {
     assert.equal(state().conversation.context, 'default:0');
+});
+
+
+test('a lost turn names the pause, never the model, in the notice and the state line', () => {
+    // QA31 (2026-11-28): Hermes holds a conversation behind a turn lost mid-answer.
+    const outcome = { status: 'failed', model: 'deepseek-v4.1-flash', error: LOST_TURN };
+    assert.equal(isLostTurn(outcome), true);
+    const notice = turnNotice(outcome);
+    assert.match(notice, /quedó en pausa/);
+    assert.match(notice, /No es culpa del modelo ni de tu clave/);
+    assert.doesNotMatch(notice, /Elige otro/);
+    assert.doesNotMatch(notice, /deepseek/);
+    const line = statusView(state({ conversation: { state: 'failed', last: outcome } }));
+    assert.equal(line.tone, 'failed');
+    assert.match(line.text, /Recuperar conversación/);
+    assert.doesNotMatch(line.text, /Elige otro/);
+    assert.equal(isLostTurn({ status: 'failed', error: 'boom' }), false);
+    assert.match(turnNotice({ status: 'failed', model: 'm', error: 'boom' }), /Elige otro/);
 });

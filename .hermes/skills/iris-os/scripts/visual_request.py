@@ -4,7 +4,8 @@
     python visual_request.py --source camera --turn <código>
     python visual_request.py --source screen --turn <código>
 
-Only valid with the one-time code IRIS OS offered in this turn's context. Core
+Only valid with the one-time code IRIS OS offered in this turn, at the end of the
+user's message (``[IRIS OS · códigos de este mensaje…]``). Core
 checks the code, the permissions and the person's answer, takes the image,
 has the profile's vision model describe it and returns that description. The
 image itself never reaches this script. Like app_action.py, it talks only to
@@ -73,7 +74,9 @@ def main() -> int:
     try:
         if not _TURN.fullmatch(args.turn):
             raise RuntimeError(
-                "El código de turno no es válido. No pidas otra imagen en este turno.")
+                "El código de turno no es válido: usa el que trae el mensaje actual del usuario al "
+                "final, en el aviso «[IRIS OS · códigos de este mensaje…]». Si no trae ninguno, no "
+                "pidas la imagen en este turno.")
         body = _ask(args.source, args.turn)
     except RuntimeError as exc:
         print(json.dumps({"status": "error", "message": str(exc)}, ensure_ascii=False))

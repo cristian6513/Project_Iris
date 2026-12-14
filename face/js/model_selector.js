@@ -14,6 +14,7 @@
 
 import {
     defaultAction,
+    isLostTurn,
     normalizeSelectorState,
     optionGroups,
     parseSelectionValue,
@@ -21,7 +22,7 @@ import {
     requestErrorText,
     statusView,
     turnNotice,
-} from './model_selector_state.js?v=4';
+} from './model_selector_state.js?v=5';
 
 const FILTER_THRESHOLD = 12;
 
@@ -368,7 +369,8 @@ export class ModelSelector {
         if (!this.host) return;
         if (type === 'model_turn') {
             const notice = turnNotice(payload);
-            if (notice) this.onNotice?.(notice);
+            // A lost turn comes with the one action that frees the conversation.
+            if (notice) this.onNotice?.(notice, isLostTurn(payload) ? { action: 'recover-conversation' } : undefined);
         }
         if (['model_turn', 'model_selection_changed', 'chat_history_replace', 'hello'].includes(type)) {
             this.refresh();

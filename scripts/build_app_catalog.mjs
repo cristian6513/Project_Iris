@@ -223,7 +223,13 @@ export async function buildAppCatalog(projectRoot = PROJECT_ROOT) {
         + '\n# IDs of bundled reviewed apps; home preferences do not install apps.\nAPP_IDS = frozenset('
         + JSON.stringify(apps.map((app) => app.id)) + ')\n'
         + '\n# F17: icons an installed app may name (face/js/os_icons.js), for Core\'s package check.\nICON_NAMES = frozenset('
-        + JSON.stringify(Object.keys(OS_ICON_PATHS)) + ')\n';
+        + JSON.stringify(Object.keys(OS_ICON_PATHS)) + ')\n'
+        + '\n# Public fields of the bundled apps, for the references Iris reads (core/app_references.py).\nAPPS = json.loads('
+        + JSON.stringify(JSON.stringify(apps.map((app) => ({
+            id: app.id, name: app.name, version: app.version, description: app.description,
+            presentation: app.presentation, launcher: app.launcher,
+            widgets: (app.widgets || []).map((widget) => ({ id: widget.id, name: widget.name })),
+        })))) + ')\n';
     return { text, apps, exports, widgetCatalogText };
 }
 

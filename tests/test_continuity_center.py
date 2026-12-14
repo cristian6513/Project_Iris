@@ -12,7 +12,7 @@ def test_continuity_center_is_a_real_lazy_loaded_os_window() -> None:
     shell = (ROOT / "face" / "js" / "hermes_activity.js").read_text(encoding="utf-8")
 
     assert "import { ContinuityCenterApp }" in shell
-    assert "./continuity_center.js?v=9" in shell
+    assert "./continuity_center.js?v=10" in shell
     # F09.1: registered by its manifest; the shell keeps the view and its load adapter.
     manifest = json.loads((ROOT / "apps" / "continuity" / "app.json").read_text(encoding="utf-8"))
     # 2026-10-18: the launcher name is now in Spanish; the window is still Continuity Center.

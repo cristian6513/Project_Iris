@@ -21,8 +21,10 @@ Two protocol details to keep in mind:
 
 Session continuity: Hermes accepts ``X-Hermes-Session-Id`` for the
 transcript and ``X-Hermes-Session-Key`` for durable memory scope. IRIS keeps
-the latter stable while the transcript id rotates on a fresh wake session or
-changes through Continuity Center.
+the latter stable while the transcript id rotates on a fresh wake session,
+changes through Continuity Center, or starts anew each day
+(``core.conversation_days``): Hermes' session_search only finds conversations
+other than the live one.
 
 Model per conversation (F01): when Hermes advertises ``session_chat_streaming``
 and ``session_model_lock``, every turn goes through
@@ -54,8 +56,12 @@ from typing import Any, Callable
 
 import httpx
 
+from core import conversation_days
 from core.animations import format_animation_catalog_for_prompt
 from core.config import IRISConfig
+from core.emotions import IRIS_EMOTIONS
+from core.hermes_lost_turn import LOST_TURN, SPOKEN as LOST_TURN_SPOKEN, is_lost_turn_error
+from core.hermes_runtime import keep_unusable_tools_off
 from core.model_selection import ModelSelectionService, normalize_inventory, parse_runtime
 from core.request_security import is_loopback_url, is_safe_service_url
 from core.response_text import iris_response_envelope
@@ -120,7 +126,7 @@ _JSON_ENFORCEMENT = (
     "\n  1. Responde SOLO con el JSON, sin prosa antes ni después, sin markdown."
     "\n  2. Los 3 campos son OBLIGATORIOS en cada respuesta:"
     "\n     • `texto_hablado` (string) — Lo que dirás en voz alta."
-    "\n     • `emocion` (neutral|feliz|triste|pensativa|sorprendida|enojada)."
+    f"\n     • `emocion` ({'|'.join(IRIS_EMOTIONS)})."
     "\n     • `animacion_virtual` (string) — el nombre EXACTO de un clip"
     " listado en \"ANIMACIONES VRMA DISPONIBLES\" más abajo. Si no estás"
     " segura, usa `idle`. NO inventes nombres — los que no estén en esa"
@@ -601,9 +607,16 @@ class HermesBridge:
         # (``(checked_at, is_local)``), and the default each remote route reported.
         self._gateway_local: tuple[float, bool] | None = None
         self._route_defaults: dict[str, tuple[float, dict[str, str]]] = {}
+        # The session turn Hermes is running: (conversation token, provider, model).
+        # Turns go one at a time, so one slot (see ``running_turn_superseded``).
+        self._running_plan: tuple[str, str, str] | None = None
         self._base_session_id = _stable_session_id(config)
         self._session_id = self._base_session_id
         self._session_key = _stable_session_key(config)
+        # When the active conversation last had a turn (epoch seconds; None = unknown or
+        # empty). Read from Hermes when a conversation is restored, then kept per turn; it
+        # decides when a new day starts a new session (``start_day_session``).
+        self._last_active: float | None = None
         self._default_api_key = ""
         self._active_profile: str | None = None
         self._profile_api_key = ""
@@ -672,6 +685,8 @@ class HermesBridge:
         )
 
         await self._check_availability()
+        if self._is_available and not await self._prepare_turn_tools(self.route_context()):
+            logger.warning("La política de herramientas del chat de Iris no pudo prepararse.")
 
     @property
     def session_id(self) -> str:
@@ -696,6 +711,7 @@ class HermesBridge:
         self._profile_api_key = profile_key
         self._profile_routing_warning = warning
         self._current_run_id = None
+        self._last_active = None
         self._conversation_generation += 1
         if self._client is not None:
             self._client.headers["X-Hermes-Session-Id"] = self._session_id
@@ -725,11 +741,61 @@ class HermesBridge:
         self._profile_routing_warning = ""
         self._session_id = clean_id
         self._current_run_id = None
+        # Opened by the person today: the next turn continues it, whatever day it is from.
+        self._last_active = conversation_days.now()
         self._conversation_generation += 1
         if self._client is not None:
             self._client.headers["X-Hermes-Session-Id"] = clean_id
             self._client.headers["X-Hermes-Session-Key"] = self._session_key
         return {"session_id": clean_id, "session_key": self._session_key}
+
+    def start_day_session(self) -> str:
+        """Start today's conversation when the active one last spoke on an earlier day.
+
+        Returns the new session id, or ``''`` when the active conversation continues. The
+        earlier session is left as it is in Hermes: listed, resumable, and found by
+        ``session_search`` now that it is not the live one. Like a compression rotation it
+        keeps the route, the profile, the conversation token and the model chosen for the
+        conversation (F01); Hermes titles the new session after its first exchange.
+        """
+        moment = conversation_days.now()
+        if not conversation_days.is_new_day(self._last_active, moment):
+            return ""
+        previous = self._session_id
+        fresh = conversation_days.day_session_id(self._base_session_id, moment)
+        try:
+            self.model_selection.store.copy(self._active_profile, previous, fresh)
+        except Exception as exc:
+            logger.warning("Could not carry the model selection to %s: %s", fresh, exc)
+        self._session_id = fresh
+        self._current_run_id = None
+        self._last_active = None
+        client_headers = getattr(self._client, "headers", None)
+        if client_headers is not None and hasattr(client_headers, "__setitem__"):
+            client_headers["X-Hermes-Session-Id"] = fresh
+        logger.info("Nuevo día: la conversación %s queda guardada; Iris sigue en %s", previous, fresh)
+        return fresh
+
+    async def learn_activity(self) -> None:
+        """Ask Hermes when the active conversation last spoke (Core starting, no saved pointer).
+
+        A missing session, an empty one or an unreachable Hermes leave it unknown, which never
+        starts a new session.
+        """
+        if self._client is None or not self._is_available:
+            return
+        try:
+            response = await self._client.get(
+                self._api_path(f"/api/sessions/{urllib.parse.quote(self._session_id, safe='')}"),
+                headers=self._request_headers(),
+                timeout=8.0,
+            )
+            payload = response.json() if response.status_code == 200 else None
+        except Exception as exc:
+            logger.debug("Could not read the activity of %s: %s", self._session_id, exc)
+            return
+        session = payload.get("session") if isinstance(payload, dict) else None
+        self._last_active = conversation_days.last_active_of(session)
 
     @property
     def conversation_context(self) -> dict[str, Any]:
@@ -775,6 +841,8 @@ class HermesBridge:
             return False
         effective_id = str(session.get("id") or clean_id).strip()
         self.resume_session(effective_id)
+        # Restored when Core starts: Hermes says when it last spoke (a new day starts anew).
+        self._last_active = conversation_days.last_active_of(session)
         return True
 
     def _api_path(self, path: str) -> str:
@@ -964,6 +1032,8 @@ class HermesBridge:
         """
         if not self._is_available or self._client is None:
             return self._fallback_response(user_message)
+        # The active conversation speaks now (``start_day_session`` reads it next turn).
+        self._last_active = conversation_days.now()
 
         # Build the messages array
         messages: list[dict[str, Any]] = []
@@ -1061,6 +1131,9 @@ class HermesBridge:
             )
 
         try:
+            turn = self.route_context()
+            if not await self._prepare_turn_tools(turn):
+                return self._tools_unavailable_response()
             # `model` = literal "hermes-agent" — Hermes resolves the
             # backend provider/model from its own config.yaml. No
             # side-channel header needed.
@@ -1079,9 +1152,9 @@ class HermesBridge:
             if model_options:
                 body["model_options"] = model_options
             response = await self._client.post(
-                self._api_path("/v1/chat/completions"),
+                self._turn_path(turn, "/v1/chat/completions"),
                 json=body,
-                headers=self._request_headers(),
+                headers=self._turn_headers(turn),
             )
 
             if response.status_code == 200:
@@ -1155,7 +1228,10 @@ class HermesBridge:
         chunks: list[str] = []
         # The conversation this turn belongs to (see ``_capture_session_header``).
         sent_id, generation = self._session_id, self._conversation_generation
+        turn = self.route_context()
         try:
+            if not await self._prepare_turn_tools(turn):
+                return self._tools_unavailable_response()
             stream_body: dict[str, Any] = {
                 "model":       self.model,
                 "messages":    messages,
@@ -1167,9 +1243,9 @@ class HermesBridge:
                 stream_body["model_options"] = model_options
             async with self._client.stream(
                 "POST",
-                self._api_path("/v1/chat/completions"),
+                self._turn_path(turn, "/v1/chat/completions"),
                 json=stream_body,
-                headers=self._request_headers(),
+                headers=self._turn_headers(turn),
             ) as response:
                 if response.status_code != 200:
                     body = (await response.aread()).decode(errors="replace")[:200]
@@ -1475,6 +1551,16 @@ class HermesBridge:
         }
 
     @staticmethod
+    def _lost_turn_response() -> dict[str, Any]:
+        """Hermes holds the conversation behind a turn it lost mid-answer (core.hermes_lost_turn)."""
+        return {
+            "texto_hablado": LOST_TURN_SPOKEN,
+            "emocion": "pensativa",
+            "animacion_virtual": "pensar",
+            "_provider_error": {"kind": LOST_TURN, "raw": ""},
+        }
+
+    @staticmethod
     def _selection_refused_response(message: str) -> dict[str, Any]:
         return {
             "texto_hablado": (
@@ -1599,7 +1685,66 @@ class HermesBridge:
         self._gateway_local = (time.monotonic(), local)
         return local
 
-    async def _send_session_turn(
+    async def _prepare_turn_tools(self, turn: dict[str, Any]) -> bool:
+        """Never edit a foreign Gateway; prepare the captured local profile."""
+        if not await self.gateway_is_local():
+            return True
+        try:
+            return await asyncio.to_thread(keep_unusable_tools_off, turn["profile"])
+        except Exception:
+            logger.warning("No se pudieron verificar las herramientas del chat de Iris.")
+            return False
+
+    @staticmethod
+    def _tools_unavailable_response() -> dict[str, Any]:
+        return {
+            "texto_hablado": (
+                "No pude preparar las herramientas de este chat. "
+                "Vuelve a intentarlo; si continúa, revisa el diagnóstico de Iris."
+            ),
+            "emocion": "pensativa",
+            "animacion_virtual": "pensar",
+            "_provider_error": {"kind": "tool_policy", "raw": "No se pudo verificar la política del chat."},
+        }
+
+    async def _send_session_turn(self, *args: Any, **kwargs: Any) -> dict[str, Any]:
+        """A session turn, remembered as running until it ends however it ends."""
+        try:
+            return await self._session_turn(*args, **kwargs)
+        finally:
+            self._running_plan = None
+
+    async def next_turn_plan(self) -> tuple[str, str, str]:
+        """(conversation token, provider, model) the next turn would be sent with."""
+        turn = self.route_context()
+        default = await self.default_model(turn)
+        plan = await asyncio.to_thread(
+            self.model_selection.turn_plan, turn["profile"], turn["session_id"], default=default,
+        )
+        return turn["token"], plan.get("provider") or "", plan.get("model") or ""
+
+    async def running_turn_superseded(self) -> bool:
+        """True when the turn Hermes is running goes to a provider or model the
+        conversation has since left (Configuración, the model selector).
+
+        Hermes runs one turn per session and queues the next behind it, and Core
+        does the same: a slow or failing provider then held every new message,
+        even after the person changed provider, until Iris was killed (QA22,
+        2026-11-10). Unknown answers count as not superseded.
+        """
+        running = self._running_plan
+        if running is None:
+            return False
+        try:
+            upcoming = await self.next_turn_plan()
+        except Exception as exc:
+            logger.debug("Could not plan the next turn: %s", exc)
+            return False
+        if self._running_plan is not running or upcoming[0] != running[0] or self.route_context()["token"] != running[0]:
+            return False
+        return any(old and new and old != new for old, new in zip(running[1:], upcoming[1:]))
+
+    async def _session_turn(
         self,
         system_content: str,
         user_content: Any,
@@ -1637,6 +1782,11 @@ class HermesBridge:
         except Exception as exc:
             logger.warning("Model selection unavailable, using Hermes' own default: %s", exc)
             plan = {"mode": "default", "provider": "", "model": "", "fields": {}}
+        # Unknown (Hermes' own default) is never compared: nothing to supersede.
+        self._running_plan = (
+            (turn["token"], plan.get("provider") or "", plan.get("model") or "")
+            if plan.get("provider") or plan.get("model") else None
+        )
 
         runtime: dict[str, Any] | None = None
         status = ""
@@ -1645,6 +1795,11 @@ class HermesBridge:
         final_content: str | None = None
         effective_id = ""
         try:
+            if not await self._prepare_turn_tools(turn):
+                return await self._finish_session_turn(
+                    plan, turn, None, "failed", "No se pudo verificar la política del chat.",
+                    self._tools_unavailable_response(),
+                )
             problem = await self._ensure_session(turn)
             if problem:
                 return await self._finish_session_turn(
@@ -1675,6 +1830,11 @@ class HermesBridge:
                         self._known_sessions.discard((profile or "", session_id))
                         return await self._finish_session_turn(
                             plan, turn, None, "failed", message, self._fallback_response(""),
+                        )
+                    if is_lost_turn_error(code, message):
+                        # Not the model and not the key: a lost turn holds this conversation.
+                        return await self._finish_session_turn(
+                            plan, turn, None, "failed", LOST_TURN, self._lost_turn_response(),
                         )
                     if response.status_code == 409 or code in _SELECTION_ERROR_CODES:
                         return await self._finish_session_turn(
@@ -1776,8 +1936,13 @@ class HermesBridge:
             # run.failed, an ``error`` event, or a stream that ended without
             # a terminal event: never present it as a finished answer.
             status = "failed"
-            error = error or content.strip()[:400] or "Hermes no terminó la respuesta."
-            reply = self._failed_turn_response(content)
+            if is_lost_turn_error("", error):
+                # Hermes refused to run it behind a turn it lost when its gateway restarted
+                # (``unknown_execution``): say so, never blame the model (QA31, 2026-11-28).
+                error, reply = LOST_TURN, self._lost_turn_response()
+            else:
+                error = error or content.strip()[:400] or "Hermes no terminó la respuesta."
+                reply = self._failed_turn_response(content)
         return await self._finish_session_turn(
             plan, turn, runtime, status, error, reply, session_id=turn_session,
         )

@@ -421,6 +421,7 @@ def build_inputs(tmp_path, monkeypatch):
     pin.pop("local_exclusions", None)
     pin.pop("dependency_overrides", None)  # synthetic Hermes source has no real dependency exception
     pin.pop("shell", None)  # this fixture models Python/audio; shell has its own extraction tests
+    pin.pop("archive_tool", None)  # 7-Zip too: tests/test_archive_tool_build.py
     # Each runtime's lock is named after its own CPython (cp311, or cp314 for Hermes 0.21.6).
     lock_files = {
         name: f"scripts/locks/{name}-windows-cp{builder.python_tag(builder.runtime_python(pin, name))}.txt"
@@ -758,6 +759,14 @@ def test_the_runtime_environment_is_windows_amd64_with_its_own_cpython():
     environment = builder.target_environment({"version": "3.14.8"})
     assert (environment["sys_platform"], environment["platform_machine"]) == ("win32", "AMD64")
     assert (environment["python_version"], environment["python_full_version"]) == ("3.14", "3.14.8")
+
+
+def test_checked_in_pin_records_the_checked_in_project_files():
+    """QA32 (2026-12-01): pyproject.toml gained two skill files and the pin kept the old hash, so
+    the runtime build stopped late in the candidate build. Any change to them must refresh the pin."""
+    pin = read_json(builder.ROOT / "scripts/runtime_sources.json")
+    assert pin["iris"]["pyproject_sha256"] == digest((builder.ROOT / "pyproject.toml").read_bytes())
+    assert pin["iris"]["uv_lock_sha256"] == digest((builder.ROOT / "uv.lock").read_bytes())
 
 
 def test_local_wheels_accept_only_reviewed_producers_and_current_pins():

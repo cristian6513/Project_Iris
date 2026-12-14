@@ -138,7 +138,12 @@ def test_model_text_and_marketplace_links_are_rendered_safely() -> None:
 
     assert "this.container.innerHTML" not in subtitles_js
     assert "document.createTextNode(safeText.slice(1))" in subtitles_js
-    assert "loading.replaceChildren(message);" in app_js
+    # A failed start shows its error as text. face_bootstrap.js owns that message
+    # since it loads app.js, so a module that never evaluates is reported too.
+    bootstrap_js = (ROOT / "face" / "js" / "face_bootstrap.js").read_text(encoding="utf-8")
+    assert "loading.replaceChildren(message);" in bootstrap_js
+    assert "message.textContent = " in bootstrap_js
+    assert "loading.innerHTML" not in bootstrap_js and "loading.innerHTML" not in app_js
     assert "_safeExternalUrl(value)" in activity_js
     assert "url.protocol !== 'http:' && url.protocol !== 'https:'" in activity_js
     assert 'rel="noopener noreferrer"' in activity_js
@@ -159,7 +164,8 @@ def test_avatar_changes_from_iris_os_use_persistent_managed_storage() -> None:
     assert "companionAvatarSelection" in companion_js
     assert "this._avatarSync" in companion_js
     assert "coreAssetUrl" in companion_js
-    assert "Usar mi propio VRM" in panel_js and "Volver a IRIS" in panel_js
+    # «avatar», not «VRM», since PMX ZIPs load from the same button (2026-11-09).
+    assert "Usar mi propio avatar" in panel_js and "Volver a IRIS" in panel_js
 
 
 def test_marketplace_is_a_separate_iris_os_application() -> None:
