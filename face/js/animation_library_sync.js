@@ -1,4 +1,14 @@
 /** One revision poll per visible surface. Asset bytes remain owned by the player. */
+// H14 (audit 2026-12-08): Core not answering is not a broken library. Before the first answer
+// Iris is still starting; after it, the connection was lost and the current poses stay.
+export const CORE_STARTING_MESSAGE = 'Iris todavía está arrancando; sus poses se cargarán en cuanto esté lista.';
+export const CORE_LOST_MESSAGE = 'Se perdió la conexión con Iris; se conservan las poses actuales.';
+const CORE_UNREACHABLE_STATUS = new Set([0, 502, 503, 504]);
+
+class CoreUnreachableError extends Error {
+    constructor() { super(CORE_STARTING_MESSAGE); this.name = 'CoreUnreachableError'; }
+}
+
 export function validateAnimationSnapshot(snapshot) {
     if (!snapshot || typeof snapshot.revision !== 'string' || !snapshot.manifest?.clips
         || typeof snapshot.manifest.clips !== 'object' || Array.isArray(snapshot.manifest.clips)
@@ -80,8 +90,16 @@ export class AnimationLibrarySync {
             if (!this.request) {
                 const controller = new AbortController(); this.controller = controller;
                 this.request = (async () => {
-                    const response = await this.fetchSnapshot({ cache: 'no-cache', signal: controller.signal,
-                        headers: this.etag ? { 'If-None-Match': this.etag } : {} });
+                    let response;
+                    try {
+                        response = await this.fetchSnapshot({ cache: 'no-cache', signal: controller.signal,
+                            headers: this.etag ? { 'If-None-Match': this.etag } : {} });
+                    } catch (error) {
+                        if (error?.name === 'AbortError') throw error;
+                        throw new CoreUnreachableError();
+                    }
+                    if (CORE_UNREACHABLE_STATUS.has(response.status)) throw new CoreUnreachableError();
+                    this.reached = true;
                     if (response.status === 304) return;
                     if (!response.ok) throw Error('No se pudo actualizar la biblioteca de poses. Se conserva la versión anterior.');
                     const snapshot = validateAnimationSnapshot(await response.json());
@@ -99,7 +117,10 @@ export class AnimationLibrarySync {
             await this.request;
             return await this.apply();
         } catch (error) {
-            if (this.active && error.name !== 'AbortError') this._report(error.message);
+            if (this.active && error.name !== 'AbortError') {
+                this._report(error instanceof CoreUnreachableError
+                    ? (this.reached ? CORE_LOST_MESSAGE : CORE_STARTING_MESSAGE) : error.message);
+            }
         } finally {
             if (this.again && this.active && !this.request) { this.again = false; void this.refresh(); }
         }

@@ -210,6 +210,25 @@ class ConversationModelStore:
             entry["updated_at"] = time.time()
             self._save()
 
+    def switch_retired(self, profile: str | None, session_id: str, selection: dict[str, str], model: str) -> bool:
+        """Move a conversation off a retired model (``core.retired_models``), once.
+
+        False when its selection changed meanwhile. ``retired_switch`` stays in the entry, so the
+        model the person picks for it later is never switched again.
+        """
+        with self._lock:
+            entry = self._load().get(_profile_key(profile, session_id))
+            current = entry.get("selection") if isinstance(entry, dict) else None
+            if (not isinstance(current, dict) or "retired_switch" in entry
+                    or current.get("provider") != selection.get("provider")
+                    or current.get("model") != selection.get("model")):
+                return False
+            entry["selection"] = {"provider": selection["provider"], "model": model}
+            entry["retired_switch"] = {"from": selection["model"], "to": model, "at": time.time()}
+            entry["updated_at"] = time.time()
+            self._save()
+            return True
+
     def clear_selection(self, profile: str | None, session_id: str) -> None:
         with self._lock:
             entries = self._load()
@@ -237,8 +256,9 @@ class ConversationModelStore:
             if not source or source_id == target_id:
                 return
             target = entries.setdefault(_profile_key(profile, target_id), {})
-            if "selection" in source:
-                target["selection"] = dict(source["selection"])
+            for key in ("selection", "retired_switch"):
+                if key in source:
+                    target[key] = dict(source[key])
             target["updated_at"] = time.time()
             self._save()
 
@@ -381,11 +401,11 @@ def validate_selection(inventory: dict[str, Any], provider: str, model: str) -> 
         raise SelectionError("invalid_selection", "Elige un proveedor y un modelo válidos.")
     row = next((item for item in inventory.get("providers") or [] if item.get("id") == provider), None)
     if row is None:
-        raise SelectionError("unknown_provider", "Ese proveedor no está configurado en Hermes.")
+        raise SelectionError("unknown_provider", "Ese proveedor no está configurado en el motor de IA.")
     if not row.get("authenticated"):
         raise SelectionError(
             "provider_without_credentials",
-            "Ese proveedor no tiene sesión ni clave en Hermes. Configúralo en el asistente.",
+            "Ese proveedor no tiene una cuenta conectada ni una clave. Configúralo en Configuración, paso «Inteligencia artificial».",
         )
     if model not in (row.get("models") or []):
         raise SelectionError("unknown_model", "Ese modelo no aparece en el catálogo del proveedor.")
@@ -431,7 +451,7 @@ def change_default_model(provider: str, model: str, profile: str | None = None, 
         return {"ok": False, "error": "Elige un proveedor y un modelo válidos."}
     python = _resolve_hermes_python()
     if python is None:
-        return {"ok": False, "error": "No encuentro el intérprete de Hermes."}
+        return {"ok": False, "error": "No encuentro el motor de IA en este equipo."}
     kwargs = _hermes_probe_kwargs(timeout)
     if profile:
         kwargs["env"] = {**kwargs["env"], "HERMES_HOME": str(_profile_hermes_home(profile))}
@@ -440,7 +460,7 @@ def change_default_model(provider: str, model: str, profile: str | None = None, 
             [*_hermes_python_probe_command(python, _DEFAULT_WRITER), provider, model], **kwargs)
     except (OSError, subprocess.SubprocessError) as exc:
         logger.warning("Hermes default-model writer failed: %s", exc)
-        return {"ok": False, "error": "Hermes no respondió al cambiar el modelo predeterminado."}
+        return {"ok": False, "error": "El motor de IA no respondió al cambiar el modelo predeterminado."}
     marker = "IRIS_DEFAULT_MODEL="
     line = next((item[len(marker):] for item in reversed(completed.stdout.splitlines())
                  if item.startswith(marker)), "")
@@ -448,7 +468,7 @@ def change_default_model(provider: str, model: str, profile: str | None = None, 
         result = json.loads(line)
     except ValueError:
         logger.warning("Hermes default-model writer exited %s: %s", completed.returncode, completed.stderr[-500:])
-        return {"ok": False, "error": "Hermes no pudo cambiar el modelo predeterminado."}
+        return {"ok": False, "error": "El motor de IA no pudo cambiar el modelo predeterminado."}
     return {
         "ok": result.get("ok") is True,
         "provider": clean_provider(result.get("provider")),
@@ -482,6 +502,7 @@ class ModelSelectionService:
         """
         selection = self.store.selection(profile, session_id)
         if selection:
+            selection = self._without_retired_model(profile, session_id, selection)
             return {
                 "mode": "custom", **selection,
                 "fields": {**selection, "require_model_lock": True},
@@ -491,6 +512,29 @@ class ModelSelectionService:
         default = {"provider": clean_provider(default.get("provider")), "model": clean_model(default.get("model"))}
         fields = {"model": default["model"], "require_model_lock": True} if default["model"] else {}
         return {"mode": "default", **default, "fields": fields}
+
+    def _without_retired_model(self, profile: str | None, session_id: str,
+                               selection: dict[str, str]) -> dict[str, str]:
+        """A conversation locked to a Gemini model Google retired moves to Gemini 3.8 Flash in the
+        form the engine's catalog verified for its provider (``core.retired_models``), and the
+        person is told once in the Bandeja. Unverified (a router without that id): unchanged."""
+        switch = getattr(self.store, "switch_retired", None)
+        if switch is None:
+            return selection
+        try:
+            from core import retired_models
+
+            target = retired_models.conversation_switch(selection, self.store.entry(profile, session_id))
+            if not target or not switch(profile, session_id, selection, target):
+                return selection
+            name = (profile or "default").strip().lower()
+            retired_models.tell([{"key": f"conversation:{name}:{session_id}:{selection['model']}",
+                                  "from": selection["model"], "to": target}])
+            logger.info("Conversation model %s moved to %s (retired by Google)", selection["model"], target)
+            return {"provider": selection["provider"], "model": target}
+        except Exception:
+            logger.warning("Retired model check skipped for a conversation", exc_info=True)
+            return selection
 
     @staticmethod
     def outcome(plan: dict[str, Any], runtime: dict[str, Any] | None, *, status: str, error: str = "") -> dict[str, Any]:

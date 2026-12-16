@@ -272,7 +272,7 @@ function setInstallerStatus(status = 'IDLE', tool = 'OS INSTALLER') {
     const statusLabel = document.getElementById('installer-status-label');
     const toolLabel = document.getElementById('installer-tool-label');
     const statuses = { IDLE: 'En espera', READY: 'Disponible', EXECUTING: 'Configurando', ERROR: 'Revisar', SAVING: 'Guardando', RUNNING: 'En marcha' };
-    const tools = { 'OS INSTALLER': 'Configuración', 'OS SETUP': 'Configuración', 'CONFIG CENTER': 'Ajustes', 'FULL SETUP': 'Configuración inicial', 'BASIC CONFIG': 'Personalización', 'ADVANCED CONFIG': 'Inteligencia artificial', 'HERMES REPAIR': 'Diagnóstico de IA' };
+    const tools = { 'OS INSTALLER': 'Configuración', 'OS SETUP': 'Configuración', 'CONFIG CENTER': 'Ajustes', 'FULL SETUP': 'Configuración inicial', 'BASIC CONFIG': 'Personalización', 'ADVANCED CONFIG': 'Inteligencia artificial', 'ENGINE REPAIR': 'Diagnóstico de IA' };
     if (statusLabel) statusLabel.textContent = statuses[status] || status;
     if (toolLabel) toolLabel.textContent = tools[tool] || tool;
 }
@@ -485,7 +485,7 @@ function reviewWizardSection(section) {
 function startRepairFlow() {
     void commitInstallerTheme();
     setInstallerMode('repair');
-    setInstallerStatus('EXECUTING', 'HERMES REPAIR');
+    setInstallerStatus('EXECUTING', 'ENGINE REPAIR');
     selectedHermesMode = 'repair';
     wizardState.hermes_mode = 'repair';
     currentStep = 3;
@@ -957,14 +957,14 @@ async function detectHardware() {
             <div class="info-row"><span class="label">CPU</span><span class="value">${esc(cpu.name || 'No identificada')} · ${esc(cpu.logical_cores || '?')} hilos</span></div>
             <div class="info-row"><span class="label">RAM</span><span class="value">${esc(ram)}</span></div>
             <div class="info-row"><span class="label">GPU</span><span class="${gpuAccelerated ? 'value ok' : 'value'}">${gpu.detected && gpuAccelerated ? `${uiIcon('✅')} ` : ''}${esc(gpuText)}</span></div>
-            <div class="info-row"><span class="label">Hermes</span><span class="${d.hermes_runnable && hermesCompat.status === 'ready' ? 'value ok' : d.hermes_installed ? 'value warn' : 'value'}">${esc(d.hermes_version || d.hermes_state || 'No instalado')}${hermesCompat.label ? ` · ${esc(hermesCompat.label)}` : ''}</span></div>
+            <div class="info-row"><span class="label">Motor de IA</span><span class="${d.hermes_runnable && hermesCompat.status === 'ready' ? 'value ok' : d.hermes_installed ? 'value warn' : 'value'}">${esc(d.hermes_version || d.hermes_state || 'No instalado')}${hermesCompat.label ? ` · ${esc(hermesCompat.label)}` : ''}</span></div>
             <div class="info-row"><span class="label">IA local</span><span class="value dim">${esc(localText)}</span></div>
             <div class="info-row"><span class="label">IA recomendada</span><span class="value highlight">${esc(inference.label || 'Proveedor remoto')}</span></div>
             <p class="dim" style="margin:4px 0 8px">${esc(inference.reason || '')}</p>
             <div class="info-row"><span class="label">Voz recomendada</span><span class="value highlight">${esc(voice.label || 'Edge TTS')}</span></div>
             <p class="dim" style="margin:4px 0 8px">${esc(voice.reason || '')}</p>
             <div class="info-row"><span class="label">Entradas / salidas de audio</span><span class="value">${(d.audio_input || []).length} / ${(d.audio_output || []).length}</span></div>
-            ${d.hermes_path ? `<div class="info-row"><span class="label">Hermes CLI</span><span class="value dim" style="font-size:10px">${esc(d.hermes_path)}</span></div>` : ''}
+            ${d.hermes_path ? `<div class="info-row"><span class="label">Consola del motor</span><span class="value dim" style="font-size:10px">${esc(d.hermes_path)}</span></div>` : ''}
         `;
         hardwareOk = true;
     } catch (e) {
@@ -1059,10 +1059,10 @@ function applyHermesModeOnEntry() {
             repair: '<wz-icon>🔧</wz-icon> Reiniciando el motor incluido…',
             skip:   '<wz-icon>✅</wz-icon> El motor incluido ya estaba listo — esta pestaña queda informativa.',
         } : {
-            full:   '<wz-icon>🧠</wz-icon> Modo Completo — instalando Hermes desde cero…',
+            full:   '<wz-icon>🧠</wz-icon> Modo Completo — instalando el motor de IA desde cero…',
             quick:  '<wz-icon>⚡</wz-icon> Iniciando IRIS con la configuración guardada…',
             repair: '<wz-icon>🔧</wz-icon> Reiniciando IRIS…',
-            skip:   '<wz-icon>✅</wz-icon> Hermes ya estaba listo — esta pestaña queda informativa.',
+            skip:   '<wz-icon>✅</wz-icon> El motor de IA ya estaba listo — esta pestaña queda informativa.',
         };
         infoPanel.innerHTML = `<div class="info-row">${labels[mode] || ('Modo: ' + mode)}</div>`;
     }
@@ -1133,7 +1133,7 @@ async function runHermesModePicker() {
                 const desc = c.querySelector('.mode-card-desc');
                 if (desc && !desc.dataset.origDisabledDesc) {
                     desc.dataset.origDisabledDesc = desc.textContent;
-                    desc.textContent = '(requiere Hermes detectado)';
+                    desc.textContent = '(requiere tener el motor de IA instalado)';
                 }
             }
         });
@@ -1156,7 +1156,7 @@ async function runHermesModePicker() {
     const autoSelect = d.mode; // 'full' | 'skip' | 'quick' | 'repair'
 
     if (d.status === 'connected') {
-        if (messageEl) messageEl.innerHTML = `<strong><wz-icon>✅</wz-icon> ${escapeHtml(d.message)}</strong> — Puedes saltar la instalación de Hermes e ir directo a configurar voz y avatar.`;
+        if (messageEl) messageEl.innerHTML = `<strong><wz-icon>✅</wz-icon> ${escapeHtml(d.message)}</strong> — Puedes saltar la instalación del motor de IA e ir directo a configurar voz y avatar.`;
         cards.forEach(c => {
             c.style.display = '';
             c.classList.remove('selected');
@@ -1190,7 +1190,7 @@ async function runHermesModePicker() {
                 const label = c.querySelector('.mode-card-title');
                 const desc = c.querySelector('.mode-card-desc');
                 if (label) label.textContent = 'Completar configuración';
-                if (desc) desc.textContent = 'Conservar Hermes y configurar un proveedor de IA y un modelo viables.';
+                if (desc) desc.textContent = 'Conservar el motor de IA y configurar un proveedor de IA y un modelo que funcionen.';
             }
         });
     } else if (d.status === 'installed') {
@@ -1233,7 +1233,7 @@ async function runHermesModePicker() {
                 // keep the install button hidden.
                 c.style.display = '';
                 if (label) label.textContent = 'Cambiar proveedor / modelo';
-                if (desc) desc.textContent = 'Conserva Hermes instalado y abre la configuración completa de proveedores.';
+                if (desc) desc.textContent = 'Conserva el motor de IA instalado y abre la configuración completa de proveedores.';
             } else {
                 c.style.display = 'none';
             }
@@ -1247,8 +1247,8 @@ async function runHermesModePicker() {
                 ? `<br><span class="dim">${escapeHtml(d.diagnostic)}</span>`
                 : '';
             messageEl.innerHTML = d.residual_launcher
-                ? `<strong class="warn"><wz-icon>🧹</wz-icon> Launcher antiguo detectado</strong> — La instalación administrada de Hermes ya no existe. Puedes instalarla desde cero; el perfil se conservará.${detail}`
-                : `<strong><wz-icon>🧠</wz-icon> Hermes no detectado</strong> — Se instalará desde cero (Modo Completo).`;
+                ? `<strong class="warn"><wz-icon>🧹</wz-icon> Launcher antiguo detectado</strong> — La instalación administrada del motor de IA ya no existe. Puedes instalarla desde cero; el perfil se conservará.${detail}`
+                : `<strong><wz-icon>🧠</wz-icon> Motor de IA no detectado</strong> — Se instalará desde cero (Modo Completo).`;
         }
         cards.forEach(c => {
             const val = c.querySelector('input')?.value;
@@ -1263,7 +1263,7 @@ async function runHermesModePicker() {
                     if (d.residual_launcher) {
                         const label = c.querySelector('.mode-card-title');
                         const desc = c.querySelector('.mode-card-desc');
-                        if (label) label.textContent = 'Instalar Hermes';
+                        if (label) label.textContent = 'Instalar el motor de IA';
                         if (desc) desc.textContent = 'Crea el runtime oficial administrado e ignora el launcher global residual.';
                     }
                 }
@@ -1526,26 +1526,26 @@ function _renderProviderSyncPill(payload) {
     if (payload.degraded) {
         setIconText(pill, '⚠️ Catálogo no disponible · escribe el modelo manualmente');
         pill.className = 'sync-pill warn';
-        pill.title = 'No pude validar modelos con Hermes. Las tarjetas siguen disponibles, pero IRIS no presenta IDs antiguos como actuales.';
+        pill.title = 'No pude validar modelos con el motor de IA. Las tarjetas siguen disponibles, pero IRIS no presenta IDs antiguos como actuales.';
     } else if (source === 'runtime') {
         // User has already run at least one manual refresh. Green pill.
         setIconText(pill, `🔄 ${providers} proveedores · ${models} modelos · Sincronizado ${dateLabel}`);
         pill.className = 'sync-pill ok';
         pill.title = officialInventory
-            ? `Inventario oficial de modelos de Hermes, sincronizado el ${dateLabel}.`
-            : `Catálogo de compatibilidad de Hermes, sincronizado el ${dateLabel}.`;
+            ? `Inventario oficial de modelos del motor de IA, sincronizado el ${dateLabel}.`
+            : `Catálogo de compatibilidad del motor de IA, sincronizado el ${dateLabel}.`;
     } else if (source === 'bundled') {
         // Shipped snapshot. Amber to nudge the user toward a refresh
         // if the date is old, neutral if recent.
         setIconText(pill, `📦 ${providers} proveedores · ${models} modelos · Catálogo bundled del ${dateLabel}`);
         pill.className = 'sync-pill warn';
-        pill.title = `Estás viendo el catálogo bundled con IRIS (fecha ${dateLabel}). Haz click en "Actualizar catálogo" para consultar Hermes y traer la lista más reciente.`;
+        pill.title = `Estás viendo el catálogo incluido con IRIS (fecha ${dateLabel}). Haz clic en "Actualizar catálogo" para consultar al motor de IA y traer la lista más reciente.`;
     } else {
         // No snapshot at all — first run without Hermes installed,
         // or both files missing/corrupt. Show the static list warning.
-        setIconText(pill, '📋 Lista estática (sin catálogo Hermes)');
+        setIconText(pill, '📋 Lista fija (sin catálogo del motor de IA)');
         pill.className = 'sync-pill off';
-        pill.title = 'No se encontró ningún snapshot del catálogo. Instala Hermes y haz click en "Actualizar catálogo" para descargarlo.';
+        pill.title = 'No se encontró ninguna copia del catálogo. Instala el motor de IA y haz clic en "Actualizar catálogo" para descargarlo.';
     }
 
     // Show the refresh button whenever Hermes COULD be installed.
@@ -1681,11 +1681,11 @@ async function startCatalogRefresh(options = {}) {
     const titleEl = panel.querySelector('.refresh-panel-title');
     if (titleEl) titleEl.textContent = automatic
         ? 'Actualizando lista automáticamente…'
-        : 'Actualizando catálogo de Hermes…';
+        : 'Actualizando el catálogo del motor de IA…';
     const iconEl = panel.querySelector('.refresh-panel-icon');
     if (iconEl) setIconText(iconEl, '🔄');
     const hintEl = panel.querySelector('.refresh-panel-hint');
-    if (hintEl) hintEl.textContent = _runtimeText('refresh-hint', 'Consultando el inventario oficial de proveedores y modelos de tu Hermes instalado. Si la versión es antigua, se usará el catálogo público compatible.');
+    if (hintEl) hintEl.textContent = _runtimeText('refresh-hint', 'Consultando el inventario oficial de proveedores y modelos de tu motor de IA. Si la versión es antigua, se usará el catálogo público compatible.');
 
     // AbortController so "Cancelar" can tear down the fetch and kill
     // the server-side subprocess via asyncio.CancelledError.
@@ -1829,7 +1829,7 @@ async function _onCatalogRefreshDone(evt, run) {
         if (hintEl) {
             const localCount = (snap.local_discovered || 0);
             const localTail = localCount > 0
-                ? ` · ${localCount} detectados desde tu Hermes local`
+                ? ` · ${localCount} detectados en tu motor de IA`
                 : '';
             hintEl.textContent =
                 `Terminado en ${dur}s${localTail}. Catálogo sellado con fecha ${dateLabel}.`;
@@ -1892,12 +1892,12 @@ function _onCatalogRefreshError(evt, options = {}) {
     const messages = {
         hermes_not_found: wizardRuntime.packaged
             ? 'El motor incluido no está disponible. Repara Iris.'
-            : 'Hermes no está instalado o no está en el PATH.',
-        timeout:            'El inventario de Hermes no respondió en 45 segundos. Tu lista anterior sigue activa.',
-        crashed:            'Hermes devolvió un error o datos inválidos.',
+            : 'El motor de IA no está instalado o no se encuentra.',
+        timeout:            'El inventario del motor de IA no respondió en 45 segundos. Tu lista anterior sigue activa.',
+        crashed:            'El motor de IA devolvió un error o datos inválidos.',
         write_failed:       'No se pudo escribir el snapshot en ~/.iris/.',
         network:            'Fallo de red hablando con el wizard.',
-        unsupported:        'El catálogo dinámico no está disponible en Hermes.',
+        unsupported:        'Esta versión del motor de IA no ofrece el catálogo actualizado.',
     };
     const msg = messages[evt.code] || 'Error desconocido.';
 
@@ -1919,7 +1919,7 @@ function _onCatalogRefreshError(evt, options = {}) {
     const hintEl = panel.querySelector('.refresh-panel-hint');
     if (hintEl) {
         hintEl.textContent = isInfo
-            ? _runtimeText('catalog-fallback', 'Sigue usando el catálogo incluido con esta versión de IRIS. Actualiza Hermes y vuelve a intentarlo para obtener su inventario oficial.')
+            ? _runtimeText('catalog-fallback', 'Sigue usando el catálogo incluido con esta versión de IRIS. Actualiza el motor de IA y vuelve a intentarlo para obtener su inventario oficial.')
             : (evt.message || '');
     }
     // Operation finished — hide the "elapsed / hasta 0:45" row so it
@@ -1980,7 +1980,7 @@ async function checkHermesOld() {
                 <div class="info-row warn"><wz-icon>🔧</wz-icon> ${wizardRuntime.packaged ? 'El motor incluido no está disponible' : 'El motor de IA no está disponible'}</div>
                 <p class="dim" style="margin-top:4px">${wizardRuntime.packaged
                     ? 'Repara o reinstala Iris desde su instalador; el motor se repara con el paquete de Iris.'
-                    : 'Este runtime no permite instalar Hermes desde el asistente.'}</p>
+                    : 'Esta instalación no permite instalar el motor de IA desde el asistente.'}</p>
                 ${d.diagnostic ? `<p class="dim" style="margin-top:4px">${escapeHtml(d.diagnostic)}</p>` : ''}
             `;
             actions.style.display = 'flex';
@@ -1988,31 +1988,31 @@ async function checkHermesOld() {
             _seedSetupChecklist('damaged');
         } else if (d.status === 'damaged') {
             panel.innerHTML = `
-                <div class="info-row warn"><wz-icon>🔧</wz-icon> Hermes está incompleto o dañado</div>
+                <div class="info-row warn"><wz-icon>🔧</wz-icon> El motor de IA está incompleto o dañado</div>
                 <p class="dim" style="margin-top:4px">${escapeHtml(d.diagnostic || 'El lanzador no puede ejecutarse.')}</p>
             `;
             actions.style.display = 'flex';
             const installBtn = document.getElementById('btn-install-hermes');
-            setIconText(installBtn, '🔧 Reparar Hermes');
+            setIconText(installBtn, '🔧 Reparar el motor');
             installBtn.style.display = 'inline-block';
             _setGatewayEngine('damaged');
             _seedSetupChecklist('damaged');
         } else {
             panel.innerHTML = `
-                <div class="info-row warn"><wz-icon>⚠</wz-icon> Hermes no está instalado</div>
+                <div class="info-row warn"><wz-icon>⚠</wz-icon> El motor de IA no está instalado</div>
                 <p class="dim" style="margin-top:4px">Se instalará automáticamente con un click.</p>
             `;
             actions.style.display = 'flex';
             const installBtn = document.getElementById('btn-install-hermes');
-            setIconText(installBtn, '📦 Instalar Hermes');
+            setIconText(installBtn, '📦 Instalar el motor de IA');
             installBtn.style.display = 'inline-block';
             _setGatewayEngine('missing');
             _seedSetupChecklist('missing');
         }
     } catch {
         panel.innerHTML = `
-            <div class="info-row warn"><wz-icon>⚠</wz-icon> No se pudo verificar Hermes</div>
-            <p class="dim">El wizard backend no está corriendo. Configura el proveedor de IA abajo.</p>
+            <div class="info-row warn"><wz-icon>⚠</wz-icon> No se pudo verificar el motor de IA</div>
+            <p class="dim">La parte local del asistente de configuración no responde. Configura el proveedor de IA abajo.</p>
         `;
         actions.style.display = 'flex';
         _setGatewayEngine('unknown');
@@ -2159,7 +2159,7 @@ async function _triggerHermesModeAction(mode) {
                        <p class="dim" style="margin-top:6px">Solo queda un launcher global antiguo. El instalador oficial creará un runtime nuevo y conservará los datos del perfil.</p>
                        ${wizardState.hermes_install_diagnostic ? `<p class="dim" style="margin-top:6px">${escapeHtml(wizardState.hermes_install_diagnostic)}</p>` : ''}`
                 : `<div class="info-row warn"><wz-icon>🧠</wz-icon> Modo Completo (Beta) activado</div>
-                   <p class="dim" style="margin-top:6px">Hermes no está instalado. Puedes iniciar la instalación oficial; el proceso puede tardar varios minutos.</p>`;
+                   <p class="dim" style="margin-top:6px">El motor de IA no está instalado. Puedes iniciar la instalación oficial; el proceso puede tardar varios minutos.</p>`;
         }
         // Render the normal Hermes install panel (provider list, autostart,
         // OS precheck, etc.) so the user can hit "Instalar Hermes". Only in
@@ -2197,7 +2197,7 @@ async function _triggerHermesModeAction(mode) {
                     ? `<p class="dim" style="margin-top:6px">${escapeHtml(wizardState.hermes_install_diagnostic)}</p>`
                     : '';
                 infoPanel.innerHTML = `
-                    <div class="info-row warn"><wz-icon>🔧</wz-icon> Hermes necesita reparación</div>
+                    <div class="info-row warn"><wz-icon>🔧</wz-icon> El motor de IA necesita reparación</div>
                     <p class="dim" style="margin-top:6px">El lanzador encontrado no funciona. El instalador oficial conservará los datos de usuario y reconstruirá el runtime.</p>
                     ${detail}
                 `;
@@ -2205,7 +2205,7 @@ async function _triggerHermesModeAction(mode) {
             if (actions) actions.style.display = 'flex';
             const installBtn = document.getElementById('btn-install-hermes');
             if (installBtn) {
-                setIconText(installBtn, '🔧 Reparar Hermes');
+                setIconText(installBtn, '🔧 Reparar el motor');
                 installBtn.style.display = 'inline-block';
             }
             _setGatewayEngine('damaged');
@@ -2591,7 +2591,7 @@ function _renderAuthBadges(p) {
         return `<span class="auth-badge auth-badge-local" title="Servidor local — no requiere autenticación."><wz-icon>🏠</wz-icon> Local</span>`;
     }
     if (auth === 'aws') {
-        return `<span class="auth-badge auth-badge-key" title="Hermes usa la cadena de credenciales de AWS SDK."><wz-icon>☁</wz-icon> Credenciales AWS</span>`;
+        return `<span class="auth-badge auth-badge-key" title="El motor de IA usa las credenciales de AWS que ya tengas configuradas."><wz-icon>☁</wz-icon> Credenciales AWS</span>`;
     }
     if (auth === 'external') {
         return `<span class="auth-badge auth-badge-local" title="La autenticación pertenece a una CLI externa instalada."><wz-icon>🧩</wz-icon> CLI externa</span>`;
@@ -2600,7 +2600,7 @@ function _renderAuthBadges(p) {
         return `<span class="auth-badge auth-badge-key" title="El endpoint puede aceptar una API key, pero también puede funcionar sin ella."><wz-icon>🔑</wz-icon> API key opcional</span>`;
     }
     if (auth === 'oauth') {
-        return `<span class="auth-badge auth-badge-oauth" title="Inicio de sesión con navegador. Hermes abrirá el flujo OAuth automáticamente."><wz-icon>🔐</wz-icon> OAuth</span>`;
+        return `<span class="auth-badge auth-badge-oauth" title="Inicio de sesión con el navegador. Se abrirá solo cuando lo pidas."><wz-icon>🔐</wz-icon> OAuth</span>`;
     }
     if (auth === 'api+oauth') {
         const apiBadge = `<span class="auth-badge auth-badge-key" title="API Key${envHint}. Pegas la clave directamente."><wz-icon>🔑</wz-icon> API Key</span>`;
@@ -3253,7 +3253,7 @@ async function runOsPrecheck(installState) {
         if (hintEl) {
             hintEl.textContent = data.hint || (allOk
                 ? 'Entorno listo para el instalador oficial.'
-                : 'Faltan dependencias para instalar Hermes. Mira la lista de abajo.');
+                : 'Faltan programas para instalar el motor de IA. Mira la lista de abajo.');
         }
 
         const dependencyLabel = (dep) => {
@@ -3262,7 +3262,7 @@ async function runOsPrecheck(installState) {
             return ok
                 ? (dep.version || dep.path || 'instalado')
                 : managed
-                    ? 'lo gestiona Hermes'
+                    ? 'lo gestiona el motor de IA'
                     : dep?.status === 'pending'
                         ? 'pendiente'
                         : '— no encontrado';
@@ -3427,9 +3427,9 @@ function _showSetupChecklist() {
     const list = document.getElementById('hermes-checklist');
     if (list) list.style.display = '';
     const installText = document.querySelector('#oc-step-install .step-text');
-    if (installText) installText.textContent = _runtimeText('setup-install', 'Instalar Hermes con el instalador oficial');
+    if (installText) installText.textContent = _runtimeText('setup-install', 'Instalar el motor de IA con su instalador oficial');
     const setupText = document.querySelector('#oc-step-setup .step-text');
-    if (setupText) setupText.textContent = _runtimeText('setup-setup', 'Preparar workspace de Hermes');
+    if (setupText) setupText.textContent = _runtimeText('setup-setup', 'Preparar la carpeta de trabajo del motor de IA');
 }
 
 function selectedLLMProvider() {
@@ -3518,7 +3518,7 @@ function runHermesSetup() {
 const _INSTALL_PHASE_LABELS = {
     fetch:       '⬇️  Descargando instalador oficial',
     provision:   '⚙️  Preparando dependencias administradas',
-    environment: '🧪 Creando entorno de Hermes',
+    environment: '🧪 Creando el entorno del motor de IA',
     postinstall: '🧰 Preparando herramientas opcionales',
     verify:      '🔎 Verificando el lanzador instalado',
     finalize:    '✅ Finalizando instalación',
@@ -3590,7 +3590,7 @@ async function installHermes() {
         log.replaceChildren();
         _appendInstallLog(
             log,
-            '📦 Instalando Hermes desde el origen oficial. IRIS validará el script y el lanzador antes de darlo por listo.',
+            '📦 Instalando el motor de IA desde su origen oficial. IRIS validará el script y el lanzador antes de darlo por listo.',
             'log-info',
             { label: true },
         );
@@ -3679,12 +3679,12 @@ async function installHermes() {
                 }
                 terminal = true;
                 installed = true;
-                setIconText(headerEl, '✅ Hermes instalado correctamente');
+                setIconText(headerEl, '✅ Motor de IA instalado correctamente');
                 const verified = msg.verification?.message || 'Lanzador verificado. Ya puedes pulsar «Iniciar IRIS».';
                 _appendInstallLog(log, `✅ ${verified}`, 'log-ok', { label: true });
                 if (btn) btn.style.display = 'none';
                 _setGatewayEngine('stopped');
-                if (info) info.innerHTML = '<div class="info-row ok"><wz-icon>✅</wz-icon> Hermes instalado</div>';
+                if (info) info.innerHTML = '<div class="info-row ok"><wz-icon>✅</wz-icon> Motor de IA instalado</div>';
                 if (typeof loadProvidersFromBackend === 'function') {
                     loadProvidersFromBackend().catch(() => {});
                 }
@@ -7080,7 +7080,7 @@ function renderIrisStatusBadge(badge, data) {
     badge.classList.remove('running', 'stopped', 'offline');
     if (data._offline) {
         badge.classList.add('offline');
-        badge.innerHTML = '<span class="dot"></span> Wizard offline';
+        badge.innerHTML = '<span class="dot"></span> Configuración sin conexión';
         return;
     }
     if (data.running) {

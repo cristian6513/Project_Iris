@@ -104,37 +104,37 @@ export function payloadFor(state, draft) {
 
 /** What happens to an image with the saved setting, in the user's words. */
 export function routeSummary(state) {
-    if (!state) return { tone: 'muted', lines: ['Consultando a Hermes…'] };
+    if (!state) return { tone: 'muted', lines: ['Consultando al motor de IA…'] };
     const lines = [];
     let tone = 'ok';
     const planned = routeLabel(state.planned);
     if (state.configured.customEndpoint) {
-        lines.push('Este perfil usa un endpoint de visión configurado fuera de Iris. Se cambia desde Hermes.');
+        lines.push('Este perfil usa un servicio de visión configurado fuera de Iris. No se puede cambiar desde aquí.');
         tone = 'muted';
     }
     if (state.route === 'vision_model') {
         const chosen = state.mode === 'model' ? routeLabel(state.configured) : planned;
         lines.push(`Imágenes adjuntas y fotos: las describe ${chosen || 'el modelo de visión'} y el chat recibe esa descripción.`);
         if (state.planned.known && !state.planned.available) {
-            lines.push('Hermes no puede usar ese modelo ahora: Iris no enviará imágenes hasta que esté disponible.');
+            lines.push('El motor de IA no puede usar ese modelo ahora: Iris no enviará imágenes hasta que esté disponible.');
             tone = 'warn';
         } else if (planned && state.mode === 'model' && planned !== routeLabel(state.configured)) {
-            lines.push(`Hermes resuelve otra ruta (${planned}); revisa el proveedor antes de enviar imágenes.`);
+            lines.push(`El motor de IA usará otro modelo (${planned}); revisa el proveedor antes de enviar imágenes.`);
             tone = 'warn';
         }
         if (state.mode === 'model' && state.chosenVision === null && !state.configured.customEndpoint) {
-            lines.push('Hermes no puede confirmar que este modelo lea imágenes.');
+            lines.push('El motor de IA no puede confirmar que este modelo lea imágenes.');
             if (tone === 'ok') tone = 'warn';
         }
     } else {
-        lines.push('Imágenes adjuntas: viajan con tu mensaje. Si el modelo del chat lee imágenes, las ve él; si no, Hermes usa su ruta de visión automática.');
+        lines.push('Imágenes adjuntas: viajan con tu mensaje. Si el modelo del chat lee imágenes, las ve él; si no, el motor de IA usa su opción de visión automática.');
         lines.push(state.planned.available
             ? `Fotos que le pidas a Iris: las analiza ${planned}.`
-            : 'Fotos que le pidas a Iris: Hermes no tiene ahora un modelo de visión disponible.');
+            : 'Fotos que le pidas a Iris: ahora no hay un modelo de visión disponible.');
         if (!state.planned.available && state.planned.known) tone = 'warn';
     }
     if (state.configured.imageInputMode !== 'auto') {
-        lines.push(`Hermes tiene fijado agent.image_input_mode: ${state.configured.imageInputMode}.`);
+        lines.push(`El motor de IA tiene fijado agent.image_input_mode: ${state.configured.imageInputMode}.`);
     }
     return { tone, lines };
 }

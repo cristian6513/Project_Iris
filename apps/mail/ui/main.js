@@ -1,6 +1,6 @@
 /** F13. Three-pane mail reader from the user's mockup, inside the existing app host. */
 import { osIconSvg } from '../../../face/js/os_icons.js?v=3';
-import { createMailClient } from './adapter.js?v=3';
+import { createMailClient } from './adapter.js?v=4';
 import { FOLDERS, FILTERS, createMailState, eligible, accountStatus, messageDate, initials } from './state.js?v=2';
 import { createAppModelPicker } from '../../../face/js/app_model_picker.js?v=1';
 
@@ -27,6 +27,9 @@ export function createApp(context = {}, { fetchImpl, timers = globalThis } = {})
     }
     const params = () => ({ account_id: state.account, folder: state.folder, filter: state.filter, query: state.query, cursor: state.cursor, ...(state.focusId ? { focus_id: state.focusId } : {}) });
     const syncTargets = () => (state.data?.accounts || []).filter((account) => eligible(account) && (!state.account || state.account === account.id)).map((account) => account.id);
+    // Gmail of Nous in use but not read since IRIS started: «Actualizar Gmail» reads it too.
+    const nousPending = () => state.data?.nous_pending === true && !state.account;
+    const accountName = (account, fallback = 'Cuenta de Google') => `${account?.email || fallback}${account?.source === 'nous' ? ' · Nous' : ''}`;
     function clearDetail() {
         detailEpoch += 1; client.abortDetail(); state.selected = ''; state.detail = null;
         state.detailLoading = false; state.detailError = ''; state.body = null; state.bodyLoading = false; state.bodyError = '';
@@ -67,7 +70,7 @@ export function createApp(context = {}, { fetchImpl, timers = globalThis } = {})
             }, { pressed: classifyOpen }));
         if (!classifyOpen) return section;
         const status = el('p', 'classification-status', classifyBusy ? 'Comprobando…' : classifyError || (classification
-            ? `${classification.options.enabled ? 'Activada' : 'Pausada'} · ${({off:'apagada',waiting:'esperando correos nuevos',awaiting_baseline:'actualiza Gmail para establecer la base inicial',running:'clasificando',connection_changed:'revisa la conexión de Google',daily_limit:'límite diario alcanzado',unavailable:'no disponible',request_unknown:'resultado sin confirmar',capacity:'almacén lleno',profile_changed:'revisa el perfil de Hermes',busy:'otra clasificación en curso',paused:'Correo desactivado'})[classification.state] || 'revisa el último resultado'} · ${classification.daily_used}/${classification.options.daily_limit} trabajos hoy (UTC)` : 'Consulta la configuración para continuar.'));
+            ? `${classification.options.enabled ? 'Activada' : 'Pausada'} · ${({off:'apagada',waiting:'esperando correos nuevos',awaiting_baseline:'actualiza Gmail para establecer la base inicial',running:'clasificando',connection_changed:'revisa la conexión de Google',daily_limit:'límite diario alcanzado',unavailable:'no disponible',request_unknown:'resultado sin confirmar',capacity:'almacén lleno',profile_changed:'cambió el perfil del motor de IA; revísalo',busy:'otra clasificación en curso',paused:'Correo desactivado'})[classification.state] || 'revisa el último resultado'} · ${classification.daily_used}/${classification.options.daily_limit} trabajos hoy (UTC)` : 'Consulta la configuración para continuar.'));
         status.setAttribute('role', 'status'); section.append(status);
         if (!draft) { if (!classifyBusy) section.append(button('classification-retry', 'Reintentar', 'classification-retry', readClassification)); return section; }
         const form = el('fieldset', 'classification-fields'); form.disabled = classifyBusy;
@@ -86,7 +89,8 @@ export function createApp(context = {}, { fetchImpl, timers = globalThis } = {})
             wrap.append(input); form.append(wrap);
         }
         const accounts = el('div', 'classification-accounts'); accounts.append(el('strong', 'section-title', 'CUENTAS AUTORIZADAS'));
-        for (const account of (state.data?.accounts || []).filter(eligible)) {
+        // Classification reads Gmail of this PC only: accounts of Nous are not offered.
+        for (const account of (state.data?.accounts || []).filter((item) => eligible(item) && item.source !== 'nous')) {
             const label = el('label', 'classification-check', account.email), input = el('input', 'classification-checkbox', '', `classification:account:${account.id}`);
             input.type = 'checkbox'; input.checked = draft.account_ids.includes(account.id);
             input.addEventListener('change', () => { draft.account_ids = input.checked ? [...draft.account_ids, account.id] : draft.account_ids.filter((key) => key !== account.id); invalidate(); render(); });
@@ -208,10 +212,10 @@ export function createApp(context = {}, { fetchImpl, timers = globalThis } = {})
         } finally { if (!disposed && epoch === detailEpoch) { state.bodyLoading = false; render(); } }
     }
     async function sync() {
-        const targets = syncTargets(); if (disposed || state.syncing || !targets.length) return;
+        const targets = syncTargets(), nous = nousPending(); if (disposed || state.syncing || (!targets.length && !nous)) return;
         state.syncing = true; state.notice = ''; render();
         try {
-            const result = await client.sync(targets);
+            const result = await client.sync(targets, { nous });
             if (disposed) return;
             state.notice = result.accepted ? `Actualización solicitada${result.errors?.length ? '; algunas cuentas no pudieron iniciarla' : ''}. La copia cambiará cuando termine.`
                 : 'No se pudo solicitar la actualización. Revisa el estado de las cuentas en Conexiones.';
@@ -241,7 +245,7 @@ export function createApp(context = {}, { fetchImpl, timers = globalThis } = {})
         rail.append(folders, el('h3', 'section-title', 'CUENTAS'));
         rail.append(button('account', 'Todas las cuentas', 'account:all', () => change('account', ''), { pressed: !state.account, mark: 'database' }));
         for (const account of state.data?.accounts || []) {
-            const node = button('account', account.email || 'Cuenta de Google', `account:${account.id}`, () => change('account', account.id), { pressed: state.account === account.id, mark: 'mail' });
+            const node = button('account', accountName(account), `account:${account.id}`, () => change('account', account.id), { pressed: state.account === account.id, mark: 'mail' });
             node.append(el('small', 'account-state', accountStatus(account))); rail.append(node);
         }
         rail.append(button('connections', 'Gestionar cuentas', 'connections', () => context.openApp?.('conexiones'), { mark: 'plus' }));
@@ -258,7 +262,7 @@ export function createApp(context = {}, { fetchImpl, timers = globalThis } = {})
             searchTimer = timers.setTimeout(() => { searchTimer = null; void read(); }, 250);
         });
         bar.addEventListener('submit', (event) => { event.preventDefault(); if (searchTimer !== null) timers.clearTimeout(searchTimer); searchTimer = null; void read({ reset: true }); });
-        bar.append(search, button('sync', state.syncing ? 'Solicitando…' : 'Actualizar Gmail', 'sync', sync, { disabled: state.syncing || !syncTargets().length, mark: 'update' }));
+        bar.append(search, button('sync', state.syncing ? 'Solicitando…' : 'Actualizar Gmail', 'sync', sync, { disabled: state.syncing || (!syncTargets().length && !nousPending()), mark: 'update' }));
         const filters = el('div', 'filters'); filters.setAttribute('aria-label', 'Filtros de mensajes');
         for (const [key, label] of Object.entries(FILTERS)) filters.append(button('filter', label, `filter:${key}`, () => change('filter', key), { pressed: state.filter === key }));
         bar.append(filters); return bar;
@@ -279,6 +283,7 @@ export function createApp(context = {}, { fetchImpl, timers = globalThis } = {})
     function empty() {
         if (state.loading) return 'Leyendo el correo guardado…';
         if (state.error) return 'No se pudo consultar esta vista.';
+        if (nousPending() && !state.data.accounts.some(eligible)) return 'Falta leer tu correo de Nous. Pulsa «Actualizar Gmail».';
         if (!state.data?.available) return 'La conexión de Google no está disponible.';
         if (!state.data.accounts.some(eligible)) return 'Conecta una cuenta con permiso de Correo en Conexiones.';
         if (state.data.warnings?.length) return 'No hay mensajes mostrables en esta vista incompleta.';
@@ -300,7 +305,7 @@ export function createApp(context = {}, { fetchImpl, timers = globalThis } = {})
                 button('sync-settings', 'Configurar actualización automática', 'sync-settings', () => context.openApp?.('conexiones')));
             for (const account of accounts) {
                 const readAt = Date.parse(account.sync?.last_success_at || '');
-                if (Number.isFinite(readAt)) status.append(el('small', 'last-read', `${account.email || 'Cuenta de Google'} · Última lectura: ${messageDate(readAt)}`));
+                if (Number.isFinite(readAt)) status.append(el('small', 'last-read', `${accountName(account)} · Última lectura: ${messageDate(readAt)}`));
             }
         }
         if (state.error) status.append(button('retry', 'Reintentar', 'retry', () => read({ reset: true })));
@@ -340,7 +345,7 @@ export function createApp(context = {}, { fetchImpl, timers = globalThis } = {})
             const who = el('div', 'who'); who.append(el('strong', 'from', message.sender), el('p', 'to', `Para: ${message.to || 'No indicado'}`), el('p', 'sent-at', messageDate(message.date_ms)));
             sender.append(who); panel.append(head, sender);
             const account = state.data?.accounts.find((item) => item.id === message.account_id);
-            panel.append(el('p', 'detail-account', `Cuenta: ${account?.email || 'Google'}`));
+            panel.append(el('p', 'detail-account', `Cuenta: ${accountName(account, 'Google')}`));
             const body = el('article', 'body');
             body.setAttribute('aria-busy', String(state.bodyLoading));
             body.append(el('h3', 'section-title', state.body ? 'MENSAJE' : 'EXTRACTO GUARDADO'));
@@ -396,7 +401,7 @@ export function createApp(context = {}, { fetchImpl, timers = globalThis } = {})
             if (returning && hasOpened) { const quiet = !interrupted; interrupted = false; void read({ quiet }); }
         },
         navigate(payload = {}) {
-            if (typeof payload.account_id === 'string' && /^gacc_[a-f0-9]{32}$/.test(payload.account_id)) {
+            if (typeof payload.account_id === 'string' && /^(?:gacc|nacc)_[a-f0-9]{32}$/.test(payload.account_id)) {
                 state.account = payload.account_id; state.folder = 'all'; state.query = ''; state.filter = 'all'; resetPage();
                 const key = payload.message_id, navigation = detailEpoch;
                 if (/^mail_[a-f0-9]{40}$/.test(key || '')) state.focusId = key;

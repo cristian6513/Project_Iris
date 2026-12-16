@@ -335,7 +335,7 @@ def test_unmanaged_global_launcher_without_runtime_offers_clean_install() -> Non
     assert state["installation_kind"] == "unmanaged_launcher"
     assert state["cli_path"] == launcher
     assert state["version"] == "Hermes Agent v0.14.0"
-    assert "runtime administrado" in state["diagnostic"]
+    assert "instalación administrada" in state["diagnostic"]
 
 
 def test_runnable_hermes_with_malformed_config_is_sent_to_safe_setup() -> None:
@@ -428,7 +428,7 @@ def test_runtime_health_reports_missing_managed_module_without_traceback(tmp_pat
         healthy, diagnostic = _hermes_runtime_health()
 
     assert healthy is False
-    assert diagnostic == "Falta el módulo missing_runtime en el entorno administrado de Hermes."
+    assert diagnostic == "Falta el módulo missing_runtime en la instalación del motor de IA."
 
 
 def test_postinstall_verification_rejects_an_incomplete_runtime() -> None:
@@ -446,7 +446,7 @@ def test_postinstall_verification_rejects_an_incomplete_runtime() -> None:
         result = _verify_hermes_install()
 
     assert result["ok"] is False
-    assert "runtime sigue incompleto" in result["message"]
+    assert "instalación sigue incompleta" in result["message"]
 
 
 def test_readiness_marks_broken_hermes_as_repairable_not_ready() -> None:
@@ -495,7 +495,7 @@ def test_readiness_does_not_recommend_updating_a_validated_install() -> None:
 
     assert report["deps"]["hermes"]["status"] == "ok"
     assert report["install_action"] == "none"
-    assert "no ejecutará el instalador" in report["hint"]
+    assert "no hace falta el instalador" in report["hint"]
 
 
 def test_gateway_pid_identity_must_contain_hermes_and_gateway() -> None:

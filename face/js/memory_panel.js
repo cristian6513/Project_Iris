@@ -325,13 +325,13 @@ import { irisConfirm } from './iris_dialog.js?v=9';
 
     if (btnResetHermes) btnResetHermes.addEventListener('click', async () => {
         if (!await irisConfirm({
-            title: 'Borrar sesiones de Hermes', icon: 'trash', tone: 'danger',
-            message: 'Se borrarán todas las sesiones guardadas por Hermes, no solo la conversación actual. La memoria local de IRIS no se toca.',
+            title: 'Borrar sesiones del motor de IA', icon: 'trash', tone: 'danger',
+            message: 'Se borrarán todas las conversaciones que guardó el motor de IA, no solo la actual. La memoria local de IRIS no se toca.',
             question: '¿Deseas continuar?', confirmLabel: 'Borrar sesiones', confirmIcon: 'trash',
         })) return;
         if (!await irisConfirm({
             title: 'Última confirmación', icon: 'warning', tone: 'danger',
-            message: 'Las sesiones de Hermes no se pueden recuperar después.',
+            message: 'Esas conversaciones no se pueden recuperar después.',
             question: '¿Borrarlas de verdad?', confirmLabel: 'Borrar sesiones', confirmIcon: 'trash',
         })) return;
         setLoading(btnResetHermes, '⏳ Reseteando…');
@@ -345,11 +345,11 @@ import { irisConfirm } from './iris_dialog.js?v=9';
                 const txt = await res.text();
                 throw new Error(`HTTP ${res.status}: ${txt.slice(0, 200)}`);
             }
-            flashStatus('✓ Sesiones persistidas de Hermes eliminadas.');
+            flashStatus('✓ Conversaciones del motor de IA borradas.');
         } catch (e) {
             flashStatus(`✗ Error: ${e.message}`, true);
         } finally {
-            restore(btnResetHermes, 'Borrar sesiones de Hermes');
+            restore(btnResetHermes, 'Borrar sesiones del motor de IA');
         }
     });
 

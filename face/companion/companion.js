@@ -40,10 +40,10 @@ import {
 } from '../js/surface_protocol.js?v=10';
 import { TtsAudioPlayer } from '../js/tts_audio_player.js?v=6';
 import { SpeechPresentation } from '../js/speech_presentation.js?v=4';
-import { InboxNotice } from '../js/inbox_notice.js?v=2';
-import { InboxVoicePlayer } from '../js/inbox_voice.js?v=2';
+import { InboxNotice } from '../js/inbox_notice.js?v=4';
+import { InboxVoicePlayer } from '../js/inbox_voice.js?v=4';
 import { WebSocketManager } from '../js/websocket.js?v=4';
-import { ManualVoiceController } from '../js/manual_voice.js?v=7';
+import { ManualVoiceController } from '../js/manual_voice.js?v=8';
 import { FrameLimiter } from '../js/frame_limiter.js?v=2';
 import { GraphicsQuality, avatarTextureLimit, graphicsQuality } from '../js/graphics_quality.js?v=3';
 import { ScreenSnapshotRequests } from '../js/screen_snapshot.js?v=2';
@@ -1056,7 +1056,7 @@ class IrisCompanionApp {
                 this._stopLocalCamera({
                     releaseLease: false,
                     reason: payload.reason === 'capability-policy-changed'
-                        ? 'La cámara se cerró por la política de Capability Center.'
+                        ? 'La cámara se cerró por lo que indica la app Permisos.'
                         : 'La cámara pasó a otra superficie de IRIS.',
                 });
                 break;
@@ -1479,7 +1479,7 @@ class IrisCompanionApp {
                 this._setCameraUi(false, quietFailure ? 'off' : 'error');
                 if (!quietFailure) {
                     const detail = payload.reason === 'permission_denied'
-                        ? 'La cámara está bloqueada en Capability Center.'
+                        ? 'La cámara está bloqueada en la app Permisos.'
                         : payload.reason === 'permission_required'
                             ? 'La cámara necesita confirmación explícita.'
                             : 'IRIS no pudo conceder el uso exclusivo de la cámara.';

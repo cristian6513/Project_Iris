@@ -236,7 +236,7 @@ def _safe_error(exc: BaseException) -> str:
 def sync_app_builder_to_hermes(*, hermes_home: Path | None = None) -> dict[str, Any]:
     home = Path(hermes_home) if hermes_home is not None else get_hermes_home()
     if not home.is_dir():
-        return {"ok": False, "status": "unavailable", "detail": "El perfil de Hermes no existe."}
+        return {"ok": False, "status": "unavailable", "detail": "El perfil del motor de IA no existe."}
     return _sync_skill(bundled_app_builder_source(), home / "skills" / APP_BUILDER_SKILL)
 
 
@@ -312,7 +312,7 @@ def _sync_skill(source: Path | None, destination: Path) -> dict[str, Any]:
         if backup.exists() and destination.exists():
             shutil.rmtree(backup, ignore_errors=True)
 
-    return {"ok": True, "status": "installed", "detail": f"Skill {name} instalada para Hermes."}
+    return {"ok": True, "status": "installed", "detail": f"Skill {name} instalada para Iris."}
 
 
 __all__ = [

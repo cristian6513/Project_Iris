@@ -347,7 +347,7 @@ def test_a_remote_gateway_shows_its_own_default_and_cannot_be_changed_from_here(
     body = env.client.get("/api/models/selector").json()
     assert body["default"] == {"provider": "fake-b", "model": "beta-1"}
     assert body["conversation"]["model"] == "beta-1"
-    assert body["default_writable"] is False and "no es el de este equipo" in body["default_reason"]
+    assert body["default_writable"] is False and "está en otro equipo" in body["default_reason"]
     response = env.client.put("/api/models/default", json={"provider": "fake-a", "model": "alpha-2"})
     assert response.status_code == 409
     assert env.writes == []

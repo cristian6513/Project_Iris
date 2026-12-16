@@ -1,10 +1,18 @@
 import { irisConfirm } from './iris_dialog.js?v=9';
 import { osIconSvg } from './os_icons.js?v=3';
 import {
+    ENFORCEMENT_LABELS,
     PERMISSION_MODES,
     groupCapabilities,
     normalizeCapabilitySnapshot,
-} from './capability_center_state.js?v=2';
+} from './capability_center_state.js?v=4';
+
+// «Plugins del motor de IA» (core/engine_plugins.py): installed from Iris Store, allowed here.
+export const PLUGIN_API = '/api/engine-plugins';
+export const PLUGIN_NOTE = 'Un plugin permitido tiene acceso completo, como el motor de IA. Mientras está bloqueado, sus '
+    + 'herramientas no llegan al motor de IA. Sus ganchos (hooks) y su middleware no se pueden limitar: solo se apagan '
+    + 'bloqueando el plugin.';
+export const PLUGIN_ENABLE_WAIT = 'Confirma la activación del plugin en la ventana de Windows que se abrió.';
 
 const PRESET_LABELS = Object.freeze({
     strict: 'Privado',
@@ -38,6 +46,10 @@ export class CapabilityCenterApp {
         this.error = '';
         this.notice = '';
         this.probe = null;
+        this.plugins = [];
+        this.pluginJob = null;
+        this.pluginStatus = '';
+        this._pluginTimer = null;
         this._bind();
         this.render();
     }
@@ -67,16 +79,120 @@ export class CapabilityCenterApp {
         this.render();
         try {
             const response = await fetch(`/api/capability-center${force ? '?force=true' : ''}`, { cache: 'no-store' });
-            this._snapshot = await this._json(response, 'Capability Center');
+            this._snapshot = await this._json(response, 'Permisos');
             this.state = normalizeCapabilitySnapshot(this._snapshot);
             this.loadedAt = Date.now();
-            this.onSummary?.(`${this.state.counts.ask} requieren confirmación · ${this.state.toolSummary.enabled} tools activas`);
+            this.onSummary?.(`${this.state.counts.ask} preguntan antes · ${this.state.toolSummary.enabled} herramientas activas`);
         } catch (error) {
             this.error = error?.message || String(error);
         } finally {
+            await this._loadPlugins();
             this.loading = false;
             this.render();
         }
+    }
+
+    /** The plugins Iris Store installed (best effort: Permisos works without them). */
+    async _loadPlugins() {
+        try {
+            const response = await fetch(PLUGIN_API, { cache: 'no-store' });
+            const data = response?.ok ? await response.json() : null;
+            this.plugins = Array.isArray(data?.plugins) ? data.plugins.filter(card => card.installed) : [];
+            if (data?.job?.state === 'running' && !this.pluginJob) this._watchPluginJob(data.job);
+        } catch {
+            this.plugins = [];
+        }
+    }
+
+    _watchPluginJob(job) {
+        this.pluginJob = job;
+        this.busy = 'plugin';
+        this.pluginStatus = job.phase_text || 'Trabajando…';
+        this.render();
+        const tick = async () => {
+            this._pluginTimer = null;
+            let current = null;
+            try {
+                const response = await fetch(`${PLUGIN_API}/jobs/${encodeURIComponent(job.id)}`, { cache: 'no-store' });
+                current = (await this._json(response, 'Plugins del motor de IA'))?.job || null;
+            } catch (error) {
+                this.error = error?.message || String(error);
+            }
+            if (current?.state === 'running') {
+                this.pluginJob = current;
+                this.pluginStatus = current.phase_text || 'Trabajando…';
+                this.render();
+                this._pluginTimer = setTimeout(tick, 800);
+                return;
+            }
+            this.pluginJob = null;
+            this.busy = '';
+            this.pluginStatus = '';
+            if (current?.state === 'done') this.notice = current.message || 'Cambio aplicado.';
+            else if (current) this.error = current.message || 'No se pudo completar.';
+            await this.load(true);
+        };
+        this._pluginTimer = setTimeout(tick, 800);
+    }
+
+    /** «Permitir» asks Core, which asks in a Windows dialog; «Bloquear» needs no dialog. */
+    async _pluginAction(name, action) {
+        if (this.busy || this.pluginJob) return;
+        const enable = action === 'enable';
+        this.busy = 'plugin';
+        this.pluginStatus = enable ? PLUGIN_ENABLE_WAIT : 'Bloqueando el plugin…';
+        this.error = '';
+        this.notice = '';
+        this.render();
+        try {
+            const response = await fetch(`${PLUGIN_API}/${encodeURIComponent(name)}/${enable ? 'enable' : 'disable'}`, {
+                method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: '{}',
+            });
+            let data = null;
+            try { data = await response.json(); } catch {}
+            if (!response.ok) throw new Error(data?.error?.message || 'No se pudo cambiar el plugin.');
+            this.busy = '';
+            this.pluginStatus = '';
+            if (data?.job) { this._watchPluginJob(data.job); return; }
+            this.notice = data?.message || 'Sin cambios.';
+        } catch (error) {
+            this.busy = '';
+            this.pluginStatus = '';
+            this.error = error?.message || String(error);
+        }
+        this.render();
+    }
+
+    _pluginsPanel() {
+        const disabled = this.busy || this.loading || this.pluginJob ? 'disabled' : '';
+        const rows = this.plugins.map((card) => {
+            const state = card.outside ? 'outside' : card.allowed ? 'allow' : 'deny';
+            const label = card.outside ? 'Activo fuera de IRIS' : card.allowed ? 'Permitido' : 'Bloqueado';
+            const hooks = card.provides.hooks.length + card.provides.middleware.length;
+            const tools = card.provides.tools.length;
+            const missing = card.env_missing.length;
+            const detail = [
+                tools ? `${tools} ${tools === 1 ? 'herramienta' : 'herramientas'}` : 'sin herramientas declaradas',
+                hooks ? `${hooks} ${hooks === 1 ? 'gancho o middleware' : 'ganchos o middleware'} que Permisos no limita` : '',
+                missing ? `${missing === 1 ? 'le falta 1 clave' : `le faltan ${missing} claves`} (Iris Store)` : '',
+            ].filter(Boolean).join(' · ');
+            return `
+                <article class="cap-plugin-row" data-state="${state}">
+                    <div><strong>${escapeHtml(card.title)}</strong><small>${escapeHtml(label)} · ${escapeHtml(detail)}</small></div>
+                    <div class="cap-mode-switch" role="group" aria-label="Plugin ${escapeHtml(card.title)}">
+                        <button type="button" data-engine-plugin="${escapeHtml(card.name)}" data-plugin-action="disable"
+                            class="${card.allowed ? '' : 'active'}" aria-pressed="${card.allowed ? 'false' : 'true'}" ${disabled}>Bloquear</button>
+                        <button type="button" data-engine-plugin="${escapeHtml(card.name)}" data-plugin-action="enable"
+                            class="${card.allowed ? 'active' : ''}" aria-pressed="${card.allowed ? 'true' : 'false'}" ${disabled}>Permitir</button>
+                    </div>
+                </article>`;
+        }).join('');
+        return `
+            <section class="cap-plugins-panel">
+                <header><div><span>Plugins del motor de IA</span><small>Se instalan desde Iris Store</small></div><strong>${this.plugins.filter(card => card.allowed).length}/${this.plugins.length}</strong></header>
+                <p class="cap-plugin-note">${escapeHtml(PLUGIN_NOTE)}</p>
+                <div>${rows || '<p class="cap-empty">No hay plugins instalados. Están en Iris Store › Plugins del motor de IA.</p>'}</div>
+            </section>`;
     }
 
     async _mutate(path, payload, busy) {
@@ -92,7 +208,7 @@ export class CapabilityCenterApp {
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(payload),
             });
-            const result = await this._json(response, 'Capability Center');
+            const result = await this._json(response, 'Permisos');
             this.notice = result.message || 'Cambio aplicado.';
             if (result.policy && this._snapshot) {
                 const previous = new Map((this._snapshot.policy?.capabilities || []).map(row => [row.id, row]));
@@ -115,12 +231,21 @@ export class CapabilityCenterApp {
     }
 
     async _onClick(event) {
+        const plugin = event.target?.closest?.('[data-engine-plugin]');
+        if (plugin && !plugin.disabled) {
+            const card = this.plugins.find(row => row.name === plugin.dataset.enginePlugin);
+            const action = plugin.dataset.pluginAction;
+            if (!card || (action === 'enable') === card.allowed) return;
+            await this._pluginAction(card.name, action);
+            return;
+        }
         const sectionButton = event.target?.closest?.('[data-permit-section]');
         if (sectionButton && !sectionButton.disabled) {
             const group = groupCapabilities(this.state.capabilities).find(row => row.id === sectionButton.dataset.permitSection);
-            if (!group || this.busy || group.items.every(row => row.mode === 'allow')) return;
+            const changes = group ? group.items.filter(row => row.mode !== 'allow' && row.modes.includes('allow')) : [];
+            if (!group || this.busy || !changes.length) return;
             if (!await irisConfirm({ title: `Permitir ${group.label}`, icon: 'shield',
-                message: `Se permitirá esta sección: ${group.items.map(row => row.label).join(', ')}. No cambia otras secciones ni las confirmaciones propias de Hermes.`,
+                message: `Se permitirá: ${changes.map(row => row.label).join(', ')}. No cambia otras secciones, y el motor de IA sigue pidiendo permiso para lo que marca como peligroso.`,
                 question: '¿Permitir estas capacidades?', confirmLabel: 'Permitir sección',
             })) return;
             await this._mutate('/api/capability-center/section', { section: group.id, mode: 'allow', confirm: true }, `section:${group.id}`);
@@ -141,13 +266,15 @@ export class CapabilityCenterApp {
             const capability = mode.dataset.capabilityId || '';
             const nextMode = mode.dataset.capabilityMode || '';
             const row = this.state.capabilities.find((item) => item.id === capability);
-            if (!row || row.mode === nextMode) return;
+            if (!row || row.mode === nextMode || !row.modes.includes(nextMode)) return;
             const modeLabel = PERMISSION_MODES[nextMode]?.label || nextMode;
+            const everywhere = row.enforcement === 'engine' || row.enforcement === 'both'
+                ? ' Se aplica también a las automatizaciones, las tareas programadas y Telegram de este equipo.' : '';
             if (!await irisConfirm({
                 title: `${row.label}: ${modeLabel}`, icon: 'shield',
                 message: nextMode === 'allow'
-                    ? `Permitir ${row.label} no omite Hermes ni activa sensores.`
-                    : `${row.label} pasará a «${modeLabel}».`,
+                    ? `${row.allowNotice || `Permitir ${row.label} no activa sensores ni quita las confirmaciones del motor de IA.`}${everywhere}`
+                    : `${row.label} pasará a «${modeLabel}».${everywhere}`,
                 question: nextMode === 'allow' ? '¿Guardar esta política?' : '¿Deseas continuar?',
                 confirmLabel: 'Guardar política', confirmIcon: 'check',
             })) return;
@@ -175,7 +302,7 @@ export class CapabilityCenterApp {
             const enabled = tool.dataset.toolEnabled !== 'true';
             if (!await irisConfirm({
                 title: `${enabled ? 'Habilitar' : 'Deshabilitar'} herramienta`, icon: 'gear',
-                message: `${enabled ? 'Se habilitará' : 'Se deshabilitará'} «${name}» en Hermes CLI.`,
+                message: `${enabled ? 'Se habilitará' : 'Se deshabilitará'} «${name}» en la consola del motor de IA.`,
                 question: '¿Deseas continuar?', confirmLabel: enabled ? 'Habilitar' : 'Deshabilitar',
             })) return;
             await this._mutate('/api/capability-center/tool', { name, enabled, confirm: true }, `tool:${name}`);
@@ -197,7 +324,7 @@ export class CapabilityCenterApp {
         if (audit && !audit.disabled) {
             if (!await irisConfirm({
                 title: 'Auditoría de seguridad', icon: 'shield',
-                message: 'Hermes consultará OSV.dev para revisar sus dependencias. Esta consulta sale a internet.',
+                message: 'El motor de IA consultará OSV.dev para revisar sus dependencias. Esta consulta sale a internet.',
                 question: '¿Deseas continuar?', confirmLabel: 'Revisar dependencias',
             })) return;
             const result = await this._mutate('/api/capability-center/probe', {
@@ -213,7 +340,7 @@ export class CapabilityCenterApp {
         if (clear && !clear.disabled) {
             if (!await irisConfirm({
                 title: 'Borrar historial', icon: 'trash', tone: 'danger',
-                message: 'Se borrará el historial local de decisiones del Capability Center.',
+                message: 'Se borrará el historial local de decisiones de Permisos.',
                 question: '¿Deseas continuar?', confirmLabel: 'Borrar', confirmIcon: 'trash',
             })) return;
             await this._mutate('/api/capability-center/audit/clear', { confirm: true }, 'clear-audit');
@@ -236,30 +363,25 @@ export class CapabilityCenterApp {
     }
 
     _permissionCard(item) {
-        const gate = item.toolGate || { mapped: 0, enabled: 0, status: 'local' };
-        const runtime = gate.status === 'local'
-            ? '<span class="cap-runtime neutral">IRIS local</span>'
-            : gate.status === 'active'
-                ? `<span class="cap-runtime online">CLI ${gate.enabled}/${gate.mapped}</span>`
-                : gate.status === 'partial'
-                    ? `<span class="cap-runtime partial">CLI ${gate.enabled}/${gate.mapped}</span>`
-                    : gate.status === 'unknown'
-                        ? `<span class="cap-runtime neutral">CLI ?/${gate.mapped}</span>`
-                        : `<span class="cap-runtime offline">CLI 0/${gate.mapped}</span>`;
+        // Who applies it, never a count of engine tools: «Bloquear» holds whatever the CLI lists.
+        const who = ENFORCEMENT_LABELS[item.enforcement] || ENFORCEMENT_LABELS.iris;
+        const runtime = `<span class="cap-runtime ${who.tone}" title="${escapeHtml(who.title)}">${escapeHtml(who.label)}</span>`;
+        // Only the choices this permission really has; an informative one has none.
+        const modes = item.modes.length ? `
+                <div class="cap-mode-switch" role="group" aria-label="Política para ${escapeHtml(item.label)}">
+                    ${item.modes.map(mode => `
+                        <button type="button" data-capability-id="${escapeHtml(item.id)}" data-capability-mode="${mode}"
+                            class="${item.mode === mode ? 'active' : ''}" aria-pressed="${item.mode === mode ? 'true' : 'false'}"
+                            ${this.busy || this.loading ? 'disabled' : ''}>${PERMISSION_MODES[mode].label}</button>
+                    `).join('')}
+                </div>` : '<div class="cap-mode-switch cap-mode-info"><small>Lo decide el motor de IA</small></div>';
         return `
             <article class="cap-permission-card" data-mode="${escapeHtml(item.mode)}" data-risk="${escapeHtml(item.risk)}">
                 <div class="cap-permission-copy">
                     <div><strong>${escapeHtml(item.label)}</strong>${runtime}</div>
                     <p>${escapeHtml(item.description)}</p>
                     <small>${escapeHtml(item.note)}</small>
-                </div>
-                <div class="cap-mode-switch" role="group" aria-label="Política para ${escapeHtml(item.label)}">
-                    ${Object.entries(PERMISSION_MODES).map(([mode, meta]) => `
-                        <button type="button" data-capability-id="${escapeHtml(item.id)}" data-capability-mode="${mode}"
-                            class="${item.mode === mode ? 'active' : ''}" aria-pressed="${item.mode === mode ? 'true' : 'false'}"
-                            ${this.busy || this.loading ? 'disabled' : ''}>${meta.label}</button>
-                    `).join('')}
-                </div>
+                </div>${modes}
             </article>
         `;
     }
@@ -271,7 +393,7 @@ export class CapabilityCenterApp {
                 <div><strong>${escapeHtml(tool.name)}</strong><small>${escapeHtml(tool.description)}</small></div>
                 <em>${escapeHtml(tool.source)}</em>
                 <button type="button" data-hermes-tool="${escapeHtml(tool.name)}" data-tool-enabled="${tool.enabled ? 'true' : 'false'}"
-                    aria-label="${tool.enabled ? 'Deshabilitar' : 'Habilitar'} ${escapeHtml(tool.name)} en Hermes CLI"
+                    aria-label="${tool.enabled ? 'Deshabilitar' : 'Habilitar'} ${escapeHtml(tool.name)} en la consola del motor de IA"
                     ${this.busy || this.loading ? 'disabled' : ''}>${tool.enabled ? 'ON' : 'OFF'}</button>
             </article>
         `;
@@ -285,21 +407,21 @@ export class CapabilityCenterApp {
             .filter(node => node.scrollTop || node.scrollLeft).map(node => ({ className: node.className, top: node.scrollTop, left: node.scrollLeft }));
         const active = globalThis.document?.activeElement;
         if (active && this.root.contains?.(active)) {
-            const attrs = ['id', 'data-capability-id', 'data-capability-mode', 'data-permit-section', 'data-cap-action', 'data-forget-action', 'data-hermes-tool', 'data-mcp-test'];
+            const attrs = ['id', 'data-capability-id', 'data-capability-mode', 'data-permit-section', 'data-cap-action', 'data-forget-action', 'data-hermes-tool', 'data-mcp-test', 'data-engine-plugin', 'data-plugin-action'];
             this._focusRestore = { tag: active.tagName, attrs: attrs.map(name => [name, active.getAttribute(name)]).filter(([, value]) => value !== null) };
         }
         const { counts, hermes, guards, tools, toolSummary, mcp, audit } = this.state;
         const groups = groupCapabilities(this.state.capabilities);
         const hermesState = hermes.reachable
-            ? { key: 'online', label: 'GATEWAY ONLINE', detail: hermes.version }
+            ? { key: 'online', label: 'EN MARCHA', detail: hermes.version }
             : hermes.installed && hermes.tools_available
-                ? { key: 'ready', label: 'CLI READY', detail: `${hermes.version || 'Hermes instalado'} · Gateway detenido` }
+                ? { key: 'ready', label: 'LISTO', detail: `${hermes.version || 'Motor de IA instalado'} · detenido` }
                 : hermes.installed
-                    ? { key: 'limited', label: 'LIMITADO', detail: hermes.version || 'CLI detectado' }
-                    : { key: 'missing', label: 'NO INSTALADO', detail: 'Hermes no detectado' };
+                    ? { key: 'limited', label: 'LIMITADO', detail: hermes.version || 'Consola detectada' }
+                    : { key: 'missing', label: 'NO INSTALADO', detail: 'Motor de IA no detectado' };
         const status = this.loading
-            ? 'Sincronizando políticas y enforcement...'
-            : this.error || this.notice || 'IRIS aplica política local; Hermes conserva el control de ejecución.';
+            ? 'Sincronizando permisos...'
+            : this.error || this.pluginStatus || this.notice || 'Lo marcado «Motor de IA» se aplica en todo el motor de este equipo: chat de Iris, tareas en segundo plano, automatizaciones, tareas programadas y Telegram.';
         const probe = this.probe ? `
             <div class="cap-probe-result" role="status" aria-live="polite" data-verdict="${escapeHtml(this.probe.verdict || (this.probe.success ? 'allow' : 'deny'))}">
                 <strong>${escapeHtml(this.probe.verdict || (this.probe.success ? 'Completado' : 'Error'))}</strong>
@@ -312,12 +434,12 @@ export class CapabilityCenterApp {
                 <section class="cap-hero">
                     <div class="cap-hero-mark" aria-hidden="true"><span></span><i></i><b></b></div>
                     <div class="cap-hero-copy">
-                        <span>LOCAL TRUST FABRIC · HERMES ENFORCEMENT</span>
+                        <span>PERMISOS LOCALES · IRIS Y MOTOR DE IA</span>
                         <h2>Permisos</h2>
                         <p>Decide qué puede proponer o iniciar IRIS y comprueba los permisos de su motor de IA.</p>
                     </div>
                     <div class="cap-hero-state" data-state="${hermesState.key}">
-                        <small>HERMES</small><strong>${hermesState.label}</strong>
+                        <small>MOTOR DE IA</small><strong>${hermesState.label}</strong>
                         <span>${escapeHtml(hermesState.detail)}</span>
                     </div>
                 </section>
@@ -336,21 +458,22 @@ export class CapabilityCenterApp {
                     <main class="cap-policy-plane">
                         ${groups.map((group) => `
                             <section class="cap-group">
-                                <header><span>${escapeHtml(group.label)}</span><small>${group.items.length} capacidades</small><button type="button" data-permit-section="${escapeHtml(group.id)}" aria-disabled="${group.items.every(row => row.mode === 'allow')}" ${this.busy || this.loading ? 'disabled' : ''}>${osIconSvg('shield', { className: 'cap-section-icon' })} Permitir sección</button></header>
+                                <header><span>${escapeHtml(group.label)}</span><small>${group.items.length} capacidades</small><button type="button" data-permit-section="${escapeHtml(group.id)}" aria-disabled="${group.items.every(row => row.mode === 'allow' || !row.modes.includes('allow'))}" ${this.busy || this.loading ? 'disabled' : ''}>${osIconSvg('shield', { className: 'cap-section-icon' })} Permitir sección</button></header>
                                 <div>${group.items.map((item) => this._permissionCard(item)).join('')}</div>
                             </section>
                         `).join('') || '<div class="cap-empty">No se pudo cargar la política local.</div>'}
                     </main>
                     <aside class="cap-enforcement-plane">
+                        ${this._pluginsPanel()}
                         <section class="cap-guard-stack">
-                            <header><span>Hermes Guard Stack</span><strong>NATIVO</strong></header>
-                            <article><i data-state="${guards.approvals?.available ? 'on' : 'off'}"></i><div><strong>Approvals</strong><small>${escapeHtml(guards.approvals?.detail || 'No detectado')}</small></div></article>
-                            <article><i data-state="${guards.egress?.enabled ? 'on' : 'off'}"></i><div><strong>Egress firewall</strong><small>${guards.egress?.enabled ? 'Activo' : 'Desactivado por defecto'} · ${escapeHtml(guards.egress?.process || 'unknown')}</small></div></article>
-                            <article><i data-state="${guards.security_audit?.available ? 'standby' : 'off'}"></i><div><strong>Supply-chain audit</strong><small>${escapeHtml(guards.security_audit?.detail || 'No disponible')}</small></div><button type="button" data-cap-action="security-audit" ${!guards.security_audit?.available || this.busy || this.loading ? 'disabled' : ''}>Ejecutar</button></article>
+                            <header><span>Protecciones del motor de IA</span><strong>PROPIAS</strong></header>
+                            <article><i data-state="${guards.approvals?.available ? 'on' : 'off'}"></i><div><strong>Confirmaciones</strong><small>${escapeHtml(guards.approvals?.detail || 'No detectado')}</small></div></article>
+                            <article><i data-state="${guards.egress?.enabled ? 'on' : 'off'}"></i><div><strong>Cortafuegos de salida</strong><small>${guards.egress?.enabled ? 'Activo' : 'Desactivado por defecto'} · ${escapeHtml(guards.egress?.process || 'unknown')}</small></div></article>
+                            <article><i data-state="${guards.security_audit?.available ? 'standby' : 'off'}"></i><div><strong>Revisión de dependencias</strong><small>${escapeHtml(guards.security_audit?.detail || 'No disponible')}</small></div><button type="button" data-cap-action="security-audit" ${!guards.security_audit?.available || this.busy || this.loading ? 'disabled' : ''}>Ejecutar</button></article>
                         </section>
                         <section class="cap-tools-panel">
-                            <header><div><span>Toolsets · CLI</span><small>Estado oficial de hermes tools list</small></div><strong>${toolSummary.enabled} ON</strong></header>
-                            <div class="cap-tool-list">${tools.map((tool) => this._toolCard(tool)).join('') || '<div class="cap-empty">Hermes no entregó el inventario de tools.</div>'}</div>
+                            <header><div><span>Herramientas · consola</span><small>Según el motor de IA, para su consola</small></div><strong>${toolSummary.enabled} activas</strong></header>
+                            <div class="cap-tool-list">${tools.map((tool) => this._toolCard(tool)).join('') || '<div class="cap-empty">El motor de IA no entregó su lista de herramientas.</div>'}</div>
                         </section>
                         <section class="cap-mcp-panel">
                             <header><span>MCP configurados</span><strong>${mcp.enabledCount}/${mcp.installedCount}</strong></header>
@@ -361,7 +484,7 @@ export class CapabilityCenterApp {
                     </aside>
                 </div>
                 <section class="cap-decision-lab">
-                    <div class="cap-lab-copy"><span>DECISION LAB</span><strong>Prueba un comando sin ejecutarlo</strong><p>Usa el guard real de Hermes y muestra allow, ask o deny.</p></div>
+                    <div class="cap-lab-copy"><span>PRUEBA SEGURA</span><strong>Prueba un comando sin ejecutarlo</strong><p>Usa la protección real del motor de IA y muestra si lo permite, lo pregunta o lo bloquea.</p></div>
                     <form data-approval-lab><input type="text" maxlength="320" placeholder="git status --short" aria-label="Comando para evaluar sin ejecutarlo" autocomplete="off"><button type="submit" ${this.busy || this.loading ? 'disabled' : ''}>Evaluar</button></form>
                     ${probe}
                 </section>
@@ -375,7 +498,7 @@ export class CapabilityCenterApp {
                         <article><time>${escapeHtml(timeLabel(item.at))}</time><strong>${escapeHtml(item.kind)}</strong><span>${escapeHtml(item.capability || item.verdict)}</span><p>${escapeHtml(item.detail)}</p></article>
                     `).join('') || '<p class="cap-empty">Aún no hay decisiones registradas.</p>'}</div>
                 </section>
-                <footer class="cap-invariants"><span>NO ACTIVA SENSORES</span><span>NO GUARDA SECRETOS</span><span>NO EVITA APPROVALS</span><span>ADMINISTRACIÓN SOLO LOCAL</span></footer>
+                <footer class="cap-invariants"><span>NO ACTIVA SENSORES</span><span>NO GUARDA SECRETOS</span><span>NO QUITA LAS CONFIRMACIONES DEL MOTOR</span><span>ADMINISTRACIÓN SOLO LOCAL</span></footer>
             </div>
         `;
         for (const [node, top, left] of scrolls) { node.scrollTop = top; node.scrollLeft = left; }

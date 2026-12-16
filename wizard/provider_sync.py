@@ -1242,9 +1242,9 @@ async def fetch_live_catalog() -> tuple[Catalog, dict[str, Any]]:
     if inventory:
         installed_version = str(inventory_meta.get("hermes_version") or "").strip()
         version_label = (
-            f"Hermes Agent {installed_version} · inventario oficial"
+            f"Motor de IA {installed_version} · lista oficial"
             if installed_version
-            else "Hermes Agent · inventario oficial"
+            else "Motor de IA · lista oficial"
         )
         try:
             meta = await loop.run_in_executor(
@@ -1269,8 +1269,8 @@ async def fetch_live_catalog() -> tuple[Catalog, dict[str, Any]]:
         if error == "cancelled":
             raise asyncio.CancelledError
         if error == "timeout":
-            raise TimeoutError("El inventario oficial de Hermes excedió 45 segundos.")
-        raise RuntimeError(f"El inventario oficial de Hermes falló: {error}")
+            raise TimeoutError("La lista oficial del motor de IA tardó más de 45 segundos.")
+        raise RuntimeError(f"No se pudo leer la lista oficial del motor de IA: {error}")
 
     # Tier 1 — Hermes' own cache (synchronous file read; cheap).
     raw = await loop.run_in_executor(None, _read_hermes_cache_or_none)
@@ -1331,7 +1331,7 @@ async def fetch_live_catalog() -> tuple[Catalog, dict[str, Any]]:
     schema_v = raw.get("version", 1)
     updated_at = str(raw.get("updated_at") or "").strip()
     updated_short = updated_at[:10] if updated_at else "fecha desconocida"
-    version_label = f"Hermes catalog v{schema_v} (updated {updated_short})"
+    version_label = f"Catálogo v{schema_v} (actualizado {updated_short})"
 
     try:
         meta = await loop.run_in_executor(

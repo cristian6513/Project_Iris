@@ -234,6 +234,19 @@ Wizard y Core se enlazan a loopback por defecto. Habilitar LAN permite que
 otros dispositivos alcancen la superficie publicada y cambia el modelo de
 amenaza.
 
+Un teléfono emparejado ve a Iris, habla con ella y usa el modo remoto. Por HTTP
+solo lee lo que eso necesita: el estado, la configuración pública (nombre,
+avatar, tema), el avatar, sus animaciones, los ajustes de imagen, las imágenes
+del tema y los datos de red sin el código de emparejamiento. Todo lo demás
+(memoria, tareas, correo, calendario, registros, diagnósticos…) es solo de este
+equipo, también lo que se añada en el futuro. Tampoco puede cambiar nada ni
+abrir Configuración.
+
+Una página de otro sitio abierta en tu navegador no puede usar las rutas
+`/api/` de Iris: el navegador marca esas peticiones como «cross-site» y Core
+las rechaza. Solo pasa así el Companion, que se identifica con su código de
+emparejamiento.
+
 - utiliza el emparejamiento previsto;
 - no publiques los puertos directamente en internet;
 - usa TLS para cámara/micrófono en navegadores remotos;

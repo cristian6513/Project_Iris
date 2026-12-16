@@ -12,7 +12,7 @@ def test_continuity_center_is_a_real_lazy_loaded_os_window() -> None:
     shell = (ROOT / "face" / "js" / "hermes_activity.js").read_text(encoding="utf-8")
 
     assert "import { ContinuityCenterApp }" in shell
-    assert "./continuity_center.js?v=10" in shell
+    assert "./continuity_center.js?v=11" in shell
     # F09.1: registered by its manifest; the shell keeps the view and its load adapter.
     manifest = json.loads((ROOT / "apps" / "continuity" / "app.json").read_text(encoding="utf-8"))
     # 2026-10-18: the launcher name is now in Spanish; the window is still Continuity Center.
@@ -27,8 +27,8 @@ def test_continuity_ui_is_truthful_about_hermes_ownership_and_atomic_resume() ->
     ui = (ROOT / "face" / "js" / "continuity_center.js").read_text(encoding="utf-8")
     backend = (ROOT / "core" / "websocket_server.py").read_text(encoding="utf-8")
 
-    assert "Hermes conserva perfiles, memoria y sesiones" in ui
-    assert "no abre ni replica la base de datos de Hermes" in ui
+    assert "El motor de IA conserva perfiles, memoria y sesiones" in ui
+    assert "no abre ni copia esa base de datos" in ui
     assert "Consultando perfiles" in ui
     assert "Reanudar de forma segura" in ui
     assert "data-continuity-resume" in ui
@@ -42,7 +42,7 @@ def test_continuity_ui_is_truthful_about_hermes_ownership_and_atomic_resume() ->
     assert '@app.post("/api/hermes/continuity/sessions")' in backend
     assert "Pulsa «Iniciar IRIS» para habilitar esta vista" in ui
     assert "Hermes ${escapeHtml(this.snapshot.hermesVersion" not in ui
-    assert "perfiles del CLI local" in ui
+    assert "no mostrará los perfiles de este equipo" in ui
     assert "API keys, identidad y memoria" in ui
     assert "data-continuity-archived" not in ui
     assert '"PATCH"' in backend

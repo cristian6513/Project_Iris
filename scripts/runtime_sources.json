@@ -12,24 +12,24 @@
     "license": "Python-2.0"
   },
   "iris": {
-    "version": "0.9.12",
+    "version": "0.9.13",
     "pyproject_sha256": "f4d0dec5548fb21ee0d337b9c4dc2e791505c82e46e7614631caa7e8f5b92bd3",
     "uv_lock_sha256": "e6bab5e7c5ee9fd4ad2d30c3643deec27cc07e4a2e71d6dd20eeaa33da4b4725",
-    "wheel_sha256": "bbf2c8be1a966b9697f18e988dc9359fe2505e8d5bf4a2fc962386d0fa5d8f6a",
-    "wheel_filename": "iris_os-0.9.12-py3-none-any.whl"
+    "wheel_sha256": "effdb192ef66697648bc50de3f9bee252577e21224a2a0bd0553fa1f8df2b2ea",
+    "wheel_filename": "iris_os-0.9.13-py3-none-any.whl"
   },
   "hermes": {
-    "version": "0.23.3",
-    "revision": "caafe5389ae585ef77387a962aee05b1bcf17029",
-    "source_archive_filename": "hermes-caafe53.tar.gz",
-    "source_archive_sha256": "3dffc702249874db2e6f60d93370a8d3c11e57e3ab5ee321447969e170a51aef",
-    "source_url": "https://codeload.github.com/NousResearch/hermes-agent/tar.gz/caafe5389ae585ef77387a962aee05b1bcf17029",
-    "pyproject_sha256": "d018a56c3a520b9afeb92e2211501eb98451dd0d3658db899bc58343c8d781eb",
-    "lock_sha256": "3501084a326b186971ee09b03a202a6972019dff89dc127bf8506153d05c9b11",
+    "version": "1.0.0",
+    "revision": "2e0157dd930767521e3f9ed1a7f61a7b59a0576d",
+    "source_archive_filename": "hermes-2e0157d.tar.gz",
+    "source_archive_sha256": "1b8bca77f44853bcf35a143edaf7b924b523ce756628f806c2682b6f519868a5",
+    "source_url": "https://codeload.github.com/NousResearch/hermes-agent/tar.gz/2e0157dd930767521e3f9ed1a7f61a7b59a0576d",
+    "pyproject_sha256": "7b0b1fb01078267af23945c4459e56b0c1b1a84565a7161fe6357311203c5331",
+    "lock_sha256": "b2809c540cc550b192e2112c415183e559ce7472bea6f0be61238c3830aa4dea",
     "source_hashes": {
-      "LICENSE": "821556e6336796450ab852d375117b48a4887e71d255794fd6318d99982a5ab6",
-      "pyproject.toml": "d018a56c3a520b9afeb92e2211501eb98451dd0d3658db899bc58343c8d781eb",
-      "uv.lock": "3501084a326b186971ee09b03a202a6972019dff89dc127bf8506153d05c9b11",
+      "LICENSE": "15557f5853f3906298ffc1da1b977def39b65bd7f7c63d6cc3d5161ea5c505e3",
+      "pyproject.toml": "7b0b1fb01078267af23945c4459e56b0c1b1a84565a7161fe6357311203c5331",
+      "uv.lock": "b2809c540cc550b192e2112c415183e559ce7472bea6f0be61238c3830aa4dea",
       "hermes_cli/__init__.py": "980efcc4bd80193e3258b85df02262e39de771352db445c7f3cad56bf6b41eb4"
     },
     "extras": [
@@ -47,48 +47,20 @@
     ],
     "license": "MIT",
     "windows_overlays": [],
-    "archive_prefix": "hermes-agent-caafe5389ae585ef77387a962aee05b1bcf17029",
+    "archive_prefix": "hermes-agent-2e0157dd930767521e3f9ed1a7f61a7b59a0576d",
     "install_stamp": {
       "distribution": "iris",
       "update_mechanism": "external"
     },
     "source_patches": [
       {
-        "id": "session-lock-resolved-provider",
-        "reason": "Hermes 0.23.3: the session API route never records the provider it resolved, so a confirmed model lock on a named custom provider (a providers: entry such as LM Studio or Ollama) compares the literal name with the agent's 'custom' and discards the finished turn. This records it as api_server._create_agent does. Drop it when upstream fixes the route.",
-        "files": [
-          {
-            "path": "gateway/session_api_turn.py",
-            "sha256": "463e252579b053fb9f02bb201986d502fb9c0bf432faac609ae31852aa67d034",
-            "patched_sha256": "98f90ba6ad0e5a332681470763f8b0953a21786687ebe002a4aeb71f20bf5772",
-            "replace": [
-              {
-                "old": "        gateway_session_key=None, session_id=None)\n    return model, runtime_kwargs\n",
-                "new": "        gateway_session_key=None, session_id=None)\n    # IRIS patch session-lock-resolved-provider: the provider this route resolved, for the\n    # confirmed-lock check (_create_agent records it; this route never did).\n    current['resolved_provider'] = runtime_kwargs.get('provider') or ''\n    return model, runtime_kwargs\n"
-              }
-            ]
-          },
-          {
-            "path": "gateway/run_turn_runner.py",
-            "sha256": "3843440af2cd02c925e6adebd093090d35dbec5df79d8bb627d4f60960da2c97",
-            "patched_sha256": "0ff8f2f63ba448f973780220359b4761eda85f70df1b65f900d99d6da9c34ba7",
-            "replace": [
-              {
-                "old": "    settings = api['settings']\n    try:\n        captured['usage']['runtime'] = api['adapter']._turn_runtime_metadata(\n",
-                "new": "    settings = api['settings']\n    # IRIS patch session-lock-resolved-provider: _create_agent's runtime record, which this\n    # route never made, so a named custom provider is compared by its resolved identity.\n    if not getattr(agent, '_hermes_api_runtime', None):\n        agent._hermes_api_runtime = {\n            'provider': api.get('resolved_provider') or '', 'model': getattr(agent, 'model', '') or '',\n            'route_source': settings.get('route_source') or ''}\n    try:\n        captured['usage']['runtime'] = api['adapter']._turn_runtime_metadata(\n"
-              }
-            ]
-          }
-        ]
-      },
-      {
         "id": "release-microphone-on-voice-off",
-        "reason": "Hermes 0.23.3: voice.toggle off (IRIS sends it after every capture, cancel and conversation turn) only cancels the continuous recorder, and AudioRecorder keeps its sounddevice input stream open for its lifetime (a macOS CoreAudio workaround), so Windows lists Hermes' python.exe as using the microphone until the process exits. This closes that stream on toggle off, as the classic CLI's /voice off already does (shutdown()); macOS keeps upstream's lifetime stream. Drop it when upstream releases the recorder on voice off.",
+        "reason": "Hermes 0.23.3 to 1.0.0 (issue NousResearch/hermes-agent#161255, open): voice.toggle off (IRIS sends it after every capture, cancel and conversation turn) only cancels the continuous recorder, and AudioRecorder keeps its sounddevice input stream open for its lifetime (a macOS CoreAudio workaround), so Windows lists Hermes' python.exe as using the microphone until the process exits. This closes that stream on toggle off, as the classic CLI's /voice off already does (shutdown()); macOS keeps upstream's lifetime stream. Drop it when upstream releases the recorder on voice off.",
         "files": [
           {
             "path": "hermes_cli/voice.py",
-            "sha256": "54275dbdd02126407e1dec79296a831c664cb78ca17009677d871abe122f339f",
-            "patched_sha256": "097cc8c007811741e32b8001abf5ca60684702e96a633cda3419af4cfd9e0469",
+            "sha256": "571f707084a164686f88d11b55111004adbfcc53b136986974b672e9150359b2",
+            "patched_sha256": "78d61433753b8800eaafc6066425856a089254abc0c083feb23474930143be01",
             "replace": [
               {
                 "old": "def is_continuous_active() -> bool:\n    \"\"\"Whether a continuous voice loop is currently running.\"\"\"\n    with _continuous_lock:\n        return _continuous_active\n",
@@ -98,12 +70,76 @@
           },
           {
             "path": "tui_gateway/methods_voice.py",
-            "sha256": "a65b73284aae8fd96abb3e6807d8955cceeed303abf23535ad6fd418dae6bf39",
-            "patched_sha256": "454748fbc070dc937ab75d3a49002d5c8ac5c57469f8a891f01275a258707ed6",
+            "sha256": "6cfacb5af650c255669b66fb42953bb4cbed25bd7ebaceee94ae00d751c12cf6",
+            "patched_sha256": "ddcc5f7a5f142d46e00ba3fb93e2e0dad8f8487deab30a70ba3ee4aade2b588b",
             "replace": [
               {
                 "old": "        except Exception as e:\n            logger.warning(\"voice: stop_continuous failed during toggle off: %s\", e)\n        _set_voice_tts(False)  # TTS is toggled independently later\n",
                 "new": "        except Exception as e:\n            logger.warning(\"voice: stop_continuous failed during toggle off: %s\", e)\n        # IRIS patch release-microphone-on-voice-off: stop_continuous() only cancels and the\n        # recorder keeps its input stream open, so the OS showed the microphone in use with\n        # voice mode off. Close it here, like the CLI's /voice off (macOS keeps it open).\n        try:\n            from hermes_cli.voice import release_microphone\n            release_microphone()\n        except ImportError:\n            pass\n        except Exception as e:\n            logger.warning(\"voice: releasing the microphone failed during toggle off: %s\", e)\n        _set_voice_tts(False)  # TTS is toggled independently later\n"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "bundled-provider-plugin-present",
+        "reason": "Hermes 1.0.0: Gemini left core for the official 'google' catalog plugin, which IRIS bundles in the runtime's plugins/model-providers/google (built in, HERMES_DISABLE_LAZY_INSTALLS stays on). The left-core migration only looks in the profile's plugins/ folder, so on every start it would tell a Gemini user, in English, that the plugin is missing and to run `hermes plugins install google`. This counts the bundled copy as present. Drop it if IRIS stops bundling provider plugins or upstream learns about packaged copies.",
+        "files": [
+          {
+            "path": "hermes_cli/left_core_migration/homes.py",
+            "sha256": "881d9d3015a2f8440166742b38f56e021e8b228fc7265cdbb3e420ffc23983a7",
+            "patched_sha256": "507a218658b220225fb729385cc5712dbfd1caf65b6630b4a49edc5a8499279d",
+            "replace": [
+              {
+                "old": "def plugin_present(plugin: str, home: Path) -> bool:\n    \"\"\"Installed in *home* (enabled or not: a user who disabled it chose to). Read-only.\"\"\"\n    return (home / \"plugins\" / plugin).is_dir()\n",
+                "new": "def plugin_present(plugin: str, home: Path) -> bool:\n    \"\"\"Installed in *home* (enabled or not: a user who disabled it chose to). Read-only.\"\"\"\n    if (home / \"plugins\" / plugin).is_dir():\n        return True\n    # IRIS patch bundled-provider-plugin-present: IRIS bundles a provider plugin that left core in\n    # the runtime's own plugins/model-providers/<name>/ (built in, no download on the user's PC).\n    # That copy serves every home, so the migration neither fetches it nor reports it missing.\n    from hermes_cli.plugin_identity import bundled_plugins_dir\n    return (bundled_plugins_dir() / \"model-providers\" / plugin / \"__init__.py\").is_file()\n"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "bundled_plugins": [
+      {
+        "id": "google",
+        "reason": "Hermes 1.0.0 moved Gemini (the IRIS card \u00abGoogle (Gemini)\u00bb, provider gemini) out of core into this official catalog plugin (plugin-catalog/google.yaml pins this revision). IRIS blocks downloads on the user's PC, so the build bundles it: only the Gemini API key files, never the Google AI Ultra sign-in (account*.py, dpop.py), whose Nous OAuth client the LICENSE fork notice keeps from redistributions.",
+        "package": "hermes-official-plugins/google",
+        "version": "1.0.0",
+        "revision": "436d7be866a2fafa046a1c14e97ac1474bb7f767",
+        "source_url": "https://codeload.github.com/NousResearch/hermes-official-plugins/tar.gz/436d7be866a2fafa046a1c14e97ac1474bb7f767",
+        "source_archive_filename": "hermes-official-plugins-436d7be.tar.gz",
+        "source_archive_sha256": "8e9fd7b7deffb3b0abd328a44f50610ece1dc3954cd0b21d866aac40af370084",
+        "archive_prefix": "hermes-official-plugins-436d7be866a2fafa046a1c14e97ac1474bb7f767",
+        "subdir": "google",
+        "destination": "plugins/model-providers/google",
+        "license": "MIT",
+        "files": {
+          "LICENSE": "15557f5853f3906298ffc1da1b977def39b65bd7f7c63d6cc3d5161ea5c505e3",
+          "plugin.yaml": "37d0391655fa6f35ab58bace51bc0af3c55aeea59a9715e6bfe82a7eb256333b",
+          "__init__.py": "2ad0a1916c43d33856a64d56c7832c841d1a6b315cc3e3ada2414a74b8db71c1",
+          "api_key.py": "a9a291550326af42fd286fcee119bf4d51a96501a7573ce5645fcfba7287a8f4",
+          "client.py": "40126aedab61f8f4fd874e606d8cd3e61d3f0251694fb5ae414c5c6ca17e6e27",
+          "error_policy.py": "61acf80fa4b423ff1d29a7ea6f1376f6f2408948ea434e90542395993cef3296",
+          "interactions.py": "bcde7ae997607ece3d853944befaebe2165939839fd647a76681156ada33ee36",
+          "long_decode.py": "9b637288b229a513034370cad8d5c33eff3ca08b0e3aa3b8ca23a268e03fe733",
+          "native_adapter.py": "8617e2cf5a7ab5641f057c1af603687988a469a077742771ceb1505bd0219d81",
+          "schema.py": "a3e76299894d880e802aff652e7eebbd461b6b6457338de30d202604287c1dc4"
+        },
+        "patches": [
+          {
+            "id": "gemini-api-key-only",
+            "reason": "The plugin registers the gemini (API key) and google-ai-ultra profiles. Google AI Ultra signs in with Nous Research's registered Google OAuth client, which the LICENSE fork notice keeps from forks and redistributions such as IRIS, so only gemini is registered.",
+            "files": [
+              {
+                "path": "__init__.py",
+                "sha256": "2ad0a1916c43d33856a64d56c7832c841d1a6b315cc3e3ada2414a74b8db71c1",
+                "patched_sha256": "2426f87b4beeb5a219717297963ec91ac95742deba75b6028fa6df85a97bfe76",
+                "replace": [
+                  {
+                    "old": "register_provider(gemini)\n\nfrom .account import google_ai_ultra\n\nregister_provider(google_ai_ultra)\n",
+                    "new": "register_provider(gemini)\n\n# IRIS patch gemini-api-key-only: IRIS redistributes this plugin, and the LICENSE fork notice says a\n# redistribution must not reuse Nous Research's Google OAuth client, which the Google AI Ultra sign-in\n# uses. Only the Gemini API key profile is registered; the account modules are not bundled.\n"
+                  }
+                ]
               }
             ]
           }
@@ -227,7 +263,7 @@
     },
     "hermes": {
       "path": "locks/hermes.txt",
-      "sha256": "9ebd349f327fc0a1b603dcf2a14595deb09bb13b998d414d97c0f3ef7e1acb7f"
+      "sha256": "7afe1668daed3ca7b102d9a49c1a5754a2808e8c930950903cc384b78717001a"
     }
   },
   "license_sources_sha256": "8650ab24f7c8822922cf5b9c56db82ada6a19c812512516d015a6f04e3021ca2",
@@ -381,5 +417,18 @@
     "build_sources_sha256": "7a575bdb7c9e14db9b397d859ba5a8bcc5270fe9b6c55acbe39a143412ca8e27",
     "source_filename": "iris-archive-tool-sources.zip",
     "source_sha256": "0cb61285d06fccc8e053a002090f37f5b11a2f0ec72c202b4482084222a288ea"
+  },
+  "cua_driver": {
+    "version": "0.52.0",
+    "filename": "cua-driver-rs-0.52.0-windows-x86_64-binary.zip",
+    "url": "https://github.com/trycua/cua/releases/download/cua-driver-rs-v0.52.0/cua-driver-rs-0.52.0-windows-x86_64-binary.zip",
+    "sha256": "788178cbdcce4de0121f6d04ef6cb5e9d512503371e60a70563aa6f69cdd50af",
+    "size": 32339205,
+    "license": "MIT",
+    "license_file": "scripts/third-party/cua-driver-LICENSE.txt",
+    "license_sha256": "c0779290c1d4783169aa3dbfb55feb505e563ef8a004bbf55298ceffcfbda8d9",
+    "license_source": "https://github.com/trycua/cua/blob/cua-driver-rs-v0.52.0/LICENSE.md",
+    "notices": "scripts/cua_driver_notices/notices.json",
+    "notices_sha256": "6409072aedc009ceceaced45636044a47d761d5c7c23fb1ed33ae7956d020400"
   }
 }

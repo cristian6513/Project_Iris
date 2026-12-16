@@ -78,8 +78,8 @@ def test_manual_official_links_are_direct_and_safely_opened() -> None:
 def test_manual_explains_the_narrow_hugging_face_voice_integration() -> None:
     html = _html()
     assert "HF speech-to-speech / Qwen3-TTS" in html
-    assert "IRIS integra solo su handler Qwen3-TTS" in html
-    assert "Hermes continúa siendo el único dueño" in html
+    assert "IRIS integra solo su parte Qwen3-TTS" in html
+    assert "el motor de IA sigue siendo el único dueño" in html
     assert "https://github.com/huggingface/speech-to-speech" in html
     assert "GPU AMD de Windows no equivale a CUDA" in html
 

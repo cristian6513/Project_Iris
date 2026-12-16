@@ -236,7 +236,7 @@ def test_yaml_diagnostic_does_not_expose_a_credential_line(config_path):
         asyncio.run(wake.update_hermes_voice_settings(wake.HermesVoiceSettings(streaming=True), request_fixture(runtime)))
     assert error.value.status_code == 422
     assert 'private-secret' not in error.value.detail
-    assert 'config.yaml' in error.value.detail
+    assert 'configuración de voz' in error.value.detail
 
 
 @pytest.mark.parametrize('state', ['recording', 'arming', 'transcribing', 'processing'])

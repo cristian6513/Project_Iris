@@ -17,6 +17,34 @@ en `licenses/7zip/` y aparecen en el Manual como **Lector de RAR y 7z (7-Zip)**.
 Su código fuente, `iris-archive-tool-sources.zip`, acompaña al instalador; véase
 [Lector de RAR y 7z](archive-tool-build.md).
 
+Para el permiso **Control del equipo**, el runtime incluye cua-driver 0.52.0
+(Cua AI, Inc., MIT; [trycua/cua](https://github.com/trycua/cua)) en
+`tools/cua-driver/`: el archivo publicado
+`cua-driver-rs-0.52.0-windows-x86_64-binary.zip`, fijado por versión y SHA-256 en
+`scripts/runtime_sources.json` (`cua_driver`). De ese archivo solo se incluyen
+`cua-driver.exe` y los dos ayudantes que lanza (`cua-driver-uia.exe` y
+`cua-cursor-theme.exe`), firmados por Cua AI, Inc.; el SDK para otros programas
+(`cua_driver_sdk.dll`, `cua_driver_node_runtime.node` y `cua_driver_abi.h`) queda
+fuera, y cualquier otro contenido detiene la compilación. Se descarga al preparar el
+paquete, nunca en el PC del usuario, y el motor de IA no descarga otro: IRIS le
+indica siempre el incluido y apaga sus estadísticas de uso y su búsqueda de
+actualizaciones. Su aviso MIT está en
+`licenses/cua-driver/` y aparece en el Manual como **Control del equipo
+(cua-driver)**. La extensión de percepción OmniParser (AGPL) no se incluye.
+
+Desde Hermes 1.0.0, Google (Gemini) ya no viene dentro de Hermes: es el plugin
+oficial `google` de
+[hermes-official-plugins](https://github.com/NousResearch/hermes-official-plugins)
+(Nous Research, MIT). El runtime lo incluye en
+`hermes/plugins/model-providers/google/`, fijado por hash en la revisión
+`436d7be866a2fafa046a1c14e97ac1474bb7f767`; se descarga al preparar el paquete,
+nunca en el PC del usuario. Su `LICENSE` añade un aviso para forks y
+redistribuciones: deben usar su propio cliente OAuth de Google y no el de Nous
+Research. Por eso IRIS solo incluye el acceso con clave de API de Gemini: el
+acceso «Sign in with Google (AI Ultra)» y sus módulos (`account*.py`, `dpop.py`)
+no se copian y el plugin no lo registra (parche `gemini-api-key-only`). La
+licencia aparece en el Manual dentro de **Hermes Agent**.
+
 Revisión documental: 2026-10-16. Inventarios y cantidades dependen del candidato;
 no reutilices los conteos de A08.6 como inventario del paquete actual.
 

@@ -129,7 +129,7 @@ siguiente, sin reiniciar. Un `stt.<proveedor>.language` del perfil manda sobre
 esta opción y el panel lo avisa. No se puede cambiar durante una toma.
 
 Con el transcriptor local (faster-whisper, el de Hermes cuando `stt.provider`
-falta o es `local`) no hay texto en vivo: Hermes 0.23.3 solo lo abre con OpenAI,
+falta o es `local`) no hay texto en vivo: Hermes (0.23.3 y 1.0.0) solo lo abre con OpenAI,
 xAI o ElevenLabs con su propia clave. El panel lo dice junto a la casilla.
 
 ## Verificación y entrega

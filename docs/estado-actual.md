@@ -1,9 +1,34 @@
 # Estado actual de IRIS OS
 
-Revisión documental: **2026-12-03**. Esta matriz distingue fuente, candidato de
+Revisión documental: **2026-12-16**. Esta matriz distingue fuente, candidato de
 QA y publicación. No sustituye los criterios del
 plan A08/F01–F16 (informe interno no distribuido) ni da por
 aprobada una instalación manual por haber pasado pruebas automáticas.
+
+## Iris OS 0.9.13 beta · QA34
+
+QA34, ID `38287a6c`, para Windows x64. Incluye Companion 0.1.19, Hermes 1.0.0 con dos parches
+revisados (micrófono al apagar la voz; plugin de proveedor incluido) y su plugin oficial `google`
+(solo clave de API), cua-driver 0.52.0 con los avisos de sus 388 componentes y 7-Zip 26.06. El
+contrato registra 467 recursos web y el catálogo conserva 95 animaciones.
+
+- Control del equipo (computer use) con cua-driver incluido, aviso «Permitir una vez» por paso,
+  Permisos › Control del equipo y las dos filas de capturas; nunca en tareas en segundo plano.
+- Plugins oficiales y verificados del motor de IA en la Iris Store: sin Git (archivo del pin desde
+  GitHub, comprobado), instalados desactivados, barra de progreso como la de actualizaciones.
+- Recordatorios y resultados programados entregados una vez por voz o en la Bandeja; la skill iris-os
+  (0.8.3) prohíbe tareas programadas de Windows.
+- Modelos de Gemini retirados pasan a Gemini 3.8 Flash con un aviso de IRIS en la Bandeja.
+- Calendario y Correo con los conectores de la cuenta de Nous.
+- Las 26 capacidades de Permisos se aplican también al motor de IA.
+- Seguridad local: API sin acceso entre sitios, lista de permitidos en la red local, asistente solo
+  local e instalaciones de la Store con confirmación de Windows.
+- Efectos de emoción, textos IRIS primero, salida de Explorar en su sitio y bloqueo de animaciones
+  sin choques entre procesos.
+
+Las suites del candidato pasaron con 6.689 pruebas Python y 1.911 JavaScript. Siguen pendientes
+la revisión de Codex, las pruebas con personas, el control del equipo con un modelo real, un plugin
+instalado en un PC sin Git y Calendario y Correo con una cuenta real de Nous.
 
 ## Iris OS 0.9.12 beta · QA33
 

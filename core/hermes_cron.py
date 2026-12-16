@@ -252,10 +252,113 @@ def manage_cron_job(action: str, job_id: str, **payload: Any) -> dict[str, Any]:
     return run_cronjob(action=action, job_id=job_id, **clean)
 
 
+# Hermes 1.0.0 stamps the prompt's and the response's lengths outside the text it quotes, so a
+# «## Response» inside the prompt or the answer is never taken for the boundary.
+_PROMPT_FRAME_RE = re.compile(r"(?m)^\*\*Prompt Characters:\*\* (\d+)\n## Prompt\n\n")
+_RESPONSE_FRAME_RE = re.compile(r"\*\*Response Characters:\*\* (\d+)\n## Response\n\n")
+# What a run answers when it has nothing to say (Hermes skips delivering it).
+_SILENCE_MARKERS = frozenset({"[silent]", "silent", "no_reply", "no reply"})
+
+
+def _normalize_newlines(raw: str) -> str:
+    return str(raw or "").replace("\r\n", "\n").replace("\r", "\n")
+
+
+def _framed_response(raw: str) -> str | None:
+    """A Hermes 1.0.0 document's response, by its length frames; None for older or cut documents."""
+    prompt = _PROMPT_FRAME_RE.search(raw)
+    if prompt is None:
+        return None
+    frame = _RESPONSE_FRAME_RE.match(raw, prompt.end() + int(prompt.group(1)) + 2)  # writer's blank line
+    if frame is None:
+        return None
+    tail = raw[frame.end():]
+    if len(tail) != int(frame.group(1)) + 1 or not tail.endswith("\n"):
+        return None
+    return tail[:-1]
+
+
+def _response_section(raw: str) -> str:
+    raw = _normalize_newlines(raw)
+    framed = _framed_response(raw)
+    if framed is not None:
+        return framed.strip()
+    if re.search(r"## Response", raw, flags=re.IGNORECASE):
+        # An older document: the last heading is the writer's (the prompt may quote one).
+        return re.split(r"## Response", raw, flags=re.IGNORECASE)[-1].strip()
+    return raw.strip()
+
+
 def _extract_response_text(raw: str) -> str:
-    match = re.search(r"## Response\s+(.*)", raw, flags=re.IGNORECASE | re.DOTALL)
-    response = match.group(1).strip() if match else raw.strip()
-    return visible_response_text(response)
+    return visible_response_text(_response_section(raw))
+
+
+def _is_silence(text: str) -> bool:
+    """[SILENT], SILENT, NO_REPLY or NO REPLY as the whole answer or its own first or last line."""
+    def canon(value: str) -> str:
+        return value.strip().strip("`").strip().rstrip(".!").lower()
+
+    stripped = str(text or "").strip()
+    if not stripped:
+        return False
+    lines = [line for line in stripped.splitlines() if line.strip()]
+    return canon(stripped).startswith("[silent]") or any(
+        canon(candidate) in _SILENCE_MARKERS for candidate in (stripped, lines[0], lines[-1]))
+
+
+def _error_detail(raw: str) -> str:
+    """The last line or two of why a run failed: the exception, the script's last words."""
+    if "## Error" in raw:
+        body = raw.rpartition("## Error")[2]
+    else:
+        status = re.search(r"^\*\*Status:\*\*.*$", raw, flags=re.MULTILINE)
+        body = raw[status.end():] if status else ""
+    lines = [line.strip() for line in body.replace("```", "").splitlines() if line.strip()]
+    detail = " ".join(lines[-2:])
+    return detail if len(detail) <= 300 else detail[:299].rstrip() + "…"
+
+
+def parse_run_document(raw: str) -> dict[str, Any]:
+    """What one run document says: the job's name, its run time, how it ended and its visible answer.
+
+    ``outcome`` is ``completed``, ``failed`` or ``silent`` (nothing to show: the run answered
+    [SILENT], a monitor saw no change, a gate skipped the agent, or it answered nothing).
+    Hermes 1.0.0 frames the prompt and the response by length; older documents end with
+    ``## Response``; a script-only job writes its output after ``---``; a failed run adds
+    «(FAILED)» to its title and an ``## Error`` section.
+    """
+    raw = _normalize_newlines(raw)
+    title = re.search(r"^#\s+Cron Job:\s*(.+)$", raw, flags=re.MULTILINE)
+    name = title.group(1).strip() if title else ""
+    failed = name.endswith("(FAILED)")
+    if failed:
+        name = name[: -len("(FAILED)")].rstrip()
+    run = re.search(r"^\*\*Run Time:\*\*\s*(.+)$", raw, flags=re.MULTILINE)
+    info: dict[str, Any] = {"name": name, "run_time": run.group(1).strip() if run else "",
+                            "outcome": "completed", "text": "", "error": ""}
+    header = raw.split("\n## Prompt", 1)[0].split("\n---\n", 1)[0]
+    status = re.search(r"^\*\*Status:\*\*\s*(.+)$", header, flags=re.MULTILINE)
+    status_text = status.group(1).strip().lower() if status else ""
+    if status_text.startswith(("silent", "no_change")) or "wakeAgent=false" in header:
+        info["outcome"] = "silent"
+        return info
+    if failed or "failed" in status_text or "blocked" in status_text:
+        info.update(outcome="failed", error=_error_detail(raw))
+        return info
+    answer = _framed_response(raw)
+    if answer is None:
+        if "## Response" in raw:
+            answer = raw.rpartition("## Response")[2]
+        elif title and "\n---\n" in raw:
+            answer = raw.split("\n---\n", 1)[1]  # a script-only job's output
+        else:
+            answer = raw  # not a document Hermes wrote: its text as it is
+    text = visible_response_text(answer.strip())
+    if not text or text == "(No response generated)" or _is_silence(text):
+        info["outcome"] = "silent"
+        return info
+    info["text"] = text
+    return info
 
 
 def _clean_job_id(job_id: str | None) -> str:

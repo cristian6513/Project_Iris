@@ -8,11 +8,17 @@
  */
 
 const FALLBACK_COMMANDS = [
-    { name: 'help', command: '/help', description: 'Explorar comandos de Hermes e IRIS OS.', category: 'Info', source: 'Hermes', execution: 'client', action: 'palette', available: true, availability: 'Disponible', aliases: [], subcommands: [] },
+    { name: 'help', command: '/help', description: 'Explorar los comandos de Iris y del motor de IA.', category: 'Info', source: 'IRIS', execution: 'client', action: 'palette', available: true, availability: 'Disponible', aliases: [], subcommands: [] },
     { name: 'apps', command: '/apps', description: 'Abrir el lanzador de aplicaciones.', category: 'IRIS OS', source: 'IRIS', execution: 'client', action: 'apps', available: true, availability: 'Disponible', aliases: [], subcommands: [] },
     { name: 'settings', command: '/settings', description: 'Abrir la configuración avanzada.', category: 'IRIS OS', source: 'IRIS', execution: 'client', action: 'settings', available: true, availability: 'Disponible', aliases: [], subcommands: [] },
     { name: 'theme', command: '/theme', description: 'Abrir Theme Studio.', category: 'IRIS OS', source: 'IRIS', execution: 'client', action: 'theme', available: true, availability: 'Disponible', aliases: [], subcommands: [] },
 ];
+
+// `source` is a data value from /api/commands; the engine's rows say «Motor de IA» on screen.
+function commandSourceLabel(source = '') {
+    const value = String(source || '').trim();
+    return !value || value.toLowerCase() === 'hermes' ? 'Motor de IA' : value;
+}
 
 function commandSearchText(item) {
     return [
@@ -20,7 +26,7 @@ function commandSearchText(item) {
         ...(item.aliases || []),
         item.description,
         item.category,
-        item.source,
+        commandSourceLabel(item.source),
         ...(item.subcommands || []),
     ].join(' ').toLocaleLowerCase('es');
 }
@@ -75,7 +81,7 @@ export class IrisCommandPalette {
                 <span class="command-menu-key">Tab completa · Enter ejecuta</span>
             </div>
             <div id="slash-command-list" class="command-menu-list" role="listbox" aria-label="Comandos disponibles"></div>
-            <div class="command-menu-foot">Registro de Hermes · los comandos de terminal están marcados</div>
+            <div class="command-menu-foot">Comandos de Iris y del motor de IA · los de terminal están marcados</div>
         `;
         this.composer.prepend(menu);
         this.inlineMenu = menu;
@@ -97,7 +103,7 @@ export class IrisCommandPalette {
                 </header>
                 <label class="command-palette-search">
                     <span aria-hidden="true">&gt;_</span>
-                    <input type="search" autocomplete="off" spellcheck="false" placeholder="Busca una app, ajuste o comando de Hermes…" aria-label="Buscar comandos">
+                    <input type="search" autocomplete="off" spellcheck="false" placeholder="Busca una app, un ajuste o un comando…" aria-label="Buscar comandos">
                     <kbd>Ctrl K</kbd>
                 </label>
                 <div class="command-palette-meta">
@@ -148,11 +154,11 @@ export class IrisCommandPalette {
                     throw new Error(payload.detail || `HTTP ${response.status}`);
                 }
                 this.commands = payload.commands;
-                this.catalogueSource = payload.source || 'Hermes';
+                this.catalogueSource = payload.source || 'motor de IA';
             } catch (error) {
                 this.commands = [...FALLBACK_COMMANDS];
                 this.catalogueSource = 'respaldo local';
-                this.onNotice?.(`No pude actualizar el catálogo de Hermes: ${error?.message || error}`);
+                this.onNotice?.(`No pude actualizar el catálogo de comandos: ${error?.message || error}`);
             } finally {
                 this._loaded = true;
                 this._loadedAt = Date.now();
@@ -199,7 +205,7 @@ export class IrisCommandPalette {
                         completion: `/${canonical} ${sub}`,
                         available: exact.available && supported,
                         availability: supported ? exact.availability : 'No integrado',
-                        reason: supported ? exact.reason : `/${canonical} ${sub} sigue disponible en Hermes CLI, pero IRIS OS no integra todavía ese subcomando.`,
+                        reason: supported ? exact.reason : `/${canonical} ${sub} sigue disponible en la consola del motor de IA, pero IRIS OS no integra todavía ese subcomando.`,
                     };
                 });
             if (variants.length) return variants;
@@ -254,7 +260,7 @@ export class IrisCommandPalette {
             row.type = 'button';
             row.className = 'command-menu-item';
             row.dataset.available = item.available ? 'true' : 'false';
-            row.dataset.source = String(item.source || 'Hermes').toLocaleLowerCase('es');
+            row.dataset.source = String(item.source || 'engine').toLocaleLowerCase('es');
             row.setAttribute('role', 'option');
             row.id = `${mode}-command-option-${index}`;
             row.setAttribute('aria-selected', index === selectedIndex ? 'true' : 'false');
@@ -270,12 +276,12 @@ export class IrisCommandPalette {
             const description = document.createElement('small');
             description.textContent = item.variant === 'subcommand'
                 ? `${item.description} · ${item.subcommand}`
-                : item.description || 'Comando de Hermes';
+                : item.description || 'Comando del motor de IA';
             copy.append(command, description);
             const tags = document.createElement('span');
             tags.className = 'command-item-tags';
             const source = document.createElement('em');
-            source.textContent = item.source || 'Hermes';
+            source.textContent = commandSourceLabel(item.source);
             const availability = document.createElement('em');
             availability.className = item.available ? 'is-ready' : 'is-terminal';
             availability.textContent = item.available ? 'Listo' : (item.availability || 'Solo terminal');
@@ -361,7 +367,7 @@ export class IrisCommandPalette {
         if (!clean.startsWith('/')) return false;
         if (!this._loaded) {
             this.loadCatalogue();
-            this.onNotice?.('Actualizando el catálogo de comandos de Hermes…');
+            this.onNotice?.('Actualizando el catálogo de comandos…');
             return true;
         }
         const name = clean.slice(1).split(/\s+/, 1)[0].toLocaleLowerCase('es');
@@ -374,7 +380,7 @@ export class IrisCommandPalette {
         if (item.execution === 'client' && argument) {
             const supported = item.integrated_subcommands || [];
             if (!supported.includes(argument)) {
-                this.onNotice?.(`/${item.name} ${argument} no está integrado en IRIS OS. Puedes usar /${item.name}${supported.length ? ` ${supported.join('|')}` : ' sin argumentos'} o abrir Hermes CLI.`);
+                this.onNotice?.(`/${item.name} ${argument} no está integrado en IRIS OS. Puedes usar /${item.name}${supported.length ? ` ${supported.join('|')}` : ' sin argumentos'} o usar la consola del motor de IA.`);
                 return true;
             }
         }
@@ -441,7 +447,7 @@ export class IrisCommandPalette {
                 : `${allMatches.length} resultados`;
             this.globalCount.textContent = this._loaded
                 ? `${shown} · ${available} integrados ahora`
-                : 'Actualizando registro de Hermes…';
+                : 'Actualizando el catálogo de comandos…';
         }
         this._renderRows(this.globalList, this._globalSuggestions, this._globalIndex, (_index, item) => this._pickGlobal(item), 'global');
     }
@@ -449,7 +455,7 @@ export class IrisCommandPalette {
     _pickGlobal(item) {
         if (!item) return;
         if (!item.available) {
-            this.onNotice?.(item.reason || `/${item.name} solo está disponible en Hermes CLI.`);
+            this.onNotice?.(item.reason || `/${item.name} solo está disponible en la consola del motor de IA.`);
             return;
         }
         const needsInput = item.execution === 'skill';

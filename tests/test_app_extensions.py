@@ -364,7 +364,10 @@ def test_store_api_exposes_components_and_pins_manual_calls_to_the_installation(
         finally:
             await manager.close()
     server = FastAPI(lifespan=lifespan)
-    server.include_router(create_app_packages_router(lambda: home, bundled_ids=APP_IDS, icon_names=ICON_NAMES, extensions=manager))
+    from core.install_confirmation import InstallConfirmation
+    yes = InstallConfirmation(show=lambda title, text, stop: True)  # the person's «Aceptar» in Windows (H07)
+    server.include_router(create_app_packages_router(lambda: home, bundled_ids=APP_IDS, icon_names=ICON_NAMES, extensions=manager,
+                                                     confirmation=yes))
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, 'w') as archive:
         archive.writestr('app.json', json.dumps(MANIFEST))

@@ -8,6 +8,12 @@ The exported bytes are upstream's, except for the reviewed IRIS patches listed i
 the pin (``source_patches``). Each one names the exact upstream file hash it was
 written against and the hash of the result, so an upstream change to that file
 stops the build until the patch is reviewed again or dropped.
+
+Hermes 1.0 moved some model providers out of core into official catalog plugins.
+The pin can bundle such a plugin (``bundled_plugins``) from its own hashed Git
+archive: only the listed files, each pinned by hash, are written under the tree's
+``plugins/model-providers/<id>/`` (the bundled provider discovery), at build time,
+so the user's PC never downloads it. Its reviewed patches work as above.
 """
 
 from __future__ import annotations
@@ -35,6 +41,9 @@ CODE_DIRECTORIES = frozenset({
     # Hermes 0.23.x: the agent package, session storage (the old hermes_state_* modules),
     # session rules and utils (a module until 0.21).
     "hermes_agent", "persistence", "session_rules", "utils",
+    # Hermes 1.0.0: packages split out of tools/ (approval gate, browser, speech, terminal
+    # backends) and the bot/group-chat layer.
+    "approval", "bots", "browser", "speech", "terminal_backends",
 })
 ASSET_DIRECTORIES = frozenset({
     "skills", "optional-skills", "optional-mcps", "plugin-catalog", "locales", "assets",
@@ -44,7 +53,10 @@ EXCLUDED_COMPONENTS = frozenset({
     ".git", ".venv", "venv", "node_modules", "__pycache__", ".cache", ".pytest_cache",
 })
 REQUIRED_SOURCE_HASHES = frozenset({"LICENSE", "pyproject.toml", "uv.lock"})
-GENERATED_FILES = frozenset({"runtime-pin.json", "iris_cli.py", "install-stamp.json"})
+# iris-plugin-catalog.json is written after extraction (prepare_private_runtime: the build-time
+# index of the reviewed plugin catalog); upstream may not ship a file with that name either.
+GENERATED_FILES = frozenset({"runtime-pin.json", "iris_cli.py", "install-stamp.json",
+                             "iris-plugin-catalog.json"})
 DEFAULT_ARCHIVE_PREFIX = "hermes"
 # Who replaces the tree: Iris, never ``hermes update`` (upstream UPDATE_MECHANISMS).
 STAMP_UPDATE_MECHANISMS = frozenset({"external"})
@@ -55,6 +67,16 @@ WINDOWS_RESERVED_NAMES = frozenset({
 
 _PATCH_ID = re.compile(r"[a-z0-9][a-z0-9-]{2,63}")
 _HASH = re.compile(r"[0-9a-f]{64}")
+_REVISION = re.compile(r"[0-9a-f]{40}")
+# A bundled plugin is a model provider: Hermes imports those from plugins/model-providers/
+# (providers/__init__.py), without plugins.enabled, like the providers core still ships.
+BUNDLED_PLUGIN_ROOT = "plugins/model-providers"
+BUNDLED_PLUGIN_KEYS = frozenset({
+    "id", "reason", "package", "version", "revision", "source_url", "source_archive_filename",
+    "source_archive_sha256", "archive_prefix", "subdir", "destination", "license", "files", "patches",
+})
+# Required in every bundled plugin: its licence, its manifest and its entry point.
+BUNDLED_PLUGIN_REQUIRED_FILES = frozenset({"LICENSE", "plugin.yaml", "__init__.py"})
 
 CLI_LAUNCHER = '''"""Portable IRIS entry point into the pinned Hermes source."""
 import runpy
@@ -82,12 +104,12 @@ def _stream_sha256(handle) -> str:
 
 
 @contextmanager
-def _hashed_archive(path: Path, expected_hash: str):
+def _hashed_archive(path: Path, expected_hash: str, label: str = "Hermes source archive"):
     # Retain the same open file through verification and extraction, so a path
     # replacement cannot switch in a different source after the checksum gate.
     with path.open("rb") as handle:
         if _stream_sha256(handle) != expected_hash:
-            raise HermesSourceError("Hermes source archive SHA256 does not match the reviewed pin.")
+            raise HermesSourceError(f"{label} SHA256 does not match the reviewed pin.")
         handle.seek(0)
         with tarfile.open(fileobj=handle, mode="r:*") as archive:
             yield archive, handle
@@ -167,34 +189,42 @@ def _validate_patches(pin: Mapping[str, Any]) -> dict[str, dict[str, Any]]:
     patches = pin.get("source_patches", [])
     if not isinstance(patches, list):
         raise HermesSourceError("Hermes source_patches must be a list.")
+
+    def code_file(path: str, parts: tuple[str, ...]) -> bool:
+        return path.endswith(".py") and parts[0] in CODE_DIRECTORIES and _allowed(path)
+    return _patch_entries(patches, "Hermes source patch", code_file)
+
+
+def _patch_entries(patches: list, label: str, path_ok) -> dict[str, dict[str, Any]]:
+    """Validated ``{"id", "reason", "files"}`` patches keyed by file; *label* names them in errors
+    and *path_ok(path, parts)* says which files they may change."""
     by_file: dict[str, dict[str, Any]] = {}
     ids: set[str] = set()
     for patch in patches:
         if not isinstance(patch, Mapping) or set(patch) != {"id", "reason", "files"}:
-            raise HermesSourceError("Invalid Hermes source patch.")
+            raise HermesSourceError(f"Invalid {label}.")
         patch_id = patch["id"]
         if not isinstance(patch_id, str) or not _PATCH_ID.fullmatch(patch_id) or patch_id in ids:
-            raise HermesSourceError(f"Invalid or duplicate Hermes source patch id: {patch_id!r}.")
+            raise HermesSourceError(f"Invalid or duplicate {label} id: {patch_id!r}.")
         ids.add(patch_id)
         if not isinstance(patch["reason"], str) or not patch["reason"].strip():
-            raise HermesSourceError(f"Hermes source patch {patch_id} needs a reason.")
+            raise HermesSourceError(f"{label} {patch_id} needs a reason.")
         files = patch["files"]
         if not isinstance(files, list) or not files:
-            raise HermesSourceError(f"Hermes source patch {patch_id} changes no file.")
+            raise HermesSourceError(f"{label} {patch_id} changes no file.")
         for item in files:
             if not isinstance(item, Mapping) or set(item) != {"path", "sha256", "patched_sha256", "replace"}:
-                raise HermesSourceError(f"Invalid file entry in Hermes source patch {patch_id}.")
+                raise HermesSourceError(f"Invalid file entry in {label} {patch_id}.")
             path = item["path"]
             parts = PurePosixPath(path).parts if isinstance(path, str) else ()
-            if (not parts or str(PurePosixPath(*parts)) != path or not path.endswith(".py")
-                    or parts[0] not in CODE_DIRECTORIES or not _allowed(path)
+            if (not parts or str(PurePosixPath(*parts)) != path or not path_ok(path, parts)
                     or any(part in {".", ".."} for part in parts)):
-                raise HermesSourceError(f"Hermes source patch {patch_id} targets an unexpected path: {path!r}.")
+                raise HermesSourceError(f"{label} {patch_id} targets an unexpected path: {path!r}.")
             if path in by_file:
-                raise HermesSourceError(f"Two Hermes source patches change {path}.")
+                raise HermesSourceError(f"Two {label}es change {path}.")
             digests = (item["sha256"], item["patched_sha256"])
             if not all(isinstance(value, str) and _HASH.fullmatch(value) for value in digests) or digests[0] == digests[1]:
-                raise HermesSourceError(f"Invalid hashes for {path} in Hermes source patch {patch_id}.")
+                raise HermesSourceError(f"Invalid hashes for {path} in {label} {patch_id}.")
             steps = item["replace"]
             if not isinstance(steps, list) or not steps or not all(
                 isinstance(step, Mapping) and set(step) == {"old", "new"}
@@ -202,10 +232,111 @@ def _validate_patches(pin: Mapping[str, Any]) -> dict[str, dict[str, Any]]:
                 and isinstance(step["new"], str) and step["old"] != step["new"]
                 for step in steps
             ):
-                raise HermesSourceError(f"Invalid replacements for {path} in Hermes source patch {patch_id}.")
+                raise HermesSourceError(f"Invalid replacements for {path} in {label} {patch_id}.")
             by_file[path] = {"id": patch_id, "sha256": digests[0], "patched_sha256": digests[1],
                              "replace": [(step["old"], step["new"]) for step in steps]}
     return by_file
+
+
+def _plugin_file(path: object) -> bool:
+    """A file a bundled plugin may ship: its licence, a YAML manifest or Python code, no deeper
+    than one package level, never tests, caches or dotfiles."""
+    if not isinstance(path, str):
+        return False
+    parts = PurePosixPath(path).parts
+    return (bool(parts) and str(PurePosixPath(*parts)) == path and len(parts) <= 2
+            and not any(part in {".", ".."} or part.startswith((".", "_")) and part != "__init__.py"
+                        for part in parts)
+            and parts[0] not in {"tests", "test"}
+            and (path == "LICENSE" or path.endswith((".py", ".yaml"))))
+
+
+def _validate_bundled_plugins(pin: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """The pin's reviewed bundled plugins (Hermes 1.0+: providers that left core).
+
+    Each entry names its own hashed Git archive and exactly the files exported from its
+    ``subdir``, each with the upstream SHA256; ``destination`` is
+    ``plugins/model-providers/<id>`` and ``patches`` are reviewed IRIS patches as in
+    ``source_patches``, with paths relative to the plugin.
+    """
+    plugins = pin.get("bundled_plugins", [])
+    if not isinstance(plugins, list):
+        raise HermesSourceError("Hermes bundled_plugins must be a list.")
+    validated, ids = [], set()
+    for plugin in plugins:
+        if not isinstance(plugin, Mapping) or set(plugin) != BUNDLED_PLUGIN_KEYS:
+            raise HermesSourceError("Invalid bundled Hermes plugin.")
+        plugin_id = plugin["id"]
+        if not isinstance(plugin_id, str) or not _PATCH_ID.fullmatch(plugin_id) or plugin_id in ids:
+            raise HermesSourceError(f"Invalid or duplicate bundled plugin id: {plugin_id!r}.")
+        ids.add(plugin_id)
+        for key in ("reason", "package", "license"):
+            if not isinstance(plugin[key], str) or not plugin[key].strip():
+                raise HermesSourceError(f"Bundled plugin {plugin_id} needs a {key}.")
+        if not isinstance(plugin["version"], str) or not re.fullmatch(r"\d+\.\d+\.\d+", plugin["version"]):
+            raise HermesSourceError(f"Bundled plugin {plugin_id} needs an exact version.")
+        revision = plugin["revision"]
+        if not isinstance(revision, str) or not _REVISION.fullmatch(revision):
+            raise HermesSourceError(f"Bundled plugin {plugin_id} needs an exact lowercase Git commit.")
+        if not isinstance(plugin["source_archive_sha256"], str) or not _HASH.fullmatch(plugin["source_archive_sha256"]):
+            raise HermesSourceError(f"Bundled plugin {plugin_id} needs a reviewed source_archive_sha256.")
+        url = plugin["source_url"]
+        if not isinstance(url, str) or not url.startswith("https://") or not url.endswith(f"/{revision}"):
+            raise HermesSourceError(f"Bundled plugin {plugin_id} needs an HTTPS source at its revision.")
+        filename = plugin["source_archive_filename"]
+        if (not isinstance(filename, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}", filename)
+                or not filename.endswith((".tar.gz", ".tar"))):
+            raise HermesSourceError(f"Bundled plugin {plugin_id} needs a portable archive filename.")
+        _archive_prefix(plugin)
+        subdir = plugin["subdir"]
+        if not isinstance(subdir, str) or not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,63}", subdir):
+            raise HermesSourceError(f"Bundled plugin {plugin_id} has an invalid subdir.")
+        if plugin["destination"] != f"{BUNDLED_PLUGIN_ROOT}/{plugin_id}":
+            raise HermesSourceError(f"Bundled plugin {plugin_id} must go to {BUNDLED_PLUGIN_ROOT}/{plugin_id}.")
+        files = plugin["files"]
+        if (not isinstance(files, Mapping) or not BUNDLED_PLUGIN_REQUIRED_FILES <= set(files)
+                or not all(_plugin_file(path) and isinstance(digest, str) and _HASH.fullmatch(digest)
+                           for path, digest in files.items())):
+            raise HermesSourceError(f"Bundled plugin {plugin_id} needs hashed LICENSE, plugin.yaml, __init__.py "
+                                    "and only code, manifest or licence files.")
+        if not isinstance(plugin["patches"], list):
+            raise HermesSourceError(f"Bundled plugin {plugin_id} patches must be a list.")
+        patches = _patch_entries(plugin["patches"], f"{plugin_id} plugin patch",
+                                 lambda path, parts: path in files and path.endswith(".py"))
+        for path, spec in patches.items():
+            if spec["sha256"] != files[path]:
+                raise HermesSourceError(f"{plugin_id} plugin patch {spec['id']} is not written against {path}'s pin.")
+        validated.append({**plugin, "files": dict(files), "patch_specs": patches})
+    return validated
+
+
+def _bundled_plugin_payloads(archive: Path, plugin: Mapping[str, Any]) -> dict[str, bytes]:
+    """The reviewed bytes of one bundled plugin, keyed by their path in the Hermes tree."""
+    plugin_id, revision, prefix = plugin["id"], plugin["revision"], _archive_prefix(plugin)
+    wanted = {f"{plugin['subdir']}/{path}": path for path in plugin["files"]}
+    payloads: dict[str, bytes] = {}
+    with _hashed_archive(Path(archive).resolve(strict=True), plugin["source_archive_sha256"],
+                         f"Bundled plugin {plugin_id} archive") as (source, handle):
+        if source.pax_headers.get("comment") != revision:
+            raise HermesSourceError(f"The {plugin_id} plugin archive commit does not match the reviewed revision.")
+        for member in source.getmembers():
+            name = _member_name(member, prefix)
+            if name is None or name not in wanted:
+                continue
+            if not member.isfile() or wanted[name] in payloads:
+                raise HermesSourceError(f"Unexpected {plugin_id} plugin archive member: {name!r}.")
+            payloads[wanted[name]] = _read_member(source, member)
+        missing = sorted(set(plugin["files"]) - set(payloads))
+        if missing:
+            raise HermesSourceError(f"Bundled plugin {plugin_id} lacks {missing[0]}.")
+        for path, digest in plugin["files"].items():
+            if hashlib.sha256(payloads[path]).hexdigest() != digest:
+                raise HermesSourceError(f"Reviewed {plugin_id} plugin hash mismatch: {path}.")
+        for path, spec in plugin["patch_specs"].items():
+            payloads[path] = apply_source_patch(f"the {plugin_id} plugin's {path}", payloads[path], spec)
+        if _stream_sha256(handle) != plugin["source_archive_sha256"]:
+            raise HermesSourceError(f"Bundled plugin {plugin_id} archive changed while it was read.")
+    return {f"{plugin['destination']}/{path}": payload for path, payload in payloads.items()}
 
 
 def apply_source_patch(name: str, payload: bytes, spec: Mapping[str, Any]) -> bytes:
@@ -290,6 +421,7 @@ def _source_version(payload: bytes) -> str | None:
 
 def extract_hermes_source(
     archive: str | Path, destination: str | Path, pin: Mapping[str, Any],
+    plugin_archives: Mapping[str, str | Path] | None = None,
 ) -> dict[str, Any]:
     """Atomically create *destination* (the Hermes root) from reviewed Git bytes.
 
@@ -301,10 +433,22 @@ def extract_hermes_source(
     Files named in the pin's ``source_patches`` are written with their reviewed IRIS
     patch applied (``apply_source_patch``); the result lists the patch ids, and the version's full
     runtime pin (``source_patches``) records them. ``runtime-pin.json`` here keeps its three fields.
+
+    Each of the pin's ``bundled_plugins`` needs its archive in *plugin_archives* (by id). Its
+    reviewed files are read, checked and patched before anything is written, and land in the same
+    atomic tree under ``plugins/model-providers/<id>/``; the result lists their ids.
     """
     version, revision, expected_archive_hash, source_hashes = _validate_pin(pin)
     prefix, stamp_policy = _archive_prefix(pin), _stamp_policy(pin)
     patches = _validate_patches(pin)
+    bundled = _validate_bundled_plugins(pin)
+    plugin_archives = dict(plugin_archives or {})
+    if set(plugin_archives) != {plugin["id"] for plugin in bundled}:
+        raise HermesSourceError("Each bundled Hermes plugin needs exactly its reviewed archive.")
+    # Read (and check) every bundled plugin before the Hermes archive: nothing is written on a mismatch.
+    plugin_files: dict[str, bytes] = {}
+    for plugin in bundled:
+        plugin_files.update(_bundled_plugin_payloads(Path(plugin_archives[plugin["id"]]), plugin))
     archive_path = Path(archive).resolve(strict=True)
     destination_path = Path(os.path.abspath(destination))
     _reject_linked_destination(destination_path)
@@ -350,6 +494,13 @@ def extract_hermes_source(
         # Every patch is checked before anything is written.
         patched = {name: apply_source_patch(name, _read_member(source, selected[name]), spec)
                    for name, spec in patches.items()}
+        # A bundled plugin never replaces upstream bytes: if Hermes ships the provider again, review the pin.
+        taken = {name.casefold() for name in selected} | {name.casefold() for name in GENERATED_FILES}
+        for name in plugin_files:
+            if name.casefold() in taken or any(
+                    other.casefold().startswith(f"{PurePosixPath(name).parent.as_posix().casefold()}/")
+                    for other in selected):
+                raise HermesSourceError(f"Bundled plugin path collides with the Hermes source: {name}.")
         patch_ids = sorted({spec["id"] for spec in patches.values()})
         destination_path.parent.mkdir(parents=True, exist_ok=True)
         _reject_linked_destination(destination_path)
@@ -365,6 +516,11 @@ def extract_hermes_source(
                 # Do not apply archive ownership, modes, links or metadata.
                 with source.extractfile(member) as handle, target.open("xb") as output:
                     shutil.copyfileobj(handle, output)
+            for name, payload in plugin_files.items():
+                target = temporary.joinpath(*PurePosixPath(name).parts)
+                target.parent.mkdir(parents=True, exist_ok=True)
+                with target.open("xb") as output:
+                    output.write(payload)
             # Exactly these three fields: core.runtime_descriptor and the desktop launcher (Rust,
             # deny_unknown_fields), including an installed older version verifying an update, refuse
             # any other. The applied patches are recorded in the version's full runtime pin.
@@ -389,4 +545,6 @@ def extract_hermes_source(
         "source_files": len(selected),
         "source_bytes": sum(len(patched[name]) if name in patched else item.size for name, item in selected.items()),
         "version": version, "revision": revision, "patches": patch_ids,
+        "bundled_plugins": sorted(plugin["id"] for plugin in bundled),
+        "bundled_patches": sorted({spec["id"] for plugin in bundled for spec in plugin["patch_specs"].values()}),
     }

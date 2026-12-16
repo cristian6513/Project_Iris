@@ -24,7 +24,8 @@ export function createMailClient({ fetchImpl = (...args) => globalThis.fetch(...
         read(params) { return call(`?${new URLSearchParams(params)}`); },
         detail(key) { return call(`/messages/${encodeURIComponent(key)}`, undefined, true); },
         body(key) { return call(`/messages/${encodeURIComponent(key)}/body`, {}, true); },
-        sync(account_ids) { return call('/sync', { account_ids }); },
+        /** `nous`: also read the Nous accounts not read since IRIS started (Conexiones · Cuenta de Nous). */
+        sync(account_ids, { nous = false } = {}) { return call('/sync', nous ? { account_ids, nous: true } : { account_ids }); },
         classification() { return call('/classification'); },
         probe(provider, model) { return call('/classification/probe', { provider, model }); },
         configure(options, route, confirmed) { return call('/classification', { options, route, confirmed }, false, 'PUT'); },

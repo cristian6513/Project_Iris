@@ -463,12 +463,191 @@ def test_the_pinned_runtime_patches_are_valid_and_documented():
     pin = json.loads((Path(__file__).resolve().parents[1] / "scripts/runtime_sources.json").read_text("utf-8"))["hermes"]
     patches = source._validate_patches(pin)
     # Each reviewed patch and the files it may change; a new one is added here on review.
+    # Hermes 1.0.0 (2026-12-08) ships the session-lock fix upstream (PR #161720 + 097e71d), so
+    # session-lock-resolved-provider is gone; the microphone patch is still needed (#161255 open).
     assert {path: spec["id"] for path, spec in patches.items()} == {
-        "gateway/session_api_turn.py": "session-lock-resolved-provider",
-        "gateway/run_turn_runner.py": "session-lock-resolved-provider",
         "hermes_cli/voice.py": "release-microphone-on-voice-off",
         "tui_gateway/methods_voice.py": "release-microphone-on-voice-off",
+        # The google plugin is bundled in the runtime, so the left-core migration counts it (2026-12-09).
+        "hermes_cli/left_core_migration/homes.py": "bundled-provider-plugin-present",
     }
     for path, spec in patches.items():
         # Every inserted block says where it comes from, so a reader of the tree can tell.
         assert all(f"IRIS patch {spec['id']}" in new for _, new in spec["replace"])
+
+
+# ── Bundled provider plugins (Hermes 1.0.0, 2026-12-09: Google left core for the 'google' plugin)
+
+PLUGIN_REVISION = "436d7be866a2fafa046a1c14e97ac1474bb7f767"
+PLUGIN_PREFIX = f"hermes-official-plugins-{PLUGIN_REVISION}"
+PLUGIN_INIT = (b"from .api_key import gemini\nfrom .account import google_ai_ultra\n\n"
+               b"def register(ctx):\n    ctx.register_provider(gemini)\n    ctx.register_provider(google_ai_ultra)\n")
+PLUGIN_FILES = {
+    "LICENSE": b"MIT License\n\nThird-Party Credentials and Fork Notice\n",
+    "plugin.yaml": b"name: google\nkind: model-provider\n",
+    "__init__.py": PLUGIN_INIT,
+    "api_key.py": b"gemini = 'gemini'\n",
+}
+PLUGIN_EXTRA = {  # in the upstream folder, never shipped: not in the pin's list
+    "account.py": b"google_ai_ultra = 'oauth'\n",
+    "dpop.py": b"# Nous' OAuth client\n",
+    "tests/test_api_key.py": b"assert True\n",
+    "README.md": b"# google\n",
+}
+OLD_LINES = "from .account import google_ai_ultra\n"
+PATCHED_INIT = PLUGIN_INIT.replace(OLD_LINES.encode(), b"# IRIS patch gemini-api-key-only\n").replace(
+    b"    ctx.register_provider(google_ai_ultra)\n", b"")
+
+
+def make_plugin(tmp_path, files=None, *, extra=None, revision=PLUGIN_REVISION, prefix=PLUGIN_PREFIX, pinned=None):
+    files = PLUGIN_FILES if files is None else files
+    extra = PLUGIN_EXTRA if extra is None else extra
+    archive = tmp_path / "plugins.tar"
+    with tarfile.open(archive, "w", format=tarfile.PAX_FORMAT, pax_headers={"comment": revision}) as out:
+        for name, payload in {**{f"google/{k}": v for k, v in {**files, **extra}.items()},
+                              "README.md": b"# official plugins\n", "other/__init__.py": b"x = 1\n"}.items():
+            item = tarfile.TarInfo(f"{prefix}/{name}")
+            item.size = len(payload)
+            out.addfile(item, io.BytesIO(payload))
+    plugin = {
+        "id": "google", "reason": "Google (Gemini) left core in Hermes 1.0.0",
+        "package": "hermes-official-plugins/google", "version": "1.0.0", "revision": PLUGIN_REVISION,
+        "source_url": f"https://codeload.github.com/NousResearch/hermes-official-plugins/tar.gz/{PLUGIN_REVISION}",
+        "source_archive_filename": "hermes-official-plugins-436d7be.tar.gz",
+        "source_archive_sha256": _sha(archive.read_bytes()), "archive_prefix": PLUGIN_PREFIX,
+        "subdir": "google", "destination": "plugins/model-providers/google", "license": "MIT",
+        "files": {name: _sha(payload) for name, payload in (PLUGIN_FILES if pinned is None else pinned).items()},
+        "patches": [{"id": "gemini-api-key-only", "reason": "LICENSE fork notice", "files": [{
+            "path": "__init__.py", "sha256": _sha(PLUGIN_INIT), "patched_sha256": _sha(PATCHED_INIT),
+            "replace": [{"old": OLD_LINES, "new": "# IRIS patch gemini-api-key-only\n"},
+                        {"old": "    ctx.register_provider(google_ai_ultra)\n", "new": ""}],
+        }]}],
+    }
+    return archive, plugin
+
+
+def bundled_pin(tmp_path, files=None, *, plugin_files=None, **plugin_options):
+    (tmp_path / "h").mkdir()
+    (tmp_path / "p").mkdir()
+    archive, pin = make_stamped(tmp_path / "h", files)
+    plugin_archive, plugin = make_plugin(tmp_path / "p", plugin_files, **plugin_options)
+    pin["bundled_plugins"] = [plugin]
+    return archive, pin, plugin_archive
+
+
+def test_a_bundled_plugin_ships_only_its_reviewed_files_with_its_patch(tmp_path):
+    archive, pin, plugin_archive = bundled_pin(tmp_path)
+    destination = tmp_path / "hermes"
+    result = source.extract_hermes_source(archive, destination, pin, {"google": plugin_archive})
+    folder = destination / "plugins/model-providers/google"
+    assert sorted(path.name for path in folder.iterdir()) == ["LICENSE", "__init__.py", "api_key.py", "plugin.yaml"]
+    assert (folder / "__init__.py").read_bytes() == PATCHED_INIT
+    assert b"google_ai_ultra" not in (folder / "__init__.py").read_bytes()
+    assert (folder / "LICENSE").read_bytes() == PLUGIN_FILES["LICENSE"]
+    assert (destination / "plugins/platforms/example/plugin.yaml").read_bytes() == STAMPED["plugins/platforms/example/plugin.yaml"]
+    assert result["bundled_plugins"] == ["google"] and result["bundled_patches"] == ["gemini-api-key-only"]
+    assert result["patches"] == []
+    assert set(json.loads((destination / "runtime-pin.json").read_text("utf8"))) == {"schema_version", "version", "revision"}
+
+
+@pytest.mark.parametrize("archives", [{}, {"google": None, "other": None}, {"gemini": None}])
+def test_each_bundled_plugin_needs_exactly_its_archive(tmp_path, archives):
+    archive, pin, plugin_archive = bundled_pin(tmp_path)
+    archives = {key: plugin_archive for key in archives}
+    with pytest.raises(source.HermesSourceError, match="exactly its reviewed archive"):
+        source.extract_hermes_source(archive, tmp_path / "hermes", pin, archives)
+    assert not (tmp_path / "hermes").exists()
+
+
+def test_a_pin_without_bundled_plugins_takes_no_archive(tmp_path):
+    archive, pin = make_stamped(tmp_path)
+    assert source.extract_hermes_source(archive, tmp_path / "hermes", pin)["bundled_plugins"] == []
+    with pytest.raises(source.HermesSourceError, match="exactly its reviewed archive"):
+        source.extract_hermes_source(archive, tmp_path / "again", pin, {"google": archive})
+
+
+@pytest.mark.parametrize("case, message", [
+    ("archive_hash", "archive SHA256"),
+    ("revision", "commit does not match"),
+    ("file_hash", "plugin hash mismatch: api_key.py"),
+    ("missing", "lacks api_key.py"),
+    ("upstream_change", "plugin hash mismatch: __init__.py"),
+])
+def test_a_plugin_that_is_not_the_reviewed_one_stops_the_build(tmp_path, case, message):
+    options = {
+        "revision": {"revision": "0" * 40},
+        "file_hash": {"plugin_files": {**PLUGIN_FILES, "api_key.py": b"gemini = 'other'\n"}, "pinned": PLUGIN_FILES},
+        "missing": {"plugin_files": {k: v for k, v in PLUGIN_FILES.items() if k != "api_key.py"},
+                    "pinned": PLUGIN_FILES},
+        # Upstream edited the patched file: its pinned hash (and the patch's) no longer match.
+        "upstream_change": {"plugin_files": {**PLUGIN_FILES, "__init__.py": PLUGIN_INIT + b"# upstream edit\n"},
+                            "pinned": PLUGIN_FILES},
+    }.get(case, {})
+    archive, pin, plugin_archive = bundled_pin(tmp_path, **options)
+    if case == "archive_hash":
+        pin["bundled_plugins"][0]["source_archive_sha256"] = "0" * 64
+    with pytest.raises(source.HermesSourceError, match=message):
+        source.extract_hermes_source(archive, tmp_path / "hermes", pin, {"google": plugin_archive})
+    assert not (tmp_path / "hermes").exists()
+    assert not list(tmp_path.glob(".hermes-source-*"))
+
+
+@pytest.mark.parametrize("upstream", [
+    "plugins/model-providers/google/__init__.py",
+    "plugins/model-providers/google/helper.py",
+    "plugins/model-providers/Google/LICENSE",
+])
+def test_a_bundled_plugin_never_replaces_upstream_bytes(tmp_path, upstream):
+    archive, pin, plugin_archive = bundled_pin(tmp_path, {**STAMPED, upstream: b"# upstream ships it again\n"})
+    with pytest.raises(source.HermesSourceError, match="collides with the Hermes source"):
+        source.extract_hermes_source(archive, tmp_path / "hermes", pin, {"google": plugin_archive})
+    assert not (tmp_path / "hermes").exists()
+
+
+def _plugin_spec(**changes):
+    _, plugin = make_plugin(Path(__import__("tempfile").mkdtemp()))
+    plugin.update(changes)
+    return plugin
+
+
+@pytest.mark.parametrize("mutate, message", [
+    (lambda p: p.update(extra=1), "Invalid bundled Hermes plugin"),
+    (lambda p: p.update(id="Google"), "bundled plugin id"),
+    (lambda p: p.update(license=" "), "needs a license"),
+    (lambda p: p.update(version="1.0"), "exact version"),
+    (lambda p: p.update(revision="main"), "exact lowercase Git commit"),
+    (lambda p: p.update(source_url="http://example.invalid/x/" + PLUGIN_REVISION), "HTTPS source"),
+    (lambda p: p.update(source_url="https://codeload.github.com/x/tar.gz/main"), "HTTPS source"),
+    (lambda p: p.update(source_archive_filename="../x.tar.gz"), "portable archive filename"),
+    (lambda p: p.update(subdir="../google"), "invalid subdir"),
+    (lambda p: p.update(destination="plugins/google"), "must go to plugins/model-providers/google"),
+    (lambda p: p.update(destination="tools/google"), "must go to plugins/model-providers/google"),
+    (lambda p: p["files"].pop("LICENSE"), "needs hashed LICENSE"),
+    (lambda p: p["files"].update({"tests/test_x.py": "0" * 64}), "only code, manifest or licence"),
+    (lambda p: p["files"].update({"_private.py": "0" * 64}), "only code, manifest or licence"),
+    (lambda p: p["files"].update({"data.json": "0" * 64}), "only code, manifest or licence"),
+    (lambda p: p["files"].update({"a/b/c.py": "0" * 64}), "only code, manifest or licence"),
+    (lambda p: p.update(patches={}), "patches must be a list"),
+    (lambda p: p["patches"][0]["files"][0].update(path="account.py"), "unexpected path"),
+    (lambda p: p["patches"][0]["files"][0].update(sha256="1" * 64), "not written against __init__.py"),
+])
+def test_an_invalid_bundled_plugin_spec_is_rejected_before_anything_is_read(tmp_path, mutate, message):
+    archive, pin, plugin_archive = bundled_pin(tmp_path)
+    mutate(pin["bundled_plugins"][0])
+    with pytest.raises(source.HermesSourceError, match=message):
+        source.extract_hermes_source(archive, tmp_path / "hermes", pin, {"google": plugin_archive})
+    assert not (tmp_path / "hermes").exists()
+
+
+def test_the_pinned_google_plugin_is_the_reviewed_api_key_only_build():
+    pin = json.loads((Path(__file__).resolve().parents[1] / "scripts/runtime_sources.json").read_text("utf-8"))["hermes"]
+    (plugin,) = source._validate_bundled_plugins(pin)
+    assert (plugin["id"], plugin["license"], plugin["destination"]) == ("google", "MIT", "plugins/model-providers/google")
+    assert plugin["source_url"].startswith("https://codeload.github.com/NousResearch/hermes-official-plugins/")
+    # The LICENSE fork notice: a redistribution must not reuse Nous Research's Google OAuth client, so the
+    # Google AI Ultra sign-in and its modules stay out; only the Gemini API key profile is registered.
+    assert not any(name.startswith(("account", "dpop")) for name in plugin["files"])
+    assert {spec["id"] for spec in plugin["patch_specs"].values()} == {"gemini-api-key-only"}
+    for spec in plugin["patch_specs"].values():
+        assert all("google_ai_ultra" in old for old, _ in spec["replace"])
+        assert any("IRIS patch gemini-api-key-only" in new for _, new in spec["replace"])

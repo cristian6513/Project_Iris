@@ -1,7 +1,7 @@
 /**
  * «Idioma al hablar»: the language Hermes transcribes speech in (`stt.language`).
  *
- * Shared by the «VOZ · HERMES» dialog (manual_voice.js, in IRIS OS and the Companion) and IRIS OS
+ * Shared by the «VOZ · IRIS» dialog (manual_voice.js, in IRIS OS and the Companion) and IRIS OS
  * Ajustes (hermes_activity.js). Core accepts exactly this list (core/hermes_wake.py,
  * STT_LANGUAGE_CHOICES); "" is Hermes' auto-detect. Hermes reads config.yaml again for every
  * recording, so a change applies to the next one without restarting anything.

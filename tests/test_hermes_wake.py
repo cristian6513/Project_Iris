@@ -189,7 +189,7 @@ def test_malformed_hermes_yaml_is_never_overwritten() -> None:
             try:
                 configure_hermes_wake("hey_hermes")
             except ValueError as exc:
-                assert "no se puede leer" in str(exc)
+                assert "No se puede leer" in str(exc)
             else:
                 raise AssertionError("Malformed Hermes YAML should be rejected")
         assert path.read_bytes() == before
@@ -330,7 +330,7 @@ def test_named_wake_profile_fails_closed_without_multiplexing() -> None:
             result = bridge.start_new_session("coder")
 
         assert result["profile_routed"] is False
-        assert "multi" in result["warning"].lower()
+        assert "varios perfiles" in result["warning"].lower()
         assert bridge.active_profile is None
         assert bridge._api_path("/v1/chat/completions") == "/v1/chat/completions"
     finally:
@@ -355,7 +355,7 @@ def test_native_server_spawn_error_is_a_controlled_gateway_failure() -> None:
             try:
                 asyncio.run(runtime.ensure_gateway())
             except HermesGatewayError as exc:
-                assert "Reparar Hermes" in str(exc)
+                assert "Reparar el motor" in str(exc)
             else:
                 raise AssertionError("Spawn failure should be converted to HermesGatewayError")
         assert runtime.state == "error"
@@ -591,7 +591,7 @@ def test_custom_native_phrase_is_preserved_in_advanced_settings_and_summary() ->
     websocket = (ROOT / "core" / "websocket_server.py").read_text(encoding="utf-8")
 
     assert 'value="keep" data-voice-custom-option' in advanced
-    assert '<option value="custom">Hey + nombre personalizado · Sherpa</option>' in advanced
+    assert '<option value="custom">Hey + nombre personalizado</option>' in advanced
     assert 'data-voice-field="phrase"' in advanced
     assert "settings.mode === 'custom' ? 'keep'" in advanced
     assert "const currentName = settings.mode === 'custom'" in advanced
@@ -650,7 +650,7 @@ def test_partial_hermes_install_gets_repair_hint_without_raw_traceback() -> None
     hint = _friendly_native_failure(
         "Traceback: ModuleNotFoundError: No module named 'concurrent_log_handler'"
     )
-    assert "Reparar Hermes" in hint
+    assert "Reparar el motor" in hint
     assert "concurrent_log_handler" in hint
     assert "micrófono no se activó" in hint
 
@@ -724,7 +724,7 @@ def test_stopped_wake_runtime_preserves_dependency_failure_in_snapshot() -> None
     assert snapshot["runtime"]["state"] == "error"
     assert snapshot["runtime"]["error"] == "No module named 'pypinyin'"
     assert snapshot["capabilities"]["ready"] is False
-    assert "Reparar Hermes" in snapshot["capabilities"]["hint"]
+    assert "Reparar el motor" in snapshot["capabilities"]["hint"]
 
 
 def test_websocket_transport_resolves_rpc_and_gateway_ready() -> None:

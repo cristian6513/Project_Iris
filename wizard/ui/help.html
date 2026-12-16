@@ -119,15 +119,15 @@
                 </div>
 
                 <div class="mode-manual-grid">
-                    <article data-runtime-only="development"><span>01</span><h3>Primera instalación</h3><p>Recorre el flujo completo. El wizard puede instalar Hermes cuando la plataforma y las dependencias pasan el precheck.</p><small>Ideal: equipo nuevo o sin Hermes</small></article>
-                    <article data-runtime-only="packaged"><span>01</span><h3>Primera configuración</h3><p>Elige apariencia, asistente, IA, voz y avatar. Hermes Agent ya viene incluido; no necesitas instalar otro Hermes ni Python, Git o uv.</p><small>Ideal: primer arranque de Iris</small></article>
+                    <article data-runtime-only="development"><span>01</span><h3>Primera instalación</h3><p>Recorre el flujo completo. El asistente puede instalar el motor de IA cuando el equipo cumple los requisitos.</p><small>Ideal: equipo nuevo o sin el motor de IA</small></article>
+                    <article data-runtime-only="packaged"><span>01</span><h3>Primera configuración</h3><p>Elige apariencia, asistente, IA, voz y avatar. El motor de IA ya viene incluido; no necesitas instalar otro ni Python, Git o uv.</p><small>Ideal: primer arranque de Iris</small></article>
                     <article><span>02</span><h3>Cambiar una configuración</h3><p>Abre directamente Apariencia, Asistente, IA, Voz o Avatar y termina en el resumen. Sus enlaces permiten volver a corregir una sección sin repetir todo el recorrido.</p><small>Ideal: cambiar solo una sección</small></article>
-                    <article data-runtime-only="development"><span>03</span><h3>Reparar Hermes</h3><p>Clasifica una instalación dañada, muestra diagnóstico y permite reparar o reintentar conservando la configuración útil.</p><small>Ideal: CLI roto o gateway caído</small></article>
+                    <article data-runtime-only="development"><span>03</span><h3>Reparar el motor</h3><p>Clasifica una instalación dañada, muestra diagnóstico y permite reparar o reintentar conservando la configuración útil.</p><small>Ideal: CLI roto o gateway caído</small></article>
                     <article data-runtime-only="packaged"><span>03</span><h3>Diagnóstico y reparación</h3><p>Abre IA con los detalles del equipo. Consultar no reinicia nada: elige y aplica una acción si hace falta. Si el motor falta o está dañado, se repara reinstalando Iris.</p><small>Ideal: el motor no responde</small></article>
                     <article><span>+</span><h3>Opciones sin pasos extra</h3><p>Mensajería, diagnóstico, otros motores de voz, clonación, animaciones y Companion se despliegan cuando los necesitas. La activación por voz se configura después desde Ajustes de IRIS OS; se conserva la preferencia existente.</p><small>Todo sigue disponible</small></article>
                 </div>
 
-                <div class="manual-note" data-runtime-only="packaged"><b>Versión instalada de Iris</b><p>Esta instalación incluye Hermes Agent y sus dependencias esenciales. El asistente no instala ni actualiza otro Hermes, no necesita Python, Git ni uv en tu equipo y no crea un arranque automático externo. Las actualizaciones del motor llegarán junto con las de Iris.</p><p>Al abrir Iris, la bienvenida permanece hasta que la habitación dibuja su primer fotograma. Si la espera se queda en <strong>Organizando la habitación</strong> y aparece un error, pulsa <strong>Volver a comprobar</strong>.</p><p>Algunos canales de mensajería necesitan componentes o programas que esta versión no incluye. Aparecen como «No disponible», con su motivo, y no se pueden activar.</p></div>
+                <div class="manual-note" data-runtime-only="packaged"><b>Versión instalada de Iris</b><p>Esta instalación incluye el motor de IA y sus dependencias esenciales. El asistente no instala ni actualiza otro motor, no necesita Python, Git ni uv en tu equipo y no crea un arranque automático externo. Las actualizaciones del motor llegarán junto con las de Iris.</p><p>Al abrir Iris, la bienvenida permanece hasta que la habitación dibuja su primer fotograma. Si la espera se queda en <strong>Organizando la habitación</strong> y aparece un error, pulsa <strong>Volver a comprobar</strong>.</p><p>Algunos canales de mensajería necesitan componentes o programas que esta versión no incluye. Aparecen como «No disponible», con su motivo, y no se pueden activar.</p></div>
 
                 <div class="manual-faq-grid">
                     <details>
@@ -177,7 +177,7 @@
             <section id="hardware" class="manual-section manual-module" data-search="hardware compatibilidad windows linux wsl macos apple silicon ram gpu cpu cuda metal termux nix">
                 <header class="module-heading">
                     <span>03 / COMPATIBILIDAD</span>
-                    <div><h2>Tu equipo y el motor de IA</h2><p>El instalador integral de Iris corresponde a Windows 10/11 x64 y utiliza WebView2. La compatibilidad de Hermes desde código fuente es una ruta distinta.</p></div>
+                    <div><h2>Tu equipo y el motor de IA</h2><p>El instalador integral de Iris corresponde a Windows 10/11 x64 y utiliza WebView2. Ejecutar el motor de IA desde el código fuente es otra ruta, con su propia compatibilidad.</p></div>
                 </header>
 
                 <div class="compat-layout">
@@ -186,7 +186,7 @@
                         <div class="compat-row"><span>Windows 10/11 · x64</span><b>Iris</b><i class="ok">Paquete integral</i></div>
                         <div class="compat-row" data-runtime-only="development"><span>Windows ARM64 / Linux / WSL2</span><b>Fuente</b><i class="warn">Sin instalador integral</i></div>
                         <div class="compat-row" data-runtime-only="development"><span>macOS · Apple Silicon</span><b>Fuente</b><i class="warn">Requisitos propios</i></div>
-                        <div class="compat-row" data-runtime-only="development"><span>Nix / NixOS / Termux</span><b>Hermes</b><i class="warn">Soporte limitado</i></div>
+                        <div class="compat-row" data-runtime-only="development"><span>Nix / NixOS / Termux</span><b>Motor de IA</b><i class="warn">Soporte limitado</i></div>
                         <div class="compat-row" data-runtime-only="development"><span>macOS Intel / otras combinaciones</span><b>—</b><i class="bad">No compatibles</i></div>
                     </div>
                     <div class="probe-stack">
@@ -203,13 +203,13 @@
             <section id="hermes" class="manual-section manual-module" data-search="hermes agent gateway proveedor modelo api key oauth openai anthropic google codex claude nous qwen">
                 <header class="module-heading">
                     <span>04 / PROVEEDORES DE IA</span>
-                    <div><h2>Proveedor y modelo para tu asistente</h2><p>IRIS aporta la experiencia; Hermes administra modelos, tools, skills, memoria y el gateway compatible con OpenAI.</p></div>
+                    <div><h2>Proveedor y modelo para tu asistente</h2><p>IRIS aporta la experiencia; el motor de IA administra modelos, herramientas, skills, memoria y la conexión con tu proveedor.</p></div>
                 </header>
 
                 <div class="hermes-map">
                     <div><small>INPUT</small><strong>Voz / Texto</strong></div><i>→</i>
                     <div class="hot"><small>IRIS</small><strong>Identidad + UX</strong></div><i>→</i>
-                    <div class="hot alt"><small>HERMES</small><strong>Agente + Gateway</strong></div><i>→</i>
+                    <div class="hot alt"><small>MOTOR DE IA</small><strong>Agente + conexión</strong></div><i>→</i>
                     <div><small>MODEL</small><strong>Local / API / OAuth</strong></div>
                 </div>
 
@@ -221,10 +221,10 @@
                             <tr><td>OpenAI</td><td>API Key u OAuth</td><td>API de Platform o sesión Codex/ChatGPT; son rutas distintas.</td></tr>
                             <tr><td>Anthropic (Claude)</td><td>API Key u OAuth</td><td>Claude Platform API o flujo compatible con Claude Code.</td></tr>
                             <tr><td>Google (Gemini)</td><td>API Key</td><td>La tarjeta normal usa Google AI Studio; no inventa OAuth.</td></tr>
-                            <tr><td>Nous / Qwen y otros</td><td>Según Hermes</td><td>El catálogo instalado decide si son API, OAuth, ambos o sin auth.</td></tr>
+                            <tr><td>Nous / Qwen y otros</td><td>Según el motor de IA</td><td>El catálogo instalado decide si son API, OAuth, ambos o sin auth.</td></tr>
                             <tr><td>Amazon Bedrock</td><td>Credenciales AWS</td><td>Usa la cadena de AWS SDK: perfil, variables, rol o token de Bedrock; no es una API key única.</td></tr>
                             <tr><td>Azure Foundry</td><td>API Key + endpoint</td><td>Requiere la clave y la URL completa del deployment antes de guardar.</td></tr>
-                            <tr><td>GitHub Copilot (ACP)</td><td>CLI externa</td><td>Hermes reutiliza una Copilot CLI instalada y autenticada; IRIS verifica que el ejecutable exista.</td></tr>
+                            <tr><td>GitHub Copilot (ACP)</td><td>CLI externa</td><td>El motor de IA reutiliza una Copilot CLI instalada y autenticada; IRIS verifica que el ejecutable exista.</td></tr>
                             <tr><td>Ollama / LM Studio</td><td>Local</td><td>Ollama no requiere credencial. En LM Studio la clave es opcional y solo se usa si protegiste su servidor.</td></tr>
                             <tr><td>OpenAI-compatible</td><td>Endpoint + key opcional</td><td>El wizard solicita la URL, admite servidores sin autenticación y comprueba el modelo antes de reemplazar una configuración funcional.</td></tr>
                         </tbody>
@@ -240,14 +240,14 @@
                 <div class="manual-faq-grid">
                     <details>
                         <summary>API key y OAuth no son intercambiables</summary>
-                        <div><p>El wizard conserva el método elegido. Un perfil OAuth antiguo no activa OAuth por sí solo y una API key guardada no hace pasar una selección OAuth. Antes de escribir Hermes, se valida la ruta elegida. Cambiar proveedor, método, clave o endpoint descarta la lista de modelos anterior. Nous comprueba el plan actual; OpenRouter consulta la lista de la cuenta. Los modelos gratuitos de OpenCode Zen son exclusivos de la aplicación OpenCode. Desde Iris necesitas créditos y un modelo de pago de Zen, o una suscripción Go con un modelo incluido. Añadir créditos no desbloquea los gratuitos. El catálogo público no valida la clave ni la cuota.</p></div>
+                        <div><p>El wizard conserva el método elegido. Un perfil OAuth antiguo no activa OAuth por sí solo y una API key guardada no hace pasar una selección OAuth. Antes de guardar nada en el motor de IA, se valida la opción elegida. Cambiar proveedor, método, clave o endpoint descarta la lista de modelos anterior. Nous comprueba el plan actual; OpenRouter consulta la lista de la cuenta. Los modelos gratuitos de OpenCode Zen son exclusivos de la aplicación OpenCode. Desde Iris necesitas créditos y un modelo de pago de Zen, o una suscripción Go con un modelo incluido. Añadir créditos no desbloquea los gratuitos. El catálogo público no valida la clave ni la cuota.</p></div>
                     </details>
                     <details>
                         <summary>¿Qué confirma el estado OAuth?</summary>
-                        <div><p>IRIS puede confirmar que Hermes guardó un perfil OAuth del tipo correcto. La vigencia real del token la confirma el proveedor cuando el gateway hace una petición; el diagnóstico offline no promete que la cuenta siga autorizada.</p></div>
+                        <div><p>IRIS puede confirmar que el motor de IA guardó un perfil OAuth del tipo correcto. La vigencia real del token la confirma el proveedor cuando el gateway hace una petición; el diagnóstico offline no promete que la cuenta siga autorizada.</p></div>
                     </details>
                     <details>
-                        <summary>¿Dónde guarda Hermes la selección?</summary>
+                        <summary>¿Dónde guarda el motor de IA la selección?</summary>
                         <div><p>Proveedor y modelo viven en <code>config.yaml</code>; las keys de proveedores integrados y el api-server viven en <code>.env</code>; una key opcional de endpoint custom queda en <code>model.api_key</code>; OAuth vive en <code>auth.json</code>. IRIS no duplica esos secretos en su propia configuración.</p></div>
                     </details>
                 </div>
@@ -262,7 +262,7 @@
                 <div class="local-stack">
                     <article><b>OLLAMA</b><code>127.0.0.1:11434</code><p>El wizard consulta <code>/api/tags</code>. Si está activo y tiene modelos, ofrece esos nombres reales.</p><span>Instalación externa requerida</span></article>
                     <article><b>LM STUDIO</b><code>127.0.0.1:1234/v1</code><p>Se detecta mediante el endpoint compatible con OpenAI. “No detectado” no significa necesariamente “no instalado”.</p><span>Servidor local debe estar iniciado</span></article>
-                    <article><b>vLLM / llama.cpp</b><code>URL personalizada</code><p>Usan el proveedor custom de Hermes y requieren que indiques o mantengas un endpoint compatible.</p><span>Para usuarios avanzados</span></article>
+                    <article><b>vLLM / llama.cpp</b><code>URL personalizada</code><p>Usan el proveedor personalizado del motor de IA y requieren que indiques o mantengas un endpoint compatible.</p><span>Para usuarios avanzados</span></article>
                 </div>
 
                 <div class="decision-strip">
@@ -279,15 +279,15 @@
                 </header>
 
                 <div class="audio-pipeline">
-                    <div><span>01</span><b>Wake word de Hermes</b><small>Detección local y opcional</small></div><i>→</i>
+                    <div><span>01</span><b>Frase de activación</b><small>Detección local y opcional</small></div><i>→</i>
                     <div><span>02</span><b>voice.record</b><small>Captura y STT nativos</small></div><i>→</i>
-                    <div><span>03</span><b>Hermes</b><small>Comprende y actúa</small></div><i>→</i>
+                    <div><span>03</span><b>Motor de IA</b><small>Comprende y actúa</small></div><i>→</i>
                     <div><span>04</span><b>TTS</b><small>Genera la voz</small></div>
                 </div>
 
                 <div class="manual-note"><b>Hablar con el botón</b><p>Pulsa <strong>Hablar</strong>, revisa el destino del audio y después <strong>Hablar ahora</strong>. El silencio termina la toma; <strong>Enviar</strong> la termina antes. <strong>Cancelar</strong> o Escape descartan la intervención pendiente. La transcripción final va a la conversación actual. Elegir un motor o una voz en Configuración no inicia una grabación.</p></div>
                 <div class="manual-note"><b>Conversación por voz</b><div><p>En la habitación o en Companion, abre <strong>Hablar → Iniciar conversación</strong> y revisa el permiso de micrófono. Puedes hablar varios turnos seguidos. Tres segundos de silencio, por defecto, indican que terminaste de hablar. Iris pausa el micrófono al responder y vuelve a escuchar 0,35 s después de terminar su audio.</p><p>Pulsa <strong>Terminar</strong> o Escape para salir. También se detiene al ocultar la ventana, cambiar de conversación o perder conexión. El control para terminar sigue visible en <strong>Solo avatar</strong>. Si el micrófono está bloqueado, abre <strong>Permisos</strong>.</p></div></div>
-                <div class="manual-note"><b>Transcribir mientras hablo</b><p>La casilla solicita transcripción provisional a un proveedor compatible. Solo el texto final se envía al chat; los parciales pueden corregirse y no ejecutan órdenes. Con un proveedor remoto, el audio puede salir del equipo durante la toma. Si no hay soporte de directo, se conserva la transcripción final de Hermes. Cancelar no retira audio que el proveedor ya haya recibido.</p></div>
+                <div class="manual-note"><b>Transcribir mientras hablo</b><p>La casilla solicita transcripción provisional a un proveedor compatible. Solo el texto final se envía al chat; los parciales pueden corregirse y no ejecutan órdenes. Con un proveedor remoto, el audio puede salir del equipo durante la toma. Si no hay soporte de directo, se conserva la transcripción final del motor de IA. Cancelar no retira audio que el proveedor ya haya recibido.</p></div>
 
                 <div class="manual-note"><b>Escuchar a Iris</b><p>En <strong>Voz</strong>, prueba <strong>Edge TTS</strong> con el botón <strong>Escuchar a Iris</strong>. Requiere internet y funciona sin clave. Abre <strong>Ver más voces</strong> para elegir otros motores, con sus propios requisitos de cuenta, clave o descarga.</p></div>
                 <div class="auth-table-wrap" role="region" aria-label="Motores de voz" tabindex="0">
@@ -301,7 +301,7 @@
                             <tr><td>Coqui XTTS v2</td><td>Local</td><td><code>coqui-tts</code>, modelo grande y WAV de referencia</td><td>Quieres clonación local multilingüe y aceptas mayor consumo.</td></tr>
                             <tr><td>Fish Speech S2</td><td>Servidor local</td><td>Servidor Linux/WSL/Docker instalado aparte; 24 GB de VRAM recomendados; referencia de 10–30 s + texto o <code>reference_id</code></td><td>Ya operas un servidor Fish Speech compatible.</td></tr>
                             <tr><td>ElevenLabs</td><td>Cloud</td><td>Cuenta, API key, permiso de clonación en el plan y audio subido</td><td>Priorizas una clonación administrada.</td></tr>
-                            <tr><td>MiniMax</td><td>Cloud</td><td>API key de TTS; voz inicial <code>Spanish_Wiselady</code>; para clonar, WAV de 10 s–5 min y <code>voice_id</code> válido</td><td>Quieres voz multilingüe; OAuth de Hermes no sustituye esta key.</td></tr>
+                            <tr><td>MiniMax</td><td>Cloud</td><td>API key de TTS; voz inicial <code>Spanish_Wiselady</code>; para clonar, WAV de 10 s–5 min y <code>voice_id</code> válido</td><td>Quieres voz multilingüe; iniciar sesión con tu cuenta de IA (OAuth) no sustituye esta key.</td></tr>
                             <tr><td>Fish Audio</td><td>Cloud</td><td>API key propia y una voz del catálogo o clonada. El catálogo se filtra por idioma y cada voz tiene una muestra gratis, que no gasta cuota. Para crear una voz privada Iris acepta WAV de 10–60 s; la transcripción es opcional.</td><td>Quieres buscar voces o clonar sin ejecutar el modelo en tu equipo. El modelo de pruebas viene seleccionado; las opciones de pago están identificadas.</td></tr>
                         </tbody>
                     </table>
@@ -311,11 +311,11 @@
 
                 <div class="manual-note"><b>Qué hace realmente «Clonar»</b><div><p>El navegador normaliza la grabación o archivo a WAV PCM mono de 24 kHz. ElevenLabs, MiniMax y Fish Audio reciben ese audio en sus servicios cloud. En Fish Audio se pide una voz privada y no se genera una muestra automáticamente. Coqui cambia a XTTS v2 y guarda la ruta como <code>speaker_wav</code>. NeuTTS guarda WAV + transcripción y usa un codec con encoder. Fish Speech envía audio + transcripción al servidor o utiliza un <code>reference_id</code> ya registrado. Qwen3-TTS conserva WAV + texto y cambia al checkpoint Base del mismo tamaño; CustomVoice solo usa voces predefinidas.</p><p>La clonación requiere confirmar que tienes autorización para usar la voz. El wizard guarda el identificador o la referencia solamente después de que la operación termina correctamente.</p></div></div>
 
-                <div class="manual-note"><b>Por qué no se activa todo el pipeline de Hugging Face</b><div><p><code>speech-to-speech</code> también ofrece VAD, STT, LLM y un servidor Realtime. IRIS integra solo su handler Qwen3-TTS: Hermes continúa siendo el único dueño de la escucha, las sesiones, el razonamiento y las herramientas. Así se evita tener dos agentes y dos lectores de micrófono compitiendo.</p><p>La primera síntesis descarga pesos y puede tardar. CPU es una ruta funcional pero potencialmente lenta; una GPU AMD de Windows no equivale a CUDA y el wizard no promete aceleración que no pueda detectar.</p><p><a href="https://github.com/huggingface/speech-to-speech" target="_blank" rel="noopener noreferrer">Repositorio oficial de Hugging Face ↗</a> · <a href="https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice" target="_blank" rel="noopener noreferrer">Modelo y voces oficiales de Qwen3-TTS ↗</a></p></div></div>
+                <div class="manual-note"><b>Por qué no se activa todo el pipeline de Hugging Face</b><div><p><code>speech-to-speech</code> también ofrece VAD, STT, LLM y un servidor Realtime. IRIS integra solo su parte Qwen3-TTS: el motor de IA sigue siendo el único dueño de la escucha, las sesiones, el razonamiento y las herramientas. Así se evita tener dos agentes y dos lectores de micrófono compitiendo.</p><p>La primera síntesis descarga pesos y puede tardar. CPU es una ruta funcional pero potencialmente lenta; una GPU AMD de Windows no equivale a CUDA y el wizard no promete aceleración que no pueda detectar.</p><p><a href="https://github.com/huggingface/speech-to-speech" target="_blank" rel="noopener noreferrer">Repositorio oficial de Hugging Face ↗</a> · <a href="https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice" target="_blank" rel="noopener noreferrer">Modelo y voces oficiales de Qwen3-TTS ↗</a></p></div></div>
 
                 <div class="manual-note"><b>Fallos y privacidad</b><p>IRIS prueba el motor que seleccionaste, sin reproducir otra voz para aparentar éxito. Si un motor falla, el texto permanece en pantalla y el diagnóstico indica qué falta. El fallback remoto a Edge-TTS está apagado por defecto; solo se activa desde el paso de voz con una autorización visible que advierte que el texto saldrá del equipo.</p></div>
 
-                <div class="manual-note"><b>Wake word nativo de Hermes</b><div><p>La escucha está apagada por defecto. El icono de oreja llama al runtime oficial de Hermes y persiste tu decisión; IRIS no mantiene un segundo detector ni envía audio por el WebSocket. <strong>Hey Hermes</strong> usa el modelo openWakeWord incluido. Como alternativa puedes elegir <strong>Hey + nombre</strong>: el campo propone el nombre actual del asistente y solo cambia si lo editas; Hermes intentará procesarlo con su motor Sherpa cuando esté disponible. Si un perfil ya tiene una frase propia, IRIS la conserva hasta que elijas reemplazarla.</p><p>Guardar o elegir una frase no abre el micrófono. Al activarlo expresamente, Hermes abre una sesión nueva tras detectar la frase, captura una orden con <code>voice.record</code> y devuelve la transcripción a IRIS.</p><p>Hermes comprueba motor, micrófono, STT y TTS antes de armarse. El diagnóstico distingue entre un motor que puede instalarse al primer uso y uno realmente listo con micrófono verificado. Si falta algo, el botón no finge que la escucha quedó activa.</p><p>En <strong>Configuración avanzada</strong> puedes cambiar entre el preset y el nombre editable, además de ajustar la sensibilidad nativa: un valor más alto es más estricto y reduce activaciones accidentales. Hermes aplica además un cooldown fijo de dos segundos. «Activar ahora» inicia la escucha real y no es una prueba temporal; durante la respuesta, el listener pausa el micrófono para no activarse con la propia voz del asistente.</p><p><a href="https://hermes-agent.nousresearch.com/docs/user-guide/features/wake-word" target="_blank" rel="noopener noreferrer">Documentación oficial: Wake Word</a> · <a href="https://hermes-agent.nousresearch.com/docs/user-guide/features/voice-mode" target="_blank" rel="noopener noreferrer">Voice Mode</a></p></div></div>
+                <div class="manual-note"><b>Frase de activación</b><div><p>La escucha está apagada por defecto. El icono de oreja activa la escucha del motor de voz y guarda tu decisión; IRIS no mantiene un segundo detector ni envía audio por el WebSocket. <strong>Hey Hermes</strong> es la frase que trae el motor de voz (modelo openWakeWord incluido). Como alternativa puedes elegir <strong>Hey + nombre</strong>: el campo propone el nombre actual del asistente y solo cambia si lo editas; el motor de voz intentará reconocerlo con Sherpa cuando esté disponible. Si un perfil ya tiene una frase propia, IRIS la conserva hasta que elijas reemplazarla.</p><p>Guardar o elegir una frase no abre el micrófono. Al activarlo expresamente, el motor de IA abre una sesión nueva tras detectar la frase, captura una orden con <code>voice.record</code> y devuelve la transcripción a IRIS.</p><p>El motor de IA comprueba el detector, el micrófono, la voz a texto y la voz antes de activarse. El diagnóstico distingue entre un motor que puede instalarse al primer uso y uno realmente listo con micrófono verificado. Si falta algo, el botón no finge que la escucha quedó activa.</p><p>En <strong>Configuración avanzada</strong> puedes cambiar entre el preset y el nombre editable, además de ajustar la sensibilidad nativa: un valor más alto es más estricto y reduce activaciones accidentales. Además, después de cada activación espera dos segundos antes de aceptar otra. «Activar ahora» inicia la escucha real y no es una prueba temporal; durante la respuesta, el listener pausa el micrófono para no activarse con la propia voz del asistente.</p><p><a href="https://hermes-agent.nousresearch.com/docs/user-guide/features/wake-word" target="_blank" rel="noopener noreferrer">Documentación oficial: Wake Word</a> · <a href="https://hermes-agent.nousresearch.com/docs/user-guide/features/voice-mode" target="_blank" rel="noopener noreferrer">Voice Mode</a></p></div></div>
             </section>
 
             <section id="identity" class="manual-section manual-module" data-search="identidad nombre personalidad rasgos prompt preview perfil importar exportar historial backstory memoria avatar voz tema vida propia rutinas teletransporte leer tablet">
@@ -325,7 +325,7 @@
                 </header>
 
                 <div class="identity-quadrants">
-                    <article><span>A</span><h3>Nombre compartido</h3><p>El mismo nombre se usa en la interfaz, los saludos y la identidad que recibe Hermes.</p></article>
+                    <article><span>A</span><h3>Nombre compartido</h3><p>El mismo nombre se usa en la interfaz, los saludos y la identidad que recibe el motor de IA.</p></article>
                     <article><span>B</span><h3>Rasgos combinables</h3><p>Selecciona hasta seis rasgos. Cada uno incorpora una instrucción concreta al prompt; el texto libre se aplica después y tiene prioridad si existe un conflicto.</p></article>
                     <article><span>C</span><h3>Backstory opcional</h3><p>Puedes activar o quitar la historia oficial de IRIS. En un personaje personalizado, la personalidad es independiente y la biografía puede quedar vacía.</p></article>
                     <article><span>D</span><h3>Sincronización real</h3><p>Los cambios se guardan en IRIS, actualizan SOUL.md e IDENTITY.md y, desde la configuración rápida, llegan al siguiente turno sin reiniciar.</p></article>
@@ -337,7 +337,7 @@
 
                 <div class="manual-note"><b>Compatibilidad con personality.json</b><p>Un archivo anterior migrado a <code>~/.iris/personality.json</code> ya no reemplaza silenciosamente el wizard. Si se detecta, el apartado de identidad ofrece importarlo de forma explícita al perfil visible.</p></div>
                 <div class="manual-note"><b>Elegir un avatar</b><div><p>El paso <strong>Avatar</strong> del asistente admite el modelo incluido o un archivo VRM. Revisa el resumen y espera a que confirme el guardado antes de pulsar <strong>Lanzar IRIS</strong>.</p><p>En la habitación, abre <strong>Configuración rápida → Usar mi propio avatar</strong> para elegir un <strong>.vrm</strong> o un <strong>.zip</strong> con un modelo humanoide PMX y sus texturas. Si el ZIP contiene variantes, elige cuál quieres usar. La brisa y la física del pelo o la ropa dependen de cómo se creó el modelo.</p></div></div>
-                <div class="manual-note"><b>Desktop Companion es opcional</b><p>Es la ventana flotante del avatar en Windows. El resumen permite diagnosticar, instalar o abrir su paquete cuando la configuración principal se haya guardado; también puedes gestionarlo desde <strong>Ajustes → Companion</strong>. No es obligatorio para usar IRIS OS ni para conversar con Hermes. El arranque en segundo plano es una preferencia separada.</p></div>
+                <div class="manual-note"><b>Desktop Companion es opcional</b><p>Es la ventana flotante del avatar en Windows. El resumen permite diagnosticar, instalar o abrir su paquete cuando la configuración principal se haya guardado; también puedes gestionarlo desde <strong>Ajustes → Companion</strong>. No es obligatorio para usar IRIS OS ni para conversar con Iris. El arranque en segundo plano es una preferencia separada.</p></div>
                 <div class="manual-note"><b>Acciones de la habitación</b><p>En <strong>Explorar → Acciones</strong> puedes mandarla al sofá, la cama, la silla, el PC o la ventana. También puedes elegir <strong>Boca abajo</strong>, <strong>Borde del escritorio</strong>, <strong>Leer en el librero</strong> o usar la tablet. Son acciones visuales del avatar: no controlan tu PC ni leen un documento real. Al salir de Explorar vuelve al centro. El encaje de manos, ropa y muebles depende de las proporciones de cada avatar.</p></div>
                 <div class="manual-note"><b>Vida propia</b><div><p>En <strong>Configuración rápida → Vida propia</strong> elige <strong>Apagada</strong>, <strong>Tranquila</strong> (inicial) o <strong>Activa</strong>. En Tranquila puede leer o usar la tablet tras cerca de un minuto, visitar muebles o la ventana tras cuatro y descansar tras quince; en Activa lo hace antes. Son umbrales de inactividad, no alarmas exactas.</p><p>Tus órdenes tienen prioridad. Si le hablas, guarda los objetos y responde; puede quedarse sentada o incorporarse si estaba acostada. Una visita autónoma puede terminar con un teletransporte al centro, como máximo una vez cada quince minutos y tras cinco sin conversación. No ocurre en Ahorro, Explorar, con movimiento reducido ni si tú la mandaste allí.</p></div></div>
                 <div class="manual-note"><b>Vida propia en Companion</b><p><strong>IRIS en ventana → Vida propia</strong> tiene su propio ajuste por perfil. Como no hay habitación, lee o usa la tablet de pie, sustituye sentarse por estirarse y acostarse por reposo. Si falta el objeto o el clip, usa reposo. El modo silencioso apaga estas rutinas; no hay teletransporte de sala en Companion.</p></div>
@@ -350,7 +350,7 @@
                 </header>
 
                 <div class="security-grid">
-                    <article class="safe"><span>LOCAL</span><h3>En tu equipo</h3><ul><li>Preferencias y biblioteca musical</li><li>Perfil de Hermes</li><li>Modelos locales que configures</li><li>Copia de correo y calendario</li></ul></article>
+                    <article class="safe"><span>LOCAL</span><h3>En tu equipo</h3><ul><li>Preferencias y biblioteca musical</li><li>Perfil del motor de IA</li><li>Modelos locales que configures</li><li>Copia de correo y calendario</li></ul></article>
                     <article class="cloud"><span>REMOTO</span><h3>Puede salir de tu equipo</h3><ul><li>Mensajes al proveedor de IA</li><li>Audio de STT/TTS remoto</li><li>Fotos al modelo de visión elegido</li><li>Lecturas de cuentas conectadas</li></ul></article>
                     <article class="optional"><span>OPCIONAL</span><h3>Tú decides</h3><ul><li>Canales de mensajería</li><li>Acceso LAN</li><li>Cámara y escucha</li><li>Clasificación y tareas con IA</li></ul></article>
                 </div>
@@ -490,17 +490,17 @@
             <section id="store" class="manual-section manual-module" data-search="iris store tienda instalar aplicación aplicaciones zip carpeta archivo revisión permisos widget actualizar reinstalar desinstalar comunidad skill python">
                 <header class="module-heading">
                     <span>17 / IRIS STORE</span>
-                    <div><h2>Instalar una app desde un archivo</h2><p>Esta Store sencilla acepta apps de IRIS OS con interfaz y widgets. El SDK 2 permite también lógica Python y una skill opcional para Hermes dentro del paquete. No instala programas de Windows, APK, skills sueltas ni extensiones de otros escritorios; todavía no es un catálogo de descargas en internet.</p></div>
+                    <div><h2>Instalar una app desde un archivo</h2><p>Esta Store sencilla acepta apps de IRIS OS con interfaz y widgets. El SDK 2 permite también lógica Python y una skill opcional para que Iris sepa usar la app. No instala programas de Windows, APK, skills sueltas ni extensiones de otros escritorios; todavía no es un catálogo de descargas en internet.</p></div>
                 </header>
                 <ol class="manual-steps">
                     <li>Abre <strong>Aplicaciones → Iris Store</strong> y elige o arrastra el <strong>.zip</strong> o la <strong>carpeta</strong> de la app.</li>
                     <li>Revisa nombre, versión, widgets, tamaño y las señales de <strong>Lo que hace su código</strong>. La revisión es automática y orientativa; no es una revisión por IA ni garantiza seguridad.</li>
-                    <li>Lee la advertencia y confirma <strong>Instalar</strong>. La app tendrá el mismo acceso que Iris: puede acceder a conversaciones, correo o funciones de Hermes. Usa únicamente paquetes cuyo origen y código consideres confiables.</li>
+                    <li>Lee la advertencia y confirma <strong>Instalar</strong>. La app tendrá el mismo acceso que Iris: puede acceder a conversaciones, correo o funciones del motor de IA. Usa únicamente paquetes cuyo origen y código consideres confiables.</li>
                     <li>Al terminar, aparece en <strong>Aplicaciones</strong>, la Store ofrece <strong>Abrir</strong> y sus widgets están en la galería, sin recargar el escritorio. Si el escritorio no pudo incorporar el cambio, pulsa <strong>Reintentar</strong>; la recarga queda como último recurso.</li>
                 </ol>
                 <div class="manual-note"><b>Actualizar y desinstalar</b><p>Un paquete con el mismo identificador reemplaza la app completa. Si está en uso, el diálogo avisa que se reiniciará y se perderá lo no guardado; las otras apps conservan su estado. Para quitarla, usa <strong>Instaladas desde archivo → Desinstalar</strong>, también accesible desde Administrar aplicaciones. Se retiran sus ventanas, widgets, estilos, acceso del Inicio y componentes administrados. Los datos del backend se conservan por defecto; marca <strong>Eliminar también sus datos al desinstalar</strong> si quieres borrarlos. Una skill ajena o editada se conserva con aviso. Las apps incluidas con Iris están protegidas.</p></div>
                 <div class="manual-note"><b>Python y skills del SDK 2</b><p>La revisión del paquete muestra el backend, sus operaciones y la skill antes de instalar. Python se ejecuta en un proceso propio, con biblioteca estándar y módulos del paquete; no instala dependencias ni modifica el motor de Iris. Esta separación no es un sandbox de Windows: la app mantiene los permisos de tu usuario. Los servicios importados dentro de Core y los permisos reservados siguen requiriendo la vía de integración revisada.</p></div>
-                <div class="manual-note"><b>Paquetes y datos</b><p>Las apps se guardan en un almacén separado dentro de tu perfil. El backend y sus datos tienen ubicaciones propias; la skill se administra en el perfil de Hermes. No se descomprimen rutas del paquete libremente por el equipo. Eliminar los datos administrados no garantiza borrar lo que la app haya guardado fuera de ellos, incluido el almacenamiento del navegador.</p></div>
+                <div class="manual-note"><b>Paquetes y datos</b><p>Las apps se guardan en un almacén separado dentro de tu perfil. El backend y sus datos tienen ubicaciones propias; la skill se administra en el perfil del motor de IA. No se descomprimen rutas del paquete libremente por el equipo. Eliminar los datos administrados no garantiza borrar lo que la app haya guardado fuera de ellos, incluido el almacenamiento del navegador.</p></div>
                 <details class="wide-detail"><summary>Quiero crear una app o un widget</summary><div><p>En el repositorio del proyecto, empieza por <code>docs/guides/community-apps-python.md</code>, <code>docs/guides/contributing-apps.md</code> y <code>tools/skills/iris-app-contributor/SKILL.md</code>. <strong>Contador</strong>, en <code>examples/apps/contador/</code>, es un ejemplo instalable con Python, acciones, widget y skill; Player es una referencia integrada. Antes de entregar una app, ejecuta <code>scripts/app_package_tool.py check</code> sobre su carpeta y prueba sus operaciones con el worker real de Iris. Las transiciones se importan desde Theme Studio, por separado.</p></div></details>
             </section>
 
@@ -516,11 +516,11 @@
                     <div><code>missing_base_url</code><strong>Falta el endpoint del proveedor</strong><p>Indica la URL completa de Azure Foundry o del servidor OpenAI-compatible.</p></div>
                     <div><code>external_cli_missing</code><strong>Falta una CLI externa</strong><p>Instala Copilot CLI o configura su comando antes de iniciar el gateway.</p></div>
                     <div><code>local_model_missing</code><strong>Servidor local sin modelos</strong><p>Carga o descarga un modelo fuera del wizard.</p></div>
-                    <div><code>gateway_crashed</code><strong>Hermes terminó durante el arranque</strong><p>Abre los registros del diagnóstico y revisa el motivo: modelo, credencial o componente no disponible.</p></div>
+                    <div><code>gateway_crashed</code><strong>El motor de IA se cerró durante el arranque</strong><p>Abre los registros del diagnóstico y revisa el motivo: modelo, credencial o componente no disponible.</p></div>
                     <div><code>hermes_config_write_failed</code><strong>No se pudo guardar la selección</strong><p>Revisa permisos y espacio disponible. Conserva el mensaje del diagnóstico; no continúes suponiendo que el proveedor quedó guardado.</p></div>
-                    <div data-runtime-only="development"><code>damaged</code><strong>Runtime administrado incompleto</strong><p>Usa Reparar Hermes y conserva la configuración existente.</p></div>
-                    <div data-runtime-only="development"><code>residual</code><strong>Launcher global sin runtime administrado</strong><p>El wizard ofrece Instalar Hermes desde cero e ignora el launcher antiguo sin borrar el perfil.</p></div>
-                    <div data-runtime-only="packaged"><code>package_repair</code><strong>Motor incluido no disponible</strong><p>Repara o reinstala Iris desde su instalador. Tu perfil y tus credenciales se conservan; no se instala otro Hermes.</p></div>
+                    <div data-runtime-only="development"><code>damaged</code><strong>Runtime administrado incompleto</strong><p>Usa «Reparar el motor» y conserva la configuración existente.</p></div>
+                    <div data-runtime-only="development"><code>residual</code><strong>Launcher global sin runtime administrado</strong><p>El asistente ofrece instalar el motor de IA desde cero e ignora el lanzador antiguo sin borrar el perfil.</p></div>
+                    <div data-runtime-only="packaged"><code>package_repair</code><strong>Motor incluido no disponible</strong><p>Repara o reinstala Iris desde su instalador. Tu perfil y tus credenciales se conservan; no se instala otro motor.</p></div>
                     <div data-runtime-only="packaged"><code>unavailable</code><strong>Canal no disponible</strong><p>Esta versión no incluye sus componentes o el programa que necesita. Elige otro canal; no se instala nada en el motor.</p></div>
                 </div>
 
@@ -535,7 +535,7 @@
                     <span>1</span><p><b>Mostrar diagnóstico</b> · lee el estado, la ruta del CLI y el log.</p>
                     <span>2</span><p><b>Corregir la causa</b> · credencial, dependencia, servidor o modelo.</p>
                     <span>3</span><p><b>Reintentar</b> · el wizard conserva la selección válida.</p>
-                    <span>4</span><p><b>Reparar</b> · solo si Hermes está parcial o dañado.</p>
+                    <span>4</span><p><b>Reparar</b> · solo si el motor de IA está incompleto o dañado.</p>
                 </div>
 
                 <div class="cost-privacy">
@@ -557,7 +557,7 @@
                     <div><h2>Licencias de terceros</h2><p>Iris se distribuye con componentes de otros proyectos. Esta lista se lee del inventario de esta instalación, no de una copia escrita a mano.</p></div>
                 </header>
 
-                <div class="manual-note"><b>Qué incluye</b><p>IRIS OS se publica bajo licencia MIT. Hermes Agent pertenece a Nous Research y también usa MIT. En la versión instalada aparecen además los dos runtimes privados de Python, sus paquetes, las bibliotecas nativas de audio y aceleración, y las bibliotecas y fuentes de la interfaz. Los archivos de código fuente incluidos por cumplimiento (por ejemplo FFmpeg o LAME) se listan, pero no se abren como texto.</p></div>
+                <div class="manual-note"><b>Qué incluye</b><p>IRIS OS se publica bajo licencia MIT. Hermes Agent pertenece a Nous Research y también usa MIT, igual que su plugin oficial de Google (Gemini), que IRIS incluye solo con clave de API. En la versión instalada aparecen además los dos runtimes privados de Python, sus paquetes, las bibliotecas nativas de audio y aceleración, y las bibliotecas y fuentes de la interfaz. Los archivos de código fuente incluidos por cumplimiento (por ejemplo FFmpeg o LAME) se listan, pero no se abren como texto.</p></div>
 
                 <div class="license-toolbar">
                     <input id="license-filter" type="search" placeholder="Filtrar por paquete o licencia…" autocomplete="off" aria-label="Filtrar licencias">

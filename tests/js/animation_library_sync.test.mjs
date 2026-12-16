@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { AnimationLibrarySync, validateAnimationSnapshot } from '../../face/js/animation_library_sync.js';
+import { AnimationLibrarySync, CORE_LOST_MESSAGE, CORE_STARTING_MESSAGE, validateAnimationSnapshot } from '../../face/js/animation_library_sync.js';
 import { fixture, deferred, tick } from './animation_reload_fixture.mjs';
 
 function harness() {
@@ -12,7 +12,7 @@ function harness() {
         onError: message => errors.push(message), setTimer: cb => { timers.set(++seq, cb); return seq; }, clearTimer: id => timers.delete(id),
         fetchSnapshot: async options => {
             requests.push(options);
-            if (offline) throw Error('offline');
+            if (offline) throw new TypeError('Failed to fetch');
             return new Response(options.headers['If-None-Match'] === '"' + data.revision + '"' ? null : JSON.stringify(data), {
                 status: options.headers['If-None-Match'] === '"' + data.revision + '"' ? 304 : 200, headers: { etag: '"' + data.revision + '"' },
             });
@@ -41,9 +41,24 @@ test('Core outage preserves bundle/last-good poses and reconnection applies its 
     const bundled = h.resource('bundle.vrma'); h.clip(bundled.url, -1);
     await h.idle.applyManifest(h.snapshot('bundle', { wave: bundled }));
     await h.sync.refresh(); assert.equal(h.player._revisions.get('wave'), bundled.revision);
-    assert.deepEqual(h.errors, ['offline']);
+    assert.deepEqual(h.errors, [CORE_STARTING_MESSAGE]);
     h.offline(false); await h.sync.refresh(); assert.equal(h.player._revisions.get('wave'), 'one.vrma');
     h.offline(true); await h.sync.refresh(); assert.equal(h.player._revisions.get('wave'), 'one.vrma');
+    assert.deepEqual(h.errors, [CORE_STARTING_MESSAGE, CORE_LOST_MESSAGE]);
+});
+
+test('H14: a Core that does not answer yet says Iris is starting, never that the library failed', async () => {
+    for (const status of [502, 503, 504]) {
+        const h = harness();
+        h.sync.fetchSnapshot = async () => new Response('', { status });
+        await h.sync.refresh();
+        assert.deepEqual(h.errors, [CORE_STARTING_MESSAGE], String(status));
+        assert.ok(!h.errors.some(message => /biblioteca de poses/.test(message)));
+    }
+    const h = harness();
+    h.sync.fetchSnapshot = async () => new Response('', { status: 500 });
+    await h.sync.refresh();
+    assert.match(h.errors[0], /biblioteca de poses/);
 });
 
 test('event during a pending response revalidates once more without overlapping fetches', async () => {

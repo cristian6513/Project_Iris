@@ -149,7 +149,7 @@ async def check_cli_in_path() -> dict[str, Any]:
     else:
         path = shutil.which("hermes") or shutil.which("hermes.exe")
     elapsed = int((time.monotonic() - t0) * 1000)
-    label = "Motor Hermes Agent incluido" if runtime.packaged else "Hermes CLI instalado"
+    label = "Motor de IA incluido" if runtime.packaged else "Consola del motor de IA instalada"
     if path:
         return _result(
             "cli_in_path",
@@ -224,7 +224,7 @@ async def check_config_valid() -> dict[str, Any]:
     if not isinstance(primary, dict):
         return done(
             ok=False,
-            detail="`model` usa el formato antiguo y Hermes no puede identificar proveedor y modelo con seguridad.",
+            detail="La opción model usa el formato antiguo y el motor de IA no puede saber con seguridad el proveedor y el modelo.",
             hint="Vuelve a guardar proveedor + modelo desde el wizard para migrar config.yaml.",
         )
 
@@ -351,7 +351,7 @@ async def check_gateway_health(
         return done(
             ok=False,
             detail=f"Fallo de red: {e.__class__.__name__}",
-            hint="¿Está corriendo Hermes? Reactívalo desde el paso de Hermes.",
+            hint="¿Está en marcha el motor de IA? Vuelve a iniciarlo desde Configuración.",
         )
 
     if res.status_code != 200:
@@ -368,10 +368,10 @@ async def check_gateway_health(
     except ValueError:
         data = None
     if not isinstance(data, dict) or data.get("platform") != "hermes-agent":
-        return done(ok=False, detail="El servicio no se identifica como Hermes Gateway.")
+        return done(ok=False, detail="El servicio no se identifica como el motor de IA.")
     if data.get("status") != "ok":
-        return done(ok=False, detail="Hermes responde, pero todavía no está listo.")
-    return done(ok=True, detail="Hermes Gateway está listo.")
+        return done(ok=False, detail="El motor de IA responde, pero todavía no está listo.")
+    return done(ok=True, detail="El motor de IA está listo.")
 
 
 async def check_provider_credentials(
@@ -410,7 +410,7 @@ async def check_provider_credentials(
         return done(
             ok=False,
             detail="No hay proveedor configurado.",
-            hint="Elige un proveedor en el paso de Hermes.",
+            hint="Elige un proveedor en el paso «Inteligencia artificial».",
         )
 
     auth_mode      = effective_auth_mode_for(provider)
@@ -429,7 +429,7 @@ async def check_provider_credentials(
     if provider == "azure-foundry" and azure_foundry_uses_entra():
         return done(
             ok=True,
-            detail=f"{provider_label}: autenticación Microsoft Entra configurada en Hermes.",
+            detail=f"{provider_label}: autenticación Microsoft Entra configurada en el motor de IA.",
         )
 
     if auth_mode == "none":
@@ -451,7 +451,7 @@ async def check_provider_credentials(
         return done(
             ok=True,
             detail=(
-                f"{provider_label}: Hermes usará la cadena de credenciales AWS SDK "
+                f"{provider_label}: el motor de IA usará la cadena de credenciales AWS SDK "
                 "(perfil, variables, rol o token de Bedrock)."
             ),
         )
@@ -479,16 +479,16 @@ async def check_provider_credentials(
             )
         return done(
             ok=True,
-            detail=f"{provider_label}: CLI externa detectada; Hermes reutilizará su sesión.",
+            detail=f"{provider_label}: se encontró la herramienta del proveedor; el motor de IA usará su sesión.",
         )
 
     if auth_mode == "oauth":
         if has_oauth:
-            return done(ok=True, detail=f"{provider_label}: 🔐 perfil OAuth presente en Hermes.")
+            return done(ok=True, detail=f"{provider_label}: 🔐 cuenta conectada en el motor de IA.")
         return done(
             ok=False,
             detail=f"{provider_label}: no encuentro un perfil OAuth guardado.",
-            hint="Vuelve al paso de Hermes y haz clic en \"Autenticar con OAuth\".",
+            hint="Vuelve al paso «Inteligencia artificial» y pulsa «Conectar cuenta».",
         )
 
     if auth_mode == "api+oauth":
@@ -496,7 +496,7 @@ async def check_provider_credentials(
         # make an explicit API configuration look viable (or vice versa).
         if use_oauth is True:
             if has_oauth:
-                return done(ok=True, detail=f"{provider_label}: 🔐 perfil OAuth presente en Hermes.")
+                return done(ok=True, detail=f"{provider_label}: 🔐 cuenta conectada en el motor de IA.")
             return done(
                 ok=False,
                 detail=f"{provider_label}: la configuración eligió OAuth, pero falta la sesión.",
@@ -517,11 +517,11 @@ async def check_provider_credentials(
         if has_key:
             return done(ok=True, detail=f"{provider_label}: 🔑 API key configurada ({env_key}).")
         if has_oauth:
-            return done(ok=True, detail=f"{provider_label}: 🔐 perfil OAuth presente en Hermes.")
+            return done(ok=True, detail=f"{provider_label}: 🔐 cuenta conectada en el motor de IA.")
         return done(
             ok=False,
-            detail=f"{provider_label}: ni API key ni OAuth configurados.",
-            hint=f"Pega {env_key} o haz OAuth en el paso de Hermes.",
+            detail=f"{provider_label}: no hay API key ni cuenta conectada.",
+            hint=f"Pega {env_key} o pulsa «Conectar cuenta» en el paso «Inteligencia artificial».",
         )
 
     # auth_mode == "api" (or unknown defaults to "api")

@@ -323,8 +323,8 @@ def test_os_wake_settings_hide_html_and_invalid_json_errors() -> None:
     saver_start = source.index("async _saveWakeSettings()")
     wake_saver = source[saver_start:source.index("\n    _renderWakeSettings() {", saver_start)]
 
-    assert "this._responseJson(response, 'Activación de Hermes')" in wake_loader
-    assert "this._responseJson(response, 'Guardar activación de Hermes')" in wake_saver
+    assert "this._responseJson(response, 'Activación por voz')" in wake_loader
+    assert "this._responseJson(response, 'Guardar activación por voz')" in wake_saver
     assert "respuesta inválida del backend" in source
     assert "<!doctype" in source
 
@@ -897,20 +897,23 @@ def test_lan_api_requires_pairing_and_remote_writes_still_require_origin() -> No
             client=("192.168.1.25", 50000),
         ) as client,
     ):
-        denied = client.get("/api/system-metrics")
+        denied = client.get("/api/status")
         paired = client.get(
-            "/api/system-metrics?pair=pair-secret",
+            "/api/status?pair=pair-secret",
             follow_redirects=False,
         )
-        after_pair = client.get("/api/system-metrics")
+        after_pair = client.get("/api/status")
+        # H09: PC metrics are not on the phone's list.
+        metrics = client.get("/api/system-metrics")
         no_origin_write = client.post("/api/lan-access", json={"enabled": False})
 
     assert denied.status_code == 403
     assert paired.status_code == 303
-    assert paired.headers["location"].endswith("/api/system-metrics")
+    assert paired.headers["location"].endswith("/api/status")
     assert "pair-secret" not in paired.headers["location"]
     assert "HttpOnly" in paired.headers.get("set-cookie", "")
     assert after_pair.status_code == 200
+    assert metrics.status_code == 403
     assert no_origin_write.status_code == 403
 
 

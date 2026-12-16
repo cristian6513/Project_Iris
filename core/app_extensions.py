@@ -321,7 +321,7 @@ class AppExtensions:
                 old_home = store.skill_home(app_id) if old_skill is not None else None
                 new_home = str(validate_profile_home(self.hermes_home())) if new_skill is not None else old_home
                 if old_home and new_home != old_home:
-                    raise PackageError('Esta app administra una skill en otro perfil de Hermes. Conserva ese perfil al actualizar.', 'skill_conflict')
+                    raise PackageError('Esta app administra una skill en otro perfil del motor de IA. Conserva ese perfil al actualizar.', 'skill_conflict')
                 mutation = SkillChange(Path(new_home), app_id, old_skill, new_skill, token)
                 try:
                     mutation.preflight()

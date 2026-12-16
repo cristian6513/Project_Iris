@@ -64,7 +64,7 @@ el tipo de encargo.
 2. Ejecuta, una sola vez:
 
    ```
-   terminal(command='python "${HERMES_SKILL_DIR}/scripts/background_task.py" --turn <código de tarea del mensaje actual> --payload-file "<ruta>"', timeout=90)
+   terminal(command='python "${HERMES_SKILL_DIR}/scripts/background_task.py" --turn <código de tarea del mensaje actual> --payload-file "<ruta>"', timeout=180)
    ```
 
 3. Lee el JSON que imprime:
@@ -80,6 +80,10 @@ el tipo de encargo.
    - Otro `status` (`busy`, `unavailable`, `rejected`, `no_idempotency`,
      `invalid`…): no empezó. No digas que lo estás haciendo; dile por qué con
      el mensaje que imprime y hazlo tú solo si es rápido.
+   - `status: "blocked"`, `"declined"` o `"not_answered"`: el usuario decide
+     en Permisos («Tareas en segundo plano»). Bloqueado: no empezó. Con
+     «Preguntar», IRIS OS le muestra un aviso antes de empezar; si dijo que no
+     o nadie respondió, no empezó y no lo intentes otra vez en este turno.
 
 No repitas el código al usuario ni lo guardes: solo vale en el mensaje que lo
 trae.

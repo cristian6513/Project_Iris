@@ -1,4 +1,4 @@
-import { SttLanguageField, liveTextNote, saveSttSettings } from './stt_language.js?v=1';
+import { SttLanguageField, liveTextNote, saveSttSettings } from './stt_language.js?v=2';
 
 const STREAMING_HINT = 'Opción de este perfil, también para la activación por voz. Puede enviar audio al proveedor STT mientras hablas. Si no admite directo o falla, se intenta la transcripción final habitual.';
 
@@ -41,8 +41,8 @@ export class ManualVoiceController {
         this.panel.className = 'manual-voice-panel';
         this.panel.hidden = true;
         this.panel.setAttribute('aria-label', 'Hablar con IRIS');
-        this.panel.innerHTML = `<strong>VOZ · HERMES</strong><p role="status" aria-live="polite"></p>
-            <small>El audio usa la transcripción de Hermes, local o remota según tu configuración.</small>
+        this.panel.innerHTML = `<strong>VOZ · IRIS</strong><p role="status" aria-live="polite"></p>
+            <small>El audio se pasa a texto en tu equipo o con tu proveedor, según tu configuración.</small>
             <details class="voice-advanced"><summary>Opciones avanzadas</summary>
             <label class="voice-language-option"><span>Idioma al hablar</span><select data-stt-language></select></label>
             <small data-stt-language-note></small>
@@ -431,7 +431,7 @@ export class ManualVoiceController {
                 ? 'El audio puede ir al proveedor STT configurado. En conversación, Iris vuelve a escuchar después de responder.'
                 : 'El micrófono se abrirá solo para esta intervención. El audio puede ir al proveedor STT configurado. ¿Comenzar?')
             : error || (busy && !own ? 'El micrófono está en uso en otra ventana.' : messages[state] || 'Micrófono apagado.');
-        if (this.wakeCapture && this.partial && !error) this.message.textContent = 'Hey Hermes · te escucho. El texto puede cambiar hasta terminar.';
+        if (this.wakeCapture && this.partial && !error) this.message.textContent = 'Frase de activación detectada · te escucho. El texto puede cambiar hasta terminar.';
         if (this.transcript && !error && !this.confirming) {
             this.message.textContent = 'Texto enviado: «' + this.transcript + '»';
         }

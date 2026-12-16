@@ -109,14 +109,20 @@ PROVIDERS: list[dict[str, Any]] = [
         "hint": "aistudio.google.com (tiene nivel gratuito)",
         "hermes_id": "gemini",
         "catalog_id": "google", "env_key": "GOOGLE_API_KEY",
+        # The fallback list, used only when the engine cannot list its own: the API-key models of
+        # the bundled google plugin (Hermes 1.0.0, plugin revision 436d7be), in its order. Google
+        # retired the Gemini 2.5 chat models on 1 December 2026; 2.0 went before them.
         "models": [
-            {"value": "gemini-3.1-pro-preview",        "label": "Gemini 3.1 Pro ⭐",        "tier": "premium"},
-            {"value": "gemini-3.1-flash-preview",      "label": "Gemini 3.1 Flash",         "tier": "fast"},
+            {"value": "gemini-3.8-flash",              "label": "Gemini 3.8 Flash ⭐",      "tier": "fast"},
+            {"value": "gemini-4-neon",                 "label": "Gemini 4 Neon",            "tier": "premium"},
+            {"value": "gemini-4-hydrogen",             "label": "Gemini 4 Hydrogen",        "tier": "premium"},
+            {"value": "gemini-4-carbon",               "label": "Gemini 4 Carbon",          "tier": "premium"},
+            {"value": "gemini-4-argon",                "label": "Gemini 4 Argon",           "tier": "premium"},
+            {"value": "gemini-3.7-flash",              "label": "Gemini 3.7 Flash",         "tier": "fast"},
+            {"value": "gemini-3.1-pro-preview",        "label": "Gemini 3.1 Pro",           "tier": "premium"},
+            {"value": "gemini-3-pro-preview",          "label": "Gemini 3 Pro",             "tier": "mid"},
+            {"value": "gemini-3.6-flash",              "label": "Gemini 3.6 Flash",         "tier": "fast"},
             {"value": "gemini-3.1-flash-lite-preview", "label": "Gemini 3.1 Flash Lite",    "tier": "fast"},
-            {"value": "gemini-3-flash-preview",        "label": "Gemini 3 Flash",           "tier": "fast"},
-            {"value": "gemini-2.5-flash",              "label": "Gemini 2.5 Flash",         "tier": "fast"},
-            {"value": "gemini-2.5-pro",                "label": "Gemini 2.5 Pro",           "tier": "mid"},
-            {"value": "gemini-2.0-flash",              "label": "Gemini 2.0 Flash",         "tier": "fast"},
         ],
     },
     {
@@ -432,7 +438,7 @@ PROVIDERS: list[dict[str, Any]] = [
             {"value": "openai/gpt-4o-mini",                "label": "GPT-4o-mini (via OR)",            "tier": "fast"},
             {"value": "openai/gpt-5.4",                    "label": "GPT-5.4 (via OR)",                "tier": "premium"},
             {"value": "google/gemini-3.1-pro-preview",     "label": "Gemini 3.1 Pro (via OR)",         "tier": "premium"},
-            {"value": "google/gemini-2.5-flash",           "label": "Gemini 2.5 Flash (via OR)",       "tier": "fast"},
+            {"value": "google/gemini-3.8-flash",           "label": "Gemini 3.8 Flash (via OR)",       "tier": "fast"},
             {"value": "deepseek/deepseek-chat",            "label": "DeepSeek-V3 (via OR)",            "tier": "mid"},
             {"value": "meta-llama/llama-3.3-70b-instruct", "label": "Llama 3.3 70B (via OR)",          "tier": "mid"},
             {"value": "mistralai/mistral-large-2411",      "label": "Mistral Large (via OR)",          "tier": "mid"},
@@ -448,7 +454,7 @@ PROVIDERS: list[dict[str, Any]] = [
         "models": [
             {"value": "openai/gpt-4o-mini",      "label": "GPT-4o-mini ⭐", "tier": "fast"},
             {"value": "anthropic/claude-sonnet-4", "label": "Claude Sonnet 4", "tier": "mid"},
-            {"value": "google/gemini-1.5-pro",   "label": "Gemini 1.5 Pro",  "tier": "mid"},
+            {"value": "google/gemini-3.1-pro-preview", "label": "Gemini 3.1 Pro", "tier": "premium"},
         ],
     },
     {
@@ -824,7 +830,7 @@ _OPENAI_OAUTH_WARNING = {
     "level": "info",
     "title": "OpenAI OAuth (Codex)",
     "body": (
-        "Si activas OAuth, Hermes usa el adaptador OpenAI Codex y tu sesión "
+        "Si activas OAuth, el motor de IA usa el adaptador OpenAI Codex y tu sesión "
         "de ChatGPT; no usa la API key de platform.openai.com. La cuenta debe "
         "tener acceso compatible. Sin OAuth, esta tarjeta usa OpenAI API."
     ),
@@ -856,7 +862,7 @@ PROVIDER_WARNINGS: dict[str, dict[str, str]] = {
         "level": "info",
         "title": "Anthropic: API key o Claude Code",
         "body": (
-            "Si activas OAuth, Hermes usa el flujo compatible con Claude Code; "
+            "Si activas OAuth, el motor de IA usa el flujo compatible con Claude Code; "
             "no reutiliza una API key de Claude Platform. La disponibilidad "
             "depende de los permisos y del plan de tu cuenta. Si prefieres el "
             "consumo directo de API, deja OAuth desactivado y pega una API key."
@@ -869,7 +875,7 @@ PROVIDER_WARNINGS: dict[str, dict[str, str]] = {
         "level": "info",
         "title": "Amazon Bedrock usa AWS SDK",
         "body": (
-            "No pegues solo un Access Key ID. Hermes resuelve la cadena completa "
+            "No pegues solo un Access Key ID. El motor de IA resuelve la cadena completa "
             "de AWS: perfil, variables de acceso + secreto, rol, web identity o "
             "token de Bedrock. La cuenta también debe tener acceso al modelo."
         ),
@@ -886,7 +892,7 @@ PROVIDER_WARNINGS: dict[str, dict[str, str]] = {
         "level": "info",
         "title": "Copilot ACP usa una CLI externa",
         "body": (
-            "Hermes inicia `copilot --acp --stdio`. Debes instalar y autenticar "
+            "El motor de IA inicia `copilot --acp --stdio`. Debes instalar y autenticar "
             "Copilot CLI antes; IRIS no instala ni inicia sesión en esa herramienta."
         ),
     },
@@ -1122,7 +1128,7 @@ def _synthesize_discovered_provider(
         "category":    category,
         "auth":        auth_mode,
         "url":         "",
-        "hint":        "Detectado automáticamente en Hermes",
+        "hint":        "Detectado automáticamente en el motor de IA",
         "hermes_id":   slug,
         "env_key":     env_key,
         "models":      models_out,

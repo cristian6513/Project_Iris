@@ -2,7 +2,7 @@
 
 Revisión documental: 2026-10-16. Hay dos flujos distintos:
 
-- **Paquete Windows de Iris:** Hermes `0.21.6` fijado, con Python privado
+- **Paquete Windows de Iris:** Hermes `1.0.0` fijado, con Python privado
   `3.14.8`. Se actualiza junto con Iris desde su canal. No se ejecuta
   `hermes update` ni se modifica su entorno incluido por separado.
 - **Hermes externo usado en desarrollo:** puede usar su actualizador oficial,

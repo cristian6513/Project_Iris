@@ -84,7 +84,7 @@ def test_deleting_the_profile_never_deletes_hermes(profile, monkeypatch, positio
     credential.write_text("TEST_ONLY=fixture", "utf-8")
     monkeypatch.setenv("HERMES_HOME", str(hermes))
     result = installer.delete_profile()
-    assert result["deleted"] is False and "Hermes" in result["reason"] and credential.exists()
+    assert result["deleted"] is False and "motor de IA" in result["reason"] and credential.exists()
 
 
 def _managed_companion(profile, monkeypatch, diagnostic):
@@ -352,7 +352,7 @@ def test_the_companion_cleanup_never_deletes_hermes(installed, profile, monkeypa
     monkeypatch.setattr(installer, "close_installation", lambda install, timeout=30: {})
     try:
         report = installer.uninstall(installed.install.root, delete_data=delete_data)
-        assert "Hermes" in report["companion"]["warning"] and [r for r in runs if r != "processes"] == []
+        assert "motor de IA" in report["companion"]["warning"] and [r for r in runs if r != "processes"] == []
         assert (data / ".env").read_text("utf-8") == "TEST_ONLY=hermes" and (managed / "uninstall.exe").exists()
         assert report["warnings"]  # shown by the uninstaller
     finally:

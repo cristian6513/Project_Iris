@@ -532,7 +532,7 @@ def _hermes_runtime_health(timeout: float = 15.0) -> tuple[bool, str]:
         python = resolve_hermes_python()
         repo = get_hermes_repo()
         if not python or not repo.exists():
-            return False, "No se encontró el intérprete administrado de Hermes."
+            return False, "No se encontró el motor de IA en esta instalación."
         probe = "import tui_gateway.ws; print('IRIS_HERMES_RUNTIME_OK')"
         command = (
             [*hermes_command_prefix()[:-1], "-c", probe]
@@ -541,7 +541,7 @@ def _hermes_runtime_health(timeout: float = 15.0) -> tuple[bool, str]:
         )
         environment = hermes_subprocess_env()
     except ProfilePathError as exc:
-        return False, f"El perfil de Hermes no es válido: {exc}"
+        return False, f"El perfil del motor de IA no es válido: {exc}"
     try:
         result = subprocess.run(
             command,
@@ -555,13 +555,13 @@ def _hermes_runtime_health(timeout: float = 15.0) -> tuple[bool, str]:
             creationflags=(getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0),
         )
     except (OSError, subprocess.TimeoutExpired) as exc:
-        return False, f"El runtime administrado de Hermes no respondió: {exc}"
+        return False, f"El motor de IA no respondió: {exc}"
     output = "\n".join(part for part in (result.stdout, result.stderr) if part).strip()
     if result.returncode == 0 and "IRIS_HERMES_RUNTIME_OK" in output:
         return True, ""
     missing = re.search(r"No module named ['\"]([^'\"]+)['\"]", output)
     if missing:
-        return False, f"Falta el módulo {missing.group(1)} en el entorno administrado de Hermes."
+        return False, f"Falta el módulo {missing.group(1)} en la instalación del motor de IA."
     last_line = next((line.strip() for line in reversed(output.splitlines()) if line.strip()), "")
     return False, (last_line[:500] or f"El runtime terminó con código {result.returncode}.")
 
@@ -576,9 +576,9 @@ def _hermes_installation_state() -> dict[str, Any]:
         if result["status"] in {"missing", "damaged"}:
             # Nothing to install or reinstall here: only repairing Iris restores it.
             result["mode"] = "package_repair"
-            result["message"] = "El motor incluido no está disponible. Repara Iris; no se instalará otro Hermes."
+            result["message"] = "El motor incluido no está disponible. Repara Iris; no se instalará otro motor."
         elif result["status"] == "needs_setup":
-            result["message"] = result["message"].replace("Hermes funciona", "El motor incluido funciona", 1)
+            result["message"] = result["message"].replace("El motor de IA funciona", "El motor incluido funciona", 1)
         elif result["status"] == "installed":
             result["message"] = "El motor incluido está configurado y puede activarse con tu configuración guardada."
     return result
@@ -599,7 +599,7 @@ def _hermes_installation_state_legacy() -> dict[str, Any]:
         return {
             "status": "missing",
             "mode": "full",
-            "message": "Hermes no está instalado. El asistente puede instalarlo desde cero.",
+            "message": "El motor de IA no está instalado. El asistente puede instalarlo desde cero.",
             "cli_path": "",
             "version": "",
             "config_exists": False,
@@ -628,13 +628,13 @@ def _hermes_installation_state_legacy() -> dict[str, Any]:
         diagnostic = (
             f"Se encontró un launcher global residual en {cli_path}"
             + (f" ({version})" if version else "")
-            + ", pero no existe el runtime administrado de Hermes."
+            + ", pero falta la instalación administrada del motor de IA."
         )
         return {
             "status": "missing",
             "mode": "full",
             "message": (
-                "No se encontró una instalación administrada de Hermes. "
+                "No se encontró una instalación administrada del motor de IA. "
                 "El asistente puede instalarla desde cero y conservar los datos del perfil."
             ),
             "cli_path": cli_path,
@@ -655,7 +655,7 @@ def _hermes_installation_state_legacy() -> dict[str, Any]:
         return {
             "status": "damaged",
             "mode": "repair",
-            "message": "Se encontró Hermes, pero su lanzador no funciona. Requiere reparación.",
+            "message": "Se encontró el motor de IA, pero no arranca. Hay que repararlo.",
             "cli_path": cli_path,
             "version": "",
             "config_exists": config_exists,
@@ -699,8 +699,8 @@ def _hermes_installation_state_legacy() -> dict[str, Any]:
             "status": "damaged",
             "mode": "repair",
             "message": (
-                "Hermes muestra su versión, pero su entorno administrado está incompleto. "
-                "Requiere reparación oficial."
+                "El motor de IA responde, pero su instalación está incompleta. "
+                "Hay que repararlo."
             ),
             "cli_path": cli_path,
             "version": version,
@@ -751,7 +751,7 @@ def _hermes_installation_state_legacy() -> dict[str, Any]:
         return {
             "status": "needs_setup",
             "mode": "full",
-            "message": f"Hermes funciona, pero {config_reason}.",
+            "message": f"El motor de IA funciona, pero {config_reason}.",
             "cli_path": cli_path,
             "version": version,
             "config_exists": config_exists,
@@ -764,7 +764,7 @@ def _hermes_installation_state_legacy() -> dict[str, Any]:
     return {
         "status": "installed",
         "mode": "quick",
-        "message": "Hermes está instalado y su lanzador responde.",
+        "message": "El motor de IA está instalado y responde.",
         "cli_path": cli_path,
         "version": version,
         "config_exists": True,
@@ -908,7 +908,7 @@ def _resolve_hermes_invocation() -> tuple[list[str] | None, str]:
     """
     runtime = runtime_policy.get_runtime()
     if runtime.hermes:
-        return hermes_command_prefix(), "Runtime incluido de Iris" if runtime.packaged else "Runtime Hermes declarado"
+        return hermes_command_prefix(), "Motor incluido de Iris" if runtime.packaged else "Motor de IA configurado"
     hermes_exe = resolve_hermes_cli()
     if not hermes_exe:
         return None, "shutil.which('hermes') = None — PATH no contiene Hermes"
@@ -956,7 +956,7 @@ def _trusted_request_origin(origin: str) -> bool:
 def _enforce_local_install_request(
     request: Request,
     intent: str = "install-hermes",
-    subject: str = "Hermes",
+    subject: str = "el motor de IA",
 ) -> None:
     """Reject cross-site/prefetch attempts against the mutating installer."""
     if request.headers.get("x-iris-intent") != intent:
@@ -1048,7 +1048,7 @@ def _hermes_install_readiness_legacy() -> dict[str, Any]:
         "required": not is_windows,
         "managed_by_installer": is_windows and not git_ok,
         "detail": (
-            "Hermes usará Git ya instalado."
+            "El motor de IA usará el Git ya instalado."
             if git_ok
             else "El instalador de Windows descarga Git portátil de forma aislada."
             if is_windows
@@ -1061,7 +1061,7 @@ def _hermes_install_readiness_legacy() -> dict[str, Any]:
         python_ok, python_version = _probe_command("python3", "--version")
     deps["python"] = _managed_dependency(
         "Python 3.11+", python_ok, python_version,
-        "Hermes gestiona una versión compatible mediante uv si hace falta.",
+        "El motor de IA instala una versión compatible con uv si hace falta.",
     )
 
     node_ok, node_version = _probe_command("node", "--version")
@@ -1069,16 +1069,16 @@ def _hermes_install_readiness_legacy() -> dict[str, Any]:
     deps["node"] = _managed_dependency(
         "Node.js 22.22+", node_compatible, node_version,
         (
-            "Hermes usará la versión compatible instalada."
+            "El motor de IA usará la versión compatible instalada."
             if node_compatible
-            else "Hermes instalará una versión compatible para sus herramientas web."
+            else "El motor de IA instalará una versión compatible para sus herramientas web."
         ),
     )
 
     uv_ok, uv_version = _probe_command("uv", "--version")
     deps["uv"] = _managed_dependency(
         "uv", uv_ok, uv_version,
-        "Hermes instala y usa su propio uv administrado cuando falta.",
+        "El motor de IA instala y usa su propio uv cuando falta.",
     )
 
     if is_windows:
@@ -1117,7 +1117,7 @@ def _hermes_install_readiness_legacy() -> dict[str, Any]:
                 "version": xz_version,
                 "required": not node_compatible,
                 "detail": (
-                    "Hermes lo necesita para provisionar Node.js en Linux."
+                    "El motor de IA lo necesita para instalar Node.js en Linux."
                     if not node_compatible
                     else "No es necesario porque ya existe un Node.js compatible."
                 ),
@@ -1128,7 +1128,7 @@ def _hermes_install_readiness_legacy() -> dict[str, Any]:
     hermes_status = str(install_state["status"])
     compatibility_status = str((install_state.get("compatibility") or {}).get("status") or "")
     deps["hermes"] = {
-        "name": "Hermes Agent",
+        "name": "Motor de IA",
         "status": (
             "outdated" if hermes_status == "installed" and compatibility_status == "update_recommended"
             else "ok" if hermes_status == "installed"
@@ -1150,17 +1150,17 @@ def _hermes_install_readiness_legacy() -> dict[str, Any]:
         blocking.append("platform")
     ready = not blocking
     if ready and hermes_status == "damaged":
-        hint = "Entorno listo para reparar Hermes con el instalador oficial."
+        hint = "Todo listo para reparar el motor de IA con el instalador oficial."
     elif ready and hermes_status == "needs_setup":
-        hint = "Hermes responde; falta completar proveedor y modelo, no reinstalarlo."
+        hint = "El motor de IA responde; falta elegir proveedor y modelo, no reinstalarlo."
     elif ready and compatibility_status == "update_recommended":
-        hint = "Hermes funciona, pero IRIS recomienda actualizarlo antes de usar APIs avanzadas."
+        hint = "El motor de IA funciona, pero IRIS recomienda actualizarlo antes de usar funciones avanzadas."
     elif ready and hermes_status == "installed":
-        hint = "Hermes ya está listo; el wizard no ejecutará el instalador."
+        hint = "El motor de IA ya está listo; no hace falta el instalador."
     elif ready:
-        hint = "Entorno listo. Hermes administrará Python, Node.js y uv si faltan."
+        hint = "Todo listo. El motor de IA instalará Python, Node.js y uv si faltan."
     elif "platform" in blocking:
-        hint = "Esta plataforma no está incluida en la matriz compatible de Hermes."
+        hint = "El motor de IA no es compatible con esta plataforma."
     else:
         names = ", ".join(str(deps[key]["name"]) for key in blocking if key in deps)
         hint = f"Instala o corrige: {names}."
@@ -1216,7 +1216,7 @@ def _validate_installer_payload(system: str, script: bytes) -> dict[str, Any]:
         or "hermes agent installer" not in decoded.lower()
         or expected_entry not in decoded.lower()
     ):
-        raise RuntimeError("La respuesta no parece ser el instalador oficial de Hermes; no se ejecutó nada.")
+        raise RuntimeError("La descarga no parece el instalador oficial del motor de IA; no se ejecutó nada.")
     return {
         "bytes": len(script),
         "sha256": hashlib.sha256(script).hexdigest(),
@@ -1326,17 +1326,17 @@ def _verify_hermes_install() -> dict[str, Any]:
 
     cli = resolve_hermes_cli()
     if not cli:
-        return {"ok": False, "message": "El instalador terminó, pero IRIS no encontró el lanzador de Hermes."}
+        return {"ok": False, "message": "El instalador terminó, pero IRIS no encontró el motor de IA."}
     result = run_hermes_cli(["--version"], timeout=12)
     if not result.get("success"):
         detail = str(result.get("error") or "no respondió a --version")[:360]
-        return {"ok": False, "message": f"Hermes se instaló pero no pasó la verificación: {detail}", "cli_path": cli}
+        return {"ok": False, "message": f"El motor de IA se instaló, pero no pasó la comprobación: {detail}", "cli_path": cli}
     output = str(result.get("output") or "")
     parsed = parse_hermes_version(output)
     if parsed is None:
         return {
             "ok": False,
-            "message": "Hermes respondió, pero IRIS no pudo reconocer su versión instalada.",
+            "message": "El motor de IA respondió, pero IRIS no reconoce su versión.",
             "cli_path": cli,
         }
     if parsed < IRIS_MIN_HERMES_VERSION:
@@ -1344,7 +1344,7 @@ def _verify_hermes_install() -> dict[str, Any]:
         return {
             "ok": False,
             "message": (
-                f"El instalador dejó Hermes {installed}, pero IRIS requiere "
+                f"El instalador dejó el motor de IA {installed}, pero IRIS requiere "
                 f"{IRIS_MIN_HERMES_VERSION_TEXT} o posterior."
             ),
             "cli_path": cli,
@@ -1353,7 +1353,7 @@ def _verify_hermes_install() -> dict[str, Any]:
     if not runtime_ok:
         return {
             "ok": False,
-            "message": f"Hermes respondió, pero su runtime sigue incompleto: {runtime_diagnostic}",
+            "message": f"El motor de IA respondió, pero su instalación sigue incompleta: {runtime_diagnostic}",
             "cli_path": cli,
         }
     version = output.splitlines()
@@ -1374,7 +1374,7 @@ async def install_hermes_stream(request: Request) -> StreamingResponse:
     async def event_stream():
         runtime_policy.require_runtime_capability("external_hermes_install")
         if _HERMES_INSTALL_LOCK.locked():
-            yield f"data: {json.dumps({'type': 'error', 'message': 'Ya hay una instalación de Hermes en curso. Espera a que termine.'})}\n\n"
+            yield f"data: {json.dumps({'type': 'error', 'message': 'Ya hay una instalación del motor de IA en curso. Espera a que termine.'})}\n\n"
             return
         await _HERMES_INSTALL_LOCK.acquire()
         script_path: Path | None = None
@@ -1386,7 +1386,7 @@ async def install_hermes_stream(request: Request) -> StreamingResponse:
                 yield f"data: {json.dumps({'type': 'error', 'message': readiness['hint']})}\n\n"
                 return
 
-            yield f"data: {json.dumps({'type': 'phase', 'phase': 'fetch', 'text': 'Descargando el instalador oficial de Hermes...'})}\n\n"
+            yield f"data: {json.dumps({'type': 'phase', 'phase': 'fetch', 'text': 'Descargando el instalador oficial del motor de IA...'})}\n\n"
             script_path, artifact = await _download_official_installer()
             yield f"data: {json.dumps({'type': 'artifact', 'artifact': artifact})}\n\n"
             if platform.system() == "Windows":
@@ -1593,8 +1593,8 @@ async def _local_provider_preflight(
                 "status": "error",
                 "code": "local_endpoint_missing",
                 "message": (
-                    f"IRIS no tiene un endpoint configurable para '{label}'. "
-                    "Configúralo directamente en Hermes antes de iniciar el Gateway."
+                    f"IRIS no tiene una dirección configurable para '{label}'. "
+                    "Configúrala en la consola del motor de IA antes de iniciarlo."
                 ),
             }
         url = f"{endpoint}/models"
@@ -1777,6 +1777,19 @@ async def _ensure_nous_guest_default() -> str:
     return result
 
 
+async def _ensure_connectors_policy() -> str:
+    """Nous' hosted connectors as Permisos says (``core.hermes_api_tools.ensure_connectors_policy``),
+    off the event loop and before any gateway entry point can reach them; never blocks a start."""
+    from core.hermes_api_tools import ensure_connectors_policy
+
+    result = await asyncio.to_thread(ensure_connectors_policy)
+    if result in {"off", "restored"}:
+        print(f"[Hermes sync] tools.connectors.enabled: {'false' if result == 'off' else 'restored'} (Permisos)")
+    elif result in {"failed", "skipped", "busy"}:
+        print(f"[Hermes sync] connectors policy not applied before the gateway: {result}")
+    return result
+
+
 async def _start_gateway_impl() -> JSONResponse:
     """Start Hermes' gateway in the background.
 
@@ -1802,6 +1815,9 @@ async def _start_gateway_impl() -> JSONResponse:
         # 2026-11-20). Hermes re-reads config.yaml when it changes, so this also covers a
         # gateway that is already up.
         await _ensure_nous_guest_default()
+        # Nous' hosted connectors stay off while Permisos blocks «Conectores en la nube», also
+        # for a signed-in Nous account, which nous.guest does not cover (2026-12-09).
+        await _ensure_connectors_policy()
         # Idempotency and port ownership come before spawning. Besides avoiding
         # a second Hermes process on a double-click, the HTTP health probe keeps
         # an unrelated process on :8642 from being mistaken for Hermes.
@@ -1819,14 +1835,14 @@ async def _start_gateway_impl() -> JSONResponse:
             if health_state.get("ok"):
                 return JSONResponse({
                     "status": "running",
-                    "message": "Hermes Gateway ya estaba activo y respondió correctamente.",
+                    "message": "El motor de IA ya estaba activo y respondió bien.",
                     "already_running": True,
                 })
             return JSONResponse({
                 "status": "error",
                 "code": "gateway_port_conflict",
                 "message": (
-                    "El puerto configurado está ocupado, pero /health no identifica un Hermes Gateway saludable. "
+                    "El puerto configurado está ocupado, pero no responde el motor de IA. "
                     "Cierra el proceso que usa ese puerto o cambia API_SERVER_PORT."
                 ),
             }, status_code=409)
@@ -1873,7 +1889,7 @@ async def _start_gateway_impl() -> JSONResponse:
             and existing_env.get("LLM_MODEL", "") == model
             and creds_match
         )
-        sync_result = {"detail": "La configuración de Hermes ya estaba sincronizada."}
+        sync_result = {"detail": "La configuración del motor de IA ya estaba al día."}
         if not already_synced:
             sync_result = await sync_hermes_config_from_iris()
             print(f"[Hermes sync] {sync_result.get('detail', '')}")
@@ -1920,7 +1936,7 @@ async def _start_gateway_impl() -> JSONResponse:
         if runtime.hermes:
             base_argv = hermes_command_prefix()
             if not base_argv:
-                raise runtime_policy.RuntimeDescriptorError("El runtime declarado de Hermes no está disponible.")
+                raise runtime_policy.RuntimeDescriptorError("El motor de IA configurado no está disponible.")
             popen_cwd = str(runtime.hermes.root)
         elif os.name == "nt":
             hermes_argv, _ = _resolve_hermes_invocation()
@@ -2045,7 +2061,7 @@ async def _start_gateway_impl() -> JSONResponse:
 
         return JSONResponse({
             "status": "success",
-            "message": f"Hermes Gateway iniciado y escuchando en :{api_port}.",
+            "message": f"Motor de IA iniciado; escucha en el puerto {api_port}.",
             "pid": proc.pid,
             "log_path": str(log_path),
             "sync": sync_result,
@@ -2542,7 +2558,7 @@ async def hermes_status() -> JSONResponse:
                 return JSONResponse({
                     "mode": "skip",
                     "status": "connected",
-                    "message": "Hermes detectado y funcionando.",
+                    "message": "Motor de IA detectado y funcionando.",
                     "models": models,
                     "beta_warning": False,
                     "cli_path": install_state["cli_path"],
@@ -2557,7 +2573,7 @@ async def hermes_status() -> JSONResponse:
     # The frontend maps it to "Activar Gateway" and auto-starts the gateway.
     return JSONResponse({
         **install_state,
-        "message": "Hermes instalado pero no se está ejecutando.",
+        "message": "El motor de IA está instalado, pero no está en marcha.",
         "beta_warning": False,
     })
 
@@ -3877,7 +3893,7 @@ def _tts_config_error(config: IRISConfig) -> tuple[str, str] | None:
         if not (config.elevenlabs_voice_id or "").strip():
             return "missing_tts_voice_id", "ElevenLabs requiere seleccionar o clonar una voz antes de guardar."
     elif config.tts_provider == "minimax" and not (config.minimax_api_key or "").strip():
-        return "missing_tts_api_key", "MiniMax TTS requiere una API key; el OAuth de Hermes no la sustituye."
+        return "missing_tts_api_key", "MiniMax TTS necesita una API key; la cuenta conectada del motor de IA no la sustituye."
     elif config.tts_provider == "fish-audio":
         from core.fish_audio import FishAudioError, validate_model, validate_voice_id
 
@@ -4217,8 +4233,8 @@ async def _save_config_impl(config: ConfigUpdate) -> JSONResponse:
         }
     else:
         hermes_sync["detail"] = (
-            "skipped — Modo Rápido / Reparar no modifica las credenciales "
-            "de Hermes. Sólo Modo Completo dispara write_hermes_config()."
+            "Sin cambios: el modo Rápido o Reparar no cambia las credenciales "
+            "del motor de IA. Solo el modo Completo las escribe."
         )
 
     # Hermes does not discover project-local ``.hermes/skills`` directories.
@@ -4227,7 +4243,7 @@ async def _save_config_impl(config: ConfigUpdate) -> JSONResponse:
     iris_skill_sync: dict[str, Any] = {
         "ok": False,
         "status": "skipped",
-        "detail": "Hermes Agent todavía no está disponible.",
+        "detail": "El motor de IA todavía no está disponible.",
     }
     if resolve_hermes_cli():
         try:
@@ -4239,7 +4255,7 @@ async def _save_config_impl(config: ConfigUpdate) -> JSONResponse:
                     iris_skill_sync.get("detail") or "No se instaló la skill iris-os."
                 ))
         except Exception as exc:
-            message = f"No se pudo instalar la skill iris-os para Hermes: {exc}"
+            message = f"No se pudo instalar la skill iris-os en el motor de IA: {exc}"
             warnings.append(message)
             iris_skill_sync = {"ok": False, "status": "error", "detail": message}
 
@@ -4250,7 +4266,7 @@ async def _save_config_impl(config: ConfigUpdate) -> JSONResponse:
     if config.hermes_wake_mode != "keep":
         if not resolve_hermes_cli():
             message = (
-                "Hermes Agent todavía no está disponible; no se configuró "
+                "El motor de IA todavía no está disponible; no se configuró "
                 "la activación por voz. Podrás hacerlo después desde IRIS OS."
             )
             warnings.append(message)
@@ -4268,11 +4284,11 @@ async def _save_config_impl(config: ConfigUpdate) -> JSONResponse:
                 )
                 wake_sync = {
                     "ok": True,
-                    "detail": "configurado por Hermes Agent; escucha apagada hasta activación explícita",
+                    "detail": "configurado por el motor de IA; escucha apagada hasta que la actives",
                     **wake_settings,
                 }
             except Exception as exc:
-                message = f"No se pudo configurar la activación nativa de Hermes: {exc}"
+                message = f"No se pudo configurar la activación por voz del motor de IA: {exc}"
                 warnings.append(message)
                 wake_sync = {"ok": False, "detail": message}
 
@@ -4474,7 +4490,7 @@ async def save_llm_selection(payload: LLMSelectionUpdate) -> JSONResponse:
             {
                 "status": "error",
                 "code": "oauth_not_supported",
-                "message": "Este proveedor no admite OAuth mediante Hermes. Usa una API key.",
+                "message": "Este proveedor no admite conectar la cuenta. Usa una API key.",
             },
             status_code=400,
         )
@@ -4538,7 +4554,7 @@ async def save_llm_selection(payload: LLMSelectionUpdate) -> JSONResponse:
             {
                 "status": "error",
                 "code": "missing_oauth",
-                "message": "Completa la autenticación OAuth antes de guardar e iniciar Hermes.",
+                "message": "Conecta tu cuenta antes de guardar e iniciar el motor de IA.",
             },
             status_code=400,
         )
@@ -4547,7 +4563,7 @@ async def save_llm_selection(payload: LLMSelectionUpdate) -> JSONResponse:
             {
                 "status": "error",
                 "code": "missing_api_key",
-                "message": "Pega una API key válida antes de guardar e iniciar Hermes.",
+                "message": "Pega una API key válida antes de guardar e iniciar el motor de IA.",
                 "hint_env": env_key,
             },
             status_code=400,
@@ -4629,7 +4645,7 @@ async def save_llm_selection(payload: LLMSelectionUpdate) -> JSONResponse:
                 {
                     "status": "error",
                     "code": "hermes_config_write_failed",
-                    "message": "No se pudo guardar el proveedor en la configuración de Hermes.",
+                    "message": "No se pudo guardar el proveedor en la configuración del motor de IA.",
                     "provider": cfg.llm_provider,
                     "model": cfg.llm_model,
                     "hermes": {"ok": False, "method": "error", "detail": str(e)},
@@ -4839,7 +4855,7 @@ async def import_hermes_config() -> JSONResponse:
         derived = await asyncio.to_thread(_derive_llm_from_hermes)
     except Exception as exc:
         return JSONResponse(
-            {"status": "error", "message": f"No pude leer la config de Hermes: {exc}"},
+            {"status": "error", "message": f"No pude leer la configuración del motor de IA: {exc}"},
             status_code=500,
         )
 
@@ -4853,8 +4869,8 @@ async def import_hermes_config() -> JSONResponse:
             "status": "warning",
             "code":   "no_hermes_config",
             "message": (
-                "Hermes no tiene proveedor configurado en config.yaml. "
-                "No hay nada que importar — vuelve atrás y usa Modo Completo."
+                "El motor de IA no tiene un proveedor configurado. "
+                "No hay nada que importar: vuelve atrás y usa Modo Completo."
             ),
         })
 
@@ -5319,7 +5335,7 @@ async def launch_iris_endpoint() -> JSONResponse:
     }:
         message = str(
             gateway_payload.get("message")
-            or "Hermes Gateway no quedó disponible; IRIS no se inició en modo sin conexión."
+            or "El motor de IA no quedó disponible; IRIS no se inició en modo sin conexión."
         )
         return JSONResponse({
             "status": "error",

@@ -178,8 +178,8 @@ class DesktopRuntime:
             return
         if not resolve_hermes_python():
             if runtime.packaged:
-                raise RuntimeDescriptorError("Falta el runtime Hermes incluido; no se eligió otra instalación.")
-            self.update("setup", "Completa la instalación de Hermes en Configuración.")
+                raise RuntimeDescriptorError("Falta el motor de IA incluido; no se usó otra instalación.")
+            self.update("setup", "Completa la instalación del motor de IA en Configuración.")
             return
         if runtime.packaged and not getattr(config, "hermes_security_acknowledged", False):
             # A08.6: the bundled engine starts only once the profile has accepted

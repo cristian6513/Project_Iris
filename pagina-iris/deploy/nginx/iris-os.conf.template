@@ -86,6 +86,46 @@ server {
         deny all;
     }
 
+    # Demo en el navegador (/demo/), con su propia CSP: iris-os-demo-security-headers.conf.
+    # Sin la barra final, las rutas relativas de la página apuntarían a la raíz.
+    location = /demo {
+        return 301 /demo/;
+    }
+
+    # Modelos, texturas, audio y JS de la demo, todos con hash en el nombre: un año.
+    # build.mjs genera .gz y .br de los .vrm, .vrma, .glb, .wasm y .js (los .ktx2 y .mp3
+    # ya van comprimidos). Este types { } sustituye a mime.types solo aquí, donde no hay
+    # HTML: .vrm, .vrma, .glb y .ktx2 no están en mime.types.
+    location ~ ^/demo/(assets|vendor)/ {
+        types {
+            text/javascript js;
+            text/css css;
+            text/plain txt;
+            font/woff2 woff2;
+            model/gltf-binary glb vrm vrma;
+            image/ktx2 ktx2;
+            audio/mpeg mp3;
+            application/wasm wasm;
+        }
+        default_type application/octet-stream;
+        include /etc/nginx/snippets/iris-os-demo-security-headers.conf;
+        add_header Cache-Control "public, max-age=31536000, immutable" always;
+        access_log off;
+        try_files $uri =404;
+    }
+
+    # La página de la demo y licencias.txt: como el resto del HTML, enteros en cada visita.
+    location /demo/ {
+        limit_except GET HEAD {
+            deny all;
+        }
+        include /etc/nginx/snippets/iris-os-demo-security-headers.conf;
+        add_header Cache-Control "no-cache" always;
+        etag off;
+        if_modified_since off;
+        try_files $uri $uri/ =404;
+    }
+
     # Futuro backend de Comunidad (login): mismo dominio, sin cambiar la CSP.
     # location /api/ {
     #     proxy_pass http://127.0.0.1:8080;

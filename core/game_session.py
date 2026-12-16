@@ -226,7 +226,7 @@ class GameSessions:
                 await self.send(
                     owner,
                     "game_session_state",
-                    {"active": False, "message": "Hermes aún no está disponible."},
+                    {"active": False, "message": "El motor de IA aún no está disponible; espera un momento."},
                 )
                 return
             base = await asyncio.to_thread(

@@ -1052,6 +1052,11 @@ async def _run_agent_services() -> None:
 
     app_notices_task = asyncio.create_task(run_app_notices(), name="Iris-app-notices")
 
+    # Reminders and scheduled tasks the engine ran: told once by Iris, or kept in the Bandeja.
+    from core.websocket_server import run_cron_deliveries
+
+    cron_task = asyncio.create_task(run_cron_deliveries(), name="Iris-cron-deliveries")
+
     # Iris' generated app references (skill «iris-apps»): written now, then on every Store change.
     from core.websocket_server import refresh_app_references
 
@@ -1061,6 +1066,11 @@ async def _run_agent_services() -> None:
     from core.websocket_server import run_google_connections
 
     google_task = asyncio.create_task(run_google_connections(), name="Iris-google-connections")
+
+    # Calendario/Correo from Nous' hosted connectors: off until Permisos allows «Conectores en la nube».
+    from core.websocket_server import run_nous_connectors
+
+    nous_task = asyncio.create_task(run_nous_connectors(), name="Iris-nous-connectors")
 
     # ── HTTPS for LAN + authenticated loopback for the native shell ─
     # Browsers gate `navigator.mediaDevices` (camera, mic, WebRTC) behind
@@ -1173,8 +1183,10 @@ async def _run_agent_services() -> None:
         automations_task.cancel()
         background_task.cancel()  # its runs keep their records; the next start recovers them
         app_notices_task.cancel()  # notices are stored; the next start shows what fell due
+        cron_task.cancel()  # every result seen is recorded; the next start delivers the rest
         app_references_task.cancel()  # rewritten from the installed apps at the next start
         google_task.cancel()
+        nous_task.cancel()  # what it read was only in memory
         conversation = hermes_wake.voice_conversation
         if conversation is not None:
             cleanup = conversation.stop(restore_wake=False)

@@ -115,9 +115,9 @@ def chat_delegations(*, session_key: str, session_id: str, run_id: str = '',
     across a /new; no other Hermes user, platform or profile is enumerated.
     """
     if not local:
-        return {'success': False, 'runs': [], 'error': 'Las delegaciones del chat requieren el registro de Hermes en este equipo.'}
+        return {'success': False, 'runs': [], 'error': 'Para ver los agentes del chat, el motor de IA tiene que estar en este equipo.'}
     if profile and profile != 'default' and not re.fullmatch(r'[a-z0-9][a-z0-9_-]{0,63}', profile):
-        return {'success': False, 'runs': [], 'error': 'No se pudo identificar el perfil de Hermes.'}
+        return {'success': False, 'runs': [], 'error': 'No se pudo identificar el perfil del motor de IA.'}
     home = get_hermes_home()
     if profile and profile != 'default':
         home = home / 'profiles' / profile
@@ -133,7 +133,7 @@ def chat_delegations(*, session_key: str, session_id: str, run_id: str = '',
         conn.row_factory = sqlite3.Row
         columns = {r[1] for r in conn.execute('PRAGMA table_info(async_delegations)')}
         if not columns:
-            return {**empty, 'notice': 'Hermes todavía no tiene delegaciones registradas.'}
+            return {**empty, 'notice': 'Todavía no hay agentes registrados.'}
         clauses, args = [], []
         if session_key and 'origin_session' in columns:
             clauses.append('origin_session=?'); args.append(session_key)
@@ -141,7 +141,7 @@ def chat_delegations(*, session_key: str, session_id: str, run_id: str = '',
             if session_id and name in columns:
                 clauses.append(f'{name}=?'); args.append(session_id)
         if not clauses or not {'delegation_id', 'state', 'dispatched_at'} <= columns:
-            return {'success': False, 'runs': [], 'error': 'La versión de Hermes no permite leer este registro.'}
+            return {'success': False, 'runs': [], 'error': 'Esta versión del motor de IA no permite leer la lista de agentes.'}
         wanted = ('delegation_id', 'state', 'dispatched_at', 'completed_at', 'updated_at',
                   'delivery_state', 'parent_session_id', 'origin_session_id', 'task_json', 'result_json', 'event_json')
         select = ','.join(name for name in wanted if name in columns)
@@ -152,7 +152,7 @@ def chat_delegations(*, session_key: str, session_id: str, run_id: str = '',
         rows = conn.execute(f'SELECT {select} FROM async_delegations WHERE {where} ORDER BY dispatched_at DESC LIMIT ?', args)
         return {**empty, 'runs': [_delegation(dict(r), detail=bool(run_id)) for r in rows]}
     except (sqlite3.Error, OSError):
-        return {'success': False, 'runs': [], 'error': 'No se pudo consultar el registro local de Hermes. Vuelve a actualizar.'}
+        return {'success': False, 'runs': [], 'error': 'No se pudo leer la lista de agentes. Vuelve a intentarlo.'}
     finally:
         if conn is not None:
             conn.close()

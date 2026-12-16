@@ -13,7 +13,9 @@ delivery that ``AutomationStore.finish()`` wrote in one transaction, and a
 Vision notice keeps living in ``iris.notification/v1`` (its own store, actions
 and silent delivery); the adapter only wraps it for a general view. Hermes
 results are never stored as Vision notices. Calendar notices stay in their own
-profile store. Gmail projects the separate F14 classification/delivery ledger.
+profile store. Gmail projects the separate F14 classification/delivery ledger. IRIS' own
+notices (origin «system», ``core.system_notices``) tell something IRIS changed by itself. Reminders
+and scheduled tasks the engine ran (origin «cron», ``core.cron_deliveries``) keep their result.
 """
 
 from __future__ import annotations
@@ -29,7 +31,7 @@ from core.automation_contracts import delivery_actions, delivery_view
 from core.calendar_models import safe_public_https
 
 INBOX_SCHEMA = "iris.inbox-item/v1"
-ORIGINS = ("automation", "vision", "calendar", "gmail", "meeting", "background", "app")
+ORIGINS = ("automation", "vision", "calendar", "gmail", "meeting", "background", "app", "system", "cron")
 RESERVED_ORIGINS = ()
 
 Identifier = Annotated[str, Field(pattern=r"^[0-9a-f]{32}$")]
@@ -78,7 +80,7 @@ class InboxDelivery(InboxContract):
 class InboxItem(InboxContract):
     schema_name: Literal["iris.inbox-item/v1"] = Field(INBOX_SCHEMA, alias="schema")
     key: Annotated[str, Field(max_length=200)]
-    origin: Literal["automation", "vision", "calendar", "gmail", "meeting", "background", "app"]
+    origin: Literal["automation", "vision", "calendar", "gmail", "meeting", "background", "app", "system", "cron"]
     profile: ProfileName
     source_id: Identifier
     source_revision: Annotated[int, Field(ge=0, le=1_000_000)] = 0
@@ -116,10 +118,14 @@ class InboxItem(InboxContract):
             raise ValueError("la preparación requiere destino explícito y no tiene acciones remotas")
         if self.origin == "background" and (self.outcome not in ("completed", "failed") or self.rule_id):
             raise ValueError("una tarea en segundo plano entrega su resultado o su fallo, sin regla")
+        if self.origin == "cron" and (self.outcome not in ("completed", "failed") or self.rule_id):
+            raise ValueError("una tarea programada entrega su resultado o su fallo, sin regla")
         if (self.origin == "app") != (self.app_id is not None) or (self.origin == "app") != (self.app_name is not None):
             raise ValueError("solo un aviso de app nombra su app, y siempre la nombra")
         if self.origin == "app" and (self.outcome != "notice" or self.rule_id):
             raise ValueError("una app entrega avisos, sin regla")
+        if self.origin == "system" and (self.outcome != "notice" or self.rule_id):
+            raise ValueError("IRIS entrega avisos propios, sin regla")
         if self.origin == "gmail":
             if not self.mail_account_id or not self.mail_message_id or self.outcome != "notice" or self.rule_id:
                 raise ValueError("el aviso de correo requiere su destino local explícito")
@@ -167,7 +173,7 @@ def from_automation(*, profile: str, rule_title: str, occurrence: Any, result: A
             voice_attempts=delivery.voice_attempts, voice_receipt=delivery.voice_receipt)
         actions = list(delivery_actions(delivery, now))
     text = result.text if result is not None else {
-        "running": "Hermes la está ejecutando.",
+        "running": "Iris la está ejecutando.",
         "unknown": "Iris todavía no sabe cómo terminó; lo dirá cuando lo sepa.",
     }.get(outcome, "")
     return InboxItem(
@@ -284,3 +290,30 @@ def from_app_notice(*, profile: str, notice: dict) -> InboxItem:
                                read_at=notice["read_at"], dismissed_at=notice["dismissed_at"]),
         actions=["restore"] if status == "dismissed" else ["unread", "dismiss"] if status == "read" else ["read", "dismiss"],
         created_at=notice["created_at"], updated_at=max(notice["updated_at"], notice["created_at"]))
+
+
+def from_system_notice(*, profile: str, notice: dict) -> InboxItem:
+    """A notice IRIS itself keeps (``core.system_notices``) until the person reads or dismisses it."""
+    status = {"read": "read", "dismissed": "dismissed"}.get(notice["inbox_status"], "pending")
+    return InboxItem(key=inbox_key("system", profile, notice["id"]), origin="system", profile=profile,
+        source_id=notice["id"], source_revision=notice["revision"], title=notice["title"][:120] or "Aviso de IRIS",
+        text=notice["text"][:20_000], outcome="notice",
+        delivery=InboxDelivery(status=status, revision=notice["revision"], read_at=notice.get("read_at"),
+                               dismissed_at=notice.get("dismissed_at") if status == "dismissed" else None),
+        actions=["restore"] if status == "dismissed" else ["unread", "dismiss"] if status == "read" else ["read", "dismiss"],
+        created_at=notice["created_at"], updated_at=max(notice["updated_at"], notice["created_at"]))
+
+
+def from_cron(*, profile: str, row: dict) -> InboxItem:
+    """A reminder or scheduled task the engine ran, told by Iris or kept: its result, or why it failed."""
+    failed = row["outcome"] == "failed"
+    text = ("No pudo terminar." + (f"\n\nDetalle: {row['error']}" if row["error"] else "")) if failed else row["text"]
+    status = {"read": "read", "dismissed": "dismissed"}.get(row["inbox_status"], "pending")
+    return InboxItem(key=inbox_key("cron", profile, row["id"]), origin="cron", profile=profile,
+        source_id=row["id"], source_revision=row["revision"], title=(row["job_name"] or "Tarea programada")[:120],
+        text=text[:20_000], outcome="failed" if failed else "completed",
+        delivery=InboxDelivery(status=status, presented_at=row["delivered_at"] if row["delivery"] == "delivered" else None,
+                               revision=row["revision"], read_at=row["read_at"] if status == "read" else None,
+                               dismissed_at=row["dismissed_at"] if status == "dismissed" else None),
+        actions=["restore"] if status == "dismissed" else ["unread", "dismiss"] if status == "read" else ["read", "dismiss"],
+        created_at=row["written_at"], updated_at=max(row["updated_at"], row["written_at"]))

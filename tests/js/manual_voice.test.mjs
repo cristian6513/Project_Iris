@@ -285,7 +285,7 @@ test('Wake previews only its detected take and clears at final or status end', a
     const p={mode:'wake',capture_id:'wake-one',text:'mi agenda',sequence:1};
     h.ui.showPartial(p); assert.equal(h.ui.partial, '');
     h.ui.showWakeState({state:'detected',capture_id:'wake-one'}); h.ui.showPartial(p);
-    assert.equal(h.ui.partial, 'mi agenda'); assert.match(h.ui.message.textContent, /Hey Hermes/);
+    assert.equal(h.ui.partial, 'mi agenda'); assert.match(h.ui.message.textContent, /Frase de activación detectada/);
     h.ui.showTranscript({accepted:true,text:'mi agenda'}); assert.equal(h.ui.partial, '');
     h.ui.showPartial({...p,sequence:2}); assert.equal(h.ui.partial, '');
     h.ui.showWakeState({state:'detected',capture_id:'wake-two'});

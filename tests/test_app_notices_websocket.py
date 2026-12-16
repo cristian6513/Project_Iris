@@ -39,7 +39,7 @@ class Socket:
 def world(tmp_path):
     notices = AppNoticeStore(tmp_path / "app_notices.db")
     registry = SurfaceRegistry()
-    turns, announced = [], []
+    turns, announced, blocked = [], [], [False]
 
     async def handle_user_text(websocket, text, **kwargs):
         turns.append((websocket, text, kwargs))
@@ -54,6 +54,7 @@ def world(tmp_path):
                  "logger": logging.getLogger("app-notice-ws-test"), "time": SimpleNamespace(time=lambda: NOW),
                  "is_loopback_host": is_loopback_host, "_surface_registry": registry, "_app_notices": notices,
                  "_automation_runtime": None, "_vision_backend_busy": lambda: False, "_announce_inbox": announce,
+                 "_proactive_notices_blocked": lambda: blocked[0],
                  "app_messages": app_messages, "_store_app_name": lambda app_id: "Iris Chess" if app_id == "iris-chess" else None,
                  "_note_iris_interaction": lambda *args, **kwargs: None, "_stop_inbox_voice": nothing,
                  "_handle_user_text": handle_user_text, "_spawn_turn": lambda turn: asyncio.ensure_future(turn)}
@@ -63,7 +64,8 @@ def world(tmp_path):
                  and node.name in names]
     assert {node.name for node in functions} == names
     exec(compile(ast.Module(body=functions, type_ignores=[]), str(SOURCE), "exec"), namespace)
-    return SimpleNamespace(notices=notices, registry=registry, ns=namespace, turns=turns, announced=announced)
+    return SimpleNamespace(notices=notices, registry=registry, ns=namespace, turns=turns, announced=announced,
+                           blocked=blocked)
 
 
 def surface(world, name, *, host="127.0.0.1", visible=True):
@@ -193,3 +195,15 @@ def test_a_message_without_its_id_is_a_protocol_error(world, request_id):
     run_message(world, local, {"app_id": "iris-chess", "text": "Te toca",
                                **({} if request_id is None else {"request_id": request_id})})
     assert world.turns == [] and local.sent[-1]["type"] == "protocol_error"
+
+
+def test_notices_blocked_in_permisos_wait_in_the_bandeja_unclaimed(world):
+    """«Avisos que Iris muestra por su cuenta» blocked: no card, and it is offered once unblocked."""
+    local = surface(world, "desk")
+    notice = due_notice(world)
+    world.blocked[0] = True
+    assert asyncio.run(world.ns["_present_app_notice"](world.notices)) is False
+    assert local.sent == [] and world.notices.get(notice["id"])["presented_at"] is None
+    world.blocked[0] = False
+    assert asyncio.run(world.ns["_present_app_notice"](world.notices)) is True
+    assert local.sent[0]["payload"]["notice_id"] == notice["id"]

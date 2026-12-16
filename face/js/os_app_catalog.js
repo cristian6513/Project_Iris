@@ -504,7 +504,7 @@ export const OS_APP_CATALOG = [
         "id": "store",
         "name": "Iris Store",
         "version": "1.0.0",
-        "description": "Instala apps desde un archivo o una carpeta",
+        "description": "Instala apps y plugins del motor de IA",
         "icon": "download",
         "accent": "magenta",
         "presentation": "window",
@@ -577,19 +577,19 @@ export const OS_APP_CATALOG = [
 // Modules of the apps with their own code (ui.module or ui.entry), as static imports chosen by the build.
 export const OS_APP_MODULES = Object.freeze({
     "app-manager": () => import("./os_app_manager.js?v=27cc5bdf89"),
-    "automations": () => import("./automation_app.js?v=587e9fb672"),
-    "calendar": () => import("../apps/calendar/main.js?v=c389b75ff2"),
-    "conexiones": () => import("../apps/conexiones/main.js?v=fc58d4daa2"),
-    "mail": () => import("../apps/mail/main.js?v=43eb4af107"),
-    "store": () => import("../apps/store/main.js?v=5941238976"),
+    "automations": () => import("./automation_app.js?v=9045b8a4b0"),
+    "calendar": () => import("../apps/calendar/main.js?v=83580218a6"),
+    "conexiones": () => import("../apps/conexiones/main.js?v=3657718042"),
+    "mail": () => import("../apps/mail/main.js?v=8d31fadc1f"),
+    "store": () => import("../apps/store/main.js?v=e07b1bd3a5"),
 });
 
 // Stylesheets of the apps with their own folder (ui.style), as modules exporting the CSS text.
 export const OS_APP_STYLES = Object.freeze({
     "calendar": () => import("../apps/calendar/style.css.js?v=1d460b9193"),
-    "conexiones": () => import("../apps/conexiones/style.css.js?v=80ae2062b3"),
+    "conexiones": () => import("../apps/conexiones/style.css.js?v=081ca7f788"),
     "mail": () => import("../apps/mail/style.css.js?v=a330d52c1b"),
-    "store": () => import("../apps/store/style.css.js?v=031fabf95a"),
+    "store": () => import("../apps/store/style.css.js?v=7d26f02849"),
 });
 
 // F12: widget metadata and local imports derived from the same reviewed app.json.

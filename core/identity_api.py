@@ -319,7 +319,7 @@ async def _update_identity_locked(patch: IdentityUpdate, request: Request) -> JS
     try:
         sync_hermes_identity_from_config(cfg)
     except Exception as e:
-        warnings.append(f"Hermes identity sync failed: {e}")
+        warnings.append(f"No se pudo pasar la identidad al motor de IA: {e}")
 
     live_applied = _apply_identity_to_running_agent(
         getattr(request.app.state, "agent", None),
@@ -460,7 +460,7 @@ async def sample_identity_with_hermes(payload: IdentityPreviewRequest) -> JSONRe
             return JSONResponse(
                 {
                     "status": "error",
-                    "message": "Hermes no pudo generar la muestra.",
+                    "message": "El motor de IA no pudo generar la muestra.",
                     "detail": response.text[:300],
                 },
                 status_code=502,
@@ -489,7 +489,7 @@ async def sample_identity_with_hermes(payload: IdentityPreviewRequest) -> JSONRe
         return JSONResponse(
             {
                 "status": "unavailable",
-                "message": "Hermes no está disponible para generar la muestra.",
+                "message": "El motor de IA no está disponible para generar la muestra.",
                 "detail": str(exc),
             },
             status_code=503,
@@ -567,7 +567,7 @@ async def _import_identity_profile_locked(
     try:
         sync_hermes_identity_from_config(candidate)
     except Exception as exc:
-        warnings.append(f"No se pudo sincronizar la identidad con Hermes: {exc}")
+        warnings.append(f"No se pudo pasar la identidad al motor de IA: {exc}")
     live_applied = _apply_identity_to_running_agent(
         getattr(request.app.state, "agent", None), candidate
     )
@@ -620,7 +620,7 @@ async def _restore_identity_history_locked(entry_id: str, request: Request) -> J
     try:
         sync_hermes_identity_from_config(candidate)
     except Exception as exc:
-        warnings.append(f"No se pudo sincronizar la identidad con Hermes: {exc}")
+        warnings.append(f"No se pudo pasar la identidad al motor de IA: {exc}")
     live_applied = _apply_identity_to_running_agent(
         getattr(request.app.state, "agent", None), candidate
     )
@@ -688,7 +688,7 @@ async def _import_legacy_personality_locked(request: Request) -> JSONResponse:
     try:
         sync_hermes_identity_from_config(candidate)
     except Exception as exc:
-        warnings.append(f"No se pudo sincronizar la identidad con Hermes: {exc}")
+        warnings.append(f"No se pudo pasar la identidad al motor de IA: {exc}")
     live_applied = _apply_identity_to_running_agent(
         getattr(request.app.state, "agent", None), candidate
     )

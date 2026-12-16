@@ -38,7 +38,7 @@ from core.request_security import is_loopback_host
 _INVENTORY_TTL = 60.0
 _STALE = "La conversación activa cambió mientras se guardaba; vuelve a elegir el modelo."
 _REMOTE_DEFAULT = (
-    "El Gateway de Hermes no es el de este equipo: su modelo predeterminado se cambia en ese Hermes."
+    "El motor de IA que usas está en otro equipo: su modelo predeterminado se cambia allí."
 )
 
 
@@ -137,7 +137,7 @@ def model_selection_router(
                 fresh = await inventory(bridge, route, refresh=refresh)
                 body["inventory"]["providers"] = fresh["providers"]
             except Exception as exc:
-                body["inventory"]["error"] = str(exc)[:300] or "Hermes no entregó el catálogo."
+                body["inventory"]["error"] = str(exc)[:300] or "El motor de IA no entregó la lista de modelos."
         return body
 
     async def state(*, refresh: bool = False) -> dict[str, Any]:
@@ -156,7 +156,7 @@ def model_selection_router(
         if not bridge.supports_model_selection:
             raise HTTPException(
                 status_code=409,
-                detail="Esta versión de Hermes no permite elegir el modelo por conversación.",
+                detail="Esta versión del motor de IA no permite elegir el modelo por conversación.",
             )
 
     def require_context(bridge, payload: dict) -> dict[str, Any]:
@@ -178,7 +178,7 @@ def model_selection_router(
         try:
             catalog = await inventory(bridge, route)
         except Exception as exc:
-            raise HTTPException(status_code=502, detail=f"Hermes no entregó el catálogo: {str(exc)[:200]}") from exc
+            raise HTTPException(status_code=502, detail=f"El motor de IA no entregó la lista de modelos: {str(exc)[:200]}") from exc
         try:
             model_selection.validate_selection(catalog, provider, model)
         except SelectionError as exc:
@@ -258,7 +258,7 @@ def model_selection_router(
         still_active(bridge, route)
         result = await asyncio.to_thread(model_selection.change_default_model, provider, model, profile)
         if not result.get("ok"):
-            raise HTTPException(status_code=400, detail=result.get("error") or "Hermes no cambió el modelo predeterminado.")
+            raise HTTPException(status_code=400, detail=result.get("error") or "El motor de IA no cambió el modelo predeterminado.")
         inventory_cache.clear()
         body = await state()
         body["warning"] = result.get("warning") or ""

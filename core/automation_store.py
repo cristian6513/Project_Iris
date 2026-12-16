@@ -825,7 +825,7 @@ class AutomationStore(ProfileSqliteStore):
             if occurrence.state not in {"submitted", "running", "ambiguous", "stopping"} or state not in {"submitted", "running"}:
                 raise InvalidTransition(f"{occurrence.state} → {state} no está permitido.")
             if occurrence.run_id and occurrence.run_id != run_id:
-                raise InvalidTransition("Hermes devolvió otro run para la misma ocurrencia.")
+                raise InvalidTransition("El motor de IA devolvió otra ejecución para la misma tarea.")
             target = state if occurrence.state == "submitted" or state == "running" else occurrence.state
             if occurrence.state == "stopping":
                 target = "stopping"  # learning the run id does not take back a cancellation

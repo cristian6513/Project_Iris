@@ -44,7 +44,7 @@ export function systemUpdateDialog(snapshot = {}, rollback = false) {
     const target = rollback ? snapshot?.previous : snapshot?.available;
     const version = target?.version || (rollback ? 'anterior' : 'nueva');
     const items = [];
-    if (target?.hermes_version) items.push(`Iris ${target.version} incluye Hermes Agent ${target.hermes_version}.`);
+    if (target?.hermes_version) items.push(`Iris ${target.version} incluye la versión ${target.hermes_version} del motor de IA.`);
     if (!rollback && target?.size > 0) items.push(`Descarga de ${formatUpdateSize(target.size)}.`);
     items.push('Tu perfil, tus conversaciones y tu configuración se conservan.');
     items.push('Iris se reiniciará al terminar de preparar la versión.');

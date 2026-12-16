@@ -7,7 +7,9 @@ at read time from each source of truth, never from a copy:
   result, delivery and final state that ``finish()`` wrote together), so a
   restart between finishing and showing loses nothing;
 * Vision notices stay in ``iris.notification/v1`` with their own store and
-  actions (``/api/notifications``); here they are only wrapped.
+  actions (``/api/notifications``); here they are only wrapped;
+* IRIS' own notices (origin «system») come from ``core.system_notices``;
+* reminders and scheduled tasks the engine ran (origin «cron») from ``core.cron_deliveries``.
 
 A source that cannot be read is reported as unavailable, never as "no
 results". Actions on an automation result (read, unread, snooze, dismiss,
@@ -45,7 +47,8 @@ from core.automation_store import (
 )
 from core.calendar_store import CalendarRevisionConflict, CalendarStoreError, UnknownCalendarNotice
 from core.inbox_contracts import (INBOX_SCHEMA, from_app_notice, from_automation, from_background, from_calendar,
-                                   from_mail, from_meeting, from_vision, inbox_key, is_unread)
+                                   from_cron, from_mail, from_meeting, from_system_notice, from_vision, inbox_key,
+                                   is_unread)
 
 if TYPE_CHECKING:
     from core.calendar_runtime import CalendarRuntime
@@ -81,13 +84,15 @@ class InboxService:
     def __init__(self, *, store: Callable[[], AutomationStore | None], store_problem: Callable[[], str],
                  vision: Callable[[], dict[str, Any]] | None = None, clock: Callable[[], float] = time.time,
                  calendar: Callable[[], CalendarRuntime | None] | None = None, mail=None, meeting=None,
-                 background=None, apps=None):
+                 background=None, apps=None, system=None, cron=None):
         self._store, self._store_problem, self._vision, self._clock = store, store_problem, vision, clock
         self._calendar = calendar
         self._mail = mail
         self._meeting = meeting
         self._background = background  # finished background tasks kept for their conversation
         self._apps = apps  # notices that installed apps scheduled, once due
+        self._system = system  # IRIS' own notices (core.system_notices)
+        self._cron = cron  # reminders and scheduled tasks the engine ran (core.cron_deliveries)
 
     def snapshot(self) -> dict[str, Any]:
         now = self._clock()
@@ -176,6 +181,25 @@ class InboxService:
                 sources["app"] = {"status": "ok", "message": ""}
             except Exception:
                 sources["app"] = {"status": "unavailable", "message": "No se pudieron leer los avisos de las apps."}
+        if self._system is not None:
+            try:
+                store = self._system()
+                if store is None:
+                    raise ValueError("unavailable")
+                items.extend(from_system_notice(profile=INBOX_PROFILE, notice=row) for row in store.inbox_rows())
+                sources["system"] = {"status": "ok", "message": ""}
+            except Exception:
+                sources["system"] = {"status": "unavailable", "message": "No se pudieron leer los avisos de IRIS."}
+        if self._cron is not None:
+            try:
+                store = self._cron()
+                if store is None:
+                    raise ValueError("unavailable")
+                items.extend(from_cron(profile=INBOX_PROFILE, row=row) for row in store.inbox_rows())
+                sources["cron"] = {"status": "ok", "message": ""}
+            except Exception:
+                sources["cron"] = {"status": "unavailable",
+                                   "message": "No se pudieron leer los recordatorios y tareas programadas."}
         items.sort(key=lambda item: (item.updated_at, item.key), reverse=True)
         return {
             "schema": "iris.inbox/v1",
@@ -227,13 +251,19 @@ class InboxService:
         if origin == "vision":
             raise HTTPException(status_code=409, detail={
                 "code": "vision_actions", "message": "Este aviso se gestiona en la vista Vision."})
-        if (origin not in ("automation", "calendar", "gmail", "meeting", "background", "app") or profile != INBOX_PROFILE
+        if (origin not in ("automation", "calendar", "gmail", "meeting", "background", "app", "system", "cron")
+                or profile != INBOX_PROFILE
                 or not re.fullmatch(r"[0-9a-f]{32}", source_id)):
             raise HTTPException(status_code=404, detail={"code": "unknown_item", "message": "Ese elemento no existe."})
         if origin == "background":
             return self._act_background(key, source_id, action, expected_revision)
+        if origin == "cron":
+            return self._act_kept(self._cron, "Los recordatorios y tareas programadas no están disponibles.",
+                                  key, source_id, action, expected_revision)
         if origin == "app":
             return self._act_app(key, source_id, action, expected_revision)
+        if origin == "system":
+            return self._act_system(key, source_id, action, expected_revision)
         if origin in ("gmail", "meeting"):
             source = self._mail if origin == "gmail" else self._meeting
             if source is None:
@@ -274,10 +304,15 @@ class InboxService:
         return {"changed": changed, "item": item, "unread": snapshot["unread"]}
 
     def _act_background(self, key: str, source_id: str, action: str, expected_revision: int) -> dict[str, Any]:
-        store = self._background() if self._background is not None else None
+        return self._act_kept(self._background, "Las tareas en segundo plano no están disponibles.",
+                              key, source_id, action, expected_revision)
+
+    def _act_kept(self, source, unavailable: str, key: str, source_id: str, action: str,
+                  expected_revision: int) -> dict[str, Any]:
+        """A kept result (a background task, a scheduled task): read, unread, dismiss or restore."""
+        store = source() if source is not None else None
         if store is None:
-            raise HTTPException(status_code=404, detail={"code": "unknown_item",
-                                                         "message": "Las tareas en segundo plano no están disponibles."})
+            raise HTTPException(status_code=404, detail={"code": "unknown_item", "message": unavailable})
         try:
             _, changed = store.act(source_id, action, expected_revision=expected_revision)
         except KeyError as exc:
@@ -305,6 +340,25 @@ class InboxService:
             raise HTTPException(status_code=409, detail={"code": "revision_conflict",
                                                          "message": "El aviso cambió; vuelve a cargar la Bandeja."}) from exc
         except (sqlite3.Error, OSError) as exc:
+            raise HTTPException(status_code=503, detail={
+                "code": "store_unavailable", "message": "No se guardó el cambio; inténtalo de nuevo."}) from exc
+        snapshot = self.snapshot()
+        item = next((row for row in snapshot["items"] if row["key"] == key), None)
+        return {"changed": changed, "item": item, "unread": snapshot["unread"]}
+
+    def _act_system(self, key: str, source_id: str, action: str, expected_revision: int) -> dict[str, Any]:
+        store = self._system() if self._system is not None else None
+        if store is None:
+            raise HTTPException(status_code=404, detail={"code": "unknown_item",
+                                                         "message": "Los avisos de IRIS no están disponibles."})
+        try:
+            _, changed = store.act(source_id, action, expected_revision=expected_revision, now=self._clock())
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail={"code": "unknown_item", "message": "Ese elemento no existe."}) from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=409, detail={"code": "revision_conflict",
+                                                         "message": "El aviso cambió; vuelve a cargar la Bandeja."}) from exc
+        except OSError as exc:
             raise HTTPException(status_code=503, detail={
                 "code": "store_unavailable", "message": "No se guardó el cambio; inténtalo de nuevo."}) from exc
         snapshot = self.snapshot()

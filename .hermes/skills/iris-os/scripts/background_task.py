@@ -50,8 +50,9 @@ def _start(turn: str, title: str, task: str) -> dict[str, Any]:
         method="POST",
     )
     try:
-        # Core answers once Hermes accepted the run (two attempts at most).
-        with urllib.request.urlopen(request, timeout=60) as response:
+        # Core answers once Hermes accepted the run (two attempts at most), after the person's
+        # answer when Permisos says «Preguntar» (a dialog of up to a minute).
+        with urllib.request.urlopen(request, timeout=150) as response:
             body = json.loads(response.read(65_536).decode("utf-8"))
     except urllib.error.HTTPError as exc:
         try:

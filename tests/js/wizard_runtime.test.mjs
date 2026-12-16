@@ -56,8 +56,8 @@ test('packaged copy never offers installing, updating or a console', () => {
 });
 
 test('health rows name the included engine only in packaged', () => {
-    assert.equal(R.healthRows(development)[0].label, '1. Hermes CLI instalado');
-    assert.equal(R.healthRows(packaged)[0].label, '1. Motor Hermes Agent incluido');
+    assert.equal(R.healthRows(development)[0].label, '1. Consola del motor de IA instalada');
+    assert.equal(R.healthRows(packaged)[0].label, '1. Motor de IA incluido');
     assert.deepEqual([...R.healthRows(packaged)].map(row => row.id),
         ['cli_in_path', 'config_valid', 'gateway_port', 'gateway_health', 'provider_credentials', 'iris_ws', 'voice_extra']);
 });

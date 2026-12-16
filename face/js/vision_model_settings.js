@@ -17,7 +17,7 @@ import {
     payloadFor,
     routeSummary,
     sameDraft,
-} from './vision_model_state.js?v=1';
+} from './vision_model_state.js?v=2';
 
 function el(tag, className, text) {
     const node = document.createElement(tag);
@@ -65,13 +65,13 @@ export class VisionModelApp {
             el('p', '', 'Elige qué modelo mira las imágenes: las que adjuntas al chat y las fotos que le pidas a Iris. '
                 + 'No cambia el modelo de tus conversaciones.'),
         );
-        this.profileChip = el('span', 'vision-model-profile', 'Perfil de Hermes: …');
+        this.profileChip = el('span', 'vision-model-profile', 'Perfil del motor de IA: …');
         head.append(intro, this.profileChip);
 
         this.modes = el('fieldset', 'vision-model-modes');
         this.modes.append(el('legend', '', 'Qué modelo usar'));
         this.autoRadio = this._radio('auto', 'Automático',
-            'Hermes decide: el modelo del chat si lee imágenes; si no, su ruta de visión automática.');
+            'El motor de IA decide: el modelo del chat si lee imágenes; si no, su opción de visión automática.');
         this.modelRadio = this._radio('model', 'Un modelo concreto',
             'Ese modelo describe cada imagen y el chat recibe su descripción.');
         this.select = el('select', 'vision-model-select');
@@ -195,13 +195,13 @@ export class VisionModelApp {
                 this._reloadAfterSave = { refresh: false };
                 return;
             }
-            if (!response.ok) throw new Error(errorText(body, 'Hermes no guardó el modelo de visión.'));
+            if (!response.ok) throw new Error(errorText(body, 'No se pudo guardar el modelo de visión.'));
             this.state = normalizeVisionState(body);
             this.saved = draftFromState(this.state);
             this.draft = { ...this.saved };
-            this.notice = 'Modelo de visión guardado en Hermes.';
+            this.notice = 'Modelo de visión guardado.';
         } catch (error) {
-            if (generation === this._generation) this.error = error?.message || 'Hermes no guardó el modelo de visión.';
+            if (generation === this._generation) this.error = error?.message || 'No se pudo guardar el modelo de visión.';
         } finally {
             if (generation === this._generation) this.saving = false;
             this.render();
@@ -215,13 +215,13 @@ export class VisionModelApp {
         if (!this.surface) return;
         const state = this.state;
         const busy = this.saving || (this.loading && !state);
-        this.profileChip.textContent = `Perfil de Hermes: ${state?.profile || '…'}`;
+        this.profileChip.textContent = `Perfil del motor de IA: ${state?.profile || '…'}`;
 
         const { groups, excluded } = choiceGroups(state, this.draft);
         const selected = this.draft?.mode === 'model' ? this.draft.key : '';
         if (document.activeElement !== this.select || this.select.dataset.signature !== JSON.stringify(groups)) {
             this.select.replaceChildren();
-            if (!groups.length) this.select.append(el('option', '', 'Hermes no ofrece modelos con sesión'));
+            if (!groups.length) this.select.append(el('option', '', 'No hay modelos con sesión iniciada'));
             for (const group of groups) {
                 const node = el('optgroup');
                 node.label = group.label;
@@ -236,7 +236,7 @@ export class VisionModelApp {
         }
         if (selected) this.select.value = selected;
         this.excludedNote.textContent = excluded
-            ? `${excluded} ${excluded === 1 ? 'modelo no aparece' : 'modelos no aparecen'}: Hermes indica que no leen imágenes.`
+            ? `${excluded} ${excluded === 1 ? 'modelo no aparece' : 'modelos no aparecen'}: el motor de IA indica que no leen imágenes.`
             : '';
 
         const locked = busy || !state || !state.writable;
@@ -252,12 +252,12 @@ export class VisionModelApp {
         this.lastLine.textContent = lastSummary(state);
 
         let status = '';
-        if (this.saving) status = 'Guardando en Hermes…';
-        else if (this.loading) status = state ? 'Comprobando con Hermes…' : 'Consultando a Hermes… puede tardar unos segundos.';
+        if (this.saving) status = 'Guardando…';
+        else if (this.loading) status = state ? 'Comprobando con el motor de IA…' : 'Consultando al motor de IA… puede tardar unos segundos.';
         else if (this.error) status = this.error;
         else if (state?.error) status = state.error;
         else if (state?.catalogError) status = `Catálogo no disponible: ${state.catalogError}`;
-        else if (state && !state.writable) status = state.reason || 'Este modelo de visión se cambia desde Hermes.';
+        else if (state && !state.writable) status = state.reason || 'Este modelo de visión no se puede cambiar desde Iris.';
         else if (this.notice) status = this.notice;
         else if (this.dirty) status = 'Cambios sin guardar.';
         this.status.textContent = status;

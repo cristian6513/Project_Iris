@@ -6,9 +6,10 @@ import { join } from 'node:path';
 
 import { build, BuildError } from '../../pagina-iris/scripts/build.mjs';
 
+// Without the browser demo (/demo/): it is built and checked in pagina_iris_demo.test.mjs.
 function buildInto(siteUrl, options = {}) {
     const out = mkdtempSync(join(tmpdir(), 'iris-site-'));
-    const result = build({ siteUrl, out, quiet: true, ...options });
+    const result = build({ siteUrl, out, quiet: true, demo: false, ...options });
     return { out, site: result.siteOut, info: result.info };
 }
 
@@ -52,7 +53,12 @@ test('nginx config is rendered for the domain and security headers forbid inline
     assert.match(conf, /root \/var\/www\/iris-os\/current;/);
     assert.doesNotMatch(conf, /\{\{[A-Z_]+\}\}/);
     // A types block replaces mime.types instead of extending it: outside one location, HTML would be octet-stream.
-    assert.deepEqual(conf.match(/^\s*types\s*\{[^}]*\}/gm).map((block) => block.trim()), ['types { }']);
+    // Only two locations without HTML have one: the manifest and the demo's models, textures and scripts.
+    const typed = [...conf.matchAll(/location ([^{\n]+)\{\s*types\s*\{([^}]*)\}/g)];
+    assert.equal(conf.match(/^\s*types\s*\{/gm).length, typed.length);
+    assert.deepEqual(typed.map((match) => match[1].trim()), ['= /site.webmanifest', '~ ^/demo/(assets|vendor)/']);
+    assert.equal(typed[0][2].trim(), '');
+    assert.doesNotMatch(typed[1][2], /html/);
     assert.match(conf, /location = \/site\.webmanifest \{\s*types \{ \}\s*default_type application\/manifest\+json;/);
     // HTML never gets a 304: it carries no Content-Type, so a page once cached as octet-stream kept downloading.
     const html = conf.slice(conf.indexOf('location / {'), conf.indexOf('error_page'));
@@ -107,7 +113,7 @@ test('social profiles from the config become links, sameAs and twitter:site', (t
         instagram: 'https://www.instagram.com/iris.os/', tiktok: 'https://www.tiktok.com/@iris.os',
         youtube: 'https://www.youtube.com/@IrisOS', x: 'https://x.com/iris_os',
     };
-    const result = build({ siteUrl: 'https://iris.example.test', out, quiet: true, social });
+    const result = build({ siteUrl: 'https://iris.example.test', out, quiet: true, demo: false, social });
     const index = readSite(result.siteOut, 'index.html');
 
     const organization = structuredData(index)['@graph'].find((node) => node['@type'] === 'Organization');

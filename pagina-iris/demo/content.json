@@ -1,0 +1,50 @@
+{
+    "_comment": "Lo que muestra la demo web. Las poses se descargan al pulsarlas (las de start_clips, al empezar). Las etiquetas son las de la app (idle_system.js). Solo gestos sin contenido para adultos.",
+    "start_clips": ["idle", "idle_casual"],
+    "poses": [
+        { "name": "wave", "label": "Saludar" },
+        { "name": "wave_cute", "label": "Saludo adorable" },
+        { "name": "heart", "label": "Corazón" },
+        { "name": "nod", "label": "Asentir" },
+        { "name": "think", "label": "Pensar" },
+        { "name": "celebrate", "label": "Celebrar" },
+        { "name": "laugh", "label": "Reír" },
+        { "name": "shy", "label": "Tímida" },
+        { "name": "surprised", "label": "Sorpresa" },
+        { "name": "angry", "label": "Enojo" },
+        { "name": "clap", "label": "Aplaudir" },
+        { "name": "dance", "label": "Bailar" },
+        { "name": "jump", "label": "Salto de alegría" },
+        { "name": "stretch", "label": "Estirarse" },
+        { "name": "hair_touch", "label": "Arreglarse el pelo" }
+    ],
+    "emotions": [
+        { "name": "neutral", "label": "Normal" },
+        { "name": "feliz", "label": "Alegría" },
+        { "name": "triste", "label": "Tristeza" },
+        { "name": "sorprendida", "label": "Sorpresa" },
+        { "name": "enojada", "label": "Enojo" },
+        { "name": "pensativa", "label": "Pensando" },
+        { "name": "cariñosa", "label": "Cariño" },
+        { "name": "avergonzada", "label": "Vergüenza" },
+        { "name": "emocionada", "label": "Emoción" },
+        { "name": "confundida", "label": "Confusión" },
+        { "name": "nerviosa", "label": "Nervios" },
+        { "name": "somnolienta", "label": "Sueño" }
+    ],
+    "rooms": [
+        { "name": "cyber", "label": "Cyber" },
+        { "name": "sakura", "label": "Sakura" },
+        { "name": "hacker", "label": "Hacker" },
+        { "name": "classic", "label": "Classic" }
+    ],
+    "views": [
+        { "name": "frontView", "label": "Frente" },
+        { "name": "leftView", "label": "Izquierda" },
+        { "name": "rightView", "label": "Derecha" },
+        { "name": "topView", "label": "Arriba" },
+        { "name": "isometricView", "label": "Isométrica" },
+        { "name": "avatarCloseUp", "label": "De cerca" }
+    ],
+    "local_avatar_max_mb": 150
+}

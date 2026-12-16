@@ -30,7 +30,7 @@ import {
     stateView,
     updatePayload,
     validateDraft,
-} from './automation_state.js?v=2';
+} from './automation_state.js?v=3';
 import { normalizeSelectorState, parseSelectionValue } from './model_selector_state.js?v=5';
 import { irisConfirm } from './iris_dialog.js?v=9';
 
@@ -106,7 +106,7 @@ export class AutomationApp {
         const hero = el('header', 'automation-hero');
         const intro = el('div', 'automation-intro');
         intro.append(el('span', 'automation-kicker', 'IRIS OS / AUTOMATIZACIONES'), el('h2', '', 'Automatizaciones'),
-            el('p', '', 'Tareas que Hermes hace mientras no usas Iris. Tú decides cuáles, cuándo y con qué límites.'));
+            el('p', '', 'Tareas que Iris hace por su cuenta mientras no la usas. Tú decides cuáles, cuándo y con qué límites.'));
         this.counter = el('div', 'automation-counter');
         this.counterValue = el('strong', '', '—');
         this.counter.append(this.counterValue, el('span', '', 'ACTIVAS'));
@@ -222,8 +222,8 @@ export class AutomationApp {
             maxRunsPerDay: this._input('maxRunsPerDay', 'number', { min: '1', max: '48', step: '1' }),
         };
         this.fields.title = this._field('Nombre', this.inputs.title);
-        this.fields.prompt = this._field('Qué hará Hermes', this.inputs.prompt,
-            'Hermes la hace en una sesión propia, sin tu conversación, con sus herramientas y aprobaciones de siempre.');
+        this.fields.prompt = this._field('Qué hará Iris', this.inputs.prompt,
+            'El motor de IA la hace en una sesión propia, sin tu conversación, con sus herramientas y aprobaciones de siempre.');
 
         const sources = el('fieldset', 'automation-sources');
         sources.append(el('legend', '', 'Cuándo'));
@@ -250,7 +250,7 @@ export class AutomationApp {
 
         this.fields.thresholdMinutes = this._field('Minutos sin usar Iris', this.inputs.thresholdMinutes);
         this.fields.timeoutMinutes = this._field('Plazo para terminar (minutos)', this.inputs.timeoutMinutes,
-            'Si Hermes no termina a tiempo, Iris le pide detenerla y lo dice.');
+            'Si el motor de IA no termina a tiempo, Iris le pide detenerla y te lo dice.');
         this.fields.maxRunsPerDay = this._field('Máximo de veces al día', this.inputs.maxRunsPerDay);
         const numbers = el('div', 'automation-numbers');
         numbers.append(this.fields.thresholdMinutes.wrap, this.fields.timeoutMinutes.wrap, this.fields.maxRunsPerDay.wrap);
@@ -262,7 +262,7 @@ export class AutomationApp {
             this._renderFormButtons();
         });
         this.fields.model = this._field('Modelo', this.modelSelect,
-            'Elegirlo aquí no cambia el modelo de tu conversación ni el predeterminado de Hermes.');
+            'Elegirlo aquí no cambia el modelo de tu conversación ni el predeterminado del motor de IA.');
 
         this.voiceInput = el('input');
         this.voiceInput.type = 'checkbox';
@@ -274,8 +274,8 @@ export class AutomationApp {
         voiceLabel.append(this.voiceInput, el('span', '', 'Leer un resumen al volver (opcional)'));
         const limits = el('div', 'automation-limits');
         limits.append(
-            el('p', '', 'Perfil de Hermes: predeterminado.'),
-            el('p', '', 'Límites de herramientas o de tokens por tarea: Hermes 0.21.6 no los admite, así que no se ofrecen.'),
+            el('p', '', 'Perfil del motor de IA: el predeterminado.'),
+            el('p', '', 'Límites de herramientas o de tokens por tarea: el motor de IA no los admite, así que no se ofrecen.'),
             el('p', '', 'El resultado siempre queda en la bandeja. La voz requiere también activar «Entregas por voz» y estar disponible.'),
         );
 
@@ -376,7 +376,7 @@ export class AutomationApp {
         if (this.selector) return;
         try {
             this.selector = normalizeSelectorState(await this._request('/api/models/selector'));
-            this.selectorError = this.selector.supported ? '' : 'Este Hermes no permite elegir modelo aquí.';
+            this.selectorError = this.selector.supported ? '' : 'Esta versión del motor de IA no permite elegir modelo aquí.';
         } catch (error) {
             this.selectorError = 'No se pudo leer la lista de modelos; se usará el modelo del perfil.';
         }
@@ -512,7 +512,7 @@ export class AutomationApp {
             });
             this.notice = enabled
                 ? (body?.warning || 'Activada. Se ejecutará cuando se cumpla su condición.')
-                : 'En pausa. No se ejecutará; lo que ya estaba en Hermes sigue su curso.';
+                : 'En pausa. No se ejecutará; lo que el motor de IA ya estaba haciendo sigue su curso.';
         } catch (error) {
             this.actionError = error.message;
         } finally {
@@ -525,8 +525,8 @@ export class AutomationApp {
         if (this.saving) return;
         const view = stateView(occurrence.state);
         if (!await this.confirm(occurrence.runKnown
-            ? `Se pedirá a Hermes detener esta tarea (${view.label.toLowerCase()}). Aparecerá detenida solo cuando Hermes lo confirme. ¿Continuar?`
-            : '¿Cancelar esta ejecución? No se volverá a enviar a Hermes.', {
+            ? `Se pedirá al motor de IA que detenga esta tarea (${view.label.toLowerCase()}). Aparecerá detenida solo cuando lo confirme. ¿Continuar?`
+            : '¿Cancelar esta ejecución? No se volverá a enviar al motor de IA.', {
             title: occurrence.runKnown ? 'Detener tarea' : 'Cancelar ejecución', icon: 'warning', tone: 'danger',
             confirmLabel: occurrence.runKnown ? 'Detener' : 'Cancelar ejecución', cancelLabel: 'Volver',
         })) return;
@@ -627,7 +627,7 @@ export class AutomationApp {
     _renderModelOptions() {
         if (!this.draft) return;
         const value = this.draft.model;
-        const options = [el('option', '', 'Modelo del perfil (el de Hermes)')];
+        const options = [el('option', '', 'Modelo del perfil (el del motor de IA)')];
         options[0].value = '';
         let found = value === '';
         for (const group of modelChoices(this.selector)) {
@@ -660,7 +660,7 @@ export class AutomationApp {
         if (!state.rules.length) {
             const empty = el('li', 'automation-empty');
             empty.append(el('strong', '', 'Aún no hay reglas'),
-                el('p', '', 'Crea una: se guarda en pausa y solo se ejecuta cuando la actives y Capability Center lo permita.'));
+                el('p', '', 'Crea una: se guarda en pausa y solo se ejecuta cuando la actives y la app Permisos lo permita.'));
             this.rulesList.replaceChildren(empty);
             return;
         }
@@ -766,7 +766,7 @@ export class AutomationApp {
         perm.append(el('span', 'automation-kicker', 'PERMISO'), el('h3', '', `Automatizaciones · ${permission.label}`),
             el('p', '', permission.text));
         if (this.onOpenApp) {
-            perm.append(this._button('Abrir Capability Center', () => this.onOpenApp('permissions')));
+            perm.append(this._button('Abrir Permisos', () => this.onOpenApp('permissions')));
         }
         perm.append(el('small', 'automation-help', 'Esta ventana nunca cambia el permiso por ti.'));
 
@@ -792,7 +792,7 @@ export class AutomationApp {
         const voice = el('section', 'automation-card');
         voice.append(el('span', 'automation-kicker', 'ENTREGAS POR VOZ'),
             el('p', '', 'Apagadas por defecto. Solo las tareas que marques para voz; el texto siempre queda en la bandeja.'),
-            el('small', 'automation-help', 'Se omiten con el chat, el micrófono o Hey Hermes activos, sin foco, en silencio o en Focus de Iris. Un aviso incierto no se repite solo.'));
+            el('small', 'automation-help', 'Se omiten con el chat, el micrófono o la escucha por voz activos, sin foco, en silencio o en Focus de Iris. Un aviso incierto no se repite solo.'));
         const voiceToggle = this._button(prefs?.returnVoice ? 'Desactivar entregas por voz' : 'Activar entregas por voz',
             () => void this.setVoicePreference('return_voice', !prefs?.returnVoice));
         voiceToggle.disabled = this.saving || !prefs?.voiceSupported;
@@ -807,7 +807,7 @@ export class AutomationApp {
         const list = el('ul', 'automation-how');
         for (const line of [
             'Una vez por episodio: si vuelves y te vas otra vez, cuenta de nuevo desde cero.',
-            'Si vuelves mientras Hermes trabaja, la tarea sigue y su resultado queda aquí.',
+            'Si vuelves mientras el motor de IA trabaja, la tarea sigue y su resultado queda aquí.',
             'Una sola tarea a la vez, con el plazo y el máximo diario de cada regla.',
             `Tiempo mínimo: ${minutesText(60)}; Iris debe estar abierto para contar.`,
         ]) list.append(el('li', '', line));

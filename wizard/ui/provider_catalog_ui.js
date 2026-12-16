@@ -95,9 +95,9 @@ function _renderProviderModelsAccess() {
                 ? `${access.result.models.length} modelos del catálogo público. Los gratuitos son solo para la aplicación OpenCode. En Iris elige un modelo de pago de Zen o incluido en Go. La lista no verifica la clave ni la cuota.`
                 : `${access.result.models.length} modelos del catálogo público. La lista no verifica la clave ni garantiza acceso a las promociones gratuitas.`
             : access.result.source === 'reference'
-                ? 'El proveedor no devolvió una lista en vivo. Modelos de referencia de Hermes; acceso y cuota sin verificar.'
+                ? 'El proveedor no devolvió una lista en vivo. Modelos de referencia del motor de IA; acceso y cuota sin verificar.'
                 : access.result.source === 'hermes'
-                    ? `${access.result.models.length} modelos del catálogo de Hermes. El proveedor confirma el acceso al responder.`
+                    ? `${access.result.models.length} modelos del catálogo del motor de IA. El proveedor confirma el acceso al responder.`
                 : `${access.result.models.length} modelos para esta cuenta. La cuota depende de tu plan.`
         : matches && access.state === 'error' ? access.result?.message || 'No se pudo cargar el catálogo. Reintenta.'
             : _providerModelsDraft().use_oauth ? 'Primero conecta tu cuenta. Después Iris cargará sus modelos.'

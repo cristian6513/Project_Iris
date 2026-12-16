@@ -766,7 +766,7 @@ export class IrisPlayerApp {
             ? 'Selección local de IRIS'
             : 'Reproducción manual';
         const insightText = !current
-            ? 'El Player funciona sin Hermes. Cuando lo conectes, podrá interpretar peticiones musicales sin recibir tus archivos.'
+            ? 'El Player funciona sin el motor de IA. Cuando esté conectado, podrá entender peticiones musicales sin recibir tus archivos.'
             : this.selectionOrigin === 'intent_local'
                 ? (this.selectionReason || 'Elegida mediante reglas locales dentro de tu biblioteca autorizada.')
                 : 'Elegiste esta pista directamente desde tu biblioteca autorizada.';
@@ -784,7 +784,7 @@ export class IrisPlayerApp {
                     </label>
                     <div class="iris-player-runtime">
                         <span>${playerIcon('lock')} Modo local</span>
-                        <small class="${hermesConnected ? 'is-ready' : ''}">${hermesConnected ? 'Hermes conectado' : 'Hermes desconectado'}</small>
+                        <small class="${hermesConnected ? 'is-ready' : ''}">${hermesConnected ? 'Motor de IA conectado' : 'Motor de IA desconectado'}</small>
                     </div>
                 </header>
 
@@ -878,7 +878,7 @@ export class IrisPlayerApp {
                 <footer class="iris-player-insight ${current ? '' : 'is-empty'}">
                     <div class="iris-player-insight-avatar">IRIS</div>
                     <div><span>${escapeHtml(insightLabel)}</span><p>${escapeHtml(insightText)}</p></div>
-                    <strong>${hermesConnected ? 'Hermes disponible' : 'Modo local'}</strong>
+                    <strong>${hermesConnected ? 'Motor de IA disponible' : 'Modo local'}</strong>
                 </footer>
                 ${(this.error || this.notice) ? `<div class="iris-player-notice ${this.error ? 'is-error' : ''}" role="status">${escapeHtml(this.error || this.notice)}</div>` : ''}
             </section>

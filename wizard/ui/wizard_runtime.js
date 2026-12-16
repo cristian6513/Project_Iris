@@ -38,8 +38,8 @@
     });
 
     const HEALTH_ROWS = Object.freeze([
-        ['cli_in_path', '1. Hermes CLI instalado', '1. Motor Hermes Agent incluido'],
-        ['config_valid', '2. Config hermes válida', '2. Configuración del motor válida'],
+        ['cli_in_path', '1. Consola del motor de IA instalada', '1. Motor de IA incluido'],
+        ['config_valid', '2. Configuración del motor válida', '2. Configuración del motor válida'],
         ['gateway_port', '3. API server escuchando (puerto 8642)', '3. Servicio local escuchando (puerto 8642)'],
         ['gateway_health', '4. Gateway responde JSON (/health)', '4. El motor responde (/health)'],
         ['provider_credentials', '5. Credenciales del proveedor listas', '5. Credenciales del proveedor listas'],

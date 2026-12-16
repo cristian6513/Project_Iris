@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import datetime
 import logging
-import platform
+import re
 from typing import Any
 
 logger = logging.getLogger("iris.fallback")
@@ -44,17 +44,17 @@ class FallbackEngine:
         """
         normalized = user_input.lower().strip()
 
-        # Check for exact or partial matches
+        # Whole words only: "hora" must not match "ahora", nor "estado" "Estados Unidos".
         for trigger, handler in self._commands.items():
-            if trigger in normalized:
+            if re.search(r"(?<!\w)" + re.escape(trigger) + r"(?!\w)", normalized):
                 return handler()
 
         # Default fallback
         return {
             "texto_hablado": (
-                "Lo siento, estoy en modo sin conexión y no puedo procesar esa solicitud. "
-                "Puedo decirte la hora, la fecha, o mi estado del sistema. "
-                "Intenta reconectarme ejecutando: hermes (con API_SERVER_ENABLED=true en ~/.hermes/.env)"
+                "Lo siento, ahora no puedo conectarme con el motor de IA. "
+                "Mientras tanto puedo decirte la hora o la fecha. "
+                "Si sigue así, abre Diagnóstico en IRIS OS."
             ),
             "emocion": "triste",
             "animacion_virtual": "pensar",
@@ -109,21 +109,18 @@ class FallbackEngine:
         return {
             "texto_hablado": (
                 "Estoy funcionando en modo sin conexión. "
-                "No puedo acceder a Hermes, pero mis funciones básicas están activas."
+                "No puedo acceder al motor de IA, pero mis funciones básicas están activas."
             ),
             "emocion": "neutral",
             "animacion_virtual": "pensar",
         }
 
     def _system_status(self) -> dict[str, Any]:
-        system = platform.system()
-        node = platform.node()
-        python_ver = platform.python_version()
+        # Spoken aloud (and maybe on a stream): no PC name, no technical details.
         return {
             "texto_hablado": (
-                f"Estado del sistema: {system} en {node}. "
-                f"Python {python_ver}. "
-                "Hermes: desconectado. Modo: offline."
+                "Estoy en modo sin conexión: el motor de IA no responde. "
+                "Puedes revisarlo en Diagnóstico, dentro de IRIS OS."
             ),
             "emocion": "neutral",
             "animacion_virtual": "asentir",
@@ -134,7 +131,7 @@ class FallbackEngine:
             "texto_hablado": (
                 "En modo sin conexión puedo responder: "
                 "la hora, la fecha, saludos, y mi estado del sistema. "
-                "Para funcionalidad completa, asegúrate de que Hermes esté ejecutándose."
+                "Para todo lo demás necesito el motor de IA; puedes revisarlo en Diagnóstico, dentro de IRIS OS."
             ),
             "emocion": "neutral",
             "animacion_virtual": "asentir",

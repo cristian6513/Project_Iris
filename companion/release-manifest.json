@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "product": "IRIS Desktop Companion",
-  "version": "0.1.18",
+  "version": "0.1.19",
   "platform": "windows",
   "arch": "x64",
-  "filename": "IRIS Desktop Companion_0.1.18_x64-setup.exe",
-  "sha256": "2a9d963670501487236b8fae595573e21a7594c2a5e3be0838b63b722594e816",
+  "filename": "IRIS Desktop Companion_0.1.19_x64-setup.exe",
+  "sha256": "24fd51a4f737964621602b29dd384951e77b46da95ea4402701e20e43f791df3",
   "signed": false,
   "webview2_mode": "skip"
 }

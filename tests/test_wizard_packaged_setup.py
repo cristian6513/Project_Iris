@@ -153,7 +153,7 @@ def test_packaged_dependency_precheck_never_asks_for_python_git_or_uv(packaged, 
 
 def _legacy(status, **extra):
     return {"status": status, "mode": {"installed": "quick", "damaged": "repair"}.get(status, "full"),
-            "message": extra.pop("message", "Hermes funciona, pero todavía no tiene proveedor y modelo explícitos."),
+            "message": extra.pop("message", "El motor de IA funciona, pero todavía no tiene proveedor y modelo explícitos."),
             "cli_path": "", "version": "0.21.4", **extra}
 
 
@@ -166,7 +166,7 @@ def test_packaged_missing_or_damaged_engine_points_to_repairing_iris(packaged, m
     assert data["mode"] == "package_repair"
     assert data["installation_kind"] == "bundled" and data["beta_warning"] is False
     assert data["residual_launcher"] is False
-    assert "Repara Iris" in data["message"] and "no se instalará otro Hermes" in data["message"]
+    assert "Repara Iris" in data["message"] and "no se instalará otro motor" in data["message"]
 
 
 def test_development_keeps_the_external_install_path(development, monkeypatch):
@@ -216,7 +216,7 @@ def test_packaged_health_check_names_the_included_engine(packaged, monkeypatch):
 
     monkeypatch.setattr("core.hermes_runtime.resolve_hermes_cli", Mock(return_value=""))
     result = asyncio.run(health_check.check_cli_in_path())
-    assert result["label"] == "Motor Hermes Agent incluido"
+    assert result["label"] == "Motor de IA incluido"
     assert result["hint"] == "Repara la instalación de Iris."
     assert "irm " not in json.dumps(result)
 
@@ -251,7 +251,7 @@ def test_packaged_wake_hint_does_not_promise_a_download(packaged, monkeypatch):
     monkeypatch.setattr("core.hermes_runtime.subprocess.run", Mock(return_value=result))
     probe = hermes_wake.probe_hermes_wake_requirements()
     assert probe["ready"] is False
-    assert "no descarga componentes" in probe["hint"] and "instalar" not in probe["hint"]
+    assert "no se descarga nada" in probe["hint"] and "instalar" not in probe["hint"]
 
 
 # ── Messaging availability is the runtime's real capability ─────────────
@@ -518,7 +518,7 @@ def test_wizard_ui_hides_external_installer_controls_unless_the_runtime_grants_t
     for selector in ("#oc-step-daemon", ".autostart-row", "#autostart-detail"):
         assert f'body:not([data-hermes-autostart="on"]) {selector}' in css
     assert "body.dataset.hermesInstall = wizardRuntime.canInstallHermes ? 'on' : 'off';" in js
-    assert '<script src="/ui/wizard_runtime.js?v=7"></script>' in html
+    assert '<script src="/ui/wizard_runtime.js?v=8"></script>' in html
     scripts = [html.index(f'<script src="/ui/{name}') for name in ("wizard_runtime.js", "llm_setup.js", "messaging.js", "wizard.js")]
     assert scripts == sorted(scripts)
     assert 'id="licenses-link"' in html and 'href="help.html#licenses"' in html

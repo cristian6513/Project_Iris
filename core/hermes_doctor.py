@@ -279,12 +279,15 @@ def hermes_doctor() -> dict[str, Any]:
         meta=_path_state(env_file),
     ))
 
+    # Hermes 1.0 removed `hermes mcp catalog` and optional-mcps/ (MCP servers are entries of its
+    # plugin catalog now); there the row reads the configured servers with `hermes mcp list`.
+    mcp_catalog_cli = (repo / "optional-mcps").is_dir()
     commands = {
         "version": (["--version"], 6),
         "status": (["status"], 10),
         "cron": (["cron", "status"], 10),
         "skills": (["skills", "list", "--source", "all"], 12),
-        "mcp": (["mcp", "catalog"], 10),
+        "mcp": (["mcp", "catalog"] if mcp_catalog_cli else ["mcp", "list"], 10),
     }
     with ThreadPoolExecutor(max_workers=len(commands)) as executor:
         futures = {
@@ -380,9 +383,12 @@ def hermes_doctor() -> dict[str, Any]:
         "mcp_catalog",
         "MCP catalog",
         "ok" if mcp.get("success") else "warning",
-        "Catalogo MCP disponible." if mcp.get("success") else "No se pudo leer el catalogo MCP.",
+        ("Catalogo MCP disponible." if mcp_catalog_cli else "Servidores MCP configurados legibles.")
+        if mcp.get("success") else
+        ("No se pudo leer el catalogo MCP." if mcp_catalog_cli else "No se pudo leer la lista de servidores MCP."),
         detail=_output_excerpt(mcp) if not mcp.get("success") else "",
-        recommendation="" if mcp.get("success") else "Prueba `hermes mcp catalog` y revisa si Hermes esta actualizado.",
+        recommendation="" if mcp.get("success") else (
+            f"Prueba `hermes mcp {'catalog' if mcp_catalog_cli else 'list'}` y revisa si Hermes esta actualizado."),
         meta={"summary": mcp_summary, "command": _command_summary(mcp)},
     ))
     checks.append(_check(

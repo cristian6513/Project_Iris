@@ -33,6 +33,7 @@ Cargo.lock text eol=lf
 /scripts/runtime_notices/** -text
 /scripts/runtime_native_notices/** -text
 /scripts/desktop_notices/** -text
+/scripts/cua_driver_notices/** -text
 /scripts/audio_build_sources.json -text
 /scripts/runtime_sources.json -text
 /companion/release-manifest.json -text

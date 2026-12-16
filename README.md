@@ -7,10 +7,10 @@
 <p align="center"><strong>Una presencia visual, configurable y habitable para Hermes Agent.</strong></p>
 
 <p align="center">
-  <a href="core/version.py"><img alt="Versión 0.9.12 beta" src="https://img.shields.io/badge/version-0.9.12-ff78cb?style=flat-square"></a>
+  <a href="core/version.py"><img alt="Versión 0.9.13 beta" src="https://img.shields.io/badge/version-0.9.13-ff78cb?style=flat-square"></a>
   <a href="#estado"><img alt="Estado beta" src="https://img.shields.io/badge/estado-beta-f4c95d?style=flat-square"></a>
   <a href="pyproject.toml"><img alt="Python 3.11+" src="https://img.shields.io/badge/Python-3.11%2B-48cae4?style=flat-square&amp;logo=python&amp;logoColor=white"></a>
-  <a href="scripts/runtime_sources.json"><img alt="Hermes fijado 0.23.3" src="https://img.shields.io/badge/Hermes-0.23.3-9b5de5?style=flat-square"></a>
+  <a href="scripts/runtime_sources.json"><img alt="Hermes fijado 1.0.0" src="https://img.shields.io/badge/Hermes-1.0.0-9b5de5?style=flat-square"></a>
   <a href="LICENSE"><img alt="Licencia MIT" src="https://img.shields.io/badge/licencia-MIT-5dd39e?style=flat-square"></a>
 </p>
 
@@ -19,7 +19,7 @@ IRIS OS es una experiencia de asistente de IA local primero, impulsada por
 instalación guiada, escritorio web, identidad, memoria, voz, avatar VRM y una
 presencia flotante opcional.
 
-**Iris OS 0.9.12 beta (QA33).** Consulta el [estado actual](docs/estado-actual.md)
+**Iris OS 0.9.13 beta (QA34).** Consulta el [estado actual](docs/estado-actual.md)
 antes de probar una función o preparar un candidato. Con proveedores remotos,
 el contenido autorizado sale del equipo; «local primero» no significa offline.
 
@@ -133,7 +133,7 @@ persistencia, flujos de conversación y límites de confianza.
 | Componente | Política actual |
 | --- | --- |
 | Python | 3.11 o superior; declarado para 3.11–3.13. |
-| Hermes del paquete Windows | `0.23.3` fijado por revisión, con Python privado `3.14.8`; Iris usa Python privado `3.11.16`. |
+| Hermes del paquete Windows | `1.0.0` fijado por revisión, con Python privado `3.14.8`; Iris usa Python privado `3.11.16`. |
 | Hermes externo en desarrollo | Compatibilidad base mínima `0.19.0`, con capacidades negociadas; no garantiza los contratos avanzados de cualquier versión. |
 | Instalador de Iris | Windows 10/11 **x64**, en QA. No se acredita ARM64 por la matriz de Hermes. |
 | Linux/WSL2 y macOS | Desarrollo sujeto a dependencias y pruebas; el instalador integral de esas plataformas queda pendiente. |
@@ -173,8 +173,8 @@ un checkout, las de un instalador y la aprobación de publicación son hechos
 distintos. Hay QA real documentada de candidatos y de Google; no cubre por sí
 sola cada cambio posterior, dispositivo o proveedor.
 
-QA33 es Iris 0.9.12 beta con Companion 0.1.18 y Hermes 0.23.3.
-Incluye Hermes 0.23.3 con dos parches revisados, tareas largas delegadas en segundo plano con avance y permisos en un aviso de IRIS OS, cámara y micrófono sin el aviso de WebView2, la skill de IRIS OS sincronizada en cada arranque y 7-Zip 26.06.
+QA34 es Iris 0.9.13 beta con Companion 0.1.19 y Hermes 1.0.0.
+Incluye Hermes 1.0.0 con dos parches revisados y su plugin oficial de Gemini, control del equipo con cua-driver 0.52.0 y permiso por paso, plugins del motor de IA en la Iris Store sin Git, recordatorios por voz o en la Bandeja, Permisos aplicados al motor de IA y 7-Zip 26.06.
 Consulta la [matriz vigente](docs/estado-actual.md) antes de usar un informe anterior.
 
 Para ejecutar las pruebas:

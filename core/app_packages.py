@@ -53,7 +53,7 @@ CREATE_APP = re.compile(r'^export (?:async )?function createApp\(', re.M)
 CREATE_WIDGET = re.compile(r'^export (?:async )?function createWidget\(', re.M)
 # Everything besides app.json and ui/ (README, tests, licence) ships with the package but is
 # not installed; the Store lists it. A service runs inside Core and a skill inside Hermes: both need a maintainer's review (F09).
-REVIEW_ONLY = {'backend': 'un servicio de Python (backend/)', 'skill': 'una skill de Hermes (skill/)'}
+REVIEW_ONLY = {'backend': 'un servicio de Python (backend/)', 'skill': 'una skill para Iris (skill/)'}
 RESERVED_IDS = frozenset({'store', 'desktop', 'apps', 'iris', 'hermes', 'core', 'face', 'system'})
 
 
@@ -183,8 +183,8 @@ def _bounded(entries, load: Callable) -> tuple[dict[str, bytes], list[str]]:
         except (ValueError, UnicodeError):
             manifest = {}
         if not isinstance(manifest, dict) or manifest.get('sdkVersion') != 2 or not manifest.get('extension'):
-            raise PackageError('Esta app trae un servicio de Python o una skill de Hermes sin el contrato '
-                               'extension del SDK 2. Actualiza la ficha; no se activan servicios revisados desde la Store.', 'needs_review')
+            raise PackageError('Esta app trae un servicio de Python o una skill para Iris sin el contrato '
+                               '«extension» del SDK 2. Actualiza la ficha; no se activan servicios revisados desde la Store.', 'needs_review')
     return files, sorted(ignored)
 
 
@@ -233,7 +233,7 @@ def scan_risks(files: dict[str, bytes], *, css_modules: set[str] | frozenset[str
         if path.endswith('.js') and (any(len(line) > LONG_LINE for line in text.splitlines()) or BLOB.search(text)):
             found.setdefault('obfuscated', set()).add(path)
     labels = {code: label for code, label, _ in SIGNALS} | {'obfuscated': 'Tiene código comprimido o difícil de revisar',
-        'python': 'Ejecuta código Python local con tus permisos', 'skill': 'Añade instrucciones de uso para Hermes'}
+        'python': 'Ejecuta código Python local con tus permisos', 'skill': 'Añade instrucciones de uso para Iris'}
     order = ['python', 'skill'] + [code for code, _, _ in SIGNALS] + ['obfuscated']
     return [{'code': code, 'label': labels[code], 'files': sorted(found[code])} for code in order if code in found]
 
@@ -480,18 +480,38 @@ class _Staging:
             self.items[token] = (now + self.TTL, package)
         return token
 
+    def peek(self, token: str):
+        with self.lock:
+            entry = self.items.get(token)
+        return entry[1] if entry and entry[0] > self.clock() else None
+
     def take(self, token: str):
         with self.lock:
             entry = self.items.pop(token, None)
         return entry[1] if entry and entry[0] > self.clock() else None
 
 
+# What Core says when the Windows confirmation (core.install_confirmation) gives no yes.
+_NOT_CONFIRMED = {
+    'no': ('No se instaló: elegiste Cancelar en la ventana de Windows.', 'not_confirmed'),
+    'timeout': ('No se instaló: nadie respondió a la ventana de Windows en 2 minutos.', 'not_confirmed'),
+    'busy': ('Ya hay una instalación esperando tu respuesta en una ventana de Windows.', 'confirmation_busy'),
+    'unavailable': ('No se instaló: este equipo no puede mostrar la ventana de Windows que confirma '
+                    'la instalación.', 'confirmation_unavailable'),
+}
+
+
 def create_app_packages_router(home: Callable[[], Path], *, bundled_ids, icon_names,
                                forget_app: Callable[[Path, str], bool] | None = None, clock=time.monotonic,
-                               extensions=None):
+                               extensions=None, confirmation=None):
     if extensions is None:
         from core.app_extensions import AppExtensions
         extensions = AppExtensions(home)
+    if confirmation is None:
+        # Audit H07: an app in Iris' page can press any button Iris draws, so the yes that
+        # installs comes from a Windows dialog, outside the page.
+        from core.install_confirmation import InstallConfirmation
+        confirmation = InstallConfirmation()
     staging = _Staging(clock)
 
     def local(request: Request):
@@ -574,11 +594,30 @@ def create_app_packages_router(home: Callable[[], Path], *, bundled_ids, icon_na
         token = body.get('token') if isinstance(body, dict) else None
         if not isinstance(token, str) or not TOKEN.fullmatch(token):
             return refuse(PackageError('Vuelve a elegir el archivo de la app.', 'expired'))
-        package = staging.take(token)
+        expired = PackageError('La revisión caducó. Vuelve a elegir el archivo de la app.', 'expired')
+        package = staging.peek(token)
         if package is None:
-            return refuse(PackageError('La revisión caducó. Vuelve a elegir el archivo de la app.', 'expired'), 409)
+            return refuse(expired, 409)
+        changed = PackageError('El perfil cambió. Vuelve a revisar la app en el perfil actual.', 'changed')
         if package['profile'] != str(Path(home()).resolve()):
-            return refuse(PackageError('El perfil cambió. Vuelve a revisar la app en el perfil actual.', 'changed'), 409)
+            staging.take(token)
+            return refuse(changed, 409)
+        manifest, extension = package['manifest'], package['manifest'].get('extension') or {}
+        # The text of the Windows dialog comes from the package Core checked. The request only
+        # says whether the app is open in Iris, which adds a sentence written by Core.
+        from core.install_confirmation import InstallRequest
+        answer = await confirmation.ask(InstallRequest(
+            name=manifest['name'], version=manifest['version'], update=package['expected'] is not None,
+            python=bool(extension.get('python')), skill=bool(extension.get('skill')),
+            app_open=isinstance(body, dict) and body.get('open') is True))
+        if answer != 'yes':
+            message, code = _NOT_CONFIRMED.get(answer, _NOT_CONFIRMED['unavailable'])
+            return refuse(PackageError(message, code), 409)
+        package = staging.take(token)  # once: a second request for the same review finds nothing
+        if package is None:
+            return refuse(expired, 409)
+        if package['profile'] != str(Path(home()).resolve()):
+            return refuse(changed, 409)
         try:
             row = await extensions.install(package, expected=package['expected'])
         except PackageError as exc:

@@ -8,7 +8,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=JetBrains+Mono:wght@300;400;500&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="wizard.css?v=55">
-    <link rel="stylesheet" href="/ui/messaging.css?v=3">
+    <link rel="stylesheet" href="/ui/messaging.css?v=4">
     <link rel="stylesheet" href="/shared/iris_dialog.css?v=6">
 </head>
 <body>
@@ -52,7 +52,7 @@
                     <span></span>
                     <div>
                         <strong id="installer-config-readout">Analizando configuración local...</strong>
-                        <small data-runtime-text="readout-note">El instalador detecta si ya tienes Hermes y conserva lo que funciona.</small>
+                        <small data-runtime-text="readout-note">El instalador detecta si ya tienes el motor de IA y conserva lo que funciona.</small>
                     </div>
                 </div>
             </div>
@@ -583,17 +583,18 @@
                     <p>IRIS OS integra un agente de IA en beta (Hermes Agent). Por defecto es un agente
                     <strong>personal</strong> — un solo operador de confianza.</p>
                     <ul>
-                        <li>El bot puede leer archivos y ejecutar acciones si
-                        habilitas herramientas.</li>
-                        <li>Un prompt malicioso podría engañarlo para que haga algo
-                        inseguro.</li>
-                        <li>NO está diseñado para multi-usuario hostil. Si varios
-                        usuarios pueden mensajearle, comparten esa autoridad
-                        delegada.</li>
+                        <li>El agente puede leer archivos y hacer cosas en tu equipo si
+                        le activas herramientas.</li>
+                        <li>Un mensaje con malas intenciones podría engañarlo para que
+                        haga algo inseguro.</li>
+                        <li>NO está pensado para que lo usen personas en las que no
+                        confías. Si varias personas pueden escribirle, todas tienen
+                        el mismo poder sobre él.</li>
                     </ul>
-                    <p class="dim">Recomendado: pairing/allowlists, sandbox,
-                    herramientas con permisos mínimos. Lee la guía completa en
-                    <a href="https://hermes-agent.nousresearch.com/docs/user-guide/security" target="_blank" rel="noopener">Seguridad de Hermes</a>.</p>
+                    <p class="dim">Recomendado: que solo tú (o personas que elijas)
+                    puedan escribirle, y activar solo las herramientas que necesites.
+                    Guía completa, en inglés:
+                    <a href="https://hermes-agent.nousresearch.com/docs/user-guide/security" target="_blank" rel="noopener">Seguridad de Hermes Agent</a>.</p>
                 </div>
                 <label class="security-ack-check">
                     <input type="checkbox" id="oc-security-check" onchange="onSecurityAckToggle(event)">
@@ -632,7 +633,7 @@
                 <div class="autostart-row">
                     <label class="toggle-label autostart-label">
                         <input type="checkbox" id="autostart-toggle" onchange="toggleAutostart(event)">
-                        <span><strong><wz-icon>🔁</wz-icon> Arrancar Hermes al iniciar sesión</strong></span>
+                        <span><strong><wz-icon>🔁</wz-icon> Arrancar el motor de IA al iniciar sesión</strong></span>
                     </label>
                     <span id="autostart-state" class="autostart-pill off">—</span>
                     <span class="help-tip" onclick="this.classList.toggle('active')">?<div class="tip-content"><div class="tip-title">¿Cómo funciona?</div><strong>Windows:</strong> se deja un archivo oculto en la carpeta <em>Inicio</em> del usuario (sin admin, sin registro).<br><br><strong>Linux/macOS:</strong> se usa <code>hermes daemon install</code> (systemd o launchd).<br><br>Desactivar lo deshace en ambos casos.</div></span>
@@ -647,7 +648,7 @@
                 <p>Comprobando el motor de IA…</p>
             </div><div class="api-key-field">
                     <label for="key-hermes">
-                        <strong><wz-icon>⚔</wz-icon> Hermes Token</strong>
+                        <strong><wz-icon>⚔</wz-icon> Token del motor de IA</strong>
                         <span class="dim">Solo si tu Gateway lo requiere (la mayoría no)</span>
                     </label>
                     <div class="key-row">
@@ -663,7 +664,7 @@
                         <input type="radio" name="hermes_mode" value="full" aria-labelledby="mode-full-title" aria-describedby="mode-full-desc">
                         <div class="mode-card-icon"><wz-icon>🧠</wz-icon></div>
                         <div class="mode-card-title" id="mode-full-title" data-runtime-text="card-full-title">Modo Completo <span class="badge-beta">BETA</span></div>
-                        <div class="mode-card-desc" id="mode-full-desc" data-runtime-text="card-full-desc">Instalar Hermes desde cero, configurar proveedor de IA, y todo el flujo de instalación completa.</div>
+                        <div class="mode-card-desc" id="mode-full-desc" data-runtime-text="card-full-desc">Instalar el motor de IA desde cero, configurar el proveedor de IA y hacer la instalación completa.</div>
                     </div>
 
                     <!-- Modo Rápido -->
@@ -671,29 +672,29 @@
                         <input type="radio" name="hermes_mode" value="skip" aria-labelledby="mode-skip-title" aria-describedby="mode-skip-desc">
                         <div class="mode-card-icon"><wz-icon>⚡</wz-icon></div>
                         <div class="mode-card-title" id="mode-skip-title">Modo Rápido</div>
-                        <div class="mode-card-desc" id="mode-skip-desc" data-runtime-text="card-skip-desc">Omite la instalación de Hermes. Ve directo a configurar voz y avatar.</div>
+                        <div class="mode-card-desc" id="mode-skip-desc" data-runtime-text="card-skip-desc">Omite la instalación del motor de IA. Ve directo a configurar voz y avatar.</div>
                     </div>
 
                     <!-- Reparar Hermes -->
                     <div class="radio-card mode-card" id="card-modo-repair" onclick="selectHermesMode('repair')">
                         <input type="radio" name="hermes_mode" value="repair" aria-labelledby="mode-repair-title" aria-describedby="mode-repair-desc">
                         <div class="mode-card-icon"><wz-icon>🔧</wz-icon></div>
-                        <div class="mode-card-title" id="mode-repair-title" data-runtime-text="card-repair-title">Reparar Hermes</div>
-                        <div class="mode-card-desc" id="mode-repair-desc" data-runtime-text="card-repair-desc">Hermes está instalado pero no responde. Intenta reiniciar o reconfigurar el gateway.</div>
+                        <div class="mode-card-title" id="mode-repair-title" data-runtime-text="card-repair-title">Reparar el motor</div>
+                        <div class="mode-card-desc" id="mode-repair-desc" data-runtime-text="card-repair-desc">El motor de IA está instalado pero no responde. Intenta reiniciarlo o volver a configurarlo.</div>
                     </div>
                 </div>
             </div><div id="beta-warning" class="warning-banner" style="display:none; margin-top:12px">
                 <wz-icon>⚠</wz-icon> <strong>Modo Completo (Beta):</strong> Esta opción está en fase de pruebas y podría presentar fallas.
-                Si Hermes ya está instalado, te recomendamos usar el <strong>Modo Rápido</strong>.
+                Si el motor de IA ya está instalado, te recomendamos usar el <strong>Modo Rápido</strong>.
             </div><button type="button" class="btn-secondary" id="modo-continue-btn" onclick="confirmHermesMode()" style="display:none">Aplicar opción</button><button type="button" id="hw-next-fallback" class="btn-back" onclick="nextStep()" style="display:none">Continuar sin cambiar el motor</button><ol id="hermes-checklist" class="setup-checklist" style="display:none">
                 <li id="oc-step-install"  class="setup-step pending">
                     <span class="step-num">1</span>
-                    <span class="step-text" data-runtime-text="setup-install">Instalar Hermes con el instalador oficial</span>
+                    <span class="step-text" data-runtime-text="setup-install">Instalar el motor de IA con su instalador oficial</span>
                     <span class="step-status"><wz-icon>⏳</wz-icon></span>
                 </li>
                 <li id="oc-step-setup" class="setup-step pending">
                     <span class="step-num">2</span>
-                    <span class="step-text" data-runtime-text="setup-setup">Preparar workspace de Hermes</span>
+                    <span class="step-text" data-runtime-text="setup-setup">Preparar la carpeta de trabajo del motor de IA</span>
                     <span class="step-status"><wz-icon>⏳</wz-icon></span>
                 </li>
                 <li id="oc-step-model" class="setup-step pending">
@@ -724,9 +725,9 @@
                     </ul>
                 </div>
             </div><div id="hermes-actions" style="margin:12px 0; display:flex; gap:8px; flex-wrap:wrap">
-                <button class="btn-primary btn-sm" id="btn-install-hermes" onclick="installHermes()" style="display:none"><wz-icon>📦</wz-icon> Instalar Hermes</button>
+                <button class="btn-primary btn-sm" id="btn-install-hermes" onclick="installHermes()" style="display:none"><wz-icon>📦</wz-icon> Instalar el motor de IA</button>
             </div><div id="hermes-install-log" class="install-log" style="display:none"></div><div class="hermes-section" style="margin-top:20px">
-                <h3><wz-icon>🩺</wz-icon> Verificar conexión <span class="help-tip" onclick="this.classList.toggle('active')">?<div class="tip-content"><div class="tip-title">¿Qué comprueba?</div><span data-runtime-text="health-tip">Corre 7 chequeos para confirmar la ruta de ejecución:<br><br>1️⃣ CLI <code>hermes</code> instalada<br>2️⃣ <code>config.yaml</code> de Hermes válido<br>3️⃣ API server escuchando (puerto configurado; 8642 por defecto)<br>4️⃣ <code>/health</code> responde<br>5️⃣ Credencial o perfil OAuth disponible, sin consumir tokens<br>6️⃣ WebSocket de IRIS activo (8765)<br>7️⃣ Voz local en su entorno aislado<br><br><wz-icon>💡</wz-icon> Si falla un requisito, solo se omiten los chequeos que dependen de él; los independientes continúan.</span></div></span></h3>
+                <h3><wz-icon>🩺</wz-icon> Verificar conexión <span class="help-tip" onclick="this.classList.toggle('active')">?<div class="tip-content"><div class="tip-title">¿Qué comprueba?</div><span data-runtime-text="health-tip">Corre 7 chequeos para confirmar la ruta de ejecución:<br><br>1️⃣ CLI <code>hermes</code> instalada<br>2️⃣ <code>config.yaml</code> del motor de IA válido<br>3️⃣ API server escuchando (puerto configurado; 8642 por defecto)<br>4️⃣ <code>/health</code> responde<br>5️⃣ Credencial o perfil OAuth disponible, sin consumir tokens<br>6️⃣ WebSocket de IRIS activo (8765)<br>7️⃣ Voz local en su entorno aislado<br><br><wz-icon>💡</wz-icon> Si falla un requisito, solo se omiten los chequeos que dependen de él; los independientes continúan.</span></div></span></h3>
                 <p class="dim">Comprueba que IRIS puede comunicarse con el proveedor y el modelo elegidos.</p>
 
                 <div style="display:flex; gap:8px; flex-wrap:wrap; margin:8px 0 12px">
@@ -783,7 +784,7 @@
                         <div class="radio-header">
                             <strong>HF speech-to-speech · Qwen3-TTS</strong>
                             <span class="badge" style="background:rgba(255,211,106,0.18);color:#ffd36a">Local · Clonación 3 s</span>
-                            <span class="help-tip" onclick="event.stopPropagation();this.classList.toggle('active')">?<div class="tip-content"><div class="tip-title">Hugging Face speech-to-speech</div>IRIS integra únicamente el componente Qwen3-TTS del proyecto oficial. Hermes sigue controlando micrófono, wake word, STT, sesiones, LLM y herramientas; no se inicia un segundo agente de voz.<br><br><wz-icon>✅</wz-icon> Español y otros 9 idiomas<br><wz-icon>✅</wz-icon> 9 voces predefinidas o clonación local desde unos 3 s<br><wz-icon>✅</wz-icon> Apache-2.0<br><wz-icon>⚠</wz-icon> No hay una voz predefinida nativa en español; para mayor identidad en español usa una muestra autorizada<br><wz-icon>⚠</wz-icon> Modelos de 0.6B/1.7B y primera descarga grande<br><wz-icon>⚠</wz-icon> En CPU puede ser lento; IRIS no promete aceleración para GPU AMD en Windows<br><span class="tip-cost free">Sin API key · cómputo local</span></div></span>
+                            <span class="help-tip" onclick="event.stopPropagation();this.classList.toggle('active')">?<div class="tip-content"><div class="tip-title">Hugging Face speech-to-speech</div>IRIS usa solo la parte Qwen3-TTS de este proyecto, para hablar. El micrófono, la frase de activación, el paso de voz a texto, las conversaciones y las herramientas siguen en el motor de IA; no se inicia un segundo asistente de voz.<br><br><wz-icon>✅</wz-icon> Español y otros 9 idiomas<br><wz-icon>✅</wz-icon> 9 voces predefinidas o clonación local desde unos 3 s<br><wz-icon>✅</wz-icon> Apache-2.0<br><wz-icon>⚠</wz-icon> No hay una voz predefinida nativa en español; para mayor identidad en español usa una muestra autorizada<br><wz-icon>⚠</wz-icon> Modelos de 0.6B/1.7B y primera descarga grande<br><wz-icon>⚠</wz-icon> En CPU puede ser lento; IRIS no promete aceleración para GPU AMD en Windows<br><span class="tip-cost free">Sin API key · cómputo local</span></div></span>
                         </div>
                         <span>Qwen3-TTS · Voces predefinidas o clonación local · Modelo pesado</span>
                     </div>
@@ -800,7 +801,7 @@
                         <div class="radio-header">
                             <strong>MiniMax</strong>
                             <span class="badge" style="background:color-mix(in srgb, var(--installer-accent) 20%, transparent);color:var(--cyan)">Integrado</span>
-                            <span class="help-tip" onclick="event.stopPropagation();this.classList.toggle('active')">?<div class="tip-content"><div class="tip-title">MiniMax TTS</div>Servicio cloud con voces del sistema y clonación mediante subida de archivo + <code>/v1/voice_clone</code>.<br><br><wz-icon>✅</wz-icon> Alta calidad neural y multilingüe<br><wz-icon>✅</wz-icon> Voice cloning<br><wz-icon>⚠</wz-icon> Requiere una API key de MiniMax; el OAuth de Hermes no autoriza TTS<br><wz-icon>⚠</wz-icon> Las voces clonadas sin uso pueden caducar según las reglas del proveedor<br><span class="tip-cost paid">Costo según consumo y cuenta</span></div></span>
+                            <span class="help-tip" onclick="event.stopPropagation();this.classList.toggle('active')">?<div class="tip-content"><div class="tip-title">MiniMax TTS</div>Servicio cloud con voces del sistema y clonación mediante subida de archivo + <code>/v1/voice_clone</code>.<br><br><wz-icon>✅</wz-icon> Alta calidad neural y multilingüe<br><wz-icon>✅</wz-icon> Voice cloning<br><wz-icon>⚠</wz-icon> Requiere una API key de MiniMax; iniciar sesión con tu cuenta de IA (OAuth) no sirve para la voz<br><wz-icon>⚠</wz-icon> Las voces clonadas sin uso pueden caducar según las reglas del proveedor<br><span class="tip-cost paid">Costo según consumo y cuenta</span></div></span>
                         </div>
                         <span>Catálogo en línea · Multilingüe · Voice cloning · Credencial TTS propia</span>
                     </div>
@@ -841,7 +842,7 @@
 
             <div id="hf-s2s-section" style="display:none; margin-top:16px; padding:12px; background:rgba(255,211,106,0.06); border:1px solid rgba(255,211,106,0.25); border-radius:8px;">
                 <strong>Qwen3-TTS mediante HF speech-to-speech 0.2.12</strong>
-                <p class="dim" style="font-size:11px; margin:6px 0 12px;">Integración parcial e intencional: solo síntesis/clonación. El pipeline Realtime completo de Hugging Face no se activa para evitar duplicar a Hermes.</p>
+                <p class="dim" style="font-size:11px; margin:6px 0 12px;">Integración parcial a propósito: solo voz y clonación. El resto del proyecto de Hugging Face no se activa, para no duplicar lo que ya hace el motor de IA.</p>
                 <label for="hf-s2s-model" style="font-weight:600; display:block; margin-bottom:6px;">Modelo</label>
                 <select id="hf-s2s-model" onchange="updateVoiceSelectorVisibility()" style="width:100%; background:var(--void); color:var(--text); border:1px solid rgba(255,255,255,0.08); border-radius:6px; padding:8px; font:400 13px 'Syne',sans-serif;">
                     <optgroup label="Voces predefinidas">
@@ -1007,7 +1008,7 @@
                     <input type="text" aria-label="Identificador de voz de MiniMax" id="key-minimax-voice" placeholder="Voice ID (ej: Spanish_Wiselady)" class="key-sub-input">
                     <a href="https://platform.minimax.io/console/keys" target="_blank" rel="noopener noreferrer" class="key-link" data-key-field="key-minimax">Obtener clave de MiniMax</a>
                     <p class="dim key-privacy"><wz-icon>🔒</wz-icon> Tus claves se guardan en este equipo, en tu perfil de Iris. IRIS solo las envía al proveedor elegido cuando usas su servicio; no las sube a servidores propios.</p>
-                    <p class="dim" style="margin-top:4px"><wz-icon>💡</wz-icon> La autenticación OAuth de Hermes es independiente y no autoriza la API de voz.</p>
+                    <p class="dim" style="margin-top:4px"><wz-icon>💡</wz-icon> Iniciar sesión con tu cuenta de IA (OAuth) es otra cosa y no sirve para la API de voz.</p>
                 </div>
                 <div class="api-key-field" id="fish-audio-key-section" style="display:none">
                     <label for="key-fish-audio"><strong>Fish Audio · voz en la nube</strong>
@@ -1349,13 +1350,13 @@
     </dialog>
 
     <script src="/ui/provider_auth.js?v=1"></script>
-    <script src="/ui/provider_login_ui.js?v=7"></script>
-    <script src="/ui/wizard_runtime.js?v=7"></script>
+    <script src="/ui/provider_login_ui.js?v=8"></script>
+    <script src="/ui/wizard_runtime.js?v=8"></script>
     <script src="/ui/llm_setup.js?v=2"></script>
-    <script src="/ui/provider_catalog_ui.js?v=3"></script>
+    <script src="/ui/provider_catalog_ui.js?v=4"></script>
     <script src="/ui/messaging.js?v=8"></script>
     <script type="module" src="/shared/iris_dialog.js?v=9"></script>
     <script type="module" src="/ui/wizard_icons.js?v=4"></script>
-    <script src="/ui/wizard.js?v=95"></script>
+    <script src="/ui/wizard.js?v=96"></script>
 </body>
 </html>

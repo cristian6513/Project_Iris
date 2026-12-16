@@ -1,16 +1,23 @@
 """Repair only Iris' API tool selection, using the installed Hermes resolver.
 
-The worker also keeps Nous' free-tier guest off while a profile never chose (Hermes 0.23+).
+The same worker applies Permisos' engine blocks (``capability_permissions.engine_blocks``)
+as ``agent.disabled_toolsets`` entries, which Hermes honours on every surface, keeps Nous'
+hosted connectors off while Permisos blocks them, and keeps Nous' free-tier guest off while a
+profile never chose (Hermes 0.23+). ``ensure_connectors_policy`` runs only the connectors step,
+before the gateway and Wake's ``hermes serve`` start. Both also move the places that name a Gemini
+model Google retired to Gemini 3.8 Flash; ``core.retired_models`` handles the worker's report
+(``retired_models``): the conversation models, the selector's list and one notice in the Bandeja.
 
 Raw toolset names are not proof: ``all``, ``*`` and plugin composites can bring
-back an excluded tool. Cache only the worker's verified file hashes, by home
-and runtime; a config/env/managed-policy edit requires another verification.
+back an excluded tool. Cache only the worker's verified file hashes, by home,
+runtime and blocks; a config/env/managed-policy edit requires another verification.
 """
 
 from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import subprocess
 import threading
 from pathlib import Path
@@ -25,6 +32,7 @@ from core.hermes_runtime import (
     hermes_timeout,
 )
 
+logger = logging.getLogger(__name__)
 _lock = threading.RLock()
 _verified: dict[tuple[str, str], tuple[str, dict[str, str | None]]] = {}
 
@@ -51,17 +59,105 @@ def _profile_home(profile: str | None) -> Path:
     return target
 
 
+def _permission_blocks(home: Path | None = None) -> tuple[str, ...]:
+    """Permisos' blocks; with ``home``, also ``plugin:*`` while an engine plugin of that profile
+    is not allowed (``core.engine_plugins``: the worker reads which toolsets from the record)."""
+    from core.capability_permissions import engine_blocks
+
+    blocks = engine_blocks()
+    if home is not None:
+        from core.engine_plugins import ENGINE_PLUGINS_ALL, blocked_plugins
+
+        if blocked_plugins(home):
+            blocks = (*blocks, ENGINE_PLUGINS_ALL)
+    return blocks
+
+
+def _run_worker(repo: Path, prefix: list[str], env: dict[str, str], *extra: str,
+                blocks: tuple[str, ...]) -> tuple[int, dict]:
+    worker = Path(__file__).with_name("hermes_api_tools_worker.py")
+    result = subprocess.run(
+        [
+            *prefix,
+            "-B",
+            str(worker),
+            "--hermes-root",
+            str(repo),
+            "--blocked",
+            *API_SERVER_TOOLS_OFF,
+            "--permission-blocks",
+            *blocks,
+            *extra,
+        ],
+        cwd=str(repo),
+        env=env,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=hermes_timeout(60),
+        creationflags=NO_WINDOW,
+        check=False,
+    )
+    lines = [
+        line.removeprefix("IRIS_API_TOOLS=")
+        for line in result.stdout.splitlines()
+        if line.startswith("IRIS_API_TOOLS=")
+    ]
+    payload = json.loads(lines[-1]) if lines else {}
+    return result.returncode, payload if isinstance(payload, dict) else {}
+
+
+def _note_retired_models(payload: dict, profile: str | None) -> None:
+    """The worker's ``retired_models`` report to ``core.retired_models``; never raises."""
+    if "retired_models" not in payload:
+        return
+    try:
+        from core.retired_models import apply_engine_report
+
+        apply_engine_report(payload["retired_models"], profile)
+    except Exception:
+        logger.warning("Retired model report not handled", exc_info=True)
+
+
+def ensure_connectors_policy(profile: str | None = None) -> str:
+    """Nous' hosted connectors as Permisos says, before the gateway or Wake's ``hermes serve`` start.
+
+    While «Conectores en la nube» is blocked the profile gets ``tools.connectors.enabled: false``;
+    when it is allowed, Iris puts back what it replaced (``apply_connectors_policy``). Respects a
+    managed config and uses Hermes' own writer, so it runs in the engine's Python (~0.3 s).
+    Returns the worker's outcome (``off``, ``restored``, ``unchanged``, ``managed``, ``absent``...),
+    ``unavailable`` without an engine, or ``failed``. Never raises: a start does not wait on it,
+    and every chat turn checks again (``ensure_api_tools``).
+    """
+    try:
+        home, repo = _profile_home(profile), get_hermes_repo().resolve()
+        prefix = hermes_python_prefix()
+        if not prefix:
+            return "unavailable"
+        env = hermes_subprocess_env()
+        env["HERMES_HOME"] = str(home)
+        with _lock:  # never beside a turn's verification of the same profile
+            _, payload = _run_worker(repo, prefix, env, "--connectors-only", blocks=_permission_blocks())
+        _note_retired_models(payload, profile)
+        outcome = payload.get("connectors")
+        return outcome if isinstance(outcome, str) and outcome.isidentifier() else "failed"
+    except Exception:
+        return "failed"
+
+
 def ensure_api_tools(profile: str | None = None) -> bool:
-    """False means no verified policy: the caller must not start a chat turn."""
+    """False means no verified policy: the caller must not start a chat turn or a run."""
     try:
         home, repo = _profile_home(profile), get_hermes_repo().resolve()
         prefix = hermes_python_prefix()
         if not prefix:
             return False
+        blocks = _permission_blocks(home)
         env = hermes_subprocess_env()
         env["HERMES_HOME"] = str(home)
         # Never log this hash's input: an environment can contain credentials.
-        environment = hashlib.sha256(json.dumps(sorted(env.items())).encode()).hexdigest()
+        environment = hashlib.sha256(json.dumps([sorted(env.items()), blocks]).encode()).hexdigest()
         key = (str(home), str(repo))
         with _lock:
             cached = _verified.get(key)
@@ -71,35 +167,10 @@ def ensure_api_tools(profile: str | None = None) -> bool:
                 and all(_hash_file(Path(path)) == digest for path, digest in cached[1].items())
             ):
                 return True
-            worker = Path(__file__).with_name("hermes_api_tools_worker.py")
-            result = subprocess.run(
-                [
-                    *prefix,
-                    "-B",
-                    str(worker),
-                    "--hermes-root",
-                    str(repo),
-                    "--blocked",
-                    *API_SERVER_TOOLS_OFF,
-                ],
-                cwd=str(repo),
-                env=env,
-                capture_output=True,
-                text=True,
-                encoding="utf-8",
-                errors="replace",
-                timeout=hermes_timeout(60),
-                creationflags=NO_WINDOW,
-                check=False,
-            )
-            lines = [
-                line.removeprefix("IRIS_API_TOOLS=")
-                for line in result.stdout.splitlines()
-                if line.startswith("IRIS_API_TOOLS=")
-            ]
-            payload = json.loads(lines[-1]) if lines else {}
+            returncode, payload = _run_worker(repo, prefix, env, blocks=blocks)
+            _note_retired_models(payload, profile)
             hashes = payload.get("files")
-            if result.returncode or payload.get("ok") is not True or not isinstance(hashes, dict):
+            if returncode or payload.get("ok") is not True or not isinstance(hashes, dict):
                 return False
             # A write after verification is not accepted as the worker's result.
             if str(home / "config.yaml") not in hashes or any(

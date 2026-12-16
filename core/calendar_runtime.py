@@ -30,9 +30,10 @@ from core.google_connections import GoogleConnectionsService, GoogleServiceError
 class CalendarRuntime:
     def __init__(self, home: Path, *, google: Callable[[], GoogleConnectionsService | None],
                  clock: Callable[[], float] = time.time, monotonic: Callable[[], float] = time.monotonic,
-                 changed: Callable[[], None] | None = None):
+                 changed: Callable[[], None] | None = None, nous: Callable[[], object] = lambda: None):
         self.home = Path(home)
         self.google, self.clock, self.monotonic = google, clock, monotonic
+        self.nous = nous  # Nous hosted connectors: their events get the same reminders
         self.changed = changed
         self._store: CalendarStore | None = None
         self._store_lock = threading.RLock()
@@ -80,7 +81,7 @@ class CalendarRuntime:
         return await GoogleConnectionsService._settle(task)
 
     async def snapshot(self, start: str, end: str, time_zone: str = 'UTC') -> dict:
-        result = await CalendarService(self.google(), clock=self.clock).snapshot(start, end, time_zone)
+        result = await CalendarService(self.google(), clock=self.clock, nous=self.nous()).snapshot(start, end, time_zone)
         try:
             result['preferences'] = await self._thread(self.preferences)
         except (CalendarStoreError, OSError) as exc:
@@ -88,7 +89,7 @@ class CalendarRuntime:
         return result
 
     async def sync(self, account_ids=None) -> dict:
-        return await CalendarService(self.google(), clock=self.clock).sync(account_ids)
+        return await CalendarService(self.google(), clock=self.clock, nous=self.nous()).sync(account_ids)
 
     def inbox_rows(self):
         store = self.store()
@@ -121,7 +122,7 @@ class CalendarRuntime:
                 return []
             local = datetime.fromtimestamp(self.clock(), ZoneInfo(prefs.time_zone)).date()
             try:
-                snapshot = await CalendarService(self.google(), clock=self.clock).snapshot(
+                snapshot = await CalendarService(self.google(), clock=self.clock, nous=self.nous()).snapshot(
                     (local - timedelta(days=1)).isoformat(), (local + timedelta(days=2)).isoformat(), prefs.time_zone)
                 await self._thread(CalendarReminderEngine(store, clock=self.clock).tick, snapshot)
                 rows = await self._thread(store.inbox_rows, 300)

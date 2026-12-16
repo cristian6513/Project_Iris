@@ -1,6 +1,8 @@
 // Generated from apps/conexiones/ui/main.js by scripts/build_app_catalog.mjs: edit the original.
 /**
  * Conexiones (F10.4): the window over Iris' Google connections, which Core owns (F10.1–F10.3).
+ * Two ways to connect Google: «Google (en este PC)», the default, and «Cuenta de Nous
+ * (conectores en la nube)» (nous.js), which works only while Permisos allows it.
  *
  * It never holds a credential. It reads GET /api/connections/google (this PC only) and shows the
  * accounts, the permissions Google really granted, and how far each service was read: states and
@@ -9,6 +11,8 @@
  * system browser from a real link, and the window keeps saying «Esperando autorización» until Core
  * says otherwise: opening the browser is not authorizing. Polling runs only while it is visible.
  */
+
+import { createNousSection } from './nous.js?v=1';
 
 const CSS = 'conexiones';
 const API = '/api/connections/google';
@@ -84,6 +88,7 @@ export function createApp(context = {}, { fetchImpl = (...args) => globalThis.fe
     let disposed = false;
     let fileEpoch = 0;
     const inFlight = new Set();
+    let nous = null;
 
     /** One element: class CSS-<part> (CSS for the root), data-part for tests, data-key for focus. */
     const el = (tag, part = '', text = '', key = '') => {
@@ -117,6 +122,9 @@ export function createApp(context = {}, { fetchImpl = (...args) => globalThis.fe
         wrap.append(input, text);
         return wrap;
     };
+
+    nous = createNousSection(context, { fetchImpl, now,
+        ui: { el, button, checkbox, relativeTime }, redraw: () => render() });
 
     async function call(path, { method = 'GET', body } = {}) {
         const controller = new AbortController();
@@ -596,23 +604,28 @@ export function createApp(context = {}, { fetchImpl = (...args) => globalThis.fe
         header.append(el('h2', 'title', 'Conexiones'),
             el('p', 'intro', 'Cuentas de Google que Calendario y Correo pueden leer. Conectar no lee nada hasta que lo pidas; nada se envía a la IA.'));
         app.append(header);
+        const google = el('section', 'google');
+        google.append(el('h3', 'source-title', 'Google (en este PC)'),
+            el('p', 'source-text', 'La forma predeterminada. IRIS se conecta a Google desde este equipo y guarda aquí lo que lee.'));
+        app.append(google);
         const status = el('p', 'status', state.status === 'loading' ? 'Cargando…'
             : state.status === 'error' ? `${state.error} Pulsa «Reintentar».` : state.notice);
         status.setAttribute('role', 'status');
-        app.append(status);
+        google.append(status);
         if (state.status === 'error') {
-            app.append(button('retry', 'Reintentar', 'retry', load));
+            google.append(button('retry', 'Reintentar', 'retry', load));
         } else if (state.status === 'ready') {
-            if (state.client) app.append(clientPanel());
-            if (!state.available && (!state.client || state.client.configured)) app.append(el('p', 'unavailable', 'La conexión con Google no está disponible en esta instalación.'));
-            if (sessionActive()) app.append(sessionPanel());
+            if (state.client) google.append(clientPanel());
+            if (!state.available && (!state.client || state.client.configured)) google.append(el('p', 'unavailable', 'La conexión con Google no está disponible en esta instalación.'));
+            if (sessionActive()) google.append(sessionPanel());
             if (state.accounts.length) {
                 const list = el('ul', 'accounts');
                 list.append(...state.accounts.map(accountCard));
-                app.append(list);
+                google.append(list);
             }
-            if (state.available && !sessionActive() && !state.clientEditing && !state.busy.has('client')) app.append(newConnection());
+            if (state.available && !sessionActive() && !state.clientEditing && !state.busy.has('client')) google.append(newConnection());
         }
+        app.append(nous.view());
         root.replaceChildren(app);
         if (focused) {
             const again = (function find(node) {
@@ -636,6 +649,7 @@ export function createApp(context = {}, { fetchImpl = (...args) => globalThis.fe
         timer = null;
         for (const controller of inFlight) controller.abort();
         inFlight.clear();
+        nous?.dispose();
         root?.replaceChildren();
         root = null;
     }
@@ -647,14 +661,15 @@ export function createApp(context = {}, { fetchImpl = (...args) => globalThis.fe
             root = target;
             render();
         },
-        /** Opening reads the state once; it never connects or reads Google. */
+        /** Opening reads the state once; it never connects or reads Google, and never reaches Nous. */
         refresh({ force = false, opening = false } = {}) {
-            if (force || opening || state.status !== 'ready') return load();
+            if (force || opening || state.status !== 'ready') return Promise.all([load(), nous.load()]).then(() => undefined);
             return undefined;
         },
         setVisibility({ visible: shown }) {
             visible = Boolean(shown);
             schedule();
+            nous.setVisibility(visible);
         },
         dispose,
     };

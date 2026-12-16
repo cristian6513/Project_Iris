@@ -44,7 +44,7 @@ def test_a_timeout_reads_as_a_sentence_and_keeps_the_command_as_detail(packaged,
     monkeypatch.setattr(hermes_runtime.subprocess, "run",
                         Mock(side_effect=subprocess.TimeoutExpired(command, 60)))
     result = hermes_runtime.run_hermes_cli(["status"])
-    assert result["error"] == "Hermes tardó más de 60 s en responder. Vuelve a intentarlo."
+    assert result["error"] == "El motor de IA tardó más de 60 s en responder. Vuelve a intentarlo."
     assert "python.exe" not in result["error"] and "-E" in result["detail"]
 
 

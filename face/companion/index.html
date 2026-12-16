@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="IRIS Desktop Companion, superficie local de Hermes Agent">
+    <meta name="description" content="IRIS Desktop Companion: Iris en una ventana pequeña sobre tu escritorio">
     <meta name="color-scheme" content="dark">
     <title>IRIS Companion</title>
     <link rel="icon" type="image/png" href="../public/assets/os/iris-profile-icon-v1.png?v=2">
@@ -80,7 +80,7 @@
             </header>
             <div id="chat-log" class="chat-log" aria-live="polite"></div>
             <form id="chat-form">
-                <label class="sr-only" for="chat-input">Mensaje o comando de Hermes</label>
+                <label class="sr-only" for="chat-input">Mensaje o comando para Iris</label>
                 <input id="chat-input" autocomplete="off" maxlength="12000" placeholder="Escribe o usa /comando…">
                 <button id="send-chat" type="submit" aria-label="Enviar mensaje">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 5 16 7-16 7 3-7-3-7Z"/><path d="M7 12h13"/></svg>
@@ -238,7 +238,7 @@
             <button id="game-mode-toggle" class="rail-button" type="button" aria-label="Abrir modo juego" aria-controls="game-mode-panel" aria-expanded="false" aria-pressed="false" disabled>
                 <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M12 17v4M7 10h4M9 8v4M16 9h.01M18 12h.01"/></svg><span>Juego</span><i></i>
             </button>
-            <button id="voice-manual" class="rail-button" type="button" aria-label="Abrir micrófono de Hermes" aria-pressed="false" data-state="off" disabled>
+            <button id="voice-manual" class="rail-button" type="button" aria-label="Abrir el micrófono para hablar con Iris" aria-pressed="false" data-state="off" disabled>
                 <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4M9 21h6"/></svg>
                 <span data-voice-label>Hablar</span>
                 <i></i>
@@ -280,6 +280,6 @@
         </div>
     </main>
     <link rel="stylesheet" href="../css/inbox.css">
-    <script type="module" src="./companion.js?v=128"></script>
+    <script type="module" src="./companion.js?v=130"></script>
 </body>
 </html>

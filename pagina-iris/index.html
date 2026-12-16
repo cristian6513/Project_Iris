@@ -53,7 +53,7 @@
                 "disambiguatingDescription": "Asistente de IA de escritorio con avatar 3D (VRM o MMD), voz, memoria y un escritorio propio en tu equipo; integra Hermes Agent, de Nous Research, como motor de IA.",
                 "applicationCategory": "UtilitiesApplication",
                 "operatingSystem": "Windows 10, Windows 11 (64 bits)",
-                "softwareVersion": "0.9.8",
+                "softwareVersion": "0.9.12",
                 "license": "https://opensource.org/licenses/MIT",
                 "isAccessibleForFree": true,
                 "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
@@ -176,13 +176,14 @@
 
         <main class="home" id="home">
             <section class="hero" aria-labelledby="hero-title">
-                <span class="hero-kicker"><i></i>Beta en desarrollo · v0.9.8</span>
+                <span class="hero-kicker"><i></i>Beta en desarrollo · v0.9.12</span>
                 <h1 id="hero-title"><span class="h1-iris">IRIS</span><span class="h1-os">OS</span></h1>
                 <p class="lede">Una IA que puedes ver, escuchar y hacer tuya.</p>
                 <p class="sub">IRIS combina voz, memoria, avatar, herramientas y un escritorio propio, y funciona en tu PC. El acceso público todavía está en preparación.</p>
                 <div class="hero-actions">
                     <a class="btn primary" href="#que-es" data-open="que-es">Conocer IRIS <svg class="ico"><use href="#i-arrow"/></svg></a>
                     <a class="btn" href="#funciones" data-open="funciones">Ver qué puede hacer</a>
+                    <a class="btn" href="demo/" data-demo-link>Demo</a>
                 </div>
                 <ul class="hero-chips" aria-label="Datos técnicos">
                     <li><b>Gratis</b></li>
@@ -352,7 +353,7 @@
                     <section class="card feat" data-accent="magenta">
                         <span class="os-icon"><svg><use href="#i-cube"/></svg></span>
                         <h3>Avatar y habitación</h3>
-                        <p>IRIS tiene su propio avatar 3D, con doce emociones y una boca que forma las vocales al hablar. También puedes usar tu propio avatar VRM o un modelo MMD (PMX), en una habitación que cambia con el tema.</p>
+                        <p>IRIS tiene su propio avatar 3D, con doce emociones y una boca que forma las vocales al hablar. Con «Mimos» puedes acariciar su cabeza o picarle la mejilla, y reacciona. También puedes usar tu propio avatar VRM o un modelo MMD (PMX), tal como lo descargaste en ZIP, RAR o 7z, en una habitación que cambia con el tema.</p>
                     </section>
                     <section class="card feat" data-accent="amber">
                         <span class="os-icon"><svg><use href="#i-companion"/></svg></span>
@@ -380,6 +381,16 @@
                         <span class="os-icon"><svg><use href="#i-routines"/></svg></span>
                         <h3>Automatizaciones</h3>
                         <p>Prepara tareas para una hora o condición y revisa sus resultados en la Bandeja. Tú eliges cuáles habilitas y qué pueden hacer.</p>
+                    </section>
+                    <section class="card feat" data-accent="cyan">
+                        <span class="os-icon"><svg><use href="#i-terminal"/></svg></span>
+                        <h3>Tareas largas</h3>
+                        <p>Lo que lleva tiempo, como investigar, instalar un programa o revisar muchos documentos, IRIS se lo pasa a un agente de apoyo y sigue hablando contigo. Ves en qué paso va y puedes cancelarlo.</p>
+                    </section>
+                    <section class="card feat" data-accent="magenta">
+                        <span class="os-icon"><svg><use href="#i-desktop"/></svg></span>
+                        <h3>Acciones en tu PC</h3>
+                        <p>Pausa o sigue tu música, cambia el volumen y minimiza, trae al frente o cierra ventanas cuando se lo pides. Cada acción tiene su permiso, que de fábrica pregunta.</p>
                     </section>
                     <section class="card feat" data-accent="cyan">
                         <span class="os-icon"><svg><use href="#i-download"/></svg></span>
@@ -536,6 +547,11 @@
                     <div><h3>Herramientas y MCP</h3><p>Tu política se suma a las aprobaciones del motor de IA. Permitir nunca se salta sus protecciones.</p></div>
                     <div class="seg" aria-label="Valor por defecto: Preguntar"><span>Bloquear</span><span class="on ask">Preguntar</span><span>Permitir</span></div>
                 </div>
+                <div class="policy">
+                    <span class="os-icon"><svg><use href="#i-desktop"/></svg></span>
+                    <div><h3>Acciones en tu PC</h3><p>Música, volumen y ventanas. Cada acción te pregunta antes, salvo que tú la permitas.</p></div>
+                    <div class="seg" aria-label="Valor por defecto: Preguntar"><span>Bloquear</span><span class="on ask">Preguntar</span><span>Permitir</span></div>
+                </div>
             </div>
 
             <p class="note">Para mostrar el estado de los agentes creados por el chat, IRIS consulta en modo de solo lectura el registro local de delegaciones de esa conversación. Esa consulta no importa la memoria general del motor de IA. IRIS Player solo lee la carpeta que tú eliges.</p>
@@ -580,10 +596,10 @@
         <article class="app" id="estado" data-app="estado" data-title="Estado" data-subtitle="Beta y compatibilidad" data-icon="activity" data-accent="cyan" data-size="m" data-group="discover" data-next="comunidad">
             <p class="kicker">IRIS OS / Estado</p>
             <h2 class="app-title">Beta en desarrollo, camino al lanzamiento.</h2>
-            <p class="lede">La beta 0.9.8 está en pruebas. El lanzamiento público llegará cuando todo esté validado con hardware y cuentas reales.</p>
+            <p class="lede">La beta 0.9.12 está en pruebas. El lanzamiento público llegará cuando todo esté validado con hardware y cuentas reales.</p>
 
             <div class="stat-row">
-                <div class="card" data-accent="cyan"><b>0.9.8</b><span>versión beta actual</span></div>
+                <div class="card" data-accent="cyan"><b>0.9.12</b><span>versión beta actual</span></div>
                 <div class="card" data-accent="magenta"><b>12</b><span>emociones que IRIS muestra en su cara</span></div>
                 <div class="card" data-accent="amber"><b>2</b><span>sistemas verificados en CI: Windows y Linux</span></div>
             </div>
@@ -594,7 +610,7 @@
                 <tbody>
                     <tr><td>Windows</td><td>Windows 10 u 11 de 64 bits (x64).</td></tr>
                     <tr><td>Incluido</td><td>Python y el motor de IA (Hermes Agent 0.23): no tienes que instalarlos.</td></tr>
-                    <tr><td>Avatares</td><td>IRIS viene incluida. También puedes usar un avatar VRM o un ZIP de MMD con el modelo PMX y sus texturas.</td></tr>
+                    <tr><td>Avatares</td><td>IRIS viene incluida. También puedes usar un avatar VRM o un modelo MMD (PMX) con sus texturas, en ZIP, RAR o 7z.</td></tr>
                     <tr><td>WebView2</td><td>Suele venir con Windows. Si falta, el instalador te avisa y te lleva a la descarga de Microsoft.</td></tr>
                     <tr><td>GPU</td><td>Opcional; sin ella se recomienda un proveedor remoto.</td></tr>
                     <tr><td>Companion</td><td>Incluido, Windows x64.</td></tr>
@@ -752,6 +768,9 @@
                 <li><span class="rm-status" data-status="beta">En la beta</span><div><strong>Iris Store y apps propias</strong><p>Instalación, actualización y retirada de paquetes locales, con widgets y funciones para Iris.</p></div></li>
                 <li><span class="rm-status" data-status="beta">En la beta</span><div><strong>Tu propio avatar y doce emociones</strong><p>Avatares VRM y MMD (PMX), caras que combinan varios gestos y una boca que forma las vocales.</p></div></li>
                 <li><span class="rm-status" data-status="beta">En la beta</span><div><strong>Modo juego en Companion</strong><p>IRIS mira la ventana del juego que eliges y responde a lo que le preguntas.</p></div></li>
+                <li><span class="rm-status" data-status="beta">En la beta</span><div><strong>Mimos</strong><p>Acaricia su cabeza o pícale la mejilla, en la app y en Companion. También puedes probarlo en la demo.</p></div></li>
+                <li><span class="rm-status" data-status="beta">En la beta</span><div><strong>Tareas largas en segundo plano</strong><p>Un agente de apoyo hace lo que tarda mientras sigues hablando con IRIS.</p></div></li>
+                <li><span class="rm-status" data-status="beta">En la beta</span><div><strong>Acciones en tu PC</strong><p>Música, volumen y ventanas, cada una con su permiso.</p></div></li>
             </ul>
 
             <h4>Lo que viene después</h4>

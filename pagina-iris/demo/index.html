@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>Demo de IRIS en el navegador — IRIS OS</title>
+    <meta name="description" content="Conoce a Iris en su habitación: poses, emociones, mimos y su voz, en tu navegador y sin IA. La app completa habla contigo, recuerda y hace tareas.">
+    <meta name="theme-color" content="#020711">
+    <meta name="color-scheme" content="dark">
+    <meta name="referrer" content="strict-origin-when-cross-origin">
+    <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+    <canvas id="stage" class="stage" aria-label="Iris en su habitación. Con «Mimos» puedes acariciar su cabeza y picarle las mejillas."></canvas>
+
+    <header class="banner">
+        <a class="brand" href="../" aria-label="IRIS OS, volver a la página principal">IRIS OS</a>
+        <p class="banner-text"><span class="banner-long">Demo en el navegador, sin IA. La app completa habla contigo, recuerda y hace tareas.</span><span class="banner-short">Demo sin IA. La app completa habla contigo.</span></p>
+        <a class="btn primary banner-home" href="../"><span class="banner-long">Ir a la página principal</span><span class="banner-short">Página principal</span></a>
+    </header>
+
+    <div class="loader" id="loader" role="status" aria-live="polite">
+        <div class="loader-card">
+            <strong class="loader-title">IRIS</strong>
+            <p class="loader-text" id="loader-text">Preparando la demo…</p>
+            <div class="loader-bar" aria-hidden="true"><i id="loader-fill"></i></div>
+            <small class="loader-detail" id="loader-detail">&nbsp;</small>
+            <div class="loader-error" id="loader-error" hidden>
+                <p id="loader-error-text"></p>
+                <a class="btn" href="../">Volver a la página principal</a>
+            </div>
+        </div>
+    </div>
+
+    <p class="caption" id="caption" aria-live="polite" hidden></p>
+    <p class="toast" id="toast" role="status" aria-live="polite" hidden></p>
+
+    <div class="mode-bar" id="mimos-bar" hidden>
+        <p>Acaricia su cabeza, pícale la mejilla o arrástrala para estirarla.</p>
+        <label class="switch"><input type="checkbox" id="mimos-sound" checked> Sonido</label>
+        <button class="btn" type="button" data-action="mimos-off">Salir</button>
+    </div>
+
+    <section class="panel" id="panel-poses" aria-labelledby="panel-poses-title" hidden>
+        <h2 id="panel-poses-title">Poses</h2>
+        <p class="panel-note">Cada pose se descarga la primera vez que la pides.</p>
+        <div class="grid" id="list-poses"></div>
+    </section>
+
+    <section class="panel" id="panel-emotions" aria-labelledby="panel-emotions-title" hidden>
+        <h2 id="panel-emotions-title">Emociones</h2>
+        <div class="grid" id="list-emotions"></div>
+    </section>
+
+    <section class="panel" id="panel-explore" aria-labelledby="panel-explore-title" hidden>
+        <h2 id="panel-explore-title">Explorar la habitación</h2>
+        <p class="panel-note">Arrastra para girar la cámara; pellizca o usa la rueda para acercarte.</p>
+        <div class="grid" id="list-views"></div>
+        <button class="btn wide" type="button" data-action="explore-off">Volver con Iris</button>
+    </section>
+
+    <section class="panel" id="panel-rooms" aria-labelledby="panel-rooms-title" hidden>
+        <h2 id="panel-rooms-title">Habitación</h2>
+        <p class="panel-note">Cada tema descarga su ventana al elegirlo.</p>
+        <div class="grid" id="list-rooms"></div>
+    </section>
+
+    <section class="panel" id="panel-voice" aria-labelledby="panel-voice-title" hidden>
+        <h2 id="panel-voice-title">Su voz</h2>
+        <p class="panel-note">Frases grabadas con la voz de Iris. En la app completa te responde a ti.</p>
+        <div class="list" id="list-voice"></div>
+    </section>
+
+    <section class="panel" id="panel-avatar" aria-labelledby="panel-avatar-title" hidden>
+        <h2 id="panel-avatar-title">Usa tu propio avatar</h2>
+        <p>Elige un archivo <b>.vrm</b> o suéltalo sobre la página. Se abre solo en tu navegador: <b>no se sube a ningún sitio</b>.</p>
+        <p class="panel-note" id="avatar-formats"></p>
+        <div class="row">
+            <button class="btn primary" type="button" data-action="pick-avatar">Elegir archivo .vrm</button>
+            <button class="btn" type="button" data-action="iris-avatar" id="back-to-iris" hidden>Volver a Iris</button>
+        </div>
+        <p class="panel-status" id="avatar-status" role="status" aria-live="polite"></p>
+        <input type="file" id="avatar-file" accept=".vrm" hidden>
+    </section>
+
+    <nav class="dock" aria-label="Controles de la demo">
+        <button type="button" data-panel="poses" aria-controls="panel-poses" aria-expanded="false">Poses</button>
+        <button type="button" data-panel="emotions" aria-controls="panel-emotions" aria-expanded="false">Emociones</button>
+        <button type="button" data-action="mimos" aria-pressed="false">Mimos</button>
+        <button type="button" data-panel="explore" aria-controls="panel-explore" aria-expanded="false">Explorar</button>
+        <button type="button" data-panel="rooms" aria-controls="panel-rooms" aria-expanded="false">Habitación</button>
+        <button type="button" data-panel="voice" aria-controls="panel-voice" aria-expanded="false">Voz</button>
+        <button type="button" data-panel="avatar" aria-controls="panel-avatar" aria-expanded="false">Tu avatar</button>
+        <button type="button" data-action="credits">Créditos</button>
+    </nav>
+
+    <div class="drop-hint" id="drop-hint" hidden>
+        <p>Suelta tu archivo .vrm: se abre solo en tu navegador.</p>
+    </div>
+
+    <dialog class="credits" id="credits" aria-labelledby="credits-title">
+        <div class="credits-head">
+            <h2 id="credits-title">Créditos y licencias</h2>
+            <button class="btn" type="button" data-action="credits-close">Cerrar</button>
+        </div>
+        <h3>Avatar</h3>
+        <p><b>Iris — Cristian Betancourt.</b> Esta demo usa una copia comprimida para la web, hecha con autorización de su autor y con sus metadatos VRM intactos. El avatar no forma parte de la licencia MIT del código de IRIS OS:</p>
+        <pre class="licence" id="licence-text"></pre>
+        <h3>Animaciones</h3>
+        <p>Animaciones de Iris creadas por Cristian Betancourt. Saludo adorable, corazón, reír, tímida, aplaudir, bailar, salto de alegría y arreglarse el pelo parten de movimientos generados con Tripo AI (plan con uso comercial) y ajustados para Iris.</p>
+        <h3>Voz</h3>
+        <p>Frases grabadas con la voz de Iris en Fish Audio por Cristian Betancourt. La demo no genera voz.</p>
+        <h3>Habitación y sonidos</h3>
+        <p>Muebles, texturas y ventanas del proyecto IRIS OS (Cristian Betancourt). Los sonidos de los mimos se generan en tu navegador con Web Audio; no son grabaciones.</p>
+        <h3>Software</h3>
+        <p>Código de IRIS OS (MIT). three.js (MIT), three-vrm de pixiv (MIT), meshoptimizer (MIT), Basis Universal (Apache 2.0), tipografías Syne y Outfit (SIL Open Font License 1.1). <a href="./licencias.txt">Textos completos de las licencias</a>.</p>
+    </dialog>
+</body>
+</html>

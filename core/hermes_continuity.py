@@ -213,7 +213,7 @@ def normalize_sessions(
             "preview": strip_turn_note(_clean_cell(item.get("preview"), maximum=260)),
             "profile": profile,
             "model": _clean_cell(item.get("model"), maximum=160),
-            "source": _clean_cell(item.get("source"), maximum=48) or "Hermes",
+            "source": _clean_cell(item.get("source"), maximum=48) or "motor de IA",
             "message_count": _nonnegative_int(item.get("message_count")),
             "input_tokens": _nonnegative_int(item.get("input_tokens")),
             "output_tokens": _nonnegative_int(item.get("output_tokens")),
@@ -336,13 +336,13 @@ def continuity_snapshot(
             ),
         },
         "notice": (
-            "IRIS muestra perfiles y sesiones administrados por Hermes; "
-            "no duplica su memoria ni su base de datos."
+            "IRIS muestra los perfiles y sesiones del motor de IA; "
+            "no copia su memoria ni su base de datos."
             if mode == "native"
-            else "Continuity Center funciona parcialmente hasta que Hermes exponga "
-            "todas las capacidades necesarias."
+            else "Perfiles y sesiones funciona solo en parte: esta versión del motor de IA "
+            "no ofrece todo lo necesario."
             if mode == "partial"
-            else "Hermes no está disponible. Tus perfiles y sesiones no fueron modificados."
+            else "El motor de IA no está disponible. Tus perfiles y sesiones no cambiaron."
         ),
         "error": _clean_cell(error, maximum=300),
     }

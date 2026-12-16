@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import { ROOM_HOTSPOTS, getHotspotForAction } from './room_hotspots.js?v=30';
 import { getRoomActionCommand } from './room_actions.js?v=30';
 import { BOOK, CONJURED_BOOK, CONJURED_TABLET, ConjuredProp, HandProp, HeldProps } from './hand_prop.js';
-import { TeleportEffect } from './teleport_effect.js?v=2';
+import { TeleportEffect } from './teleport_effect.js?v=3';
 
 function lerpAngle(from, to, t) {
     const delta = Math.atan2(Math.sin(to - from), Math.cos(to - from));

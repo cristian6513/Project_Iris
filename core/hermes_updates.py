@@ -36,25 +36,25 @@ def hermes_update_snapshot() -> dict[str, Any]:
         return {'id': 'hermes-agent', 'label': 'Motor incluido de Iris',
                 'version': runtime.hermes.version, 'current_ref': runtime.hermes.revision[:12],
                 'latest_ref': '', 'status': 'managed', 'can_update': False,
-                'detail': 'Hermes se entrega con Iris y se actualiza junto con Iris desde su canal.',
+                'detail': 'El motor de IA viene con Iris y se actualiza junto con Iris.',
                 'method': 'iris-bundle'}
     repo = get_hermes_repo()
-    item = {'id': 'hermes-agent', 'label': 'Hermes Agent', 'path': str(repo),
+    item = {'id': 'hermes-agent', 'label': 'Motor de IA', 'path': str(repo),
             'version': hermes_version(), 'current_ref': _git_output(repo, 'rev-parse', 'HEAD')[:12],
             'latest_ref': '', 'status': 'unknown', 'can_update': False,
-            'detail': 'No se pudo verificar Hermes.', 'method': 'hermes-cli'}
+            'detail': 'No se pudo comprobar el motor de IA.', 'method': 'hermes-cli'}
     result = run_hermes_cli(['update', '--check'], timeout=90)
     output = result.get('output') or result.get('error') or ''
     item['latest_ref'] = _git_output(repo, 'rev-parse', '@{upstream}')[:12]
     if not result.get('success'):
-        item.update(status='error', detail=output[-3000:] or 'El actualizador oficial no pudo comprobar Hermes.')
+        item.update(status='error', detail=output[-3000:] or 'El actualizador del motor de IA no pudo comprobar si hay una versión nueva.')
     elif 'update available' in output.casefold():
         item.update(status='update_available', can_update=True,
-                    detail='Actualización disponible. Hermes actualizará el código y sus dependencias con su mecanismo de respaldo y recuperación.')
+                    detail='Hay una actualización. El motor de IA se actualizará con su propio sistema, que guarda una copia por si algo falla.')
     elif 'up to date' in output.casefold() or 'ahead of' in output.casefold():
-        item.update(status='current', detail='Hermes confirma que esta instalación está actualizada.')
+        item.update(status='current', detail='El motor de IA está al día.')
     else:
-        item['detail'] = output[-3000:] or 'Hermes no devolvió un estado de actualización reconocible.'
+        item['detail'] = output[-3000:] or 'El motor de IA no dijo si hay una versión nueva.'
     # Code may be current even though dependencies or service recovery failed.
     # Keep a retry available instead of stranding the user with a disabled button.
     receipt = _latest_receipt({})
@@ -63,7 +63,7 @@ def hermes_update_snapshot() -> dict[str, Any]:
             and receipt_sha.startswith(item['current_ref'])
             and receipt.get('outcome') in {'failed', 'partial'}):
         item.update(status='repair_required', can_update=True,
-                    detail='El código está actualizado, pero la última instalación quedó incompleta. Pulsa Actualizar para reintentar la finalización con Hermes.')
+                    detail='El código está actualizado, pero la última instalación quedó incompleta. Pulsa Actualizar para terminarla.')
     return item
 
 
@@ -106,10 +106,10 @@ def apply_hermes_update() -> dict[str, Any]:
     }
     detail = result.get('output') or result.get('error') or ''
     if not ok and "another hermes.exe is running" in detail.casefold():
-        detail = ("Cierra la consola de Hermes con /exit y vuelve a intentar la actualización. "
-                  "Windows impide reemplazar hermes.exe mientras está abierto.\n\n" + detail)
+        detail = ("Cierra la consola del motor de IA (escribe /exit) y vuelve a intentarlo. "
+                  "Windows no deja reemplazar hermes.exe mientras está abierto.\n\n" + detail)
     if receipt and not ok:
         detail += '\nResultado del actualizador: ' + str(receipt.get('outcome'))
-    return {'label': 'Hermes Agent', 'ok': ok, 'method': 'hermes-cli',
-            'detail': detail[-8000:] or ('Hermes actualizado.' if ok else 'La actualización de Hermes no se completó.'),
+    return {'label': 'Motor de IA', 'ok': ok, 'method': 'hermes-cli',
+            'detail': detail[-8000:] or ('Motor de IA actualizado.' if ok else 'La actualización del motor de IA no se completó.'),
             'receipt': receipt, 'version': hermes_version()}

@@ -383,7 +383,7 @@ def test_without_allow_nothing_runs(setup, verdict):
     decision = setup.ready_now()
     assert run(setup.executor.dispatch(decision)) == "cancelled"
     [occurrence] = setup.store.occurrences()
-    assert occurrence.state == "cancelled" and "Capability Center" in occurrence.error
+    assert occurrence.state == "cancelled" and "Permisos" in occurrence.error
     assert setup.hermes.posts == []
 
 
@@ -426,7 +426,7 @@ def test_a_run_past_its_timeout_is_stopped_and_failed(setup):
     assert run(setup.executor.dispatch(setup.ready_now())) == "failed"
     assert setup.hermes.stops == ["run_1"]
     result = setup.store.result(setup.store.occurrences()[0].result_id)
-    assert result.status == "failed" and "tiempo" in result.text and "Hermes la detuvo" in result.text
+    assert result.status == "failed" and "tiempo" in result.text and "el motor de IA la detuvo" in result.text
 
 
 def test_a_run_hermes_stops_answering_about_is_settled_at_its_deadline(setup):
@@ -455,7 +455,7 @@ def test_a_failed_run_keeps_its_error(setup):
 
 
 @pytest.mark.parametrize("change, needle", [
-    ("permission", "Capability Center"),
+    ("permission", "Permisos"),
     ("return", "condición"),
     ("closed", "condición"),
     ("profile", "perfil"),
@@ -606,7 +606,7 @@ def test_a_replay_rechecks_after_its_own_slow_question(setup):
     setup.hermes.on_idempotency = revoke_on_the_replays_question
     assert run(setup.executor.dispatch(decision)) == "failed"
     assert len(setup.hermes.posts) == 1 and setup.hermes.runs == {}
-    assert "Capability Center" in setup.result_text(decision.occurrence_id)
+    assert "Permisos" in setup.result_text(decision.occurrence_id)
 
 
 # ── Q07: following, replaying and stopping use the context it was admitted in ──
@@ -628,7 +628,7 @@ def test_editing_the_rule_does_not_move_the_profile_or_deadline_of_a_sent_run(se
     assert run(setup.executor.dispatch(decision)) == "failed"
     assert set(setup.hermes.status_profiles) == {"coder"} and setup.hermes.stop_profiles == ["coder"]
     assert setup.clocks.wall < occurrence_created + 60 + 30  # its own 60 s, not the edited 7200 s
-    assert "Hermes la detuvo" in setup.result_text(decision.occurrence_id)
+    assert "el motor de IA la detuvo" in setup.result_text(decision.occurrence_id)
 
 
 def test_after_a_restart_an_edited_rule_does_not_move_its_sent_run(setup):
@@ -650,7 +650,7 @@ def test_after_a_restart_an_edited_rule_does_not_move_its_sent_run(setup):
     assert run(restarted.reconcile()) == ["failed"]
     assert set(setup.hermes.status_profiles) == {"coder"} and setup.hermes.stop_profiles == ["coder"]
     assert setup.clocks.wall < created + 60 + 30  # its own deadline, not the edited one
-    assert "Hermes la detuvo" in setup.result_text(decision.occurrence_id)
+    assert "el motor de IA la detuvo" in setup.result_text(decision.occurrence_id)
 
 
 def test_cancelling_after_an_edit_stops_the_run_in_its_own_profile(setup):
@@ -668,7 +668,7 @@ def test_cancelling_after_an_edit_stops_the_run_in_its_own_profile(setup):
     setup.hooks.append(edit_then_cancel)
     assert run(setup.executor.dispatch(decision)) == "failed"
     assert answers == ["stop_requested"] and setup.hermes.stop_profiles[0] == "coder"
-    assert setup.result_text(decision.occurrence_id) == "Cancelada por el usuario; Hermes confirmó que se detuvo."
+    assert setup.result_text(decision.occurrence_id) == "Cancelada por el usuario; el motor de IA confirmó que se detuvo."
 
 
 @pytest.mark.parametrize("change", ["credential", "endpoint"])
@@ -681,7 +681,7 @@ def test_a_lost_post_is_not_replayed_under_another_credential_or_endpoint(setup,
     # Replaying in the new scope would have admitted a second run with the same key and body.
     assert len(setup.hermes.posts) == 1 and len(setup.hermes.runs) == 1
     text = setup.result_text(decision.occurrence_id)
-    assert "No se reenvía" in text and "credencial" in text
+    assert "No se reenvía" in text and "clave" in text
 
 
 # ── Codex's recheck of qa11 (T02–T04) ──
@@ -705,9 +705,9 @@ def test_a_destination_change_during_a_replay_never_makes_a_second_run(setup, ch
     assert len(setup.hermes.posts) == (2 if replayed else 1)
     text = setup.result_text(decision.occurrence_id)
     if replayed:  # the run is known, but Iris cannot follow it under another destination
-        assert "Cambió el Hermes o la credencial" in text and "Puede seguir ejecutándose" in text
+        assert "Cambió el motor de IA o la clave" in text and "Puede seguir ejecutándose" in text
     else:
-        assert "No se reenvía" in text and "credencial" in text
+        assert "No se reenvía" in text and "clave" in text
 
 
 def test_a_replay_whose_deadline_passes_during_the_slow_question_is_not_posted(setup):
@@ -765,7 +765,7 @@ def test_cancelling_while_the_post_is_in_flight_keeps_it_followed(setup, answer)
     if answer == "lost":
         assert text.startswith("Cancelación pedida por el usuario.") and UNKNOWN_END in text
     elif answer == "accepted":  # the run became known after the cancellation: asked to stop, confirmed
-        assert setup.hermes.stops and text == "Cancelada por el usuario; Hermes confirmó que se detuvo."
+        assert setup.hermes.stops and text == "Cancelada por el usuario; el motor de IA confirmó que se detuvo."
     else:
         assert text == "HTTP 401"
     setup.hermes.on_submit = None
@@ -899,7 +899,7 @@ def test_a_restart_follows_a_stopping_run_with_its_context(setup):
                                    clock=lambda: setup.clocks.wall, poll_s=5, sleep=setup.wait)
     assert run(restarted.reconcile()) == ["failed"]
     assert set(setup.hermes.status_profiles) == {"coder"}
-    assert setup.result_text(decision.occurrence_id) == "Cancelada por el usuario; Hermes confirmó que se detuvo."
+    assert setup.result_text(decision.occurrence_id) == "Cancelada por el usuario; el motor de IA confirmó que se detuvo."
 
 
 def test_cancelling_a_request_whose_run_is_unknown_never_claims_it_stopped(setup):

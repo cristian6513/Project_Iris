@@ -5,7 +5,7 @@
  * notice. The websocket then carries an id and a token only: the card reads the text from this
  * PC's route and answers with a receipt. Closing the card does not mark it read in the Bandeja.
  */
-import { noticeDeferral } from './inbox_state.js?v=6';
+import { noticeDeferral } from './inbox_state.js?v=9';
 
 const ID = /^[0-9a-f]{32}$/;
 const APP_ID = /^[a-z][a-z0-9-]{1,31}$/;

@@ -10,7 +10,7 @@
  * every text is a plain string for textContent.
  */
 
-const ORIGINS = new Set(['automation', 'vision', 'calendar', 'gmail', 'meeting', 'background', 'app']);
+const ORIGINS = new Set(['automation', 'vision', 'calendar', 'gmail', 'meeting', 'background', 'app', 'system', 'cron']);
 const APP_ID = /^[a-z][a-z0-9-]{1,31}$/;
 const OUTCOMES = new Set(['completed', 'failed', 'running', 'unknown', 'notice']);
 const READABLE = new Set(['completed', 'failed', 'notice']);
@@ -38,7 +38,7 @@ export const OUTCOME_LABELS = Object.freeze({
     notice: { label: 'Aviso', tone: 'muted' },
 });
 
-export const ORIGIN_LABELS = Object.freeze({ automation: 'AUTOMATIZACIÓN', vision: 'VISION', calendar: 'CALENDARIO', gmail: 'CORREO', meeting: 'PREPARACIÓN IA', background: 'TAREA', app: 'APP' });
+export const ORIGIN_LABELS = Object.freeze({ automation: 'AUTOMATIZACIÓN', vision: 'VISION', calendar: 'CALENDARIO', gmail: 'CORREO', meeting: 'PREPARACIÓN IA', background: 'TAREA', app: 'APP', system: 'IRIS', cron: 'RECORDATORIO' });
 
 function validCalendarDate(value) {
     if (typeof value !== 'string' || !CALENDAR_DATE.test(value) || value.startsWith('0000-')) return '';
@@ -86,6 +86,8 @@ function normalizeItem(row) {
         || !/^mail_[a-f0-9]{40}$/.test(row.mail_message_id || ''))) return null;
     if (row.origin === 'meeting' && (!['completed', 'failed'].includes(row.outcome) || !CALENDAR_EVENT.test(row.calendar_event_id || '') || !validCalendarDate(row.calendar_date) || row.join_url)) return null;
     if (row.origin === 'app' && (row.outcome !== 'notice' || !APP_ID.test(row.app_id || ''))) return null;
+    if (row.origin === 'system' && row.outcome !== 'notice') return null;
+    if (row.origin === 'cron' && !['completed', 'failed'].includes(row.outcome)) return null;
     const delivery = row.delivery && typeof row.delivery === 'object' ? row.delivery : {};
     return {
         key,
@@ -107,7 +109,7 @@ function normalizeItem(row) {
         text: text(row.text, 20000),
         outcome: row.outcome,
         // Vision keeps its actions in its own view; only listed actions are ever offered.
-        actions: ['automation', 'calendar', 'gmail', 'meeting', 'background', 'app'].includes(row.origin) && Array.isArray(row.actions)
+        actions: ['automation', 'calendar', 'gmail', 'meeting', 'background', 'app', 'system', 'cron'].includes(row.origin) && Array.isArray(row.actions)
             ? [...new Set(row.actions.filter((action) => ACTIONS.has(action)))] : [],
         delivery: {
             status: DELIVERY.has(delivery.status) ? delivery.status : 'pending',
@@ -153,6 +155,8 @@ export function normalizeInbox(payload = {}) {
             meeting: normalizeSource(sources.meeting ?? { status: 'none' }),
             background: normalizeSource(sources.background ?? { status: 'none' }),
             app: normalizeSource(sources.app ?? { status: 'none' }),
+            system: normalizeSource(sources.system ?? { status: 'none' }),
+            cron: normalizeSource(sources.cron ?? { status: 'none' }),
         },
         preferences: {
             available: prefs.available === true,
@@ -186,7 +190,7 @@ export function filterItems(state, { view = 'unread', origin = 'all' } = {}) {
 
 export function statusText(item, when) {
     const d = item.delivery;
-    if (item.outcome === 'running') return 'Hermes la está ejecutando; su resultado aparecerá aquí.';
+    if (item.outcome === 'running') return 'El motor de IA la está ejecutando; su resultado aparecerá aquí.';
     if (item.outcome === 'unknown') return 'Iris todavía no sabe cómo terminó; no se cuenta como hecha.';
     const lines = [];
     if (d.voiceReceipt === 'spoken') lines.push('Resumen reproducido por voz; no implica que lo hayas leído.');
@@ -225,6 +229,8 @@ export function sourceProblems(state) {
     if (state.sources.gmail?.status === 'unavailable') out.push(state.sources.gmail.message || 'No se pudieron leer los avisos de Correo.');
     if (state.sources.background?.status === 'unavailable') out.push(state.sources.background.message || 'No se pudieron leer las tareas en segundo plano.');
     if (state.sources.app?.status === 'unavailable') out.push(state.sources.app.message || 'No se pudieron leer los avisos de las apps.');
+    if (state.sources.system?.status === 'unavailable') out.push(state.sources.system.message || 'No se pudieron leer los avisos de IRIS.');
+    if (state.sources.cron?.status === 'unavailable') out.push(state.sources.cron.message || 'No se pudieron leer los recordatorios y tareas programadas.');
     if (state.sources.automation.status === 'unavailable') {
         out.push(state.sources.automation.message || 'No se pudieron leer los resultados de automatizaciones.');
     }

@@ -17,7 +17,7 @@ from unittest.mock import AsyncMock
 from core.inbox_voice import InboxVoiceService
 
 
-@pytest.mark.parametrize('case',['ready','lan','hidden','unfocused','role','incapable','busy','wake','off','focus','native-unknown','other-owner'])
+@pytest.mark.parametrize('case',['ready','lan','hidden','unfocused','role','incapable','busy','wake','off','focus','native-unknown','other-owner','blocked'])
 def test_server_voice_gate_requires_local_elected_available_owner_and_both_consents(monkeypatch,case):
     from core import windows_idle
     queried=[]
@@ -35,13 +35,14 @@ def test_server_voice_gate_requires_local_elected_available_owner_and_both_conse
     ns={'Any':object,'app':SimpleNamespace(state=SimpleNamespace(hermes_wake=SimpleNamespace(listening=case=='wake'))),
         '_automation_runtime':SimpleNamespace(presence_preferences=lambda:prefs),
         '_surface_registry':registry,'_is_local_client':lambda client:client.client.host=='127.0.0.1',
-        '_vision_backend_busy':lambda:case=='busy'}
+        '_vision_backend_busy':lambda:case=='busy',
+        '_proactive_notices_blocked':lambda:case=='blocked'}  # Permisos: «Avisos que Iris muestra por su cuenta»
     source=Path(__file__).resolve().parents[1]/'core/websocket_server.py'
     tree=ast.parse(source.read_text(encoding='utf-8'))
     nodes=[n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name=='_voice_eligible']
     exec(compile(ast.Module(body=nodes,type_ignores=[]),str(source),'exec'),ns)
     assert ns['_voice_eligible'](ws) is (case=='ready')
-    assert queried == ([1] if case in {'ready','native-unknown'} else [])
+    assert queried == ([1] if case in {'ready','native-unknown','blocked'} else [])
 
 
 @pytest.mark.parametrize('case',['shown','deferred','forged','lan'])

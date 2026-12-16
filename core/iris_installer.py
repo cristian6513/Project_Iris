@@ -471,7 +471,7 @@ def companion_preflight(managed: Path) -> str:
             return f"{program} es un enlace"
     hermes = Path(get_hermes_home())
     if overlaps(hermes, expected):
-        return f"contiene los datos de Hermes ({hermes}), que nunca se borran"
+        return f"contiene los datos del motor de IA ({hermes}), que nunca se borran"
     return ""
 
 
@@ -566,10 +566,10 @@ def delete_profile() -> dict[str, Any]:
     if is_link(home):
         return kept("La carpeta del perfil es un enlace; se conserva.")
     if overlaps(hermes, home) and not Path(_canonical(home)).is_relative_to(Path(_canonical(hermes))):
-        return kept(f"Los datos de Hermes ({hermes}) están dentro de tu perfil de Iris; para no borrarlos, "
+        return kept(f"Los datos del motor de IA ({hermes}) están dentro de tu perfil de Iris; para no borrarlos, "
                     "el perfil se conserva.")
     if _canonical(home) == _canonical(hermes):
-        return kept("Hermes usa la misma carpeta que tu perfil de Iris; para no borrarlo, el perfil se conserva.")
+        return kept("El motor de IA usa la misma carpeta que tu perfil de Iris; para no borrarlo, el perfil se conserva.")
     if home == Path.home() or len(home.parts) < 3 or not (paths.state / "format.json").is_file():
         return kept("La carpeta no parece un perfil de Iris; se conserva.")
     if _existing_compatible_writer_pids(ProfilePaths(home)):
@@ -589,7 +589,7 @@ def uninstall(root: Path, delete_data: bool) -> dict[str, Any]:
         folders = profile_folders()
     except ValueError as exc:
         raise InstallError(f"No se pudo comprobar dónde está tu perfil ({exc}); no se desinstaló nada.") from exc
-    for label, folder in (("tu perfil de Iris", folders["iris_home"]), ("los datos de Hermes", folders["hermes_home"])):
+    for label, folder in (("tu perfil de Iris", folders["iris_home"]), ("los datos del motor de IA", folders["hermes_home"])):
         if overlaps(folder, install.root):
             raise InstallError(f"{label.capitalize()} ({folder}) está dentro de la carpeta de instalación, que se "
                                "borra al desinstalar. Muévelo a otra carpeta y vuelve a intentarlo; no se borró nada.")

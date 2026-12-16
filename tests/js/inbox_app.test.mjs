@@ -58,7 +58,7 @@ const body = new FakeNode('body');
 globalThis.document = { activeElement: null, visibilityState: 'visible', body, createElement: (tag) => new FakeNode(tag) };
 const { InboxApp } = await import('../../face/js/inbox_app.js');
 const { InboxNotice } = await import('../../face/js/inbox_notice.js');
-const { noticeHeadline, normalizeNotice, filterItems, normalizeInbox, nextChangeAt } = await import('../../face/js/inbox_state.js');
+const { noticeHeadline, normalizeNotice, filterItems, normalizeInbox, nextChangeAt, sourceProblems } = await import('../../face/js/inbox_state.js');
 
 const NOW = 1_800_000_000;
 const A = 'a'.repeat(32);
@@ -298,4 +298,85 @@ test('Companion can name the actual destination without pretending to open the i
     assert.equal(buttonIn(host, 'Abrir bandeja'), null);
     buttonIn(host, 'Abrir IRIS OS').click();
     assert.deepEqual(opened, ['iris-os']);
+});
+
+// ── IRIS's own notices ───────────────────────────────────────────────────
+
+const S = '5'.repeat(32);
+const systemNotice = (extra = {}) => ({
+    schema: 'iris.inbox-item/v1', key: `system:default:${S}`, origin: 'system', profile: 'default', source_id: S,
+    source_revision: 1, title: 'Modelo de IA actualizado',
+    text: 'Cambié tu modelo a Gemini 3.8 Flash porque Google retiró el anterior (Gemini 2.5 Flash).',
+    outcome: 'notice', delivery: { status: 'pending', revision: 1 }, actions: ['read', 'dismiss'],
+    created_at: NOW - 30, updated_at: NOW - 30, ...extra,
+});
+
+test('a notice from IRIS itself shows as IRIS, can be read and dismissed, and has its own filter', async () => {
+    const posted = [];
+    const { app } = make({
+        '/api/inbox': [200, snapshot({ items: [systemNotice(), automation()],
+            sources: { automation: { status: 'ok', message: '' }, system: { status: 'ok', message: '' } } })],
+        'POST /api/inbox/action': (init) => { posted.push(JSON.parse(init.body)); return [200, { changed: true, unread: 1 }]; },
+    });
+    await app.load();
+    const card = app.list.children.find((n) => n.dataset.origin === 'system');
+    assert.ok(card);
+    assert.ok(card.texts().includes('IRIS'));
+    assert.ok(card.texts().some((t) => /Gemini 3\.8 Flash/.test(t)));
+    assert.ok(buttonIn(card, 'Marcar leída'));
+    assert.ok(!card.texts().some((t) => /hermes/i.test(t)));
+    buttonIn(card, 'Marcar leída').click();
+    await settle();
+    assert.deepEqual(posted, [{ key: `system:default:${S}`, action: 'read', expected_revision: 1 }]);
+    const options = app.originSelect.children.map((o) => [o.value, o.textContent]);
+    assert.ok(options.some(([value, label]) => value === 'system' && label === 'IRIS'));
+    const state = normalizeInbox(snapshot({ items: [systemNotice(), automation()] }));
+    assert.deepEqual(filterItems(state, { view: 'all', origin: 'system' }).map((i) => i.key), [`system:default:${S}`]);
+});
+
+test('an IRIS notice must be a plain notice, and an unreadable store is said', () => {
+    const odd = normalizeInbox(snapshot({ items: [systemNotice({ outcome: 'completed' })] }));
+    assert.equal(odd.items.length, 0);
+    const state = normalizeInbox(snapshot({ items: [],
+        sources: { system: { status: 'unavailable', message: '' } } }));
+    assert.ok(sourceProblems(state).includes('No se pudieron leer los avisos de IRIS.'));
+});
+
+// ── Reminders and scheduled tasks (core/cron_deliveries.py) ──────────────
+
+const R = '7'.repeat(32);
+const reminder = (extra = {}) => ({
+    schema: 'iris.inbox-item/v1', key: `cron:default:${R}`, origin: 'cron', profile: 'default', source_id: R,
+    source_revision: 1, title: 'Revisar el correo', text: '¡Hora de revisar el correo!',
+    outcome: 'completed', delivery: { status: 'pending', revision: 1 }, actions: ['read', 'dismiss'],
+    created_at: NOW - 20, updated_at: NOW - 20, ...extra,
+});
+
+test('a reminder kept in the Bandeja shows as such, can be read, and has its own filter', async () => {
+    const posted = [];
+    const { app } = make({
+        '/api/inbox': [200, snapshot({ items: [reminder(), automation()],
+            sources: { automation: { status: 'ok', message: '' }, cron: { status: 'ok', message: '' } } })],
+        'POST /api/inbox/action': (init) => { posted.push(JSON.parse(init.body)); return [200, { changed: true, unread: 1 }]; },
+    });
+    await app.load();
+    const card = app.list.children.find((n) => n.dataset.origin === 'cron');
+    assert.ok(card);
+    assert.ok(card.texts().includes('RECORDATORIO'));
+    assert.ok(card.texts().some((t) => /revisar el correo!/.test(t)));
+    assert.ok(!card.texts().some((t) => /hermes/i.test(t)));
+    buttonIn(card, 'Marcar leída').click();
+    await settle();
+    assert.deepEqual(posted, [{ key: `cron:default:${R}`, action: 'read', expected_revision: 1 }]);
+    const options = app.originSelect.children.map((o) => [o.value, o.textContent]);
+    assert.ok(options.some(([value, label]) => value === 'cron' && label === 'Recordatorios y tareas programadas'));
+    const state = normalizeInbox(snapshot({ items: [reminder(), reminder({ key: `cron:default:${'8'.repeat(32)}`,
+        source_id: '8'.repeat(32), outcome: 'failed', text: 'No pudo terminar.' }), automation()] }));
+    assert.deepEqual(filterItems(state, { view: 'all', origin: 'cron' }).length, 2);
+});
+
+test('a reminder is a result or a failure, and an unreadable store is said', () => {
+    assert.equal(normalizeInbox(snapshot({ items: [reminder({ outcome: 'notice' })] })).items.length, 0);
+    const state = normalizeInbox(snapshot({ items: [], sources: { cron: { status: 'unavailable', message: '' } } }));
+    assert.ok(sourceProblems(state).includes('No se pudieron leer los recordatorios y tareas programadas.'));
 });

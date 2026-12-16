@@ -22,12 +22,18 @@ sys.path.insert(0, TREE)
 import numpy as np  # noqa: E402
 
 # Live STT (stt.streaming) is not under test: no session, as when it is off.
-sys.modules["tools.transcription_streaming"] = types.SimpleNamespace(
-    open_streaming_session=lambda on_partial=None: None)
+_NO_STREAMING = types.SimpleNamespace(open_streaming_session=lambda on_partial=None: None)
+sys.modules["tools.transcription_streaming"] = _NO_STREAMING  # Hermes 0.23
+sys.modules["speech.transcription.streaming"] = _NO_STREAMING  # Hermes 1.0
 
 import hermes_cli.voice as voice  # noqa: E402
-import tools.voice_mode as voice_mode  # noqa: E402
-import tools.wake_word as wake_word  # noqa: E402
+
+try:  # Hermes 1.0 moved the recorder and the wake detector out of tools/ (no shims).
+    import speech.voice.mode as voice_mode  # noqa: E402
+    import speech.wake_word.listener as wake_word  # noqa: E402
+except ImportError:  # Hermes 0.23
+    import tools.voice_mode as voice_mode  # noqa: E402
+    import tools.wake_word as wake_word  # noqa: E402
 
 STREAMS = []
 WARNINGS = []

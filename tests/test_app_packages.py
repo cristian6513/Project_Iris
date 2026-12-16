@@ -13,6 +13,7 @@ from starlette.testclient import TestClient
 from core.app_packages import (MAX_ENTRIES, MAX_UI_FILE_BYTES, PACKAGE_SPEC, AppPackageStore, PackageError, check_package,
                                create_app_packages_router, installed_catalog, read_folder, read_zip)
 from core.desktop_widgets import create_desktop_widgets_router, forget_app
+from core.install_confirmation import InstallConfirmation
 from core.profile_sqlite import profile_store_path
 from core.widget_catalog import APP_IDS, ICON_NAMES
 
@@ -47,7 +48,10 @@ def make_zip(entries, folder='demo/'):
 def app(home):
     server = FastAPI()
     server.include_router(create_desktop_widgets_router(lambda: home, installed=lambda: installed_catalog(home)))
-    server.include_router(create_app_packages_router(lambda: home, bundled_ids=APP_IDS, icon_names=ICON_NAMES, forget_app=forget_app))
+    # The person's «Aceptar» in the Windows dialog (audit H07); tests/test_install_confirmation.py covers «Cancelar».
+    yes = InstallConfirmation(show=lambda title, text, stop: True)
+    server.include_router(create_app_packages_router(lambda: home, bundled_ids=APP_IDS, icon_names=ICON_NAMES, forget_app=forget_app,
+                                                     confirmation=yes))
     return server
 
 
@@ -201,7 +205,7 @@ def test_sizes_are_bounded_before_reading(tmp_path):
 
 @pytest.mark.parametrize('change,message,code', [
     ({'backend/service.py': b'print(1)'}, 'servicio de Python', 'needs_review'),
-    ({'skill/SKILL.md': b'# x'}, 'skill de Hermes', 'needs_review'),
+    ({'skill/SKILL.md': b'# x'}, 'skill para Iris', 'needs_review'),
     ({'app.json': json.dumps({**MANIFEST, 'id': 'calendar', 'widgets': []}).encode()}, 'incluida con Iris', 'reserved_id'),
     ({'app.json': json.dumps({**MANIFEST, 'id': 'store', 'widgets': []}).encode()}, 'incluida con Iris', 'reserved_id'),
     ({'app.json': json.dumps({**MANIFEST, 'ui': {'module': 'automation_app.js'}, 'widgets': []}).encode()}, 'ui.entry', 'invalid_package'),

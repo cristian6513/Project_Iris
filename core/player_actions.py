@@ -154,6 +154,6 @@ def register_player_actions(registry: AppActionRegistry, *,
             arguments=arguments,
             surface=PLAYER_ROUTE,
             timeout_s=PLAYER_CONFIRMATION_TIMEOUT_S,
-            denied_message="Capability Center bloqueó el control de IRIS Player.",
+            denied_message="La app Permisos bloqueó el control de IRIS Player.",
             describe=_describe_play(track_label) if action == "play" else _DESCRIBE.get(action),
         ))

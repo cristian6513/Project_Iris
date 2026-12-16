@@ -37,6 +37,8 @@ async function fixture(run) {
     globalThis.setTimeout = (fn) => { timers.set(++next, fn); return next; };
     globalThis.clearTimeout = (id) => timers.delete(id);
     const app = createApp({}, { fetchImpl: async (url, options = {}) => {
+        // «Cuenta de Nous» as Permisos leaves it (blocked); nous.test.mjs covers it.
+        if (url.startsWith('/api/connections/nous')) return { ok: true, status: 200, json: async () => ({ schema: 'iris.nous-connectors/v1', permission: { capability: 'connectors.cloud', allowed: false }, signed_in: null, state: 'unchecked', error: null, services: {}, portal_url: 'https://portal.nousresearch.com/connectors', pending: null, reading: false }) };
         const path = url.slice('/api/connections/google'.length);
         const call = { path, method: options.method || 'GET' };
         calls.push(call);

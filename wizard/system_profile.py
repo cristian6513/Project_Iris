@@ -99,7 +99,7 @@ def setup_recommendations(
         inference = {
             "provider": existing_provider,
             "label": "Mantener la configuración existente",
-            "reason": "Hermes ya tiene un proveedor utilizable; IRIS no necesita reemplazarlo.",
+            "reason": "El motor de IA ya tiene un proveedor que funciona; IRIS no necesita cambiarlo.",
             "requires_user_install": False,
         }
     elif ollama.get("running") and ollama.get("models"):

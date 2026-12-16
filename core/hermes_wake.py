@@ -83,11 +83,11 @@ def _friendly_native_failure(detail: str) -> str:
     missing = re.search(r"No module named ['\"]([^'\"]+)['\"]", detail or "")
     if missing:
         return (
-            "La instalación de Hermes está incompleta: falta el módulo "
-            f"{missing.group(1)}. Abre el wizard, elige Reparar Hermes y vuelve a intentarlo. "
+            "La instalación del motor de IA está incompleta: falta el módulo "
+            f"{missing.group(1)}. Abre Configuración, elige «Reparar el motor» y vuelve a intentarlo. "
             "El micrófono no se activó."
         )
-    return (detail or "Hermes no devolvió un diagnóstico de wake word.").strip()[-1200:]
+    return (detail or "El motor de voz no devolvió un diagnóstico de la frase de activación.").strip()[-1200:]
 
 
 def _load_yaml_document() -> dict[str, Any]:
@@ -100,11 +100,11 @@ def _load_yaml_document() -> dict[str, Any]:
 
         loaded = yaml.safe_load(path.read_text(encoding="utf-8"))
     except Exception as exc:
-        raise ValueError(f"Hermes config.yaml no se puede leer: {exc}") from exc
+        raise ValueError(f"No se puede leer la configuración del motor de IA (config.yaml): {exc}") from exc
     if loaded is None:
         return {}
     if not isinstance(loaded, dict):
-        raise ValueError("Hermes config.yaml debe contener un objeto YAML en la raíz.")
+        raise ValueError("La configuración del motor de IA (config.yaml) no tiene el formato esperado.")
     return loaded
 
 
@@ -113,7 +113,7 @@ def _write_yaml_document(data: dict[str, Any]) -> None:
     try:
         import yaml
     except ImportError as exc:  # pragma: no cover - project dependency
-        raise RuntimeError("PyYAML no está instalado; no se modificó Hermes.") from exc
+        raise RuntimeError("Falta un componente (PyYAML); no se cambió la configuración del motor de IA.") from exc
 
     path = get_hermes_config_path()
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -143,8 +143,8 @@ def _write_yaml_document(data: dict[str, Any]) -> None:
 SttLanguage = Literal["es", "en", "pt", "fr", "de", "it", "ja", ""]
 STT_LANGUAGE_CHOICES: tuple[str, ...] = get_args(SttLanguage)
 STT_DEFAULT_LANGUAGE = "es"
-# Hermes 0.23.3 opens live STT (stt.streaming) only for these providers, with their own key
-# (tools/transcription_streaming.py STREAMING_PROVIDERS). Local faster-whisper, the default when
+# Hermes opens live STT (stt.streaming) only for these providers, with their own key
+# (STREAMING_PROVIDERS: tools/transcription_streaming.py in 0.23.3, speech/transcription/streaming.py in 1.0.0). Local faster-whisper, the default when
 # stt.provider is unset, and the managed Nous gateway never give partial text.
 _LIVE_STT_PROVIDERS = frozenset({"openai", "xai", "elevenlabs"})
 _SHOWN_LANGUAGE_MAX_LENGTH = 32
@@ -155,7 +155,7 @@ def _stt_section(document: dict[str, Any]) -> dict[str, Any]:
     if raw is None:  # absent, or an empty ``stt:`` that Hermes also treats as no section
         return {}
     if not isinstance(raw, dict):
-        raise ValueError("La sección stt de Hermes debe ser un objeto; no se modificó.")
+        raise ValueError("La parte de voz (stt) de la configuración no tiene el formato esperado; no se cambió.")
     return raw
 
 
@@ -394,7 +394,7 @@ def _configure_hermes_wake(
         wake["enabled"] = bool(enabled)
     if sensitivity is not None:
         if not 0.0 <= sensitivity <= 1.0:
-            raise ValueError("La sensibilidad del wake word debe estar entre 0 y 1.")
+            raise ValueError("La sensibilidad de la frase de activación debe estar entre 0 y 1.")
         wake["sensitivity"] = float(sensitivity)
 
     document["wake_word"] = wake
@@ -411,14 +411,19 @@ def probe_hermes_wake_requirements(timeout: float = 60.0) -> dict[str, Any]:
         return {
             "installed": False,
             "available": False,
-            "hint": "Hermes Agent no está instalado o su entorno administrado está incompleto.",
+            "hint": "El motor de IA no está instalado o su instalación está incompleta.",
         }
 
+    # Hermes 1.0 moved the wake-word listener to speech.wake_word.listener (no shim left);
+    # 0.20-0.23 keep it in tools.wake_word.
     script = (
-        "import json; "
-        "from tui_gateway.ws import handle_ws; "
-        "from tools.wake_word import check_wake_word_requirements, load_wake_word_config; "
-        "print(json.dumps(check_wake_word_requirements(load_wake_word_config()), ensure_ascii=False))"
+        "import json\n"
+        "from tui_gateway.ws import handle_ws\n"
+        "try:\n"
+        "    from speech.wake_word.listener import check_wake_word_requirements, load_wake_word_config\n"
+        "except ImportError:\n"
+        "    from tools.wake_word import check_wake_word_requirements, load_wake_word_config\n"
+        "print(json.dumps(check_wake_word_requirements(load_wake_word_config()), ensure_ascii=False))\n"
     )
     try:
         result = subprocess.run(
@@ -472,20 +477,20 @@ def probe_hermes_wake_requirements(timeout: float = 60.0) -> dict[str, Any]:
             )
             if capture == "client":
                 payload["hint"] = (
-                    "Hermes solicita audio del cliente, pero IRIS OS no envía un stream "
-                    "del navegador. Selecciona Hey Hermes con captura local o conserva "
-                    "la frase nativa de tu perfil."
+                    "El motor de voz pide el audio del navegador, pero IRIS OS no lo envía. "
+                    "Elige «Hey Hermes» para escuchar en este equipo o conserva "
+                    "la frase de tu perfil."
                 )
             elif payload.get("available") and not payload["ready"] and not payload.get("hint"):
                 from core.runtime_descriptor import get_runtime
 
                 # The packaged runtime seals Hermes' lazy installs (A08.4).
                 payload["hint"] = (
-                    "Al activarla, Hermes comprobará el motor incluido y el micrófono; "
-                    "esta instalación no descarga componentes."
+                    "Al activarla, Iris comprobará el motor de voz incluido y el micrófono; "
+                    "no se descarga nada."
                     if get_runtime().packaged else
-                    "Hermes puede instalar el motor local al activarlo; después comprobará "
-                    "el dispositivo de micrófono."
+                    "Iris puede instalar el motor local al activarla; después comprobará "
+                    "el micrófono."
                 )
             return payload
     detail = _friendly_native_failure(result.stderr or result.stdout)
@@ -560,6 +565,16 @@ class HermesWakeRuntime:
             logger.warning("Nous guest default not applied before Wake: %s", type(exc).__name__)
 
     @staticmethod
+    async def _ensure_connectors_policy() -> None:
+        """Nous' hosted connectors as Permisos says, before ``hermes serve`` runs: off while
+        «Conectores en la nube» is blocked (``core.hermes_api_tools``). Never blocks Wake."""
+        from core.hermes_api_tools import ensure_connectors_policy
+
+        result = await asyncio.to_thread(ensure_connectors_policy)
+        if result in {"failed", "skipped", "busy"}:
+            logger.warning("Connectors policy not applied before Wake: %s", result)
+
+    @staticmethod
     async def _ensure_stt_language_default() -> None:
         """Hermes hears IRIS' language: its 0.23 defaults set ``stt.language: en`` (user log
         2026-11-27: Spanish speech came back in English or empty). Never blocks voice."""
@@ -587,8 +602,9 @@ class HermesWakeRuntime:
             command_prefix = hermes_command_prefix()
             repo = get_hermes_repo()
             if not command_prefix or not repo.exists():
-                raise HermesGatewayError("Hermes Agent administrado no está disponible.")
+                raise HermesGatewayError("El motor de IA no está disponible en esta instalación.")
             await self._ensure_nous_guest_default()
+            await self._ensure_connectors_policy()
             await self._ensure_stt_language_default()
 
             creationflags = 0
@@ -625,8 +641,8 @@ class HermesWakeRuntime:
                 self.process = None
                 self.state = "error"
                 self.last_error = (
-                    "No se pudo iniciar el servidor nativo de Hermes. "
-                    "Usa Reparar Hermes y vuelve a intentarlo."
+                    "No se pudo iniciar el motor de voz. "
+                    "Abre Configuración, elige «Reparar el motor» y vuelve a intentarlo."
                 )
                 raise HermesGatewayError(self.last_error) from exc
             self._log_task = asyncio.create_task(
@@ -642,7 +658,7 @@ class HermesWakeRuntime:
                 await self.close()
                 suffix = f" Detalle: {detail}" if detail else f" Detalle: {exc}"
                 self.state = "error"
-                self.last_error = "Hermes no inició su servidor nativo de voz a tiempo." + suffix
+                self.last_error = "El motor de voz no arrancó a tiempo." + suffix
                 raise HermesGatewayError(self.last_error) from exc
 
     async def _connect_websocket(self, url: str, *, timeout: float) -> None:
@@ -676,13 +692,13 @@ class HermesWakeRuntime:
             except (OSError, TimeoutError) as exc:
                 last_error = exc
                 await asyncio.sleep(0.2)
-        raise HermesGatewayError(f"No se pudo conectar con hermes serve: {last_error}")
+        raise HermesGatewayError(f"No se pudo conectar con el motor de voz: {last_error}")
 
     async def request(self, method: str, params: dict[str, Any] | None = None, *, timeout: float = 30.0) -> Any:
         await self.ensure_gateway()
         websocket = self.websocket
         if not websocket or not self.running:
-            raise HermesGatewayError("El gateway nativo de Hermes no está conectado.")
+            raise HermesGatewayError("El motor de voz no está conectado.")
         self._request_id += 1
         request_id = self._request_id
         loop = asyncio.get_running_loop()
@@ -707,13 +723,13 @@ class HermesWakeRuntime:
         if isinstance(result, dict):
             return result
         raise HermesGatewayError(
-            f"Hermes devolvió una respuesta inválida para {method}. "
-            "Actualiza o repara Hermes; el estado del micrófono no se asumió."
+            f"El motor de voz devolvió una respuesta inválida para {method}. "
+            "Actualiza IRIS o usa «Reparar el motor» en Configuración; no se dio por hecho el estado del micrófono."
         )
 
     async def start_listener(self, *, persist: bool) -> dict[str, Any]:
         if self.manual_voice.busy or self.manual_voice._lock.locked():
-            raise HermesGatewayError("Termina la grabación manual antes de activar Wake.")
+            raise HermesGatewayError("Termina la grabación manual antes de activar la escucha por voz.")
         self.state = "arming"
         raw_result = await self.request(
             "wake.start",
@@ -746,9 +762,9 @@ class HermesWakeRuntime:
             self.listening = False
             self.state = "blocked"
             self.last_error = (
-                "Hermes solicitó captura de audio del cliente, que IRIS OS no envía. "
-                "Selecciona Hey Hermes para usar captura local o conserva la frase "
-                "nativa de tu perfil. "
+                "El motor de voz pidió el audio del navegador, que IRIS OS no envía. "
+                "Elige «Hey Hermes» para escuchar en este equipo o conserva la frase "
+                "de tu perfil. "
                 "El micrófono no se activó."
             )
             raise HermesGatewayError(self.last_error)
@@ -827,7 +843,7 @@ class HermesWakeRuntime:
                     if "error" in message:
                         error = message.get("error") or {}
                         detail = error.get("message") if isinstance(error, dict) else error
-                        future.set_exception(HermesGatewayError(str(detail or "Error RPC de Hermes")))
+                        future.set_exception(HermesGatewayError(str(detail or "Error del motor de voz")))
                     else:
                         future.set_result(message.get("result", {}))
                     continue
@@ -842,7 +858,7 @@ class HermesWakeRuntime:
                     if event_type:
                         await self._queue_native_event(event_type, payload if isinstance(payload, dict) else {})
         finally:
-            error = HermesGatewayError("El gateway nativo de Hermes se cerró.")
+            error = HermesGatewayError("El motor de voz se cerró.")
             for future in list(self._pending.values()):
                 if not future.done():
                     future.set_exception(error)
@@ -1129,7 +1145,7 @@ class HermesWakeRuntime:
                 cancelled.append(task)
         if cancelled:
             await asyncio.gather(*cancelled, return_exceptions=True)
-        error = HermesGatewayError("El gateway nativo de Hermes se cerró.")
+        error = HermesGatewayError("El motor de voz se cerró.")
         for future in list(self._pending.values()):
             if not future.done():
                 future.set_exception(error)
@@ -1221,12 +1237,12 @@ def _enforce_local_request(request: Request, *, allow_companion: bool = False) -
         return
     headers = getattr(request, "headers", {})
     if headers.get("sec-fetch-site", "").casefold() == "cross-site":
-        raise HTTPException(status_code=403, detail="La escucha de Hermes no acepta solicitudes cross-site.")
+        raise HTTPException(status_code=403, detail="La escucha por voz no acepta solicitudes de otros sitios.")
     peer = getattr(getattr(request, "client", None), "host", "")
     if not is_loopback_host(peer):
         raise HTTPException(
             status_code=403,
-            detail="La escucha de Hermes solo puede controlarse desde este equipo.",
+            detail="La escucha por voz solo se puede controlar desde este equipo.",
         )
     origin = headers.get("origin", "").strip()
     url = getattr(request, "url", None)
@@ -1320,7 +1336,7 @@ async def update_hermes_wake_settings(payload: HermesWakeSettingsUpdate, request
     _enforce_local_request(request)
     runtime = _runtime_from(request)
     if runtime and runtime.voice_conversation and runtime.voice_conversation.session:
-        raise HTTPException(status_code=409, detail="Termina la conversación por voz antes de cambiar Wake.")
+        raise HTTPException(status_code=409, detail="Termina la conversación por voz antes de cambiar la activación por voz.")
     was_active = bool(runtime and runtime.listening)
     if was_active and runtime:
         try:
@@ -1363,11 +1379,11 @@ async def update_hermes_wake_runtime(payload: HermesWakeRuntimeUpdate, request: 
     _enforce_local_request(request)
     runtime = _runtime_from(request)
     if runtime is None:
-        raise HTTPException(status_code=409, detail="IRIS Core aún no inició el runtime de voz de Hermes.")
+        raise HTTPException(status_code=409, detail="Iris todavía está preparando la voz. Espera un momento y vuelve a intentarlo.")
     conversation = runtime.voice_conversation
     if conversation and conversation.session:
         if payload.active:
-            raise HTTPException(status_code=409, detail="Termina la conversación por voz antes de activar Wake.")
+            raise HTTPException(status_code=409, detail="Termina la conversación por voz antes de activar la escucha por voz.")
         conversation.session.restore_wake = False
     try:
         result = (
@@ -1422,8 +1438,8 @@ async def update_hermes_voice_settings(payload: HermesVoiceSettings, request: Re
     except (ValueError, OSError) as exc:
         # YAML diagnostics may echo the offending line, including an API key.
         raise HTTPException(status_code=422, detail=(
-            "No se pudo leer o guardar la configuración STT de Hermes. "
-            "Revisa config.yaml; no se cambió la opción."
+            "No se pudo leer o guardar la configuración de voz; no se cambió la opción. "
+            "Abre Diagnóstico para ver el detalle."
         )) from exc
 
 
@@ -1432,11 +1448,11 @@ async def get_hermes_voice_status(request: Request) -> dict[str, Any]:
     _enforce_local_request(request, allow_companion=True)
     runtime = _runtime_from(request)
     if runtime is None:
-        raise HTTPException(status_code=409, detail="IRIS Core aún no inició el runtime de voz de Hermes.")
+        raise HTTPException(status_code=409, detail="Iris todavía está preparando la voz. Espera un momento y vuelve a intentarlo.")
     try:
         settings = read_voice_streaming_settings()
     except ValueError:
-        settings = {"streaming": False, "error": "No se pudo leer la configuración STT de Hermes."}
+        settings = {"streaming": False, "error": "No se pudo leer la configuración de voz."}
     return {**runtime.manual_voice.snapshot(), "settings": settings}
 
 
@@ -1445,7 +1461,7 @@ async def update_hermes_voice_runtime(payload: HermesVoiceUpdate, request: Reque
     _enforce_local_request(request, allow_companion=True)
     runtime = _runtime_from(request)
     if runtime is None:
-        raise HTTPException(status_code=409, detail="IRIS Core aún no inició el runtime de voz de Hermes.")
+        raise HTTPException(status_code=409, detail="Iris todavía está preparando la voz. Espera un momento y vuelve a intentarlo.")
     if payload.action == "start":
         if runtime.voice_conversation and runtime.voice_conversation.session:
             raise HTTPException(status_code=409, detail="Termina la conversación por voz antes de usar Hablar ahora.")

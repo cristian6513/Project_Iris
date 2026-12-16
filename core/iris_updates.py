@@ -481,7 +481,7 @@ def update_snapshot(check_channel: bool = True) -> dict[str, Any]:
     base = {"ok": True, "checked_at": inst.now(), "runtime": runtime_public_info(), "can_update": False,
             "can_rollback": False, "available": None, "previous": None, "last_activation": None,
             "channel": None}
-    item = {"id": "iris-os", "label": "Iris (con Hermes incluido)", "version": __version__,
+    item = {"id": "iris-os", "label": "Iris (con su motor de IA)", "version": __version__,
             "hermes_version": runtime.hermes.version if runtime.hermes else "",
             "current_ref": runtime.iris_revision[:12], "status": "managed", "can_update": False}
     install = inst.find_install(runtime)
@@ -528,8 +528,8 @@ def update_snapshot(check_channel: bool = True) -> dict[str, Any]:
                 "message": message}
     return {**base, "summary": "updates_available", "can_update": True, "available": release.public(),
             "items": [{**item, "status": "update_available", "can_update": True,
-                       "detail": f"Disponible Iris {release.iris} con Hermes {release.hermes}."}],
-            "message": f"Hay una versión nueva: Iris {release.iris} (Hermes {release.hermes})."}
+                       "detail": f"Disponible Iris {release.iris} (motor de IA {release.hermes})."}],
+            "message": f"Hay una versión nueva: Iris {release.iris} (motor de IA {release.hermes})."}
 
 
 # ── Activation (helper process) ────────────────────────────────────────────
@@ -797,7 +797,7 @@ def activate(install: Install, target: str, operation: str, confirm_timeout: flo
         if services.get("blocked"):
             # The new version would refuse the same Gateway and only fail its
             # trial minutes later; say so now and keep the running version.
-            raise _Refused("Un Gateway de Hermes que no se pudo detener sigue usando el perfil.")
+            raise _Refused("Una parte del motor de IA que no se pudo detener sigue usando el perfil.")
         _drain_version(install, own)
         _set_phase(install, "checking")
         _ports_free()

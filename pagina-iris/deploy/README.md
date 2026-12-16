@@ -86,12 +86,17 @@ node pagina-iris/scripts/deploy.mjs --nginx
 muestra estos comandos, que ejecutas en el servidor:
 
 ```bash
-sudo cp ~/iris-os-nginx/iris-os-security-headers.conf /etc/nginx/snippets/
+sudo cp ~/iris-os-nginx/iris-os-security-headers.conf ~/iris-os-nginx/iris-os-demo-security-headers.conf /etc/nginx/snippets/
 sudo cp ~/iris-os-nginx/iris-os.conf /etc/nginx/sites-available/iris-os.conf
 sudo ln -sf /etc/nginx/sites-available/iris-os.conf /etc/nginx/sites-enabled/iris-os.conf
 sudo rm -f /etc/nginx/sites-enabled/default
 sudo nginx -t && sudo systemctl reload nginx
 ```
+
+La demo en el navegador (`/demo/`) usa su propio snippet, `iris-os-demo-security-headers.conf`:
+la misma lista de cabeceras con una CSP que permite WebAssembly (`'wasm-unsafe-eval'`) y
+Blob URLs, que necesitan los decodificadores del avatar. Hasta instalar la configuración
+nueva con `--nginx`, la demo no carga: la CSP general bloquea esos decodificadores.
 
 ## 6. Cada actualización
 

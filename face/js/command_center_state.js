@@ -37,7 +37,7 @@ export function gatewayViewFromProbe(report = {}) {
             state: 'attention',
             panelState: 'degraded',
             label: 'La conexión de IA necesita revisión',
-            detail: report.detail || report.health_error || 'El puerto está abierto, pero /health no confirmó Hermes.',
+            detail: report.detail || report.health_error || 'El puerto está abierto, pero el motor de IA no respondió a la comprobación.',
             action: 'probe',
             actionLabel: 'Volver a comprobar',
         };

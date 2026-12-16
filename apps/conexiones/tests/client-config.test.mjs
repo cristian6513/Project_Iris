@@ -24,6 +24,8 @@ function setup({ config = {}, answer = false, put = null } = {}) {
     const calls = [], confirms = [];
     const app = createApp({ confirm: async opts => { confirms.push(opts); return answer; } }, {
         fetchImpl: async (url, init = {}) => {
+            // «Cuenta de Nous» as Permisos leaves it (blocked); nous.test.mjs covers it.
+            if (url.startsWith('/api/connections/nous')) return { ok: true, status: 200, json: async () => ({ schema: 'iris.nous-connectors/v1', permission: { capability: 'connectors.cloud', allowed: false }, signed_in: null, state: 'unchecked', error: null, services: {}, portal_url: 'https://portal.nousresearch.com/connectors', pending: null, reading: false }) };
             const method = init.method || 'GET';
             const body = init.body ? JSON.parse(init.body) : null;
             calls.push({ url, method, body });

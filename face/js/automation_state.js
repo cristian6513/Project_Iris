@@ -18,15 +18,15 @@ const ID = /^[0-9a-f]{32}$/;
 export const OCCURRENCE_STATES = Object.freeze({
     candidate: { label: 'Preparando', tone: 'pending', help: 'La condición se cumplió; Iris la está preparando.' },
     claimed: { label: 'Reservada', tone: 'pending', help: 'Iris la reservó y va a comprobar todo antes de enviarla.' },
-    submitted: { label: 'Enviada', tone: 'running', help: 'Se envió a Hermes; falta su respuesta.' },
-    running: { label: 'En curso', tone: 'running', help: 'Hermes la está ejecutando.' },
+    submitted: { label: 'Enviada', tone: 'running', help: 'Se envió al motor de IA; falta su respuesta.' },
+    running: { label: 'En curso', tone: 'running', help: 'El motor de IA la está ejecutando.' },
     ambiguous: { label: 'Sin confirmar', tone: 'warning',
-        help: 'No llegó la respuesta de Hermes. Iris solo la repite si sigue siendo válida, y nunca crea otra.' },
+        help: 'No llegó la respuesta del motor de IA. Iris solo la repite si sigue siendo válida, y nunca crea otra.' },
     stopping: { label: 'Deteniéndose', tone: 'warning',
-        help: 'Iris ya no la enviará. No está detenida hasta que Hermes lo confirme o venza su plazo.' },
-    completed: { label: 'Completada', tone: 'ok', help: 'Hermes terminó y su resultado está guardado.' },
+        help: 'Iris ya no la enviará. No está detenida hasta que el motor de IA lo confirme o venza su plazo.' },
+    completed: { label: 'Completada', tone: 'ok', help: 'El motor de IA terminó y su resultado está guardado.' },
     failed: { label: 'Fallida', tone: 'error', help: 'No terminó bien; el resultado explica por qué.' },
-    cancelled: { label: 'Cancelada', tone: 'muted', help: 'No se envió a Hermes.' },
+    cancelled: { label: 'Cancelada', tone: 'muted', help: 'No se envió al motor de IA.' },
 });
 const UNKNOWN_STATE = { label: 'Estado desconocido', tone: 'warning', help: 'Core devolvió un estado que esta versión no conoce.' };
 export const ACTIVE_STATES = new Set(['candidate', 'claimed', 'submitted', 'running', 'ambiguous', 'stopping']);
@@ -164,12 +164,12 @@ export function ruleView(rule, state) {
 export function permissionView(permission) {
     return {
         allow: { tone: 'ok', label: 'Permitir',
-            text: 'Las reglas activas se ejecutan en Hermes sin preguntarte, con los límites de cada regla.' },
+            text: 'Las reglas activas se ejecutan sin preguntarte, con los límites de cada regla.' },
         ask: { tone: 'warning', label: 'Preguntar',
             text: 'Nada se ejecuta solo: una automatización ocurre cuando no estás y no puede preguntarte. Para que corran, '
-                + 'pon «Automatizaciones» en «Permitir» en Capability Center.' },
-        deny: { tone: 'error', label: 'Denegar', text: 'Las automatizaciones están bloqueadas en Capability Center.' },
-    }[permission] || { tone: 'warning', label: 'Desconocido', text: 'No se pudo leer el permiso de Capability Center.' };
+                + 'pon «Automatizaciones» en «Permitir» en la app Permisos.' },
+        deny: { tone: 'error', label: 'Denegar', text: 'Las automatizaciones están bloqueadas en la app Permisos.' },
+    }[permission] || { tone: 'warning', label: 'Desconocido', text: 'No se pudo leer el permiso de la app Permisos.' };
 }
 
 export function sourceView(id, state) {
@@ -214,7 +214,7 @@ export function validateDraft(draft) {
     const errors = {};
     if (!draft.title.trim()) errors.title = 'Ponle un nombre.';
     else if (draft.title.trim().length > LIMITS.titleMax) errors.title = `Hasta ${LIMITS.titleMax} caracteres.`;
-    if (!draft.prompt.trim()) errors.prompt = 'Escribe qué debe hacer Hermes.';
+    if (!draft.prompt.trim()) errors.prompt = 'Escribe qué debe hacer Iris.';
     else if (draft.prompt.trim().length > LIMITS.promptMax) errors.prompt = `Hasta ${LIMITS.promptMax} caracteres.`;
     if (!(draft.source in SOURCES)) errors.source = 'Elige una condición.';
     if (whole(draft.thresholdMinutes, LIMITS.thresholdMinutes) === null) errors.thresholdMinutes = 'Entre 1 y 1440 minutos.';
@@ -280,20 +280,20 @@ export function errorText(body, fallback) {
 /** What a cancellation really did (`POST …/cancel`). */
 export function cancelText(result) {
     return {
-        cancelled: 'Cancelada: no se envió a Hermes.',
-        stop_requested: 'Se pidió a Hermes detenerla. Aparecerá detenida cuando Hermes lo confirme.',
-        stop_not_accepted: 'Hermes no aceptó detenerla; sigue en curso y se seguirá hasta su plazo.',
-        stop_not_possible: 'Cambió el Hermes o la credencial con que se envió: Iris no puede detenerla desde aquí.',
-        not_resent: 'No se volverá a enviar. Iris no sabe si Hermes llegó a recibirla; lo dirá al vencer su plazo.',
+        cancelled: 'Cancelada: no se envió al motor de IA.',
+        stop_requested: 'Se pidió al motor de IA que la detenga. Aparecerá detenida cuando lo confirme.',
+        stop_not_accepted: 'El motor de IA no aceptó detenerla; sigue en curso y se seguirá hasta su plazo.',
+        stop_not_possible: 'Cambió el motor de IA o la credencial con que se envió: Iris no puede detenerla desde aquí.',
+        not_resent: 'No se volverá a enviar. Iris no sabe si el motor de IA llegó a recibirla; lo dirá al vencer su plazo.',
         unknown: 'Esa ejecución ya no existe.',
     }[result] || `Ya había terminado (${stateView(result).label}).`;
 }
 
 export function enableConfirmText(rule, state) {
     const lines = [
-        `«${rule.title}» se ejecutará en Hermes ${ruleView(rule, state).condition.replace(/^Tras/, 'tras')}, una vez por episodio y `
+        `«${rule.title}» se ejecutará ${ruleView(rule, state).condition.replace(/^Tras/, 'tras')}, una vez por episodio y `
             + `como máximo ${rule.maxRunsPerDay} al día.`,
-        'Hermes usará sus herramientas y sus aprobaciones habituales; la tarea corre sin que estés.',
+        'El motor de IA usará sus herramientas y sus aprobaciones habituales; la tarea corre sin que estés.',
     ];
     if (state.permission !== 'allow') lines.push(permissionView(state.permission).text);
     lines.push('¿Activarla?');

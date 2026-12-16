@@ -1,4 +1,4 @@
-import { CAMERA_ERROR_MESSAGES, attachCameraPreview, cameraErrorReason, hasLiveCameraStream } from './camera_preview.js?v=2';
+import { CAMERA_ERROR_MESSAGES, attachCameraPreview, cameraErrorReason, hasLiveCameraStream } from './camera_preview.js?v=3';
 /**
  * IRIS Side Panel — Camera + Chat + Brain + Gateway + Settings
  *
@@ -12,8 +12,8 @@ import { CAMERA_ERROR_MESSAGES, attachCameraPreview, cameraErrorReason, hasLiveC
  * - ⚙️ Settings: theme, audio, room config
  */
 
-import { IrisCommandPalette } from './command_palette.js?v=8';
-import { commandCenterSummary, gatewayViewFromProbe } from './command_center_state.js?v=3';
+import { IrisCommandPalette } from './command_palette.js?v=9';
+import { commandCenterSummary, gatewayViewFromProbe } from './command_center_state.js?v=4';
 import { bindRoomAtmosphereControls } from './room_atmosphere_controls.js?v=2';
 import { bindAvatarZoomControls } from './room_avatar_zoom.js?v=1';
 import { bindRoomLifeControls } from './room_routines.js?v=7';
@@ -25,6 +25,23 @@ import { irisConfirm } from './iris_dialog.js?v=9';
 import { BackgroundTaskBar } from './background_task_bar.js?v=4';
 import { faceGestures } from './emotions.js?v=3';
 import { setTouchSoundsEnabled, touchSoundsEnabled } from './touch_sounds.js?v=1';
+
+/**
+ * The Date a chat line shows. Restored history passes the time it was said: seconds since
+ * 1970 (Core's memory, the engine's sessions), milliseconds, an ISO text or a Date. Anything
+ * else (a new line, a missing or broken value) is now.
+ */
+export function messageTime(value) {
+    if (value instanceof Date) return Number.isFinite(value.getTime()) ? value : new Date();
+    let ms = NaN;
+    if (typeof value === 'number' || (typeof value === 'string' && /^\s*\d+(\.\d+)?\s*$/.test(value))) {
+        const number = Number(value);
+        ms = number > 0 ? (number < 1e11 ? number * 1000 : number) : NaN;
+    } else if (typeof value === 'string' && value.trim()) {
+        ms = Date.parse(value);
+    }
+    return Number.isFinite(ms) ? new Date(ms) : new Date();
+}
 
 export class SidePanel {
     constructor() {
@@ -74,9 +91,9 @@ export class SidePanel {
         //   kind: 'image' | 'text' | 'document' | 'other', dataUrl?, text? }
         this._attachments = [];
         this._attachmentSeq = 0;
-        this._cronSeenOutputs = this._loadCronSeenOutputs();
-        this._cronPollStartedAt = Date.now();
-        this._cronPollTimer = null;
+        // Finished scheduled tasks are told by IRIS Core once (core/cron_deliveries.py), with this
+        // window open or not; the list this window used to keep of what it had announced is gone.
+        try { localStorage.removeItem('IRIS.cron.seenOutputs'); } catch {}
 
         // Reasoning-effort selector — mirrors how ChatGPT/Claude expose
         // a per-turn "thinking" level. Values: 'none' | 'low' | 'medium'
@@ -166,9 +183,9 @@ export class SidePanel {
 
     // ── Public API ─────────────────────────────────────────
 
-    /** Add a message to chat */
-    addMessage(sender, text, emotion = null, { action = null } = {}) {
-        const msg = { sender, text, emotion, time: new Date(), action };
+    /** Add a message to chat; a restored one keeps the time it was said (`time`, seconds or ms). */
+    addMessage(sender, text, emotion = null, { action = null, time = null } = {}) {
+        const msg = { sender, text, emotion, time: messageTime(time), action };
         this.messages.push(msg);
         this._renderMessage(msg);
         this._scrollChat();
@@ -183,7 +200,7 @@ export class SidePanel {
             const sender = entry?.sender || entry?.role;
             const text = entry?.text || entry?.content;
             if (!text || !['user', 'IRIS'].includes(sender)) continue;
-            this.addMessage(sender, text, entry?.emotion || 'neutral');
+            this.addMessage(sender, text, entry?.emotion || 'neutral', { time: entry?.timestamp });
         }
     }
 
@@ -560,7 +577,7 @@ export class SidePanel {
         const args = firstSpace === -1 ? '' : body.slice(firstSpace).trim();
         if (!item.available) {
             this.addMessage('user', clean);
-            this.addMessage('system', item.reason || `/${item.name} solo está disponible en Hermes CLI.`);
+            this.addMessage('system', item.reason || `/${item.name} solo está disponible en la consola del motor de IA.`);
             return true;
         }
         if (item.execution === 'client') {
@@ -2330,10 +2347,9 @@ export class SidePanel {
             if (action && id) this._cronAction(action, id);
         });
 
-        // The full Routines app owns job management. Keep only the delivery
-        // watcher here so Command Center does not duplicate a hidden console.
-        this._loadCronOutputs({ announce: false });
-        this._startCronOutputPolling();
+        // The full Routines app owns job management, and IRIS Core tells each finished
+        // run once (core/cron_deliveries.py): this hidden section only lists recent runs.
+        this._loadCronOutputs();
     }
 
     async _loadCronJobs() {
@@ -2439,54 +2455,17 @@ export class SidePanel {
 
     _emitCronActivity(label, detail = '') {
         window.dispatchEvent(new CustomEvent('IRIS:cron-activity', {
-            detail: { state: 'job', label, detail, tool: 'Hermes cron' },
+            detail: { state: 'job', label, detail, tool: 'Tareas programadas' },
         }));
     }
 
-    _loadCronSeenOutputs() {
-        try {
-            const raw = localStorage.getItem('IRIS.cron.seenOutputs');
-            const parsed = raw ? JSON.parse(raw) : [];
-            return new Set(Array.isArray(parsed) ? parsed : []);
-        } catch {
-            return new Set();
-        }
-    }
-
-    _saveCronSeenOutputs() {
-        try {
-            localStorage.setItem(
-                'IRIS.cron.seenOutputs',
-                JSON.stringify(Array.from(this._cronSeenOutputs).slice(-200)),
-            );
-        } catch {}
-    }
-
-    _startCronOutputPolling() {
-        if (this._cronPollTimer) return;
-        this._cronPollTimer = setInterval(() => {
-            if (this.isOpen && !document.hidden) this._loadCronOutputs({ announce: true });
-        }, 15000);
-    }
-
-    async _loadCronOutputs({ announce = false } = {}) {
+    async _loadCronOutputs() {
         const list = document.getElementById('cron-output-list');
         try {
             const res = await fetch('/api/cron/outputs?limit=12');
             const data = await res.json().catch(() => ({}));
             if (!res.ok || data.success === false) throw new Error(data.detail || data.error || `HTTP ${res.status}`);
-            const outputs = data.outputs || [];
-            this._renderCronOutputs(outputs);
-
-            for (const output of outputs.slice().reverse()) {
-                if (!output.id || this._cronSeenOutputs.has(output.id)) continue;
-                const isFresh = Number(output.mtime_ms || 0) >= this._cronPollStartedAt - 5000;
-                this._cronSeenOutputs.add(output.id);
-                if (announce && isFresh) {
-                    window.dispatchEvent(new CustomEvent('IRIS:cron-delivery', { detail: output }));
-                }
-            }
-            this._saveCronSeenOutputs();
+            this._renderCronOutputs(data.outputs || []);
         } catch (e) {
             if (list) list.innerHTML = `<div class="cron-empty">No pude leer entregas: ${this._escapeHtml(e.message || e)}</div>`;
         }
@@ -2585,9 +2564,9 @@ export class SidePanel {
             window.dispatchEvent(new CustomEvent('IRIS:hermes-activity', {
                 detail: {
                     state: 'tool',
-                    label: 'MCP catalog',
-                    detail: `${data.installed_count || 0} installed / ${data.catalog_count || 0} catalog`,
-                    tool: 'Hermes MCP',
+                    label: 'Catálogo MCP',
+                    detail: `${data.installed_count || 0} instalados / ${data.catalog_count || 0} en catálogo`,
+                    tool: 'MCP',
                 },
             }));
         } catch (e) {
@@ -2600,12 +2579,12 @@ export class SidePanel {
         const list = document.getElementById('mcp-list');
         if (!list) return;
         if (!entries.length) {
-            list.innerHTML = '<div class="cron-empty">Sin MCPs detectados. Actualiza Hermes o instala desde la CLI.</div>';
+            list.innerHTML = '<div class="cron-empty">Sin MCP detectados. Puedes instalarlos desde la consola del motor de IA.</div>';
             return;
         }
         list.innerHTML = entries.map((entry) => {
             const name = this._escapeHtml(entry.name || 'mcp');
-            const desc = this._escapeHtml(entry.description || 'MCP externo configurado en Hermes');
+            const desc = this._escapeHtml(entry.description || 'MCP externo configurado en el motor de IA');
             const transport = this._escapeHtml(entry.transport || 'unknown');
             const auth = this._escapeHtml(entry.auth || 'none');
             const state = entry.installed ? (entry.enabled ? 'Activo' : 'Pausado') : 'Disponible';
@@ -2657,7 +2636,7 @@ export class SidePanel {
                     <label id="lan-toggle-row" class="settings-toggle-row" style="margin-top:14px">
                         <input type="checkbox" id="lan-toggle" />
                         <span class="settings-toggle-label">Permitir acceso al motor de IA de IRIS</span>
-                        <span class="settings-toggle-hint" title="Cuando está activo, IRIS y Hermes aceptan conexiones de otros dispositivos en tu Wi-Fi. Apagado: solo este equipo (más seguro). Requiere reiniciar los servicios que indique el diagnóstico.">?</span>
+                        <span class="settings-toggle-hint" title="Cuando está activo, IRIS y su motor de IA aceptan conexiones de otros dispositivos en tu Wi-Fi. Apagado: solo este equipo (más seguro). Requiere reiniciar los servicios que indique el diagnóstico.">?</span>
                     </label>
                     <div id="lan-toggle-status" class="dim" style="margin-top:6px; font-size:11px"></div>
                 </div>
@@ -2746,7 +2725,7 @@ export class SidePanel {
                 if (d.needs_runtime_restart || d.needs_gateway_restart) {
                     const targets = [
                         d.needs_runtime_restart ? 'IRIS' : '',
-                        d.needs_gateway_restart ? 'Hermes' : '',
+                        d.needs_gateway_restart ? 'el motor de IA' : '',
                     ].filter(Boolean).join(' y ');
                     tglStatus.textContent = `Reinicia ${targets} para aplicar el cambio. ${d.hermes_detail || ''}`;
                 } else {

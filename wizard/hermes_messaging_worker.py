@@ -84,7 +84,7 @@ def requirements(platform_id, repo):
 
     unsupported, packages, may_install = _channel_packages(platform_id)
     if unsupported:
-        return _availability(False, "unsupported_platform", "Hermes no admite este canal en este sistema operativo.")
+        return _availability(False, "unsupported_platform", "El motor de IA no admite este canal en este sistema operativo.")
     if packages and not may_install:
         return _availability(
             False, "missing_packages",
@@ -106,7 +106,7 @@ def requirements(platform_id, repo):
         name = "Node.js" if program == "node" else program
         return _availability(False, "missing_program", f"Necesita {name}, que esta instalación no ofrece.")
     if packages:
-        return _availability(True, "installs_on_start", "Hermes instalará sus componentes al iniciarlo.", packages)
+        return _availability(True, "installs_on_start", "El motor de IA instalará lo que falta al iniciarlo.", packages)
     return _availability(True, "")
 
 
@@ -137,7 +137,7 @@ def install_policy(entries):
     if config is None:
         config = {}
     if not isinstance(config, dict):
-        raise ValueError("La configuración de Hermes no es válida.")
+        raise ValueError("La configuración del motor de IA no es válida.")
     plugins = config.setdefault("plugins", {})
     display_root = config.setdefault("display", {})
     if not isinstance(plugins, dict) or not isinstance(display_root, dict):
@@ -283,7 +283,7 @@ async def dispatch(action, data):
         entry = native._require_platform(pid)
         body = MessagingPlatformUpdate(**data["update"])
         if body.profile:
-            raise HTTPException(400, "Solo se modifica el perfil de Hermes utilizado por Iris.")
+            raise HTTPException(400, "Solo se modifica el perfil del motor de IA que usa Iris.")
         allowed = set(entry["env_vars"])
         if (set(body.env) | set(body.clear_env)) - allowed:
             raise HTTPException(400, "El campo no pertenece a este canal.")
@@ -298,7 +298,7 @@ async def dispatch(action, data):
 
         for key in set(body.env) | set(body.clear_env):
             if _env_write_blocked(key, "set"):
-                raise HTTPException(409, "Hermes ha bloqueado la escritura de esta configuración.")
+                raise HTTPException(409, "El motor de IA bloqueó el cambio de esta configuración.")
         values = {**load_env(), **{k: v.strip() for k, v in body.env.items() if v.strip()}}
         for key in body.clear_env:
             values.pop(key, None)
@@ -316,7 +316,7 @@ async def dispatch(action, data):
         if any(saved.get(k) != v.strip() for k, v in body.env.items() if v.strip()) or any(
             saved.get(k) for k in body.clear_env
         ):
-            raise HTTPException(500, "Hermes no confirmó el guardado de todos los campos.")
+            raise HTTPException(500, "El motor de IA no confirmó que guardó todos los campos.")
         return {"ok": bool(result["ok"]), "needs_restart": True}
     if action == "test":
         result = await native.test_messaging_platform(data["platform"])
@@ -336,7 +336,7 @@ async def dispatch(action, data):
         )
         if result.get("error"):
             result["error"] = (
-                "No se pudo completar la vinculación. Revisa la instalación de WhatsApp en Hermes."
+                "No se pudo completar la vinculación. Revisa WhatsApp en la consola del motor de IA."
             )
         return result
     if action == "whatsapp_cancel":
@@ -357,7 +357,7 @@ async def dispatch(action, data):
                 "WHATSAPP_ENABLED",
             )
         ):
-            raise HTTPException(409, "Hermes ha bloqueado la escritura de esta configuración.")
+            raise HTTPException(409, "El motor de IA bloqueó el cambio de esta configuración.")
         install_policy(support._messaging_platform_catalog())
         # Saving is distinct from restarting; the wizard exposes an explicit restart button.
         with patch.object(
@@ -411,7 +411,7 @@ async def main():
                         "status": status,
                         "message": detail
                         if status in {400, 404, 409, 410} and isinstance(detail, str)
-                        else "No se pudo completar la operación con esta instalación de Hermes.",
+                        else "No se pudo completar la operación con esta instalación del motor de IA.",
                     }
                 output.write(json.dumps(reply, ensure_ascii=True) + "\n")
                 output.flush()

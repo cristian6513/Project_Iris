@@ -1,5 +1,7 @@
 # Salida de scripts/build.mjs: se regenera en cada compilación.
 build/
+# Salida de scripts/build-demo.mjs sin --out (la usa preview.mjs --source).
+/demo/dist/
 
 # Ajustes y notas privadas del VPS.
 /deploy.local.json

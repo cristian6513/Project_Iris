@@ -24,7 +24,7 @@ class Node {
 }
 globalThis.document = { activeElement: null, createElement: (tag) => new Node(tag) };
 
-const { createApp, formatSize, folderEntries, toBase64, WARNING, KIND_UI, KIND_PYTHON, MAX_FOLDER_FILES } = await import('../ui/main.js');
+const { createApp, formatSize, folderEntries, toBase64, WARNING, KIND_UI, KIND_PYTHON, WINDOWS_CONFIRM, MAX_FOLDER_FILES } = await import('../ui/main.js');
 
 const APP = { id: 'demo', name: 'Demo', version: '0.1.0', description: 'App de prueba', icon: 'sparkle', accent: 'magenta',
     widgets: [{ id: 'demo.timer', name: 'Demo' }], size: 2048, files: 6, ignored: ['README.md'], risks: [], current: null };
@@ -60,20 +60,20 @@ async function mounted(context = {}) {
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
-test('SDK 2 review names Python, skill and operations, and the confirmation includes them', async () => {
+test('SDK 2 review names Python, skill and operations before the Windows dialog is asked for', async () => {
     const extension = { python: 'main.py', skill: 'iris-app-demo', operations: [{ action: 'status', label: 'Consultar estado', effect: 'read' }] };
-    core({ 'POST /api/app-packages/inspect': async () => ({ ok: true, json: async () => ({ token: 't'.repeat(43), app: { ...APP, extension } }) }) });
+    const calls = core({ 'POST /api/app-packages/inspect': async () => ({ ok: true, json: async () => ({ token: 't'.repeat(43), app: { ...APP, extension } }) }) });
     const { root, asked } = await mounted();
     await chooseZip(root);
     assert.match(root.find('components').text(), /Python/);
-    assert.match(root.find('component-skill').textContent, /Hermes/);
+    assert.match(root.find('component-skill').textContent, /para que Iris sepa usar la app/);
     assert.match(root.find('component-actions').textContent, /Consultar estado/);
     await root.find('install').click(); await settle();
-    assert.match(asked[0].message, /código Python/);
-    assert.match(asked[0].message, /skill/);
+    assert.equal(asked.length, 0, 'no dialog of the page: Core asks in Windows (audit H07)');
+    assert.equal(calls.filter((call) => call.url.endsWith('/install')).length, 1);
 });
 
-test('a Python app says first that it runs with your Windows permissions, and the dialog opens on Cancelar', async () => {
+test('a Python app says first that it runs with your Windows permissions', async () => {
     const extension = { python: 'main.py', operations: [] };
     core({ 'POST /api/app-packages/inspect': async () => ({ ok: true, json: async () => ({ token: 't'.repeat(43), app: { ...APP, extension } }) }) });
     const { root, asked } = await mounted();
@@ -87,11 +87,34 @@ test('a Python app says first that it runs with your Windows permissions, and th
     assert.equal(root.find('kind-ui'), undefined);
     const review = root.find('review').children;
     assert.ok(review.indexOf(kind) < review.indexOf(root.find('review-description')), 'before the description');
+    assert.ok(root.find('warning').textContent.includes(WARNING), 'the review carries the warning');
     await root.find('install').click(); await settle();
-    assert.ok(asked[0].message.startsWith(`${KIND_PYTHON.title}: ${KIND_PYTHON.text}`));
-    assert.ok(asked[0].message.includes(WARNING));
-    assert.equal(asked[0].confirmLabel, 'Instalar con Python');
-    assert.equal(asked[0].tone, 'danger');
+    assert.equal(asked.length, 0, 'the yes is a click in Windows, which defaults to Cancelar (core/install_confirmation.py)');
+});
+
+test('«Solo interfaz» says honestly that it can use everything Iris uses', () => {
+    assert.match(KIND_UI.text, /Puede usar todo lo que usa Iris/);
+    assert.match(KIND_UI.text, /motor de IA/);
+    assert.doesNotMatch(KIND_UI.text, /No instala nada que se ejecute fuera de Iris/);
+});
+
+test('while Core waits for the Windows dialog the Store says where to answer, and a «Cancelar» keeps the review', async () => {
+    let answer;
+    const calls = core({ 'POST /api/app-packages/install': () => new Promise((resolve) => { answer = resolve; }) });
+    const { root } = await mounted();
+    await chooseZip(root);
+    const click = root.find('install').click();
+    await settle();
+    assert.equal(root.find('status').textContent, WINDOWS_CONFIRM);
+    assert.equal(root.find('install').disabled, true, 'one install at a time');
+    answer({ ok: false, status: 409, json: async () => ({ error: { code: 'not_confirmed',
+        message: 'No se instaló: elegiste Cancelar en la ventana de Windows.' } }) });
+    await click; await settle();
+    assert.match(root.find('error').textContent, /elegiste Cancelar/);
+    assert.ok(root.find('review'), 'the review stays, so «Instalar» can ask again');
+    assert.equal(root.find('install').disabled, false);
+    assert.equal(root.find('installed-demo'), undefined);
+    assert.equal(calls.filter((call) => call.url.endsWith('/install')).length, 1);
 });
 
 test('deleting Python app data is opt-in and the destructive confirmation names it', async () => {
@@ -150,7 +173,7 @@ test('helpers: sizes in Spanish, folders without hidden or dependency files, bas
     assert.equal(toBase64(new Uint8Array([104, 111, 108, 97])), 'aG9sYQ==');
 });
 
-test('a .zip is reviewed with the warning, and installs only after the person says yes in Iris\' dialog', async () => {
+test('a .zip is reviewed with the warning, and «Instalar» hands the yes to Core\'s Windows dialog', async () => {
     const calls = core();
     const { root, asked } = await mounted();
     assert.match(root.find('installed-empty').textContent, /Todavía no/);
@@ -167,12 +190,9 @@ test('a .zip is reviewed with the warning, and installs only after the person sa
     assert.equal(calls.filter((call) => call.url.endsWith('/install')).length, 0, 'nothing installs by choosing a file');
     await root.find('install').click();
     await settle();
-    assert.equal(asked.length, 1);
-    assert.equal(asked[0].message, WARNING);
-    assert.equal(asked[0].confirmLabel, 'Instalar');
-    assert.equal(asked[0].tone, undefined, 'an interface-only app keeps the usual dialog');
+    assert.equal(asked.length, 0, 'no dialog of the page: an app could press it');
     const install = calls.find((call) => call.url.endsWith('/install'));
-    assert.deepEqual(JSON.parse(install.init.body), { token: 't'.repeat(43) });
+    assert.deepEqual(JSON.parse(install.init.body), { token: 't'.repeat(43), open: false });
     // This context has no refreshApps (an older shell): the reload button stays as the way in.
     assert.match(root.find('status').textContent, /ya está en Aplicaciones\. Sus widgets .* Recarga el escritorio para aplicar el cambio/);
     assert.ok(root.find('reload'));
@@ -219,22 +239,21 @@ test('F17: if the desktop cannot take the change, «Reintentar» tries again and
     assert.equal(reloads.length, 0);
 });
 
-test('F17: updating an app that is open says it will restart; a closed one is not mentioned', async () => {
+test('F17: updating an app that is open tells Core, whose Windows dialog says it will restart', async () => {
     for (const [inUse, mentioned] of [[true, true], [false, false]]) {
-        core({ 'POST /api/app-packages/inspect': async () => ({ ok: true, status: 200, json: async () => ({ token: 't'.repeat(43), app: { ...APP, current: { version: '0.0.9' } } }) }) });
-        const asked = [];
-        const { root } = await mounted({ confirm: async (options) => { asked.push(options); return true; }, appInUse: (id) => inUse && id === 'demo',
+        const calls = core({ 'POST /api/app-packages/inspect': async () => ({ ok: true, status: 200, json: async () => ({ token: 't'.repeat(43), app: { ...APP, current: { version: '0.0.9' } } }) }) });
+        const { root } = await mounted({ appInUse: (id) => inUse && id === 'demo',
             refreshApps: async () => ({ ok: true, added: [], removed: [], updated: ['demo'] }) });
         await chooseZip(root);
         await root.find('install').click();
         await settle();
-        assert.equal(/está abierta: se reiniciará/.test(asked[0].message), mentioned);
-        assert.ok(asked[0].message.startsWith(WARNING));
+        const install = calls.find((call) => call.url.endsWith('/install'));
+        assert.equal(JSON.parse(install.init.body).open, mentioned);
         assert.match(root.find('status').textContent, mentioned ? /se actualizó y se reinició con la nueva versión/ : /^«Demo» se actualizó\.$/);
     }
 });
 
-test('saying no, a non-zip file or an error from Core never installs anything', async () => {
+test('a «Cancelar» in Windows, a non-zip file or an error from Core never installs anything', async () => {
     const calls = core({ 'POST /api/app-packages/inspect': async () => ({ ok: false, status: 422,
         json: async () => ({ error: { code: 'reserved_id', message: 'El id «calendar» pertenece a una app incluida con Iris.' } }) }) });
     const { root } = await mounted({ confirm: async () => false });
@@ -245,13 +264,16 @@ test('saying no, a non-zip file or an error from Core never installs anything', 
     assert.match(root.find('error').textContent, /pertenece a una app incluida/);
     assert.equal(globalThis.document.activeElement, root.find('error'));
     assert.equal(root.find('review'), undefined);
-    const later = core();
-    const second = await mounted({ confirm: async () => false });
+    const later = core({ 'POST /api/app-packages/install': async () => ({ ok: false, status: 409,
+        json: async () => ({ error: { code: 'not_confirmed', message: 'No se instaló: elegiste Cancelar en la ventana de Windows.' } }) }) });
+    const second = await mounted({ confirm: async () => { throw new Error('the page draws no install dialog'); } });
     await chooseZip(second.root);
     await second.root.find('install').click();
     await settle();
-    assert.equal(later.filter((call) => call.url.endsWith('/install')).length, 0, 'declining sends nothing');
+    assert.equal(later.filter((call) => call.url.endsWith('/install')).length, 1);
+    assert.match(second.root.find('error').textContent, /elegiste Cancelar/);
     assert.ok(second.root.find('review'), 'declining keeps the review');
+    assert.equal(second.root.find('installed-demo'), undefined);
 });
 
 test('a review says whether it installs, updates or reinstalls the same version', async () => {
@@ -369,4 +391,210 @@ test('it retires cleanly: a late answer after closing changes nothing', async ()
     app.dispose();
     release(); await pending; await settle();
     assert.equal(root.children.length, 0);
+});
+
+// ── «Plugins del motor de IA» (core/engine_plugins.py, 2026-12-09) ──
+
+const { PLUGIN_WINDOWS_CONFIRM, PLUGIN_WARNING, listText } = await import('../ui/main.js');
+
+const PIN = '0123456789abcdef0123456789abcdef01234567';
+function pluginCard(name, extra = {}) {
+    return { name, title: `Plugin ${name}`, description: `Adds ${name} tools.`, tier: 'official', tier_label: 'Oficial',
+        category: 'tools', category_label: 'Herramientas', version: '1.2.0', sha: PIN, short_sha: PIN.slice(0, 8),
+        repo: `https://github.com/example/${name}`, docs_url: '', requires_engine: '>=1.0.0', compatible: true,
+        provides: { tools: [`${name}_search`], hooks: [], middleware: [], env: [], mcp: false }, known_issues: [],
+        available: true, reason_code: '', reason: '', installed: false, allowed: false, installed_version: '',
+        update_pin: false, outside: false, env_missing: [], ...extra };
+}
+
+function pluginCore({ plugins, git = true, install, jobStates = ['done'], job = null } = {}) {
+    const calls = core();
+    let cards = plugins || [pluginCard('demo', { provides: { tools: ['demo_search'], hooks: ['pre_tool_call'], middleware: [],
+        env: ['DEMO_REGION'], mcp: true } }),
+    pluginCard('chat', { category_label: 'Mensajería', available: false, reason_code: 'platform',
+        reason: 'Es un canal de mensajería que se configura en la terminal del motor de IA: no disponible desde IRIS todavía.' })];
+    const states = [...jobStates];
+    const base = globalThis.fetch;
+    const reply = (status, data) => ({ ok: status < 300, status, json: async () => data });
+    globalThis.fetch = async (url, init = {}) => {
+        const method = init.method || 'GET';
+        if (!url.startsWith('/api/engine-plugins')) return base(url, init);
+        calls.push({ url, method, init });
+        if (method === 'GET' && url === '/api/engine-plugins') return reply(200, { engine_version: '1.0.0', source: 'index', git, plugins: cards, job });
+        if (method === 'POST' && url === '/api/engine-plugins/install') {
+            if (install) return install(init);
+            return reply(200, { job: { id: 'job-0001', state: 'running', phase_text: 'Preparando…' } });
+        }
+        if (url.startsWith('/api/engine-plugins/jobs/')) {
+            const state = states.shift() || 'done';
+            if (state === 'done') cards = cards.map((card) => (card.name === 'demo' ? { ...card, installed: true } : card));
+            return reply(200, { job: { id: 'job-0001', state, phase_text: 'Descargando…', ...(job || {}), state,
+                message: state === 'done' ? 'Instalado y desactivado. Actívalo en Permisos › Plugins del motor de IA cuando quieras usarlo.' : '' } });
+        }
+        if (method === 'POST' && url === '/api/engine-plugins/demo/env') return reply(200, { saved: ['DEMO_REGION'], env_missing: [] });
+        if (method === 'DELETE' && url === '/api/engine-plugins/demo') return reply(200, { job: { id: 'job-0001', state: 'running' } });
+        return reply(404, { error: { code: 'not_found', message: 'No encontrado' } });
+    };
+    return calls;
+}
+
+async function pluginsTab(context = {}) {
+    const opened = await mounted({ pluginPollMs: 0, ...context });
+    await opened.root.find('tab-plugins').click();
+    await settle();
+    return opened;
+}
+
+const until = async (check) => { for (let i = 0; i < 50 && !check(); i++) await settle(); };
+
+test('plugins: the tab lists reviewed plugins with what they bring, and says why others are not offered', async () => {
+    pluginCore();
+    const { root } = await pluginsTab();
+    assert.equal(root.find('tab-plugins').getAttribute('aria-selected'), 'true');
+    assert.equal(root.find('plugins-warning').textContent, PLUGIN_WARNING);
+    assert.match(PLUGIN_WARNING, /no sus ganchos \(hooks\) ni su middleware/);
+    const demo = root.find('plugin-demo');
+    assert.match(demo.find('plugin-meta').textContent, /Oficial · Herramientas · v1\.2\.0 · pin 01234567/);
+    assert.match(demo.find('plugin-tools').textContent, /Herramientas: demo_search/);
+    assert.match(demo.find('plugin-hooks').textContent, /pre_tool_call/);
+    assert.ok(demo.find('plugin-mcp'));
+    assert.match(demo.find('plugin-env').textContent, /DEMO_REGION/);
+    assert.match(demo.find('plugin-hooks-note').textContent, /Permisos no puede limitarlos/);
+    assert.match(demo.find('plugin-compatible').textContent, /Compatible con el motor de IA 1\.0\.0/);
+    assert.ok(demo.find('install-plugin-demo'));
+    const other = root.find('plugins-other');
+    assert.match(other.find('plugins-other-summary').textContent, /No disponibles desde IRIS todavía \(1\)/);
+    assert.match(other.find('plugin-reason-chat').textContent, /no disponible desde IRIS todavía/);
+    assert.equal(other.find('install-plugin-chat'), undefined);
+    assert.doesNotMatch(root.text(), /Hermes/);
+});
+
+test('plugins: «Instalar» sends the reviewed pin, says where to answer, and follows Core\'s job', async () => {
+    let answer;
+    const calls = pluginCore({ install: () => new Promise((resolve) => { answer = resolve; }), jobStates: ['running', 'done'] });
+    const { root, asked } = await pluginsTab();
+    root.find('install-plugin-demo').click();
+    await settle();
+    assert.equal(root.find('plugins-status').textContent, PLUGIN_WINDOWS_CONFIRM);
+    assert.equal(root.find('install-plugin-demo').disabled, true, 'one operation at a time');
+    assert.equal(root.find('tab-apps').disabled, false);
+    const install = calls.find((call) => call.url === '/api/engine-plugins/install');
+    assert.deepEqual(JSON.parse(install.init.body), { name: 'demo', sha: PIN });
+    assert.equal(asked.length, 0, 'the yes is a click in Windows, not in the page (audit H07)');
+    answer({ ok: true, status: 200, json: async () => ({ job: { id: 'job-0001', state: 'running', phase_text: 'Preparando…' } }) });
+    await until(() => /Instalado y desactivado/.test(root.find('plugins-status')?.textContent || ''));
+    assert.match(root.find('plugins-status').textContent, /Permisos › Plugins del motor de IA/);
+    assert.match(root.find('plugin-state-demo').textContent, /desactivado: actívalo en Permisos/);
+    assert.ok(root.find('remove-plugin-demo'));
+});
+
+test('plugins: «Cancelar» in Windows installs nothing and the card can ask again', async () => {
+    const calls = pluginCore({ install: async () => ({ ok: false, status: 409, json: async () => ({ error: { code: 'not_confirmed',
+        message: 'No se hizo nada: elegiste Cancelar en la ventana de Windows.' } }) }) });
+    const { root } = await pluginsTab();
+    await root.find('install-plugin-demo').click();
+    await settle();
+    assert.match(root.find('plugins-error').textContent, /elegiste Cancelar/);
+    assert.equal(root.find('install-plugin-demo').disabled, false);
+    assert.equal(calls.filter((call) => call.url.includes('/jobs/')).length, 0);
+});
+
+test('plugins: keys go to Core once and are never shown back', async () => {
+    const card = pluginCard('demo', { installed: true, provides: { tools: [], hooks: [], middleware: [], env: ['DEMO_REGION'], mcp: false },
+        env_missing: ['DEMO_REGION'] });
+    const calls = pluginCore({ plugins: [card] });
+    const { root } = await pluginsTab();
+    const input = root.find('env-demo-DEMO_REGION');
+    assert.equal(input.type, 'password');
+    assert.equal(input.value, '');
+    assert.match(root.find('env-name').textContent, /DEMO_REGION · falta/);
+    input.value = 'eu-west';
+    await input.fire('input');
+    await root.find('save-env-demo').click();
+    await settle();
+    const save = calls.find((call) => call.url === '/api/engine-plugins/demo/env');
+    assert.deepEqual(JSON.parse(save.init.body), { values: { DEMO_REGION: 'eu-west' } });
+    assert.equal(root.find('env-demo-DEMO_REGION').value, '', 'the typed value is gone after «Guardar»');
+    assert.match(root.find('plugins-status').textContent, /Guardado/);
+});
+
+test('plugins: an empty key form sends nothing; «Quitar» asks first', async () => {
+    const card = pluginCard('demo', { installed: true, provides: { tools: [], hooks: [], middleware: [], env: ['DEMO_REGION'], mcp: false } });
+    const calls = pluginCore({ plugins: [card] });
+    const { root, asked } = await pluginsTab();
+    await root.find('save-env-demo').click();
+    assert.match(root.find('plugins-error').textContent, /Escribe al menos un valor/);
+    assert.equal(calls.filter((call) => call.url.endsWith('/env')).length, 0);
+    await root.find('remove-plugin-demo').click();
+    await settle();
+    assert.match(asked[0].title, /Quitar «Plugin demo»/);
+    assert.equal(calls.filter((call) => call.method === 'DELETE')[0].url, '/api/engine-plugins/demo');
+});
+
+test('plugins: without Git the install button is ready and nothing asks for Git', async () => {
+    pluginCore({ git: false });
+    const { root } = await pluginsTab();
+    assert.equal(root.find('install-plugin-demo').disabled, false);
+    assert.equal(root.find('plugins-git'), undefined);
+    assert.doesNotMatch(root.text(), /\bGit\b|git-scm/);
+});
+
+test('plugins: the card shows the download and a bar while Core works on it', async () => {
+    const running = { id: 'job-0001', op: 'install', name: 'demo', state: 'running',
+        phase_text: 'Descargando el código desde GitHub… 1,0 MB de 4,0 MB', progress: { done: 1048576, total: 4194304 } };
+    pluginCore({ job: running, jobStates: ['running'] });
+    const { app, root } = await pluginsTab({ pluginPollMs: 60_000 });
+    const box = root.find('plugin-demo').find('plugin-progress-demo');
+    assert.ok(box, 'the progress sits in the plugin\'s own card');
+    assert.equal(box.find('plugin-progress-text-demo').textContent, running.phase_text);
+    const bar = box.find('plugin-progress-bar-demo');
+    assert.equal(bar.tag, 'progress');
+    assert.equal(bar.max, 4194304);
+    assert.equal(bar.value, 1048576);
+    assert.equal(root.find('install-plugin-demo').disabled, true, 'one job at a time');
+    assert.equal(root.find('plugin-chat').find('plugin-progress-chat'), undefined);
+    app.dispose();
+});
+
+test('plugins: the bar reads like «Actualizaciones del sistema»: step, percent, sizes', async () => {
+    const running = { id: 'job-0001', op: 'install', name: 'demo', state: 'running', phase: 'fetching',
+        phase_text: 'Descargando el código desde GitHub… 1,0 MB de 4,0 MB', phase_title: 'Descargando el código desde GitHub…',
+        detail: '1,0 MB de 4,0 MB', progress: { done: 1048576, total: 4194304 } };
+    pluginCore({ job: running, jobStates: ['running'] });
+    const { app, root } = await pluginsTab({ pluginPollMs: 60_000 });
+    const box = root.find('plugin-progress-demo');
+    assert.equal(box.find('plugin-progress-text-demo').textContent, 'Descargando el código desde GitHub…');
+    assert.equal(box.find('plugin-progress-percent-demo').textContent, '25 %');
+    assert.equal(box.find('plugin-progress-detail-demo').textContent, '1,0 MB de 4,0 MB');
+    app.dispose();
+});
+
+test('plugins: without a size the megabytes still grow under a moving bar', async () => {
+    const running = { id: 'job-0001', op: 'install', name: 'demo', state: 'running', phase: 'fetching',
+        phase_text: 'Descargando el código desde GitHub… 3,3 MB', phase_title: 'Descargando el código desde GitHub…',
+        detail: '3,3 MB descargados', progress: { done: 3460300, total: 0 } };
+    pluginCore({ job: running, jobStates: ['running'] });
+    const { app, root } = await pluginsTab({ pluginPollMs: 60_000 });
+    const box = root.find('plugin-progress-demo');
+    assert.equal(box.find('plugin-progress-bar-demo').value, '', 'indeterminate: striped, moving');
+    assert.equal(box.find('plugin-progress-percent-demo'), undefined, 'no percent without a size');
+    assert.equal(box.find('plugin-progress-detail-demo').textContent, '3,3 MB descargados');
+    app.dispose();
+});
+
+test('plugins: before the size is known the bar has no value', async () => {
+    const running = { id: 'job-0001', op: 'install', name: 'demo', state: 'running',
+        phase_text: 'Comprobando que es la versión revisada y sacando solo la carpeta del plugin…', progress: null };
+    pluginCore({ job: running, jobStates: ['running'] });
+    const { app, root } = await pluginsTab({ pluginPollMs: 60_000 });
+    const bar = root.find('plugin-progress-bar-demo');
+    assert.equal(bar.value, '', 'indeterminate');
+    assert.match(root.find('plugin-progress-text-demo').textContent, /solo la carpeta del plugin/);
+    app.dispose();
+});
+
+test('plugins: long lists are cut at eight names', () => {
+    const names = Array.from({ length: 10 }, (_, i) => `t${i}`);
+    assert.equal(listText('Herramientas', names), 'Herramientas: t0, t1, t2, t3, t4, t5, t6, t7… (10)');
+    assert.equal(listText('Herramientas', ['a']), 'Herramientas: a');
 });

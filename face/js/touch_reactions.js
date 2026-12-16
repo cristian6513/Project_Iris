@@ -255,6 +255,15 @@ function morphDeltaOf(mesh, expression, vertex, out) {
     return out;
 }
 
+/** Every bone that hangs from the head, hair and cloth physics included. */
+function headBones(skeleton, head) {
+    const under = new Set();
+    skeleton.bones.forEach((bone, index) => {
+        for (let up = bone; up; up = up.parent) if (up === head) { under.add(index); return; }
+    });
+    return under;
+}
+
 /** The bones that move with the head and are not hair or cloth physics. */
 function headRigidBones(skeleton, head, physicsBones) {
     const rigid = new Set();
@@ -385,6 +394,11 @@ export function cheekWeight(frame, x, y, z, { eyes = DEFAULT_EYES, mouth = DEFAU
 export const CHEEK_TOP = -0.08;
 // A lock of hair over a cheek counts as the cheek this far out (the skin's band is 1.15 wide).
 const HAIR_CHEEK_BAND = 1.3;
+/** Above this height (frame y, eye distances) any touch on her head pets her. */
+export const TOP_Y = 0.8;
+// Hair on physics bones is petting too above TOP_Y, at most this far outside her head's box: closer
+// in it barely swings, so its bind pose is where it is drawn (IRIS's crown, 2026-12-03).
+const CROWN_REACH = 1;
 
 /**
  * Classify a touch at frame coordinates: 'top' (petting), 'cheekL', 'cheekR', 'face' or 'head'.
@@ -394,7 +408,7 @@ const HAIR_CHEEK_BAND = 1.3;
  */
 export function touchZone(x, y, z, { onHair = false, center = -0.9, front = 0.8 } = {}) {
     const depth = (z - center) / Math.max(1e-6, front - center);
-    if (y > 0.8 || (onHair && y > 0.15)) return 'top';
+    if (y > TOP_Y || (onHair && y > 0.15)) return 'top';
     const band = onHair ? HAIR_CHEEK_BAND : 1.15;
     if (y < CHEEK_TOP && y > -1.6 && Math.abs(x) > 0.16 && Math.abs(x) < band && depth > (onHair ? -0.4 : -0.15)) return x > 0 ? 'cheekL' : 'cheekR';
     if (depth > 0.3 && y > -1.7) return 'face';
@@ -732,19 +746,35 @@ export class TouchRig {
     }
 
     _buildPicking() {
+        const headBox = this.frame.box;
+        const local = new THREE.Vector3();
         for (const entry of this.meshes) {
             const { mesh, weights } = entry;
             const geometry = mesh.geometry;
             const position = geometry.getAttribute('position');
             const index = geometry.index;
             const hair = materialsPerVertex(mesh, material => HAIR_MATERIAL.test(material.name ?? ''));
+            // Hair on top of her head that hangs from physics bones: IRIS's crown is on her
+            // hair_front01/hair_back01, and only a band above her forehead could be petted.
+            const crown = new Uint8Array(position.count);
+            const under = rigidWeights(mesh, headBones(mesh.skeleton, this.head));
+            for (let v = 0; v < position.count; v++) {
+                if (!hair[v] || weights[v] >= 0.5 || under[v] < 0.5) continue;
+                toFrame(this.frame, _v.fromBufferAttribute(position, v).applyMatrix4(mesh.bindMatrix), local);
+                crown[v] = local.y > TOP_Y && local.y < headBox.max[1] + CROWN_REACH
+                    && local.x > headBox.min[0] - CROWN_REACH && local.x < headBox.max[0] + CROWN_REACH
+                    && local.z > headBox.min[2] - CROWN_REACH && local.z < headBox.max[2] + CROWN_REACH ? 1 : 0;
+            }
             const count = index ? index.count : position.count;
             const tris = [], hairTris = [];
             for (let i = 0; i + 2 < count; i += 3) {
                 const a = index ? index.getX(i) : i, b = index ? index.getX(i + 1) : i + 1, c = index ? index.getX(i + 2) : i + 2;
-                if (weights[a] < 0.5 || weights[b] < 0.5 || weights[c] < 0.5) continue;
+                const onHair = hair[a] && hair[b] && hair[c];
+                const rigid = weights[a] >= 0.5 && weights[b] >= 0.5 && weights[c] >= 0.5;
+                const onCrown = onHair && [a, b, c].every(v => weights[v] >= 0.5 || crown[v]);
+                if (!rigid && !onCrown) continue;
                 for (const v of [a, b, c]) tris.push(position.getX(v), position.getY(v), position.getZ(v));
-                hairTris.push(hair[a] && hair[b] && hair[c] ? 1 : 0);
+                hairTris.push(onHair ? 1 : 0);
             }
             entry.tris = new Float32Array(tris);
             entry.hairTris = Uint8Array.from(hairTris);
@@ -921,7 +951,8 @@ export class TouchRig {
 // ── The controller ─────────────────────────────────────────────────────────
 
 const PET_DELAY = 0.12;            // seconds of contact before her eyes start to close
-const DRAG_PIXELS = 7;             // a press that moves farther becomes a pull
+const DRAG_PIXELS = 7;             // a press on a cheek that moves farther becomes a pull
+const isCheekZone = (zone) => zone === 'cheekL' || zone === 'cheekR';
 const LEAN_SPRING = [7.5, 4.2];    // her head: softer than the skin
 const CLOSE_UP_SECONDS = 0.9;
 const CLOSE_UP_HEIGHT = 6;         // eye distances the close-up shows from top to bottom
@@ -1100,7 +1131,9 @@ export class TouchReactions {
             return;
         }
         const moved = Math.hypot(event.clientX - gesture.start.x, event.clientY - gesture.start.y);
-        if (gesture.kind === 'press' && moved > DRAG_PIXELS) {
+        // Only a cheek stretches: a finger dragged on her forehead, nose or chin stays a press
+        // (on IRIS the forehead followed the finger a little, 2026-12-03).
+        if (gesture.kind === 'press' && moved > DRAG_PIXELS && isCheekZone(gesture.hit.zone)) {
             this._releasePoke(gesture.slot, { quiet: true });
             gesture.kind = 'pull';
             gesture.pulls = this._startPull(gesture.hit, gesture.both || event.shiftKey);

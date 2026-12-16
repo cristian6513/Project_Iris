@@ -6,9 +6,12 @@
  *   node pagina-iris/scripts/preview.mjs --source    sirve el código fuente sin caché (desarrollo)
  *   node pagina-iris/scripts/preview.mjs --port 4174
  *
- * Aplica las cabeceras de deploy/nginx/iris-os-security-headers.conf, la misma
- * caché por rutas, los .br/.gz precomprimidos y la página 404. Como corre en http,
- * omite HSTS y upgrade-insecure-requests (solo tienen sentido con https).
+ * Aplica las cabeceras de deploy/nginx/iris-os-security-headers.conf (y en /demo/ las de
+ * iris-os-demo-security-headers.conf), la misma caché por rutas, los .br/.gz precomprimidos,
+ * la redirección de carpeta a carpeta/ y la página 404. Como corre en http, omite HSTS y
+ * upgrade-insecure-requests (solo tienen sentido con https).
+ *
+ * Con --source, /demo/ sirve pagina-iris/demo/dist (node pagina-iris/scripts/build-demo.mjs).
  */
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -31,6 +34,12 @@ const MIME = {
     '.jpg': 'image/jpeg',
     '.ico': 'image/x-icon',
     '.woff2': 'font/woff2',
+    '.glb': 'model/gltf-binary',
+    '.vrm': 'model/gltf-binary',
+    '.vrma': 'model/gltf-binary',
+    '.ktx2': 'image/ktx2',
+    '.wasm': 'application/wasm',
+    '.mp3': 'audio/mpeg',
 };
 
 function parseArgs(argv) {
@@ -43,9 +52,9 @@ function parseArgs(argv) {
     return args;
 }
 
-// Lee las líneas add_header "Nombre" "valor" del snippet de nginx.
-function securityHeaders() {
-    const snippet = readFileSync(join(SITE_DIR, 'deploy', 'nginx', 'iris-os-security-headers.conf'), 'utf8');
+// Lee las líneas add_header "Nombre" "valor" de un snippet de nginx.
+function securityHeaders(name) {
+    const snippet = readFileSync(join(SITE_DIR, 'deploy', 'nginx', name), 'utf8');
     const headers = {};
     for (const match of snippet.matchAll(/^add_header\s+(\S+)\s+"([^"]*)"\s+always;/gm)) {
         headers[match[1]] = match[2];
@@ -58,9 +67,12 @@ function securityHeaders() {
     return headers;
 }
 
+const isDemo = (path) => path === '/demo' || path.startsWith('/demo/');
+
 function cacheControl(path, source) {
     if (source) return 'no-store';
     if (/^\/(assets|css|js|fonts)\//.test(path)) return 'public, max-age=31536000, immutable';
+    if (/^\/demo\/(assets|vendor)\//.test(path)) return 'public, max-age=31536000, immutable';
     if (/^\/(favicon\.ico|favicon\.svg|apple-touch-icon\.png|site\.webmanifest|robots\.txt|sitemap\.xml)$/.test(path)) {
         return 'public, max-age=86400';
     }
@@ -73,18 +85,29 @@ if (!existsSync(join(root, 'index.html'))) {
     console.error('No hay build. Ejecuta antes: node pagina-iris/scripts/build.mjs');
     process.exit(1);
 }
-const headers = securityHeaders();
+const siteHeaders = securityHeaders('iris-os-security-headers.conf');
+const demoHeaders = securityHeaders('iris-os-demo-security-headers.conf');
+// En --source, la demo es el resultado de build-demo.mjs (su código fuente necesita Vite).
+const demoRoot = join(SITE_DIR, 'demo', 'dist');
 
+// → { file, directory } o null si la ruta sale de la carpeta servida.
 function resolveFile(urlPath) {
-    const clean = normalize(decodeURIComponent(urlPath)).replace(/^([/\\])+/, '');
-    const file = join(root, clean);
-    if (!file.startsWith(root)) return null;
-    if (existsSync(file) && statSync(file).isDirectory()) return join(file, 'index.html');
-    return file;
+    let base = root;
+    let path = urlPath;
+    if (args.source && isDemo(urlPath)) {
+        base = demoRoot;
+        path = urlPath.slice('/demo'.length);
+    }
+    const clean = normalize(decodeURIComponent(path)).replace(/^([/\\])+/, '');
+    const file = join(base, clean);
+    if (!file.startsWith(base)) return null;
+    if (existsSync(file) && statSync(file).isDirectory()) return { file: join(file, 'index.html'), directory: true };
+    return { file, directory: false };
 }
 
 const server = createServer((request, response) => {
     const url = new URL(request.url, 'http://localhost');
+    const headers = isDemo(url.pathname) ? demoHeaders : siteHeaders;
     const send = (status, file, extraHeaders = {}) => {
         const ext = extname(file);
         let body = readFileSync(file);
@@ -115,7 +138,13 @@ const server = createServer((request, response) => {
     }
     const segments = url.pathname.split('/');
     const hidden = segments.some((part) => part.startsWith('.') && part !== '.well-known');
-    const file = hidden ? null : resolveFile(url.pathname);
+    const target = hidden ? null : resolveFile(url.pathname);
+    // Como nginx: una carpeta sin barra final redirige a carpeta/ (las rutas relativas lo necesitan).
+    if (target?.directory && !url.pathname.endsWith('/') && existsSync(target.file)) {
+        response.writeHead(301, { ...headers, Location: `${url.pathname}/${url.search}`, 'Cache-Control': 'no-cache' }).end();
+        return;
+    }
+    const file = target?.file;
     if (file && existsSync(file) && statSync(file).isFile() && !/\.(gz|br)$/.test(file)) {
         send(200, file);
     } else {
@@ -126,7 +155,10 @@ const server = createServer((request, response) => {
 server.listen(args.port, '127.0.0.1', () => {
     const mode = args.source ? 'código fuente, sin caché' : 'build de producción';
     console.log(`Vista previa (${mode}) en http://127.0.0.1:${args.port}/`);
-    console.log(`Cabeceras: ${Object.keys(headers).join(', ')}`);
+    console.log(`Cabeceras: ${Object.keys(siteHeaders).join(', ')}`);
+    if (args.source && !existsSync(join(demoRoot, 'index.html'))) {
+        console.log('Demo (/demo/): falta compilarla con node pagina-iris/scripts/build-demo.mjs');
+    }
 });
 
 process.on('SIGINT', () => server.close(() => process.exit(0)));

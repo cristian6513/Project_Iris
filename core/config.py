@@ -378,7 +378,7 @@ def set_profile_flag(name: str, value: bool) -> None:
 
 
 ENGINE_CONSENT_MESSAGE = (
-    "Antes de iniciar el motor, acepta el aviso de seguridad de Hermes en Configuración."
+    "Antes de iniciar el motor de IA, acepta su aviso de seguridad en Configuración."
 )
 
 

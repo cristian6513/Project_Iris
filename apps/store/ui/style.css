@@ -71,6 +71,85 @@
 .store-root .store-components p { overflow-wrap: anywhere; margin: 4px 0; }
 .store-root .store-remove-data { display: flex; align-items: flex-start; gap: 7px; font-size: 12px; margin-top: 8px; cursor: pointer; }
 .store-root .store-remove-data input { accent-color: var(--iris-os-accent, #73f7ff); flex: 0 0 auto; margin: 3px 0 0; }
+/* «Plugins del motor de IA» */
+.store-root .store-tabs { display: flex; gap: 6px; flex-wrap: wrap; border-bottom: 1px solid var(--os-line, #ffffff26); padding-bottom: 8px; }
+.store-root .store-tabs button { border-radius: 999px; }
+.store-root .store-tabs .store-tab-active { color: #080e1a; background: var(--iris-os-accent, #2ee6ff); border-color: transparent; }
+.store-root .store-plugins { display: flex; flex-direction: column; gap: 10px; }
+.store-root .store-plugins p { margin: 0; }
+.store-root .store-plugins-intro, .store-root .store-plugins-count, .store-root .store-plugins-loading,
+.store-root .store-plugins-empty { color: var(--os-muted, #a9b4c6); }
+.store-root .store-plugins-count { font-size: 12px; }
+.store-root .store-plugins-warning {
+  padding: 10px 12px; border-radius: 10px; color: #ffe7b8;
+  background: rgba(255, 190, 80, .1); border: 1px solid rgba(255, 190, 80, .35);
+}
+.store-root .store-plugins-status:empty { display: none; }
+.store-root .store-plugins-error {
+  padding: 10px 12px; border-radius: 10px; color: #ffd2db;
+  background: rgba(255, 80, 120, .12); border: 1px solid rgba(255, 110, 140, .35);
+}
+.store-root .store-plugins-list, .store-root .store-plugins-other-list {
+  list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px;
+}
+.store-root .store-plugins-other summary { cursor: pointer; color: var(--os-muted, #a9b4c6); font-size: 12px; margin: 4px 0 8px; }
+.store-root .store-plugin {
+  display: flex; flex-direction: column; gap: 6px; padding: 14px 16px; border-radius: 16px;
+  border: 1px solid color-mix(in srgb, var(--iris-os-accent, #2ee6ff) 24%, transparent); background: rgba(0, 0, 0, .18);
+}
+.store-root .store-plugin-off { opacity: .78; border-style: dashed; }
+.store-root .store-plugin-title { margin: 0; font: 700 15px/1.3 var(--font-display, system-ui); }
+.store-root .store-plugin-meta, .store-root .store-plugin-issue { color: var(--os-muted, #a9b4c6); font-size: 12px; }
+.store-root .store-plugin-description { overflow-wrap: anywhere; }
+.store-root .store-plugin-compatible { color: #9ff0c3; font-size: 12px; }
+.store-root .store-plugin-incompatible { color: #ffd59a; font-size: 12px; }
+.store-root .store-plugin-provides { margin: 0; padding-left: 18px; font-size: 12px; overflow-wrap: anywhere; }
+.store-root .store-plugin-hooks-note { color: #ffd2c8; font-size: 12px; }
+.store-root .store-plugin-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 12px; }
+.store-root .store-plugin-actions span { flex: 1 1 200px; color: var(--os-muted, #a9b4c6); }
+.store-root [data-part^="plugin-reason-"] { color: var(--os-muted, #a9b4c6); font-size: 12px; font-style: italic; }
+.store-root .store-env { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: 10px;
+  border: 1px solid var(--os-line, #ffffff26); background: var(--os-panel, #080f1c); }
+.store-root .store-env-field { display: flex; flex-direction: column; gap: 3px; font-size: 12px; }
+.store-root .store-env-field input {
+  font: 500 12px/1.3 var(--font-main, system-ui); color: inherit; padding: 7px 9px; border-radius: 8px;
+  border: 1px solid var(--os-line, #ffffff26); background: rgba(0, 0, 0, .25);
+}
+.store-root .store-env button { align-self: flex-start; }
+/* The same bar as «Actualizaciones del sistema» (face/css/styles.css .os-update-progress). */
+.store-root .store-plugin-progress {
+  display: grid; gap: 7px; margin-top: 4px; padding: 10px; border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--iris-os-accent, #2ee6ff) 23%, transparent);
+  background: color-mix(in srgb, var(--iris-os-accent, #2ee6ff) 7%, rgba(0, 5, 13, .62));
+}
+.store-root .store-plugin-progress-head {
+  display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 10px;
+  color: #edf8ff; font: 750 12px/1.3 var(--font-main, system-ui);
+}
+.store-root .store-plugin-progress-head span { color: var(--iris-os-accent, #2ee6ff); font-variant-numeric: tabular-nums; }
+.store-root .store-plugin-progress progress {
+  appearance: none; display: block; inline-size: 100%; block-size: 7px; border: 0; border-radius: 999px;
+  background: rgba(255, 255, 255, .11);
+}
+.store-root .store-plugin-progress progress::-webkit-progress-bar { border-radius: inherit; background: transparent; }
+.store-root .store-plugin-progress progress::-webkit-progress-value {
+  border-radius: inherit; background: linear-gradient(90deg, var(--iris-os-accent, #2ee6ff), var(--iris-os-accent-2, #ff3fd1));
+}
+.store-root .store-plugin-progress progress::-moz-progress-bar {
+  border-radius: inherit; background: linear-gradient(90deg, var(--iris-os-accent, #2ee6ff), var(--iris-os-accent-2, #ff3fd1));
+}
+/* No size yet (GitHub does not send it): stripes that keep moving, so it never looks stuck. */
+.store-root .store-plugin-progress progress:indeterminate {
+  background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--iris-os-accent, #2ee6ff) 35%, transparent) 0 5.657px,
+    rgba(255, 255, 255, .06) 5.657px 11.314px);
+  background-size: 16px 16px; animation: store-plugin-stripes 1200ms linear infinite;
+}
+/* One 16 px tile holds two whole stripes, so moving it by one tile loops without a seam. */
+@keyframes store-plugin-stripes { to { background-position: 16px 0; } }
+.store-root .store-plugin-progress [data-part^="plugin-progress-detail-"] {
+  color: rgba(235, 248, 255, .82); font: 600 11px/1.3 var(--font-main, system-ui); font-variant-numeric: tabular-nums;
+}
 @media (prefers-reduced-motion: reduce) {
   .store-root button { transition: none; }
+  .store-root .store-plugin-progress progress:indeterminate { animation: none; }
 }

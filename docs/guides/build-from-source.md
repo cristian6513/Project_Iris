@@ -89,8 +89,9 @@ una cuenta, no ejecuta el instalador resultante y no publica nada.
    siguientes. Consulta los logs también para conocer las pruebas omitidas.
 4. Compila Companion y los paquetes Python desde esa copia; verifica sus archivos.
 5. Reconstruye FFmpeg de audio, codecs y el binding PyAV con las recetas
-   existentes y las fuentes fijadas. Descarga los Python privados y la revisión
-   de Hermes, y prepara Bash con sus fuentes correspondientes. No descarga un
+   existentes y las fuentes fijadas. Descarga los Python privados, la revisión
+   de Hermes y el controlador del ratón y el teclado (cua-driver, fijado por
+   SHA-256), y prepara Bash con sus fuentes correspondientes. No descarga un
    instalador Iris ni requiere el caché privado del mantenedor.
 6. Monta y verifica el runtime, compila `Iris.exe`, comprueba el staging y crea
    el instalador mediante el NSIS revisado.

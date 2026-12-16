@@ -14,7 +14,7 @@ import re
 import stat
 import struct
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 if __package__:
     from .distribution_assets import DistributionError, member_path
@@ -29,6 +29,19 @@ _SHA256 = re.compile(r"[0-9a-f]{64}\Z")
 _REVISION = re.compile(r"[0-9a-f]{40}\Z")
 _DEVICE = re.compile(r"(?:CON|PRN|AUX|NUL|CLOCK\$|COM[1-9¹²³]|LPT[1-9¹²³])\Z", re.I)
 _MAX_JSON = 32 * 1024 * 1024
+# cua-driver (Permisos › «Control del equipo»): the engine's computer-use driver, one pinned
+# GitHub release archive per version, its reviewed MIT notice kept in the repository.
+CUA_DRIVER_LICENSE_FILE = "scripts/third-party/cua-driver-LICENSE.txt"
+# Its third-party notices (reviewed 2026-12-15 from the source at the release tag): every crate its
+# programs use on Windows, the Inter font, Rust's standard library and upstream's own
+# THIRD_PARTY_NOTICES. One manifest pinned by SHA-256; each text in texts/ is named by its SHA-256.
+CUA_DRIVER_NOTICES_FILE = "scripts/cua_driver_notices/notices.json"
+CUA_DRIVER_NOTICE_TEXTS = "scripts/cua_driver_notices/texts"
+CUA_DRIVER_NOTICES_STAGED = "licenses/cua-driver/notices.json"
+_CUA_DRIVER_NOTICE_LIMIT = 2 * 1024 * 1024  # the licence window's largest text (wizard/licenses.py)
+_CUA_DRIVER_URL = re.compile(
+    r"https://github\.com/trycua/cua/releases/download/cua-driver-rs-v(?P<tag>[0-9]+\.[0-9]+\.[0-9]+)/"
+    r"(?P<file>cua-driver-rs-(?P<version>[0-9]+\.[0-9]+\.[0-9]+)-windows-x86_64-binary\.zip)\Z")
 _PRIVATE_PARTS = {
     ".git",
     ".venv",
@@ -96,6 +109,7 @@ _COMPONENTS = {
     "audio",
     "shell",
     "archive-tool",
+    "cua-driver",
     "licenses",
     "locks",
     "pin",
@@ -130,6 +144,8 @@ def _component(name: str) -> str:
         return "shell"
     if len(parts) == 3 and parts[:2] == ["tools", "7zip"]:
         return "archive-tool"
+    if len(parts) > 2 and parts[:2] == ["tools", "cua-driver"]:
+        return "cua-driver"
     if len(parts) > 1 and parts[0] in {"licenses", "locks"}:
         return parts[0]
     raise DistributionError(f"Runtime file outside approved layout: {name}")
@@ -355,6 +371,8 @@ def validate_pin(pin: dict) -> None:
                 or tool.get("filename") != "iris-archive-tool.zip"
                 or tool.get("source_filename") != "iris-archive-tool-sources.zip"):
             raise DistributionError("Invalid archive tool source pin")
+    if "cua_driver" in pin:
+        validate_cua_driver_pin(pin["cua_driver"])
     for component in ("iris", "hermes"):
         lock = pin["locks"].get(component)
         if (
@@ -374,6 +392,115 @@ def validate_pin(pin: dict) -> None:
         raise DistributionError(str(exc)) from exc
 
 
+def validate_cua_driver_pin(driver: Any) -> None:
+    """The computer-use driver: exactly one release archive of trycua/cua, by version and SHA-256."""
+    keys = {"version", "filename", "url", "sha256", "size", "license", "license_file", "license_sha256",
+            "license_source", "notices", "notices_sha256"}
+    url = driver.get("url") if isinstance(driver, dict) else None
+    match = _CUA_DRIVER_URL.fullmatch(url) if isinstance(url, str) else None
+    if (
+        not isinstance(driver, dict) or set(driver) != keys or match is None
+        or not isinstance(driver.get("version"), str)
+        or match["tag"] != driver["version"] or match["version"] != driver["version"]
+        or driver.get("filename") != match["file"]
+        or not isinstance(driver.get("sha256"), str) or not _SHA256.fullmatch(driver["sha256"])
+        or type(driver.get("size")) is not int or not 0 < driver["size"] <= 512 * 1024**2
+        or driver.get("license") != "MIT" or driver.get("license_file") != CUA_DRIVER_LICENSE_FILE
+        or not isinstance(driver.get("license_sha256"), str) or not _SHA256.fullmatch(driver["license_sha256"])
+        or driver.get("license_source") != f"https://github.com/trycua/cua/blob/cua-driver-rs-v{driver['version']}/LICENSE.md"
+        or driver.get("notices") != CUA_DRIVER_NOTICES_FILE
+        or not isinstance(driver.get("notices_sha256"), str) or not _SHA256.fullmatch(driver["notices_sha256"])
+    ):
+        raise DistributionError("Invalid cua-driver source pin")
+
+
+class CuaDriverNotices(NamedTuple):
+    files: dict[str, tuple[str, int]]  # staged path -> (sha256, size)
+    records: list[dict]  # credits, one per third-party package
+    driver_files: list[str]  # notices that join cua-driver's own record
+    crates: frozenset[str]  # «name version» of every crates.io package credited
+
+
+def cua_driver_notices(document: Any, driver: dict) -> CuaDriverNotices:
+    """The driver's reviewed third-party notices (CUA_DRIVER_NOTICES_FILE), for this exact release.
+
+    Every package needs at least one notice; every notice lands under licenses/cua-driver/ once.
+    The crates seen in the real programs (``seen_in_binaries``) must all be credited.
+    """
+    def refuse(reason: str):
+        raise DistributionError(f"Invalid cua-driver notices: {reason}")
+
+    if (not isinstance(document, dict)
+            or set(document) != {"schema_version", "driver", "driver_files", "seen_in_binaries", "records"}
+            or document["schema_version"] != 1 or not isinstance(document["driver"], dict)):
+        refuse("unknown layout")
+    if (document["driver"].get("version") != driver["version"]
+            or document["driver"].get("archive_sha256") != driver["sha256"]):
+        refuse("they describe another release")
+    files: dict[str, tuple[str, int]] = {}
+    aliases = {"licenses/cua-driver/license.txt", CUA_DRIVER_NOTICES_STAGED}
+
+    def notices(items: Any) -> list[str]:
+        if not isinstance(items, list) or not items:
+            refuse("a package without notices")
+        paths = []
+        for item in items:
+            if (not isinstance(item, dict) or set(item) != {"path", "sha256", "size", "from"}
+                    or not isinstance(item["path"], str)
+                    or not isinstance(item["sha256"], str) or not _SHA256.fullmatch(item["sha256"])
+                    or type(item["size"]) is not int or not 0 < item["size"] <= _CUA_DRIVER_NOTICE_LIMIT
+                    or not isinstance(item["from"], str) or not item["from"].strip()):
+                refuse("a notice entry")
+            name = runtime_path("licenses/cua-driver/" + item["path"])
+            _private_path(name)
+            if name.casefold() in aliases:
+                refuse(f"{name} twice")
+            aliases.add(name.casefold())
+            files[name] = (item["sha256"], item["size"])
+            paths.append(name)
+        return paths
+
+    driver_files = notices(document["driver_files"])
+    records, packages, crates = [], set(), set()
+    if not isinstance(document["records"], list) or not document["records"]:
+        refuse("no packages")
+    for record in document["records"]:
+        crate = isinstance(record, dict) and "checksum" in record
+        keys = {"package", "version", "license", "source", "files"} | ({"checksum"} if crate else set())
+        if (not isinstance(record, dict) or set(record) != keys
+                or any(not isinstance(record[key], str) or not record[key].strip() or len(record[key]) > 300
+                       for key in ("package", "version", "license", "source"))
+                or (record["package"], record["version"]) in packages):
+            refuse("a package entry")
+        packages.add((record["package"], record["version"]))
+        if crate:
+            name, version = record["package"], record["version"]
+            if (not isinstance(record["checksum"], str) or not _SHA256.fullmatch(record["checksum"])
+                    or record["source"] != f"https://static.crates.io/crates/{name}/{name}-{version}.crate"):
+                refuse(f"crate {name} {version}")
+            crates.add(f"{name} {version}")
+        records.append({"component": "cua-driver", "package": record["package"], "version": record["version"],
+                        "license": record["license"], "files": notices(record["files"]),
+                        "source": record["source"]})
+    seen = document["seen_in_binaries"]
+    if not isinstance(seen, list) or not seen or any(not isinstance(item, str) for item in seen):
+        refuse("the crates seen in the programs")
+    if missing := sorted(set(seen) - crates):
+        refuse(f"no notice for {', '.join(missing[:5])}")
+    return CuaDriverNotices(files, records, driver_files, frozenset(crates))
+
+
+def verify_cua_driver_notices(root: Path, driver: dict) -> None:
+    """A staged runtime keeps every third-party notice its pinned manifest names, byte for byte."""
+    _, digest = _digest(root, CUA_DRIVER_NOTICES_STAGED)
+    if digest != driver["notices_sha256"]:
+        raise DistributionError("cua-driver notices manifest differs from its pin")
+    notices = cua_driver_notices(read_json(root / CUA_DRIVER_NOTICES_STAGED), driver)
+    for name, (expected, size) in notices.files.items():
+        if _digest(root, name) != (size, expected):
+            raise DistributionError(f"cua-driver notice differs from its reviewed text: {name}")
+
+
 def _pinned_sources(pin: dict) -> dict[str, str]:
     return {
         "locks/iris-pyproject.toml": pin["iris"]["pyproject_sha256"],
@@ -381,6 +508,9 @@ def _pinned_sources(pin: dict) -> dict[str, str]:
         "hermes/pyproject.toml": pin["hermes"]["pyproject_sha256"],
         "hermes/uv.lock": pin["hermes"]["lock_sha256"],
         **{pin["locks"][name]["path"]: pin["locks"][name]["sha256"] for name in ("iris", "hermes")},
+        # The computer-use driver's notices are the repository's reviewed copies (Licencias shows them).
+        **({"licenses/cua-driver/LICENSE.txt": pin["cua_driver"]["license_sha256"],
+            CUA_DRIVER_NOTICES_STAGED: pin["cua_driver"]["notices_sha256"]} if "cua_driver" in pin else {}),
     }
 
 
@@ -389,6 +519,8 @@ def _verify_pinned_sources(root: Path, pin: dict) -> None:
         _, digest = _digest(root, name)
         if digest != expected:
             raise DistributionError(f"Runtime source or lock differs from approved pin: {name}")
+    if "cua_driver" in pin:
+        verify_cua_driver_notices(root, pin["cua_driver"])
 
     try:
         verify_dependency_overrides(
@@ -430,7 +562,8 @@ def _names(root: Path, staged: frozenset[str] = frozenset()) -> set[str]:
                         and len(parts) > 1
                         and parts[1] not in {"iris", "hermes"}
                     )
-                    or (parts[0] == "tools" and parts[1:2] not in ([], ["audio"], ["shell"], ["7zip"]))
+                    or (parts[0] == "tools" and parts[1:2] not in ([], ["audio"], ["shell"], ["7zip"],
+                                                                   ["cua-driver"]))
                     or (parts[:2] == ["tools", "7zip"] and len(parts) > 2)
                     or (parts[:2] == ["tools", "audio"] and len(parts) > 2 and parts[2] != "bin")
                 ):

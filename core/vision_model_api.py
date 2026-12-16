@@ -21,9 +21,9 @@ from core import model_selection, vision_model
 from core.model_selection import SelectionError
 
 _STATUS_TTL = 600.0
-_STALE = "El perfil de Hermes cambió mientras se guardaba; vuelve a elegir el modelo de visión."
-_REMOTE = "El Gateway de Hermes no es el de este equipo: su modelo de visión se cambia en ese Hermes."
-_NO_VISION = "Hermes indica que ese modelo no lee imágenes."
+_STALE = "El perfil cambió mientras se guardaba; vuelve a elegir el modelo de visión."
+_REMOTE = "El motor de IA que usas está en otro equipo: su modelo de visión se cambia allí."
+_NO_VISION = "El motor de IA indica que ese modelo no lee imágenes."
 
 
 def vision_model_router(*, agent: Callable[[], Any], broadcast: Callable[[str, dict], Any]) -> APIRouter:
@@ -42,7 +42,7 @@ def vision_model_router(*, agent: Callable[[], Any], broadcast: Callable[[str, d
         try:
             inventory = await bridge.model_inventory(route=route)
         except Exception as exc:
-            return [], str(exc)[:300] or "Hermes no entregó el catálogo."
+            return [], str(exc)[:300] or "El motor de IA no entregó la lista de modelos."
         return list(inventory.get("providers") or []), ""
 
     async def profile_status(bridge, route: dict[str, Any], *, refresh: bool) -> dict[str, Any]:
@@ -123,7 +123,7 @@ def vision_model_router(*, agent: Callable[[], Any], broadcast: Callable[[str, d
             model = model_selection.clean_model(payload.get("model"))
             rows, error = await catalog(bridge, route)
             if error:
-                raise HTTPException(status_code=502, detail=f"Hermes no entregó el catálogo: {error[:200]}")
+                raise HTTPException(status_code=502, detail=f"El motor de IA no entregó la lista de modelos: {error[:200]}")
             try:
                 model_selection.validate_selection({"providers": rows}, provider, model)
             except SelectionError as exc:

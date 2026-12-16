@@ -88,15 +88,15 @@ def test_terminal_only_command_never_reaches_cli(monkeypatch) -> None:
     result = hermes_commands.execute_hermes_command("/yolo")
 
     assert result["ok"] is False
-    assert "ejecutor equivalente seguro" in result["text"]
+    assert "no puede ejecutarlo de forma segura" in result["text"]
 
 
 def test_read_only_commands_do_not_promise_a_missing_hermes_runtime() -> None:
     command = hermes_commands._normalise_registry_row(_registry_fixture()[0], runtime_available=False)
 
     assert command["available"] is False
-    assert command["availability"] == "Hermes no instalado"
-    assert "no está instalado" in command["reason"]
+    assert command["availability"] == "Motor de IA no disponible"
+    assert "no está disponible" in command["reason"]
 
 
 def test_read_only_command_uses_fixed_argv_and_rejects_arguments(monkeypatch) -> None:

@@ -242,7 +242,7 @@ def resolve_local_api_server_url(configured: str = "") -> str:
     }
     if current not in default_urls:
         if not is_safe_service_url(current):
-            raise ValueError("Hermes remoto requiere HTTPS y una URL sin credenciales embebidas.")
+            raise ValueError("Un motor de IA remoto requiere HTTPS y una dirección sin usuario ni contraseña dentro.")
         return current
     try:
         port = int(_read_env_file().get("API_SERVER_PORT") or 8642)
@@ -676,6 +676,13 @@ def _write_hermes_config_unlocked(
     nous_block.setdefault("guest", False)
     target_cfg["nous"] = nous_block
 
+    # Nous' hosted connectors (Gmail, Drive, Slack... through Nous' cloud) stay off while Permisos
+    # blocks «Conectores en la nube», its default. Written only while the key is unset; the
+    # per-turn worker and the starts apply the same rule to existing profiles, explicit values
+    # included (core/hermes_api_tools_worker.py). The ledger records the write, so «Permitir»
+    # undoes exactly this and nothing else.
+    connectors_record = _connectors_off_default(target_cfg)
+
     # Pull (or create) the model block, preserving any keys we don't
     # touch (e.g. ``base_url`` for custom endpoints, ``temperature``
     # if the user set one manually).
@@ -791,6 +798,10 @@ def _write_hermes_config_unlocked(
     target_cfg["model"] = model_block
 
     if target_cfg != cfg:
+        if connectors_record is not None:
+            # Recorded first, as the worker does: an interrupted write can leave connectors off,
+            # never lose track of who turned them off.
+            _record_connectors_default(connectors_record)
         _write_config_yaml(target_cfg)
         summary["config.yaml"] = "changed"
     else:
@@ -798,6 +809,59 @@ def _write_hermes_config_unlocked(
 
     logger.info("Hermes config sync: %s", summary)
     return summary
+
+
+# core/hermes_api_tools_worker.py: the ledger of what Iris changed in the profile for Permisos.
+PERMISSION_LEDGER_NAME = "iris-permission-blocks.json"
+PERMISSION_LEDGER_SCHEMA = "iris.engine-blocks/v1"
+
+
+def _connectors_blocked() -> bool:
+    """Whether Permisos blocks «Conectores en la nube» now; an unreadable policy counts as blocked."""
+    try:
+        from core.capability_permissions import CLOUD_CONNECTORS_TOOLSET, engine_blocks
+
+        return CLOUD_CONNECTORS_TOOLSET in engine_blocks()
+    except Exception:
+        return True
+
+
+def _connectors_off_default(target_cfg: dict[str, Any]) -> dict[str, Any] | None:
+    """Put ``tools.connectors.enabled: false`` in ``target_cfg`` while it is unset and Permisos
+    blocks hosted connectors; the ledger entry to record, or None when nothing changed."""
+    raw_tools = target_cfg.get("tools")
+    if raw_tools is not None and not isinstance(raw_tools, dict):
+        return None  # an unexpected shape stays as written; the worker leaves it alone too
+    node = (raw_tools or {}).get("connectors")
+    if node is not None and not (isinstance(node, dict) and node.get("enabled") is None):
+        return None  # an explicit value: the worker applies Permisos to it
+    if not _connectors_blocked():
+        return None
+    tools_block = dict(raw_tools or {})
+    tools_block["connectors"] = {**(node or {}), "enabled": False}
+    target_cfg["tools"] = tools_block
+    return {"wrote": False, "before": None}
+
+
+def _record_connectors_default(record: dict[str, Any]) -> None:
+    """Merge ``connectors`` into the ledger; its other keys (the worker's ``owned``) stay.
+
+    Called under ``.iris-config.lock``, which the worker also takes for its ledger writes.
+    """
+    import json
+
+    path = get_hermes_home() / PERMISSION_LEDGER_NAME
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        data = {}
+    data = data if isinstance(data, dict) else {}
+    data["connectors"] = record
+    data["schema"] = PERMISSION_LEDGER_SCHEMA
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temp = path.with_name(path.name + ".tmp")
+    temp.write_text(json.dumps(data, sort_keys=True), encoding="utf-8")
+    os.replace(temp, path)
 
 
 class ProviderIsMain(RuntimeError):
@@ -833,6 +897,52 @@ def write_provider_api_key(provider: str, api_key: str) -> str:
             return "unchanged"
         _write_env_file({env_var: api_key})  # every other line is kept as written
         return "changed"
+
+
+class PluginEnvError(ValueError):
+    """A plugin variable Iris refuses to write; the message is Spanish and names no value."""
+
+
+# Variables that steer the engine, Iris or Python itself: never written for a plugin, even when a
+# catalog entry declared one (core.engine_plugins only passes names the entry declares).
+_RESERVED_ENV = re.compile(
+    r"(?:HERMES_(?:HOME|DISABLE_\w*|INSTALL_\w*|MANAGED_\w*|SAFE_MODE|GIT_\w*|LAZY_\w*|RUNTIME_\w*|"
+    r"PYTHON\w*|CUA_\w*)|CUA_DRIVER\w*|IRIS_\w*|API_SERVER\w*|PYTHON\w*|PATH|PATHEXT|SSL_\w*|"
+    r"REQUESTS_CA_BUNDLE|CURL_CA_BUNDLE|"
+    r"UV_\w*|PIP_\w*|VIRTUAL_ENV|HTTPS?_PROXY|ALL_PROXY|NO_PROXY|SYSTEMROOT|COMSPEC|TEMP|TMP)",
+    re.IGNORECASE)
+_PLUGIN_ENV_NAME = re.compile(r"[A-Z][A-Z0-9_]{1,63}")
+
+
+def write_plugin_env_values(values: dict[str, Any], allowed: set[str] | frozenset[str]) -> list[str]:
+    """Store the variables an engine plugin declares (Iris Store) in Hermes' ``.env``.
+
+    Only names in ``allowed`` (the catalog entry's ``requires_env``), never a reserved name,
+    one line each without spaces, at most 4096 characters. Empty values are skipped, not erased.
+    Returns the names written; values are never logged or returned.
+    """
+    clean: dict[str, str] = {}
+    for name, value in values.items():
+        if not isinstance(name, str) or name not in allowed or not _PLUGIN_ENV_NAME.fullmatch(name):
+            raise PluginEnvError("Ese plugin no usa esa variable.")
+        if _RESERVED_ENV.fullmatch(name):
+            raise PluginEnvError(f"IRIS no cambia la variable {name}: controla el motor de IA.")
+        if not isinstance(value, str):
+            raise PluginEnvError(f"El valor de {name} debe ser texto.")
+        value = value.strip()
+        if not value:
+            continue
+        if any(c.isspace() or not c.isprintable() for c in value) or len(value) > 4096:
+            raise PluginEnvError(f"El valor de {name} debe ser una sola línea sin espacios.")
+        clean[name] = value
+    if not clean:
+        return []
+    with interprocess_file_lock(get_hermes_home() / ".iris-config.lock"):
+        env = _read_env_file()
+        changed = {name: value for name, value in clean.items() if env.get(name) != value}
+        if changed:
+            _write_env_file(changed)  # every other line is kept as written
+    return sorted(clean)
 
 
 def write_hermes_config(

@@ -39,7 +39,7 @@ export function cameraErrorReason(error) {
 }
 
 export const CAMERA_ERROR_MESSAGES = Object.freeze({
-    denied: 'No hay permiso para usar la cámara, o se canceló la solicitud. Revisa Capability Center y la privacidad de cámara de Windows.',
+    denied: 'No hay permiso para usar la cámara, o se canceló la solicitud. Revisa la app Permisos y la privacidad de cámara de Windows.',
     busy: 'Otra aplicación está usando la cámara. Ciérrala y vuelve a intentarlo.',
     missing: 'No encuentro ninguna cámara conectada.',
     lease: 'La cámara la usa otra ventana de Iris, o IRIS Core está desconectado.',

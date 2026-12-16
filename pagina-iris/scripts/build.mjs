@@ -19,9 +19,14 @@
  *      los perfiles de redes de site.config.json (enlaces, sameAs y twitter:site).
  *   4. Genera robots.txt, sitemap.xml y, si hay contacto, .well-known/security.txt.
  *   5. Comprueba que no falte ningún archivo y que nada rompa la CSP estricta.
- *   6. Precomprime los archivos de texto en .gz y .br.
+ *   6. Precomprime los archivos de texto en .gz y .br (y los modelos y el wasm de la demo).
  *   7. Genera la configuración de nginx desde deploy/nginx/.
+ *
+ * La demo en el navegador (/demo/) se compila aparte con scripts/build-demo.mjs, que usa
+ * el Vite y las dependencias de companion/. Si faltan, el build avisa y la portada sale sin
+ * el botón «Demo».
  */
+import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
     cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync,
@@ -29,6 +34,8 @@ import {
 import { basename, dirname, extname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { brotliCompressSync, constants as zlib, gzipSync } from 'node:zlib';
+
+import { demoPrerequisites } from './build-demo.mjs';
 
 const SITE_DIR = fileURLToPath(new URL('..', import.meta.url));
 
@@ -41,6 +48,11 @@ const PUBLISH = [
 const FINGERPRINT_DIRS = ['assets', 'fonts', 'css', 'js'];
 const NOT_FINGERPRINTED = /^LICENSE/i;
 const TEXT_EXT = new Set(['.html', '.css', '.js', '.svg', '.webmanifest', '.xml', '.txt', '.json']);
+// Binarios de la demo que sí ganan con gzip/brotli (los .ktx2, .mp3 y .woff2 ya van comprimidos).
+const MODEL_EXT = new Set(['.vrm', '.vrma', '.glb', '.wasm']);
+const DEMO_SCRIPT = fileURLToPath(new URL('./build-demo.mjs', import.meta.url));
+// El botón «Demo» de la portada: build.mjs lo quita si la demo no se compila.
+const DEMO_LINK = /\n[ \t]*<a\b[^>\n]*\bdata-demo-link\b[^\n]*<\/a>/;
 const DANGEROUS_SINKS = /\b(innerHTML|outerHTML|insertAdjacentHTML|document\.write)\b|\beval\(|new Function\(/;
 
 class BuildError extends Error {}
@@ -249,7 +261,8 @@ function verify(siteOut, siteUrl) {
         const rel = toPosix(relative(siteOut, file));
         const text = read(file);
 
-        if (text.includes('?v=')) problems.push(`${rel}: quedan sufijos ?v= (el hash ya versiona)`);
+        // Tras una extensión: en JS minificado «a?v=b» es un operador ternario.
+        if (/\.[a-z0-9]{2,12}\?v=/i.test(text)) problems.push(`${rel}: quedan sufijos ?v= (el hash ya versiona)`);
         if (/\{\{[A-Z_]+\}\}/.test(text)) problems.push(`${rel}: queda un marcador {{…}} sin rellenar`);
         if (/(src|href|url\()\s*=?\s*["']?http:\/\//.test(text)) problems.push(`${rel}: referencia insegura http://`);
 
@@ -268,10 +281,12 @@ function verify(siteOut, siteUrl) {
             problems.push(`${rel}: usa innerHTML/eval u otro sink que bloquea Trusted Types`);
         }
 
+        // Las referencias de HTML y JS son relativas a su página: la portada o /demo/.
+        const page = rel.startsWith('demo/') ? join(siteOut, 'demo') : siteOut;
         for (const ref of localRefs(file, text)) {
             const clean = ref.split(/[?#]/)[0];
             if (!clean || clean === './') continue;
-            const base = ext === '.html' || ext === '.webmanifest' || ext === '.js' ? siteOut : dirname(file);
+            const base = ext === '.html' || ext === '.webmanifest' || ext === '.js' ? page : dirname(file);
             const target = clean.startsWith('/') ? join(siteOut, clean.slice(1)) : join(base, clean);
             if (!existsSync(target)) problems.push(`${rel}: referencia rota → ${ref}`);
         }
@@ -288,12 +303,14 @@ function verify(siteOut, siteUrl) {
 function precompress(siteOut) {
     let count = 0;
     for (const file of walk(siteOut)) {
-        if (!TEXT_EXT.has(extname(file))) continue;
+        const model = MODEL_EXT.has(extname(file));
+        if (!TEXT_EXT.has(extname(file)) && !model) continue;
         const raw = readFileSync(file);
         if (raw.length < 512) continue;
         const gz = gzipSync(raw, { level: 9 });
+        // Calidad 9 en los modelos: la 11 tarda unas diez veces más y solo ahorra un 3 %.
         const br = brotliCompressSync(raw, {
-            params: { [zlib.BROTLI_PARAM_QUALITY]: 11, [zlib.BROTLI_PARAM_SIZE_HINT]: raw.length },
+            params: { [zlib.BROTLI_PARAM_QUALITY]: model ? 9 : 11, [zlib.BROTLI_PARAM_SIZE_HINT]: raw.length },
         });
         if (gz.length < raw.length) writeFileSync(`${file}.gz`, gz);
         if (br.length < raw.length) writeFileSync(`${file}.br`, br);
@@ -332,8 +349,28 @@ server {
     if (/\{\{[A-Z_]+\}\}/.test(conf)) throw new BuildError('La plantilla de nginx tiene marcadores sin rellenar.');
     const nginxOut = join(outDir, 'nginx');
     write(join(nginxOut, 'iris-os.conf'), conf);
-    cpSync(join(SITE_DIR, 'deploy', 'nginx', 'iris-os-security-headers.conf'), join(nginxOut, 'iris-os-security-headers.conf'));
+    for (const snippet of ['iris-os-security-headers.conf', 'iris-os-demo-security-headers.conf']) {
+        cpSync(join(SITE_DIR, 'deploy', 'nginx', snippet), join(nginxOut, snippet));
+    }
     return { host, withWww };
+}
+
+// Compila la demo en <site>/demo con scripts/build-demo.mjs (Vite es asíncrono y este build no).
+// Sin las dependencias de companion/ o sin los recursos web de la demo, avisa y devuelve null.
+function buildDemoInto(siteOut, warnings) {
+    const missing = demoPrerequisites();
+    if (missing.length) {
+        warnings.push(`Sin demo en el navegador (/demo/) y sin su botón en la portada. Falta:\n      ${missing.join('\n      ')}`);
+        return null;
+    }
+    const out = join(siteOut, 'demo');
+    const result = spawnSync(process.execPath, [DEMO_SCRIPT, '--out', out, '--quiet'], { encoding: 'utf8' });
+    if (result.error || result.status !== 0) {
+        const detail = (result.stderr || result.stdout || result.error?.message || '').trim();
+        throw new BuildError(`La demo en el navegador no se pudo compilar:\n${detail}`);
+    }
+    const files = walk(out);
+    return { files: files.length, bytes: files.reduce((sum, file) => sum + statSync(file).size, 0) };
 }
 
 function formatBytes(bytes) {
@@ -348,6 +385,7 @@ export function build(options = {}) {
     const kofi = supportPage(options.support ?? config.support ?? {});
     const outDir = options.out || join(SITE_DIR, 'build');
     const siteOut = join(outDir, 'site');
+    const withDemo = options.demo ?? true;
     const log = options.quiet ? () => {} : (...parts) => console.log(...parts);
     const warnings = [];
 
@@ -367,10 +405,19 @@ export function build(options = {}) {
         write(file, replaceAll(read(file), renames).replace(/\?v=\d+/g, ''));
     }
 
+    // 2b) Demo en el navegador: página aparte en /demo/, ya con hash en sus nombres (Vite).
+    const demo = withDemo ? buildDemoInto(siteOut, warnings) : null;
+
     // 3) SEO absoluto, <base> del 404 y modo no indexable.
     let index = applySupport(applySocial(absolutize(read(join(siteOut, 'index.html')), siteUrl), social), kofi);
+    if (!DEMO_LINK.test(index)) throw new BuildError('index.html no tiene el botón «Demo» (data-demo-link).');
+    if (!demo) index = index.replace(DEMO_LINK, '');
     if (!indexable) index = injectAfterCharset(index, '<meta name="robots" content="noindex, nofollow">');
     write(join(siteOut, 'index.html'), index);
+    if (demo && !indexable) {
+        const demoPage = join(siteOut, 'demo', 'index.html');
+        write(demoPage, injectAfterCharset(read(demoPage), '<meta name="robots" content="noindex, nofollow">'));
+    }
 
     let notFound = read(join(siteOut, '404.html'))
         .replace(/\n\s*<!-- build\.mjs añade aquí <base>[^\n]*-->/, '');
@@ -391,6 +438,7 @@ export function build(options = {}) {
             `    <loc>${siteUrl.href}</loc>`,
             `    <lastmod>${today}</lastmod>`,
             '  </url>',
+            ...(demo ? ['  <url>', `    <loc>${siteUrl.href}demo/</loc>`, `    <lastmod>${today}</lastmod>`, '  </url>'] : []),
             '</urlset>',
             '',
         ].join('\n'));
@@ -429,6 +477,7 @@ export function build(options = {}) {
         indexable,
         social: Object.fromEntries(social.map((profile) => [profile.id, profile.url])),
         support: kofi ? { kofi } : {},
+        demo: demo ? { files: demo.files, bytes: demo.bytes } : null,
         builtAt: new Date().toISOString(),
         files: walk(siteOut).filter((file) => !/\.(gz|br)$/.test(file)).length,
     };
@@ -452,6 +501,7 @@ export function build(options = {}) {
     log(`  ${toPosix(relative(process.cwd(), siteOut))}  ${info.files} archivos, ${compressed} precomprimidos`);
     log(`  ${toPosix(relative(process.cwd(), join(outDir, 'nginx')))}  configuración para ${nginx.host}${nginx.withWww ? ` (+ www.${nginx.host})` : ''}`);
     log(`  Primera visita: ${formatBytes(raw)} (${formatBytes(wire)} comprimido)`);
+    if (demo) log(`  Demo en /demo/: ${demo.files} archivos, ${formatBytes(demo.bytes)} (se descarga solo al abrirla)`);
     for (const warning of warnings) log(`  Aviso: ${warning}`);
     return { outDir, siteOut, info, warnings };
 }

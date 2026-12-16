@@ -2,8 +2,8 @@ import { desktopStatus } from './os_desktop_status.js?v=2';
 import { ThemeFonts } from './os_fonts.js?v=2';
 import { FontStudio } from './os_font_studio.js?v=3';
 import { publishDesktopTheme } from './desktop_host.js';
-import { DesktopWidgets } from './os_widgets.js?v=13';
-import { ThemeHomePreview } from './os_theme_home_preview.js?v=14';
+import { DesktopWidgets } from './os_widgets.js?v=16';
+import { ThemeHomePreview } from './os_theme_home_preview.js?v=17';
 import { TransitionStudio } from './os_transition_studio.js?v=1';
 import { TransitionPlayer } from './os_transition_player.js?v=1';
 import { themeTransitions } from './os_transition_format.js?v=1';
@@ -11,39 +11,40 @@ import { decodeThemeFile, encodeThemeFile, normalizeStoredTheme, managedThemeIma
 import { DesktopHome, HomePreferences } from './os_desktop_home.js?v=10';
 import { OS_ICON_PATHS, osIconSvg } from './os_icons.js?v=3';
 // F17: bundled apps plus the ones installed from Iris Store, read once when the desktop loads.
-import { OS_APP_CATALOG, OS_APP_MODULES, OS_APP_STYLES, OS_WIDGET_CATALOG, INSTALLED_APPS, reloadInstalledApps } from './os_app_sources.js?v=5';
+import { OS_APP_CATALOG, OS_APP_MODULES, OS_APP_STYLES, OS_WIDGET_CATALOG, INSTALLED_APPS, reloadInstalledApps } from './os_app_sources.js?v=8';
 import { createAppHost } from './os_app_host.js?v=5';
 import { createAppRegistry } from './os_app_registry.js?v=6';
 import { OS_THEME_DEFAULT, OS_THEME_PRESETS } from './os_theme.js?v=4';
 import { installIrisCursor } from './iris_cursor.js?v=1';
-import { CAMERA_ERROR_MESSAGES, attachCameraPreview, hasLiveCameraStream } from './camera_preview.js?v=2';
+import { CAMERA_ERROR_MESSAGES, attachCameraPreview, hasLiveCameraStream } from './camera_preview.js?v=3';
 import * as THREE from 'three';
 import {
     filterMarketplaceEntries,
     marketplaceEntries,
     marketplacePage,
     marketplaceSummary,
-} from './marketplace_state.js?v=2';
+} from './marketplace_state.js?v=3';
 import { companionLocomotionStatus } from './companion_locomotion_policy.js?v=2';
-import { IrisPlayerApp } from './iris_player.js?v=7';
-import { ContinuityCenterApp } from './continuity_center.js?v=10';
+import { IrisPlayerApp } from './iris_player.js?v=8';
+import { ContinuityCenterApp } from './continuity_center.js?v=11';
 import { ModelCatalogApp } from './model_catalog.js?v=3';
-import { VisionModelApp } from './vision_model_settings.js?v=1';
+import { VisionModelApp } from './vision_model_settings.js?v=2';
 import { RenderSettings } from './render_settings.js?v=5';
-import { CapabilityCenterApp } from './capability_center.js?v=7';
-import { NotificationCenterApp } from './notification_center.js?v=7';
-import { InboxApp } from './inbox_app.js?v=6';
+import { CapabilityCenterApp } from './capability_center.js?v=11';
+import { NotificationCenterApp } from './notification_center.js?v=8';
+import { InboxApp } from './inbox_app.js?v=9';
 import { formatCronSchedule } from './routines_state.js?v=1';
 import { asyncRunCapabilities } from './async_agents_state.js?v=1';
 import {
     mergeWakeSettingsSnapshot,
+    wakeListeningLabel,
     wakeReadinessState,
-} from './wake_settings_state.js?v=1';
+} from './wake_settings_state.js?v=2';
 import { irisAlert, irisConfirm, irisChoice, irisForm } from './iris_dialog.js?v=9';
-import { formatUpdateSize, systemUpdateDialog, systemUpdateProgress } from './system_update_view.js?v=1';
+import { formatUpdateSize, systemUpdateDialog, systemUpdateProgress } from './system_update_view.js?v=2';
 import { askIrisPreview, askIrisRequest, askIrisTrust } from './app_ask_iris.js?v=3';
-import { appNoticeModes } from './app_notice.js?v=2';
-import { SttLanguageField, saveSttSettings, sttLanguageLabel, sttSettingsReady } from './stt_language.js?v=1';
+import { appNoticeModes } from './app_notice.js?v=4';
+import { SttLanguageField, saveSttSettings, sttLanguageLabel, sttSettingsReady } from './stt_language.js?v=2';
 
 /** The routine form: name, schedule and what Hermes must do (all three required). */
 function routineForm(title, values, confirmLabel) {
@@ -52,7 +53,7 @@ function routineForm(title, values, confirmLabel) {
         fields: [
             { name: 'name', label: 'Nombre de la rutina', value: values.name, required: true },
             { name: 'schedule', label: 'Cuándo', value: values.schedule, required: true,
-              hint: 'Formato de Hermes: every 1h, every day at 9:00 o una expresión cron.' },
+              hint: 'Escríbelo como lo entiende el motor de IA, en inglés: every 1h, every day at 9:00 o una expresión cron.' },
             { name: 'prompt', label: '¿Qué debe hacer IRIS?', value: values.prompt, required: true, multiline: true },
         ],
     };
@@ -225,7 +226,7 @@ export function refreshAppCatalog() {
 
 function normalizeToolName(tool = '', payload = {}) {
     const raw = String(tool || '').trim();
-    if (!raw) return 'Hermes tool';
+    if (!raw) return 'Herramienta';
     if (isCompletedStatus(payload.status || payload.event)) {
         return TOOL_DONE_LABELS[raw] || TOOL_LABELS[raw] || raw
             .replace(/^tool\./, '')
@@ -1054,7 +1055,7 @@ export class HermesActivityCanvas {
                                     <span>avisos</span>
                                 </div>
                             </section>
-                            <section class="os-compatibility-ribbon" data-state="standby" aria-label="Compatibilidad de IRIS y Hermes">
+                            <section class="os-compatibility-ribbon" data-state="standby" aria-label="Compatibilidad de IRIS con el motor de IA">
                                 <div class="os-compatibility-mark">IRIS<br><span>×</span><br>HERMES</div>
                                 <div>
                                     <span>Compatibilidad del runtime</span>
@@ -1204,9 +1205,9 @@ export class HermesActivityCanvas {
                     <div class="os-section">
                         <div class="os-section-head">
                             <div>
-                                <span class="mission-kicker">Hermes MCP Runtime</span>
+                                <span class="mission-kicker">Motor de IA · MCP</span>
                                 <strong>MCP Tools instalados</strong>
-                                <p>Administra los servidores que Hermes ya tiene configurados.</p>
+                                <p>Administra los servidores MCP que el motor de IA ya tiene configurados.</p>
                             </div>
                             <div class="os-section-actions">
                                 <button class="os-refresh" type="button" data-os-open="marketplace">Explorar Marketplace</button>
@@ -1223,7 +1224,7 @@ export class HermesActivityCanvas {
                             <div>
                                 <span class="mission-kicker">Skills</span>
                                 <strong>Skills instaladas</strong>
-                                <p>Estado, compatibilidad y configuración de las capacidades que Hermes ya conoce.</p>
+                                <p>Estado, compatibilidad y configuración de las capacidades que el motor de IA ya conoce.</p>
                             </div>
                             <div class="os-section-actions">
                                 <button class="os-refresh" type="button" data-os-open="marketplace">Explorar Marketplace</button>
@@ -1260,7 +1261,7 @@ export class HermesActivityCanvas {
                                 <article><span>Total</span><strong class="os-market-total">0</strong></article>
                                 <article><span>Skills</span><strong class="os-market-skills">0</strong></article>
                                 <article><span>MCP</span><strong class="os-market-mcps">0</strong></article>
-                                <article><span>En Hermes</span><strong class="os-market-installed">0</strong></article>
+                                <article><span>Instaladas</span><strong class="os-market-installed">0</strong></article>
                             </div>
                         </section>
                         <nav class="os-marketplace-kinds" aria-label="Tipo de extensión">
@@ -1284,11 +1285,11 @@ export class HermesActivityCanvas {
                             </select>
                             <button class="os-refresh" type="button" data-os-refresh="marketplace">Sincronizar</button>
                         </section>
-                        <div class="os-status-line os-market-status">Leyendo catálogos de Hermes...</div>
+                        <div class="os-status-line os-market-status">Leyendo catálogos del motor de IA...</div>
                         <div class="os-marketplace-list"></div>
                         <footer class="os-marketplace-footnote">
                             <span>Explorar no instala nada ni conecta servicios.</span>
-                            <strong>Las instalaciones se administran con el motor Hermes.</strong>
+                            <strong>Las instalaciones las administra el motor de IA.</strong>
                         </footer>
                     </div>
                 </div>
@@ -1351,7 +1352,7 @@ ${this._moduleViewsHtml()}
                                 </div>
                                 <div class="os-update-components" data-update-components>
                                     <article><span>IRIS OS</span><strong>No verificado</strong><small>Esperando revision.</small></article>
-                                    <article><span>Hermes Agent</span><strong>No verificado</strong><small>Esperando revision.</small></article>
+                                    <article><span>Motor de IA</span><strong>No verificado</strong><small>Esperando revision.</small></article>
                                 </div>
                                 <div class="os-update-actions os-system-update-actions">
                                     <button type="button" data-system-update-action="apply" hidden>
@@ -1456,12 +1457,13 @@ ${this._moduleViewsHtml()}
                                     <input type="checkbox" data-voice-field="enabled">
                                 </label>
                                 <label class="os-voice-phrase-field">
-                                    <span>Frase nativa</span>
+                                    <span>Frase de activación</span>
                                     <select data-voice-field="mode">
-                                        <option value="hey_hermes">Hey Hermes · openWakeWord</option>
-                                        <option value="custom">Hey + nombre personalizado · Sherpa</option>
+                                        <option value="hey_hermes">Hey Hermes · la frase del motor de voz</option>
+                                        <option value="custom">Hey + nombre personalizado</option>
                                         <option value="keep" data-voice-custom-option hidden>Conservar frase personalizada</option>
                                     </select>
+                                    <small>«Hey Hermes» es la frase que trae el motor de voz. Si prefieres otra, elige «Hey + nombre personalizado».</small>
                                 </label>
                                 <label class="os-voice-phrase-field" data-voice-custom-name-row hidden>
                                     <span>Nombre de activación</span>
@@ -1488,7 +1490,7 @@ ${this._moduleViewsHtml()}
                             </section>
                             <section class="os-theme-card os-stt-settings" id="settings-stt" style="display:grid; gap:10px;">
                                 <header><span>Idioma al hablar</span><strong class="os-update-pill" data-stt-settings-pill>…</strong></header>
-                                <p>El idioma en que se transcribe lo que le dices a Iris por micrófono: aquí, en el Companion y con «Hey Hermes».</p>
+                                <p>El idioma en que se transcribe lo que le dices a Iris por micrófono: aquí, en el Companion y al llamarla con la frase de activación.</p>
                                 <label class="os-voice-phrase-field">
                                     <span>Idioma</span>
                                     <select data-stt-field="language" aria-describedby="settings-stt-note"></select>
@@ -2329,7 +2331,7 @@ ${this._moduleViewsHtml()}
         this._renderWakeSettings();
         try {
             const response = await fetch('/api/hermes-wake/settings');
-            const data = await this._responseJson(response, 'Activación de Hermes');
+            const data = await this._responseJson(response, 'Activación por voz');
             this._wakeSettings = mergeWakeSettingsSnapshot(this._wakeSettings, data);
             this._wakeSettingsDirty = false;
             this._wakeRuntime = { ...this._wakeRuntime, ...(data.runtime || {}) };
@@ -2337,7 +2339,7 @@ ${this._moduleViewsHtml()}
                 detail: data.runtime || {},
             }));
         } catch (error) {
-            this._wakeSettingsError = error?.message || 'No pude leer la activación de Hermes.';
+            this._wakeSettingsError = error?.message || 'No pude leer la activación por voz.';
         } finally {
             this._wakeSettingsLoading = false;
             this._renderWakeSettings();
@@ -2465,7 +2467,7 @@ ${this._moduleViewsHtml()}
                     ...(mode === 'custom' ? { phrase } : {}),
                 }),
             });
-            const data = await this._responseJson(response, 'Guardar activación de Hermes');
+            const data = await this._responseJson(response, 'Guardar activación por voz');
             this._wakeSettings = mergeWakeSettingsSnapshot(this._wakeSettings, data);
             this._wakeSettingsDirty = false;
             this._wakeRuntime = { ...this._wakeRuntime, ...(data.runtime || {}) };
@@ -2474,7 +2476,7 @@ ${this._moduleViewsHtml()}
             }));
             window.dispatchEvent(new CustomEvent('IRIS:hermes-wake-settings-changed', { detail: data }));
         } catch (error) {
-            this._wakeSettingsError = error?.message || 'No pude guardar la activación de Hermes.';
+            this._wakeSettingsError = error?.message || 'No pude guardar la activación por voz.';
             try {
                 const statusResponse = await fetch('/api/hermes-wake/settings?probe=false');
                 if (statusResponse.ok) {
@@ -2562,14 +2564,14 @@ ${this._moduleViewsHtml()}
         const engine = this.panel.querySelector('[data-voice-engine]');
         if (engine) engine.textContent = caps.installed === false
             ? 'Motor de voz no disponible'
-            : `${settings.provider || 'Hermes'} · ${settings.phrase || 'hey hermes'}`;
+            : `${settings.provider || 'Motor de voz'} · ${settings.phrase || 'hey hermes'}`;
         const engineDetail = this.panel.querySelector('[data-voice-engine-detail]');
         if (engineDetail) engineDetail.textContent = readiness.hint
             || (readiness.ready
                 ? 'Motor local y micrófono listos.'
                 : caps.available
                     ? 'El primer uso puede preparar el motor al activarlo; el micrófono todavía no está verificado.'
-                    : 'El wake word no está disponible con la configuración actual.');
+                    : 'La frase de activación no está disponible con la configuración actual.');
 
         const profile = this.panel.querySelector('.os-profile-voice');
         profile?.classList.toggle('active', active);
@@ -2585,12 +2587,12 @@ ${this._moduleViewsHtml()}
             : readiness.blocked
                 ? 'Micrófono no disponible'
                 : enabled && readiness.ready
-                    ? 'Wake word listo'
+                    ? 'Frase de activación lista'
                     : enabled
-                        ? 'Wake word por preparar'
-                        : 'Wake word apagado';
+                        ? 'Frase de activación por preparar'
+                        : 'Frase de activación apagada';
         const stateLabels = {
-            listening: `Di “${settings.phrase || 'hey hermes'}”`,
+            listening: wakeListeningLabel(settings.phrase),
             detected: 'Activación detectada · habla',
             recording: 'IRIS escucha tu orden…',
             processing: 'IRIS está respondiendo…',
@@ -2600,7 +2602,7 @@ ${this._moduleViewsHtml()}
         };
         const profileDetail = this.panel.querySelector('[data-voice-profile-detail]');
         if (profileDetail) profileDetail.textContent = active
-            ? (stateLabels[runtime.state] || 'Wake word nativo activo')
+            ? (stateLabels[runtime.state] || 'Escucha activa')
             : readiness.blocked
                 ? readiness.hint
                 : enabled
@@ -4960,7 +4962,7 @@ ${this._moduleViewsHtml()}
         if (list && !applying) {
             const items = snapshot?.items?.length ? snapshot.items : [
                 { label: 'IRIS OS', status: 'standby', detail: 'Esperando revisión.' },
-                { label: 'Hermes Agent', status: 'standby', detail: 'Esperando revisión.' },
+                { label: 'Motor de IA', status: 'standby', detail: 'Esperando revisión.' },
             ];
             list.innerHTML = items.map((item) => `
                 <article data-state="${this._escape(item.status || 'unknown')}">
@@ -5475,7 +5477,7 @@ ${this._moduleViewsHtml()}
                 this._missionWorkers = Array.isArray(workerData.workers) ? workerData.workers : [];
             } else if (workerResult.status === 'fulfilled') {
                 this._missionWorkers = [];
-                this._missionWorkersError = await this._responseError(workerResult.value, 'Workers de Hermes');
+                this._missionWorkersError = await this._responseError(workerResult.value, 'Trabajadores de misiones');
             } else {
                 this._missionWorkers = [];
                 this._missionWorkersError = workerResult.reason?.message || String(workerResult.reason);
@@ -5568,7 +5570,7 @@ ${this._moduleViewsHtml()}
         try {
             const url = force ? '/api/hermes/diagnostics?force=true' : '/api/hermes/diagnostics';
             const res = await fetch(url, { cache: 'no-store' });
-            if (!res.ok) throw new Error(await this._responseError(res, 'Diagnóstico de Hermes'));
+            if (!res.ok) throw new Error(await this._responseError(res, 'Diagnóstico'));
             this._hermesDiagnostics = await res.json();
             this._hermesDiagnosticsLoadedAt = Date.now();
         } catch (err) {
@@ -5878,7 +5880,7 @@ ${this._moduleViewsHtml()}
                     state: 'job',
                     label: 'Gateway iniciado',
                     detail: 'Cron puede ejecutar rutinas en segundo plano',
-                    tool: 'Hermes Gateway',
+                    tool: 'Motor de IA',
                 });
             } catch (err) {
                 this._cronError = `gateway: ${err?.message || String(err)}`;
@@ -5914,7 +5916,7 @@ ${this._moduleViewsHtml()}
                     state: 'job',
                     label: 'Rutina creada',
                     detail: name || schedule,
-                    tool: 'Hermes Cron',
+                    tool: 'Tareas programadas',
                 });
             } catch (err) {
                 this._cronError = `create: ${err?.message || String(err)}`;
@@ -5953,7 +5955,7 @@ ${this._moduleViewsHtml()}
                     state: 'done',
                     label: 'Cron actualizado',
                     detail: name || id,
-                    tool: 'Hermes Cron',
+                    tool: 'Tareas programadas',
                 });
             } catch (err) {
                 this._cronError = `edit: ${err?.message || String(err)}`;
@@ -5997,7 +5999,7 @@ ${this._moduleViewsHtml()}
                 state: normalized === 'run' ? 'job' : 'done',
                 label: `Cron ${normalized}`,
                 detail: this._cronJobName(this._cronJobs.find(job => this._cronJobId(job) === id) || { id }),
-                tool: 'Hermes Cron',
+                tool: 'Tareas programadas',
             });
             if (normalized === 'delete') this._selectedCronJobId = '';
         } catch (err) {
@@ -6065,7 +6067,7 @@ ${this._moduleViewsHtml()}
         this._renderSkills();
         try {
             const res = await fetch(`/api/skills/list${force ? '?force=true' : ''}`, { cache: 'no-store' });
-            if (!res.ok) throw new Error(await this._responseError(res, 'Skills de Hermes'));
+            if (!res.ok) throw new Error(await this._responseError(res, 'Skills'));
             const data = await res.json();
             this._skillsCatalog = Array.isArray(data.skills) ? data.skills : [];
             this._skillsLoadedAt = Date.now();
@@ -6183,7 +6185,7 @@ ${this._moduleViewsHtml()}
                 state: 'job',
                 label: 'Mision creada',
                 detail: title,
-                tool: 'Hermes kanban',
+                tool: 'Misiones',
             });
             this._missionLoading = false;
             await this.loadMissions(true);
@@ -6242,7 +6244,7 @@ ${this._moduleViewsHtml()}
             state: 'thinking',
             label: 'Tarea enviada al motor de IA',
             detail: summary ? `Esperando actividad real: ${summary}` : 'Esperando actividad real del runtime',
-            tool: 'Hermes runtime',
+            tool: 'Motor de IA',
         });
     }
 
@@ -6263,7 +6265,7 @@ ${this._moduleViewsHtml()}
 
     handleToolProgress(payload = {}) {
         const state = inferStateFromTool(payload);
-        const rawTool = payload.tool || payload.name || payload.event || 'Hermes tool';
+        const rawTool = payload.tool || payload.name || payload.event || 'Herramienta';
         const tool = normalizeToolName(rawTool, payload);
         const detail = normalizeToolDetail(payload, state);
         this.pushEvent({
@@ -6540,10 +6542,10 @@ ${this._moduleViewsHtml()}
         const activeCron = activeCronJobs.length;
         const installedMcp = this._mcpSummary?.installed_count ?? this._mcpCatalog.filter(entry => entry.installed).length;
         const mcpSource = this._mcpSummary?.source_mode === 'hermes-cli'
-            ? 'Hermes CLI'
+            ? 'consola del motor de IA'
             : this._mcpSummary?.source_mode === 'filesystem-fallback'
-                ? 'fallback local'
-                : 'Hermes';
+                ? 'copia local'
+                : 'motor de IA';
         const totalSkills = this._skillsCatalog.length;
         const readySkills = this._skillsCatalog.filter(skill => skill.eligible).length;
         const asyncRuns = [...(this._asyncRuns || []), ...(this._chatAsyncRuns || [])];
@@ -6838,12 +6840,12 @@ ${this._moduleViewsHtml()}
 
     _cronDeliveryLabel(job = {}) {
         if (job.last_delivery_error || job.delivery_error) return `Error: ${job.last_delivery_error || job.delivery_error}`;
-        return job.delivery_status || job.deliver || job.output_status || 'Entrega local/Hermes';
+        return job.delivery_status || job.deliver || job.output_status || 'Entrega local';
     }
 
     _cronOutputRow(output = {}, compact = false) {
         const name = output.job_name || output.name || output.id || 'Entrega';
-        const summary = output.summary || output.text || output.result || output.path || 'Resultado guardado por Hermes';
+        const summary = output.summary || output.text || output.result || output.path || 'Resultado guardado';
         const status = output.status || (output.has_error ? 'error' : 'completed');
         const delivery = output.delivery_status || (output.has_error ? 'error' : 'local-output');
         const selected = output.id && output.id === this._selectedCronOutputId;
@@ -7235,19 +7237,19 @@ ${this._moduleViewsHtml()}
             status.classList.toggle('error', !!this._mcpError);
             const installed = this._mcpSummary?.installed_count ?? installedEntries.length;
             const sourceLabel = this._mcpSummary?.source_mode === 'hermes-cli'
-                ? 'Hermes CLI'
+                ? 'Consola del motor de IA'
                 : this._mcpSummary?.source_mode === 'filesystem-fallback'
-                    ? 'fallback local'
-                    : 'Hermes';
+                    ? 'Copia local'
+                    : 'Motor de IA';
             status.textContent = this._mcpError
                 ? `No pude leer MCP: ${this._mcpError}`
                 : this._mcpLoading
-                    ? 'Leyendo MCP configurados en Hermes...'
+                    ? 'Leyendo los MCP configurados en el motor de IA...'
                     : `${sourceLabel}: ${installed} instalados · ${this._mcpCatalog.length} en catálogo`;
         }
         if (!list) return;
         if (this._mcpError) {
-            list.innerHTML = '<div class="os-empty">El catálogo MCP no respondió. Actualiza Hermes o reinicia IRIS.</div>';
+            list.innerHTML = '<div class="os-empty">El catálogo MCP no respondió. Reinicia IRIS y vuelve a intentarlo.</div>';
             return;
         }
         if (!installedEntries.length && !this._mcpLoading) {
@@ -7423,8 +7425,8 @@ ${this._moduleViewsHtml()}
                     : errors.length
                         ? `Catálogo parcial: ${errors.join(' · ')}`
                         : activeQuery
-                            ? `${page.total} coincidencias para “${activeQuery}” · mostrando ${page.visible.length}${this._skillsMarketSummary?.hub?.search_limited ? ' · primeros resultados de Hermes' : ''}`
-                            : `${advertisedSkills.toLocaleString('es-CO')} skills en Hermes · ${this._skillsMarket.length} cargadas · ${summary.installed} ya instalados`);
+                            ? `${page.total} coincidencias para “${activeQuery}” · mostrando ${page.visible.length}${this._skillsMarketSummary?.hub?.search_limited ? ' · primeros resultados del catálogo' : ''}`
+                            : `${advertisedSkills.toLocaleString('es-CO')} skills en el catálogo · ${this._skillsMarket.length} cargadas · ${summary.installed} ya instalados`);
         }
         if (!list) return;
         if (!entries.length && (this._skillsMarketError || this._mcpError)) {
@@ -7454,7 +7456,7 @@ ${this._moduleViewsHtml()}
                 : entry.action === 'copy' ? 'Copiar comando' : 'Ver requisitos';
             const action = entry.action === 'docs' ? 'details' : entry.action;
             const requirements = entry.requires
-                || (entry.kind === 'mcp' ? `Transporte ${entry.transport || 'managed'} · auth ${entry.auth || 'none'}` : 'Consulta la ficha de Hermes antes de instalar.');
+                || (entry.kind === 'mcp' ? `Transporte ${entry.transport || 'managed'} · auth ${entry.auth || 'none'}` : 'Consulta la ficha antes de instalar.');
             return `
                 <article class="os-market-card" data-kind="${this._escapeAttr(entry.kind)}" data-state="${this._escapeAttr(state)}" data-expanded="${expanded ? 'true' : 'false'}" data-skill-id="${this._escapeAttr(id)}">
                     <header>
@@ -7465,21 +7467,21 @@ ${this._moduleViewsHtml()}
                         </div>
                         <em>${stateLabel}</em>
                     </header>
-                    <p>${this._escape(entry.description || `Extensión ${entry.kindLabel} anunciada por Hermes.`)}</p>
+                    <p>${this._escape(entry.description || `Extensión ${entry.kindLabel} del catálogo del motor de IA.`)}</p>
                     <div class="os-market-tags">
                         ${tags.map((tag) => `<b>${this._escape(tag)}</b>`).join('')}
                     </div>
                     ${expanded ? `
                         <section class="os-market-details">
                             <span>Estado real: ${this._escape(stateLabel)}</span>
-                            <span>Fuente: ${this._escape(entry.source || 'Hermes')}</span>
+                            <span>Fuente: ${this._escape(entry.source || 'motor de IA')}</span>
                             <span>Requisitos: ${this._escape(requirements)}</span>
                             ${entry.command ? `<span>CLI: ${this._escape(entry.command)}</span>` : ''}
                             ${homepage ? `<a href="${homepage}" target="_blank" rel="noopener noreferrer">Documentación</a>` : ''}
                         </section>
                     ` : ''}
                     <footer>
-                        <code>${this._escape(entry.command || (entry.installed ? 'Administrado por Hermes' : 'Revisa requisitos'))}</code>
+                        <code>${this._escape(entry.command || (entry.installed ? 'Administrado por el motor de IA' : 'Revisa requisitos'))}</code>
                         <button type="button" data-market-action="${this._escapeAttr(action)}" data-market-kind="${this._escapeAttr(entry.kind)}" data-market-command="${this._escapeAttr(entry.command)}">${actionLabel}</button>
                     </footer>
                 </article>
@@ -7524,7 +7526,7 @@ ${this._moduleViewsHtml()}
                     input.remove();
                 }
             }
-            this._marketplaceNotice = 'Comando copiado. Ejecútalo en Hermes CLI para conservar sus confirmaciones y diagnóstico.';
+            this._marketplaceNotice = 'Comando copiado. Ejecútalo en la consola del motor de IA para conservar sus confirmaciones y su diagnóstico.';
         } catch {
             this._marketplaceNotice = `No pude copiar automáticamente. Comando: ${command}`;
         }
@@ -7575,7 +7577,7 @@ ${this._moduleViewsHtml()}
         const info = this._asyncSourceStatus?.[source] || {};
         const error = this._asyncRunsError || info.error || '';
         const unavailable = !chat && !caps.canCreate
-            ? (!caps.online ? 'El servicio de IA está detenido o no responde. Puedes consultar el historial guardado.' : 'Esta versión de Hermes no permite crear tareas desde el panel.') : '';
+            ? (!caps.online ? 'El servicio de IA está detenido o no responde. Puedes consultar el historial guardado.' : 'Esta versión del motor de IA no permite crear tareas desde el panel.') : '';
         const count = state => rows.filter(run => this._runState(run) === state).length;
         for (const tab of this.panel.querySelectorAll('[data-agent-source]')) {
             const selected = tab.dataset.agentSource === source;
@@ -7803,7 +7805,7 @@ ${this._moduleViewsHtml()}
                 <section>
                     <h3>Runs</h3>
                     ${runs.map((run) => `
-                        <p><b>${this._escape(run.status || run.outcome || 'run')}</b> ${this._escape(run.profile || 'Hermes')} ${run.error ? `- ${this._escape(run.error).slice(0, 80)}` : ''}</p>
+                        <p><b>${this._escape(run.status || run.outcome || 'run')}</b> ${this._escape(run.profile || 'perfil predeterminado')} ${run.error ? `- ${this._escape(run.error).slice(0, 80)}` : ''}</p>
                     `).join('') || '<p>Sin ejecuciones aun.</p>'}
                 </section>
                 <section>

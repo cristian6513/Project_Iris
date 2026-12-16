@@ -46,7 +46,12 @@ La Store muestra las observaciones sobre el código antes de instalar.
      momento, si inserta HTML sin filtrar, si guarda datos o si tiene código difícil de
      revisar. Es orientativa: no garantiza que la app sea segura;
    - los archivos que no se instalan (documentación y pruebas).
-5. Pulsa **Instalar**. Iris te lo pregunta una vez más con su diálogo.
+5. Pulsa **Instalar**. Se abre una **ventana de Windows** que pregunta otra vez. La
+   app se instala solo si pulsas **Aceptar**; el botón marcado es **Cancelar**.
+   Es una ventana de Windows y no de Iris porque las apps funcionan dentro de la
+   página de Iris y podrían pulsar un botón dibujado allí. Una ventana de Windows
+   no la puede pulsar ninguna app. Si no respondes en 2 minutos, no se instala.
+   Si esa ventana aparece y tú no pediste instalar nada, pulsa **Cancelar**.
 6. Listo, sin recargar nada: la app aparece al momento en **Aplicaciones**, la Store
    te ofrece **Abrir** y sus widgets ya están en **Personalizar → Widgets**.
 
@@ -57,7 +62,10 @@ estaban. **Recargar el escritorio** queda como último recurso.
 ### Antes de instalar: el aviso importante
 
 En esta versión, **una app instalada tiene el mismo acceso que Iris**: puede leer tu
-correo y tus conversaciones o pedirle cosas a Hermes. Instala solo apps de personas en
+correo y tus conversaciones o pedirle cosas al motor de IA. Esto vale también para las
+apps «Solo interfaz»: no ejecutan Python, pero pueden usar todo lo que usa la ventana de
+Iris, y el motor de IA puede usar la consola y tus archivos si tus Permisos lo dejan.
+Instala solo apps de personas en
 las que confíes. Si la descargaste de internet, revisa antes su código o pídele a una IA
 que lo revise. Ejecutar Python en un proceso propio no es un sandbox de Windows.
 
@@ -67,8 +75,8 @@ Instalar otra vez una app con el mismo identificador la **reemplaza entera**: la
 dice qué versión reemplaza o que se reinstala la misma. Si otra ventana la cambió
 mientras la revisabas, Iris te pide elegir el archivo de nuevo; nunca mezcla versiones.
 
-Si la app está abierta (su ventana o alguno de sus widgets), Iris te avisa antes: **se
-reiniciará con la nueva versión** y perderás lo que no hayas guardado en ella. Solo se
+Si la app está abierta (su ventana o alguno de sus widgets), la ventana de Windows te
+avisa antes: **se reiniciará con la nueva versión** y perderás lo que no hayas guardado en ella. Solo se
 reinicia esa app: su ventana sigue abierta con la versión nueva y sus widgets se vuelven
 a cargar. El resto del escritorio no se toca.
 

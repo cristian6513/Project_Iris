@@ -339,7 +339,7 @@ def test_empty_response_diagnostic_does_not_call_api_profile_oauth() -> None:
         with patch("core.workspace_sync.get_hermes_home", return_value=home):
             message = _diagnose_empty_response()
 
-    assert "no encuentro credenciales" in message
+    assert "no encuentro su clave" in message
     assert "ANTHROPIC_API_KEY" in message
 
 
@@ -1243,7 +1243,7 @@ def test_empty_response_diagnostic_sees_a_first_codex_login(tmp_path) -> None:
     with patch("core.workspace_sync.get_hermes_home", return_value=tmp_path), \
             patch("wizard.hermes_config.get_hermes_home", side_effect=AssertionError("the bridge passes its home")):
         message = _diagnose_empty_response()
-    assert "no veo un perfil guardado" not in message and "no encuentro credenciales" not in message
+    assert "necesita que conectes tu cuenta" not in message and "no encuentro su clave" not in message
     assert "autenticado con OAuth" in message
 
 

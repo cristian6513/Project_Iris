@@ -116,7 +116,7 @@ def _entry_from_hermes_browse_row(
         name = identifier.rsplit("/", 1)[-1]
     source = _clean_cli_text(row.get("source", "")) or "hermes"
     trust = _clean_cli_text(row.get("trust", ""))
-    description = _clean_cli_text(row.get("description", "")) or "Hermes Skill Hub entry."
+    description = _clean_cli_text(row.get("description", "")) or "Skill del catálogo."
     command_identifier = identifier or _safe_skill_identifier(name)
     identity = identifier or f"{_slug(source) or 'hermes'}/{_slug(name)}"
     installed = any(
@@ -132,7 +132,7 @@ def _entry_from_hermes_browse_row(
         "emoji": _short_code(name),
         "description": description,
         "category": source,
-        "source": f"Hermes Skills Hub - {source}",
+        "source": f"Catálogo de skills · {source}",
         "trust": trust,
         "installed": installed,
         "eligible": True,
@@ -258,7 +258,7 @@ def _list_hermes_hub_page(page: int = 1, size: int = 60, source: str = "all") ->
         return {
             "success": False,
             "catalog": [],
-            "error": str(result.get("error") or "Hermes Skills Hub did not respond"),
+            "error": str(result.get("error") or "El catálogo de skills no respondió."),
             "source": "hermes-cli",
         }
     output = str(result.get("output") or "")
@@ -311,7 +311,7 @@ def _search_hermes_hub(query: str, size: int = 60, source: str = "all") -> dict[
         return {
             "success": False,
             "catalog": [],
-            "error": str(result.get("error") or "Hermes Skills Hub search did not respond"),
+            "error": str(result.get("error") or "La búsqueda en el catálogo de skills no respondió."),
             "source": "hermes-cli",
             "query": normalized_query,
         }
@@ -360,9 +360,9 @@ def _entry_from_skill_md(
         "id": f"official/{skill_key}",
         "name": name,
         "emoji": str(meta.get("emoji") or _short_code(name)),
-        "description": description or "Hermes optional skill.",
+        "description": description or "Skill opcional del motor de IA.",
         "category": category,
-        "source": "Hermes optional",
+        "source": "Opcional del motor de IA",
         "installed": installed,
         "eligible": eligible,
         "state": state,
@@ -405,7 +405,7 @@ def list_skills_marketplace(
             "hub": hub,
             "query": normalized_query,
             "remote_source": "hermes-cli",
-            "error": "" if hub.get("success") else "Hermes Skills Hub was not available.",
+            "error": "" if hub.get("success") else "El catálogo de skills no estaba disponible.",
         }
 
     optional_root = repo / "optional-skills"
@@ -462,7 +462,7 @@ def list_skills_marketplace(
         "hub_error": "" if hub.get("success") else hub.get("error", ""),
         "install_supported": False,
         "install_note": (
-            "Hermes owns installation. IRIS shows the exact /skills install command "
-            "and can wire confirmed one-click installs next."
+            "El motor de IA se encarga de instalarla. IRIS muestra el comando "
+            "/skills install exacto."
         ),
     }

@@ -66,10 +66,10 @@ RUNNING = {"queued", "started", "running", "waiting_for_approval"}
 SENT = {"submitted", "running", "ambiguous", "stopping"}
 DAY = 86_400.0
 STOP_CONFIRM_POLLS = 3  # after asking Hermes to stop, how many polls wait for it to say the run ended
-UNKNOWN_END = ("Iris no pudo saber si Hermes llegó a recibir la tarea; si la recibió, pudo ejecutarse "
+UNKNOWN_END = ("Iris no pudo saber si el motor de IA llegó a recibir la tarea; si la recibió, pudo ejecutarse "
                "sin que Iris tenga su resultado.")
-APPROVAL_NOTE = " Hermes esperaba una aprobación que nadie podía dar."
-OTHER_DESTINATION = ("Cambió el Hermes o la credencial con que se envió: Iris no puede seguirla ni detenerla "
+APPROVAL_NOTE = " El motor de IA esperaba una aprobación que nadie podía dar."
+OTHER_DESTINATION = ("Cambió el motor de IA o la clave con que se envió: Iris no puede seguirla ni detenerla "
                      "desde otro destino.")
 
 
@@ -106,9 +106,9 @@ class RunTransport(Protocol):
 def unsupported(rule: AutomationRule) -> str:
     """What the pinned Hermes cannot enforce per run, so the rule cannot run (``""``: none)."""
     if rule.execution.tool_allowlist:
-        return "Hermes 0.21.6 no permite limitar las herramientas de una ejecución; deja la lista vacía."
+        return "El motor de IA no permite limitar las herramientas de una ejecución; deja la lista vacía."
     if rule.execution.token_budget:
-        return "Hermes 0.21.6 no permite fijar un presupuesto de tokens por ejecución; déjalo en 0."
+        return "El motor de IA no permite fijar un límite de tokens por ejecución; déjalo en 0."
     return ""
 
 
@@ -150,10 +150,10 @@ class AutomationExecutor:
         """Why Hermes could not settle a lost answer without a second run (``""``: it can). Slow."""
         info = self.transport.idempotency(destination)
         if not info.get("supported") or not info.get("durable"):
-            return ("Hermes no guarda de forma duradera las claves de sus ejecuciones: si se perdiera una "
+            return ("El motor de IA no guarda de forma duradera las claves de sus ejecuciones: si se perdiera una "
                     "respuesta, Iris no podría evitar repetir la tarea.")
         if float(info.get("retention_s") or 0) < timeout_s:
-            return "Hermes no conserva la clave de la ejecución durante todo el plazo de la tarea."
+            return "El motor de IA no conserva la clave de la ejecución durante todo el plazo de la tarea."
         return ""
 
     def _consent_problem(self, rule: AutomationRule, occurrence: AutomationOccurrence,
@@ -165,15 +165,15 @@ class AutomationExecutor:
             return "La condición dejó de cumplirse antes de enviar."
         verdict = self._permission()
         if verdict != "allow":
-            return ("Las automatizaciones necesitan «Permitir» en Capability Center para ejecutarse "
-                    "sin que estés." if verdict == "ask" else "Las automatizaciones están bloqueadas en Capability Center.")
+            return ("Las automatizaciones necesitan «Permitir» en la app Permisos para ejecutarse "
+                    "sin que estés." if verdict == "ask" else "Las automatizaciones están bloqueadas en la app Permisos.")
         if reason := unsupported(rule):
             return reason
         if reason := self._profile_problem(rule.execution.profile):
             return reason
         current = self.transport.resolve(rule.execution.profile)
         if current is None or current.scope != destination.scope:
-            return "Cambió el Hermes o la credencial mientras se preparaba el envío."
+            return "Cambió el motor de IA o la clave mientras se preparaba el envío."
         return ""
 
     def _context(self, rule: AutomationRule, occurrence: AutomationOccurrence,
@@ -201,7 +201,7 @@ class AutomationExecutor:
             return "Ya pasó su plazo.", None
         destination = self._bound(context)
         if destination is None:
-            return "Cambió el Hermes o la credencial con que se envió: repetirla podría crear otra ejecución.", None
+            return "Cambió el motor de IA o la clave con que se envió: repetirla podría crear otra ejecución.", None
         if reason := self._idempotency_problem(destination, float(context["timeout_s"])):  # slow first
             return reason, None
         rule = self.store.get_rule(occurrence.rule_id)
@@ -235,7 +235,7 @@ class AutomationExecutor:
             destination = self.transport.resolve(rule.execution.profile)
             if destination is None:
                 return self._refuse(occurrence.id, decision.claim_token,
-                                    "No se pudo identificar el Hermes al que se enviaría la tarea.")
+                                    "No se pudo identificar el motor de IA al que se enviaría la tarea.")
             # The slow question first (Q04): what changes while it is asked is
             # checked afterwards, at admission.
             problem = await asyncio.to_thread(self._idempotency_problem, destination, rule.execution.timeout_s)
@@ -338,12 +338,12 @@ class AutomationExecutor:
             return False
         if outcome == "lost":
             if current.state == "submitted":
-                self.store.advance(occurrence_id, "ambiguous", error="No llegó la respuesta de Hermes al enviar.")
+                self.store.advance(occurrence_id, "ambiguous", error="No llegó la respuesta del motor de IA al enviar.")
             return False
-        error = str(sent.get("error") or "Hermes no aceptó la tarea.")[:400]
+        error = str(sent.get("error") or "El motor de IA no aceptó la tarea.")[:400]
         if replay:
             # Refusing the repetition does not prove the first post never arrived.
-            self._stop_sending(occurrence_id, f"No se pudo confirmar con Hermes: {error}")
+            self._stop_sending(occurrence_id, f"No se pudo confirmar con el motor de IA: {error}")
             return False
         self.store.finish(occurrence_id, status="failed", text=error)
         return True
@@ -366,7 +366,7 @@ class AutomationExecutor:
                 return None
             self.store.finish(occurrence.id, status="failed",
                               text="Se agotó el tiempo de la tarea. " + OTHER_DESTINATION
-                              + " Puede seguir ejecutándose en Hermes.")
+                              + " Puede seguir ejecutándose en el motor de IA.")
             return "failed"
         state = await asyncio.to_thread(self.transport.status, destination, run_id)
         status = str(state.get("status") or "")
@@ -383,8 +383,8 @@ class AutomationExecutor:
             later = await asyncio.to_thread(self.transport.status, destination, run_id)
             if str(later.get("status") or "") in TERMINAL:
                 return self._finish_run(occurrence.id, later, timed_out=True, note=approval)
-        ending = (" Se pidió a Hermes detenerla, pero no confirmó que terminara: puede seguir ejecutándose en Hermes."
-                  if accepted else " Hermes no aceptó detenerla: puede seguir ejecutándose en Hermes.")
+        ending = (" Se pidió al motor de IA detenerla, pero no confirmó que terminara: puede seguir ejecutándose."
+                  if accepted else " El motor de IA no aceptó detenerla: puede seguir ejecutándose.")
         self.store.finish(occurrence.id, status="failed", text="Se agotó el tiempo de la tarea." + approval + ending)
         return "failed"
 
@@ -396,9 +396,9 @@ class AutomationExecutor:
         if final == "completed":
             text = visible_response_text(state.get("output"))
         elif current is not None and current.state == "stopping":
-            text = "Cancelada por el usuario; Hermes confirmó que se detuvo."
+            text = "Cancelada por el usuario; el motor de IA confirmó que se detuvo."
         elif timed_out:
-            text = "Se agotó el tiempo de la tarea; Hermes la detuvo." + note
+            text = "Se agotó el tiempo de la tarea; el motor de IA la detuvo." + note
         else:
             text = str(state.get("error") or "La tarea terminó sin completarse.")[:2000]
         self.store.finish(occurrence_id, status=final, text=text)

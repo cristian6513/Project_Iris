@@ -142,7 +142,7 @@ function _renderProviderLogin(state) {
         box.appendChild(expiry);
         status.textContent = 'Esperando tu autorización…';
     } else if (state.status === 'starting') {
-        status.textContent = 'Preparando el acceso con Hermes…';
+        status.textContent = 'Preparando el inicio de sesión…';
     } else if (state.status === 'approved') {
         status.textContent = 'Sesión iniciada. Comprueba abajo los modelos disponibles para tu cuenta.';
     } else {

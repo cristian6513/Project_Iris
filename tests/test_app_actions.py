@@ -115,7 +115,7 @@ def test_deny_stops_before_any_surface_and_is_recorded(tmp_path: Path) -> None:
     bridge, store, _ = _bridge(tmp_path, _registry_with_surface("controls_local_player", surface), mode="deny")
     surface.bridge = bridge
     result = asyncio.run(bridge.execute({"app": "player", "action": "pause", "args": {}}))
-    assert result["status"] == "denied" and "Capability Center" in result["message"]
+    assert result["status"] == "denied" and "Permisos" in result["message"]
     assert surface.sent == []
     assert store.snapshot()["audit"][0]["kind"] == "action_blocked"
 

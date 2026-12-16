@@ -59,7 +59,7 @@ test('the route is described from the server answer, never assumed', () => {
 
     const none = routeSummary(normalizeVisionState(raw({ planned: { provider: '', model: '', available: false } })));
     assert.equal(none.tone, 'warn');
-    assert.match(none.lines.join(' '), /no tiene ahora un modelo de visión/);
+    assert.match(none.lines.join(' '), /ahora no hay un modelo de visión disponible/);
 
     const explicit = routeSummary(normalizeVisionState(raw({
         mode: 'model', route: 'vision_model', chosen_vision: null,
@@ -166,10 +166,10 @@ test('the tab reads once it is shown and saves the chosen model for that profile
     const app = new VisionModelApp({ root: new FakeNode('div'), fetchImpl: fetch.fetchImpl });
     assert.equal(fetch.calls.length, 0); // building it asks Hermes nothing
     const loading = app.load(true);
-    assert.equal(app.status.textContent, 'Consultando a Hermes… puede tardar unos segundos.');
+    assert.equal(app.status.textContent, 'Consultando al motor de IA… puede tardar unos segundos.');
     fetch.calls[0].resolve(reply(raw({ profile: 'coder' })));
     await loading;
-    assert.equal(app.profileChip.textContent, 'Perfil de Hermes: coder');
+    assert.equal(app.profileChip.textContent, 'Perfil del motor de IA: coder');
     assert.equal(button(app, 'Guardar').disabled, true);
 
     const model = radio(app, 'model');
@@ -188,7 +188,7 @@ test('the tab reads once it is shown and saves the chosen model for that profile
     fetch.calls[1].resolve(reply(raw({ profile: 'coder', mode: 'model', route: 'vision_model',
         configured: { provider: 'local', model: 'llava' }, planned: { provider: 'local', model: 'llava', available: true } })));
     await saving;
-    assert.equal(app.status.textContent, 'Modelo de visión guardado en Hermes.');
+    assert.equal(app.status.textContent, 'Modelo de visión guardado.');
     assert.equal(app.dirty, false);
 });
 
@@ -211,7 +211,7 @@ test('a reload asked for during a save waits, and a profile switch is reported',
     assert.match(app.status.textContent, /Consultando|Comprobando/);
     fetch.calls[2].resolve(reply(raw({ profile: 'coder' })));
     await settle();
-    assert.equal(app.profileChip.textContent, 'Perfil de Hermes: coder');
+    assert.equal(app.profileChip.textContent, 'Perfil del motor de IA: coder');
 });
 
 test('a read-only profile keeps every control disabled and says why', async () => {
@@ -237,5 +237,5 @@ test('an older read cannot replace a newer one', async () => {
     await second;
     fetch.calls[0].resolve(reply(raw({ profile: 'viejo' })));
     await first;
-    assert.equal(app.profileChip.textContent, 'Perfil de Hermes: nuevo');
+    assert.equal(app.profileChip.textContent, 'Perfil del motor de IA: nuevo');
 });

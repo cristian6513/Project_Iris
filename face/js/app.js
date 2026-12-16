@@ -26,26 +26,27 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 import { AvatarManager } from './avatar.js?v=51';
 import { avatarUrl, IRIS_AVATAR_URL } from './avatar_state.js?v=7';
-import { ParticleSystem } from './particles.js?v=4';
+import { ParticleSystem } from './particles.js?v=6';
+import { EmotionFx } from './emotion_fx.js?v=1';
 import { TouchReactions } from './touch_reactions.js?v=3';
 import { TouchSounds } from './touch_sounds.js?v=1';
 import { WebSocketManager } from './websocket.js?v=4';
-import { ManualVoiceController } from './manual_voice.js?v=7';
+import { ManualVoiceController } from './manual_voice.js?v=8';
 import { SubtitleManager } from './subtitles.js?v=1';
 import { LipSyncEngine } from './lipsync.js?v=4';
 
 // ── New modules ──
 import { RoomEnvironment } from './room.js?v=108';
 import { bindRoomAtmosphereControls } from './room_atmosphere_controls.js?v=2';
-import { ConversationCamera, ROOM_DETAIL_PRESETS, frameRoomPreset } from './room_framing.js?v=8';
+import { ConversationCamera, ROOM_DETAIL_PRESETS, frameRoomPreset } from './room_framing.js?v=9';
 import { RoomAvatarZoom } from './room_avatar_zoom.js?v=1';
 import { RoomLife, RoomRoutines } from './room_routines.js?v=7';
 import { PMX_FURNITURE_BOXES, addFurnitureColliders, pmxFurnitureWithout } from './furniture_colliders.js?v=6';
-import { SceneActionManager } from './scene_actions.js?v=64';
+import { SceneActionManager } from './scene_actions.js?v=65';
 import { getRoomAction } from './room_actions.js?v=30';
 import { FloatingBook, ThinkingCloud, DataStream, MemorySymbol } from './contextual_fx.js?v=2';
 import { IdleSystem } from './idle_system.js?v=72';
-import { SidePanel } from './panel.js?v=88';
+import { SidePanel } from './panel.js?v=90';
 import { RoomSurfaceVisibility } from './room_surface_visibility.js?v=2';
 import { normalizeRoomText, ROOM_STATUS_LABELS } from './room_labels.js?v=1';
 import { AmbientAudio } from './ambient_audio.js?v=2';
@@ -54,16 +55,17 @@ import { applyVisionCalibration } from './vision_calibration_command.js?v=1';
 import { buildVisionSignal } from './vision_signal_policy.js?v=2';
 import { buildVisionActivity } from './vision_activity.js?v=1';
 import { VisionPresentation } from './vision_presentation.js?v=2';
-import { InboxNotice } from './inbox_notice.js?v=2';
-import { InboxVoicePlayer } from './inbox_voice.js?v=2';
-import { CalendarNotice } from './calendar_notice.js?v=6';
-import { AppNotice } from './app_notice.js?v=2';
+import { InboxNotice } from './inbox_notice.js?v=4';
+import { InboxVoicePlayer } from './inbox_voice.js?v=4';
+import { CalendarNotice } from './calendar_notice.js?v=8';
+import { AppNotice } from './app_notice.js?v=4';
 import { askIrisSender } from './app_ask_iris.js?v=3';
 import { EmotionClassifier } from './emotion_classifier.js';
 import { SpeechAnimator } from './speech_animator.js?v=5';
 import { MicroLife } from './micro_life.js?v=13';
-import { HermesActivityCanvas, refreshAppCatalog } from './hermes_activity.js?v=157';
-import { loadInstalledApps } from './os_app_sources.js?v=5';
+import { HermesActivityCanvas, refreshAppCatalog } from './hermes_activity.js?v=163';
+import { isEngineWakePhrase, wakeListeningLabel, wakeSayText } from './wake_settings_state.js?v=2';
+import { loadInstalledApps } from './os_app_sources.js?v=8';
 import { openChatSurface } from './open_chat_surface.js?v=1';
 import { SnapshotPrompt, SnapshotRequests } from './vision_snapshot.js?v=4';
 import { ScreenSnapshotRequests } from './screen_snapshot.js?v=2';
@@ -223,6 +225,7 @@ class IrisApp {
         /** @type {AvatarManager} */
         this.avatarManager = null;
         this.particles = null;
+        this.emotionFx = null;   // her emotions in light, at her feet (emotion_fx.js)
         this.ws = null;
         this.surfaceId = getOrCreateSurfaceId('face');
         this._surfaceProtocolBound = false;
@@ -342,6 +345,19 @@ class IrisApp {
         if (!head) return null;
         this._focusPoint ??= new THREE.Vector3();
         return head.getWorldPosition(this._focusPoint).toArray();
+    }
+
+    /**
+     * How she is, for her emotions in light (emotion_fx.js): 'hidden' while she jumps in a line of
+     * light, 'lying' or 'seated' on the bed, sofa or desk (only particles then), else 'standing'.
+     * emotion_fx.js also checks her body: feet on the floor, head well above them.
+     */
+    _emotionFxPosture() {
+        if (this.sceneActions?.teleportEffect?.active) return 'hidden';
+        const pose = this.idle?.currentPose || '';
+        if (/lying|prone/.test(pose)) return 'lying';
+        if (/^(sofa|bed|desk)_/.test(pose)) return 'seated';
+        return 'standing';
     }
 
     /** Her head in the world, written into `target`, for the sparkles to burst around (particles.js); null before she loads. */
@@ -499,6 +515,19 @@ class IrisApp {
         // 5. Particles (ambient)
         this.particles = new ParticleSystem(this.scene, { getAnchor: target => this._sparkleAnchor(target) });
         this.particles.init();
+        // Her emotions in light: the platform's rings, a column and particles, anchored to her body.
+        // Video renders switch it off with `app.emotionFx.enabled = false`.
+        this.emotionFx = new EmotionFx(this.scene, {
+            getAvatar: () => this.avatarManager?.avatar,
+            getPosture: () => this._emotionFxPosture(),
+            reducedMotion: () => document.documentElement.dataset.irisReducedMotion === 'true'
+                || Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches),
+            getQuality: () => (this.graphicsQuality?.quality === 'saving' || this.room?.quality === 'low' ? 'saving' : 'full'),
+            getRug: () => this.room?.objects?.center_circular_rug ?? null,
+            getTheme: () => this.room?.currentTheme ?? 'cyber',
+            getAtmosphere: () => this.room?.atmosphere?.mode ?? 'original',
+            camera: this.camera,
+        });
 
         // 6. Contextual FX
         this.effects = {
@@ -718,20 +747,6 @@ class IrisApp {
         window.addEventListener('IRIS:hermes-activity', (ev) => {
             this.activityCanvas?.pushEvent?.(ev.detail || {});
         });
-        window.addEventListener('IRIS:cron-delivery', (ev) => {
-            const delivery = ev.detail || {};
-            const name = delivery.name || 'Tarea programada';
-            const text = delivery.text || '';
-            this.activityCanvas?.pushEvent?.({
-                state: 'job',
-                label: 'Cron finalizado',
-                detail: name,
-                tool: 'Hermes cron',
-            });
-            if (text) {
-                this._speakCronDelivery(delivery);
-            }
-        });
 
         // 10b. Ambient Audio
         this.ambientAudio = new AmbientAudio();
@@ -909,6 +924,7 @@ class IrisApp {
         });
 
         this.sceneActions?.prepareTeleport(this.renderer, this.camera);
+        this.emotionFx?.prepare(this.renderer, this.camera);
 
         // Keep the welcome screen until the first frame is rendered.
         this._awaitingFirstFrame = true;
@@ -1224,11 +1240,12 @@ class IrisApp {
                 this.renderer.toneMappingExposure = this._savedExposure;
             }
 
-            // Cancel the trip/timer before rebasing the pose. A bare root snap
-            // was overwritten on the next frame by movement or seated returns.
-            this.sceneActions?.reset({ clearLocomotion: true });
-            this.idle?.resetRoomPlacement({ paused: this.speechAnimator?._talking === true });
-            this.conversationCamera?.reset();
+            // Explorar only moves the camera: she stays wherever a routine or an order left her
+            // (seated, lying, at the window), and a walk under way goes on to its end. Putting
+            // her back in the middle here was a bare root snap: her hair and clothes were yanked
+            // across the room, and a routine's rest went on pointing at a bed she had left.
+            // The room camera comes straight to the view of her spot, or home if it has none.
+            this.conversationCamera?.reset(this.sceneActions?.framedSpot?.()?.view);
 
             btn?.classList.remove('active-mode');
             document.getElementById('inspect-top-toggle')?.classList.remove('active-mode');
@@ -1257,7 +1274,7 @@ class IrisApp {
             }
             const effort = cleanArgs.split(/\s+/, 1)[0];
             if (!['none', 'low', 'medium', 'high'].includes(effort) || cleanArgs.includes('--global')) {
-                this.panel?.addMessage?.('system', 'IRIS OS admite /reasoning none, low, medium o high. Los niveles exclusivos de Hermes CLI están marcados como no integrados.');
+                this.panel?.addMessage?.('system', 'IRIS OS admite /reasoning none, low, medium o high. Los demás niveles solo existen en la consola del motor de IA.');
                 return;
             }
             this.panel.setReasoningEffort(effort);
@@ -1283,7 +1300,10 @@ class IrisApp {
                     if (!response.ok) throw new Error(snapshot.detail || `HTTP ${response.status}`);
                     const active = !!snapshot.runtime?.active;
                     const phrase = snapshot.runtime?.phrase || snapshot.phrase || 'hey hermes';
-                    this.panel?.addMessage?.('system', active ? `Escucha activa. Di “${phrase}”.` : `Escucha apagada. Frase configurada: “${phrase}”.`);
+                    const tip = isEngineWakePhrase(phrase) ? ' Puedes elegir otra en Ajustes, «Activación por voz».' : '';
+                    this.panel?.addMessage?.('system', active
+                        ? `Escucha activa. ${wakeListeningLabel(phrase)}.${tip}`
+                        : `Escucha apagada. Frase configurada: “${phrase}”.${tip}`);
                 } catch (error) {
                     this.panel?.addMessage?.('system', `No pude consultar la escucha: ${error?.message || error}`);
                 }
@@ -1332,7 +1352,7 @@ class IrisApp {
                 detail: { enabled: targetActive, phrase: state.phrase, provider: state.provider },
             }));
             this.subtitles?.show(
-                targetActive ? `Escucha activa · di “${state.phrase || 'hey hermes'}”` : 'Escucha de IRIS desactivada',
+                targetActive ? `Escucha activa · ${wakeSayText(state.phrase)}` : 'Escucha de IRIS desactivada',
                 2600,
             );
         } catch (error) {
@@ -1869,40 +1889,6 @@ class IrisApp {
         return this._avatarSwap.replace(url, options);
     }
 
-    async _speakCronDelivery(delivery = {}) {
-        const name = delivery.name || 'Tarea programada';
-        const text = delivery.text || '';
-        if (!text) return;
-
-        this.activityCanvas?.pushEvent?.({
-            state: 'speaking',
-            label: 'Cron en voz',
-            detail: name,
-            tool: 'IRIS TTS',
-        });
-
-        try {
-            const res = await fetch('/api/cron/speak', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    name,
-                    text,
-                    emotion: delivery.emotion || 'neutral',
-                    animation: delivery.animation || 'idle',
-                }),
-            });
-            if (!res.ok) {
-                const detail = await res.text().catch(() => '');
-                throw new Error(detail || `HTTP ${res.status}`);
-            }
-        } catch (err) {
-            console.warn('[cron] could not speak delivery:', err);
-            this.panel?.addMessage?.('ai', `[Cron] ${name}\n${text}`, 'neutral');
-            this.subtitles?.show?.(`Cron listo: ${name}`, 3000);
-        }
-    }
-
     // ────────────────────────────────────────────────────────
     //  Multi-surface protocol
     // ────────────────────────────────────────────────────────
@@ -2059,9 +2045,9 @@ class IrisApp {
             case 'camera_lease_result':
                 if (this._cameraLeaseResolve) {
                     if (!payload.granted && payload.reason === 'permission_denied') {
-                        this.subtitles?.show('La cámara está bloqueada en Capability Center.', 3200);
+                        this.subtitles?.show('La cámara está bloqueada en la app Permisos.', 3200);
                     } else if (!payload.granted && payload.reason === 'permission_required') {
-                        this.subtitles?.show('Confirma la cámara desde su botón o desde Capability Center.', 3200);
+                        this.subtitles?.show('Confirma la cámara desde su botón o desde la app Permisos.', 3200);
                     }
                     // F03: a policy refusal is "no permission", not a busy camera.
                     if (this.panel) this.panel.cameraLeaseDenied = !payload.granted && String(payload.reason || '').startsWith('permission_');
@@ -2129,7 +2115,7 @@ class IrisApp {
                     this.panel?._stopCamera?.({ releaseLease: false });
                     this.subtitles?.show(
                         payload.reason === 'capability-policy-changed'
-                            ? 'La cámara se cerró por la política de Capability Center.'
+                            ? 'La cámara se cerró por lo que indica la app Permisos.'
                             : 'La cámara pasó a otra superficie de IRIS.',
                         3000,
                     );
@@ -2267,8 +2253,9 @@ class IrisApp {
                 for (const msg of (payload.messages || [])) {
                     // `role` arrives as 'user' / 'IRIS' from the
                     // backend; SidePanel.addMessage expects the same
-                    // sender values, so it's a 1:1 forward.
-                    this.panel?.addMessage(msg.role, msg.content, msg.emotion);
+                    // sender values, so it's a 1:1 forward. Each line keeps
+                    // the time it was said, not the time the page loaded.
+                    this.panel?.addMessage(msg.role, msg.content, msg.emotion, { time: msg.timestamp });
                 }
                 break;
 
@@ -2561,6 +2548,7 @@ class IrisApp {
     _showEmotion(emotion) {
         this.currentEmotion = emotion;
         this.particles?.setMood(emotion);
+        this.emotionFx?.setMood(emotion);
 
         const el1 = document.getElementById('emotion-emoji');
         const el2 = document.getElementById('emotion-label');
@@ -2746,6 +2734,7 @@ class IrisApp {
 
         // Apply the complete pose once, then simulate spring bones and render.
         this.avatarManager.finalizeFrame(dt);
+        this.emotionFx?.update(dt);   // after her final pose: it stands where she does
         this.composer.render();
         if (this._awaitingFirstFrame) {
             this._awaitingFirstFrame = false;
@@ -2776,6 +2765,7 @@ class IrisApp {
      * doesn't reset. Toggling the class manually does.
      */
     _setSpeakingVisuals(speaking) {
+        this.emotionFx?.setSpeaking(speaking);   // the platform's rings breathe while she speaks
         const ring  = document.getElementById('speaking-ring');
         const emo   = document.getElementById('emotion-display');
         const emoji = document.getElementById('emotion-emoji');

@@ -33,10 +33,14 @@ const ACCOUNT = {
                                next_attempt_at: null, error: null, coverage: { calendars: 2 } } },
 };
 
+// «Cuenta de Nous» (nous.js, its own tests in nous.test.mjs) as Permisos leaves it: blocked.
+const NOUS_BLOCKED = { schema: 'iris.nous-connectors/v1', permission: { capability: 'connectors.cloud', allowed: false }, signed_in: null, state: 'unchecked', error: null, services: {}, portal_url: 'https://portal.nousresearch.com/connectors', pending: null, reading: false };
+
 /** A scripted /api/connections/google: answers by «METHOD path», records every call. */
 function api(routes) {
     const calls = [];
     const fetchImpl = async (url, init = {}) => {
+        if (url.startsWith('/api/connections/nous')) return { ok: true, status: 200, json: async () => NOUS_BLOCKED };
         const method = init.method || 'GET';
         const path = url.replace('/api/connections/google', '') || '/';
         calls.push({ method, path, body: init.body ? JSON.parse(init.body) : undefined });
@@ -240,17 +244,20 @@ test('disconnecting asks in Iris\' dialog with its exact effect; «no» changes 
 
 test('retiring the app cancels its read in flight and draws nothing late', async () => {
     const signals = [];
-    let release;
+    const releases = [];
     const app = createApp({ id: 'conexiones' }, { fetchImpl: (url, init) => {
         signals.push(init.signal);
-        return new Promise((resolve) => { release = resolve; });
+        return new Promise((resolve) => { releases.push([url, resolve]); });
     } });
     const root = new Node('div');
     app.mount(root);
     const reading = app.refresh({ opening: true });
     app.dispose();
-    assert.equal(signals[0].aborted, true, 'the read in flight was cancelled');
-    release({ ok: true, status: 200, json: async () => snapshot()[1] });
+    assert.equal(signals.length, 2, 'Google and «Cuenta de Nous» are read once each');
+    assert.ok(signals.every((signal) => signal.aborted), 'both reads in flight were cancelled');
+    for (const [url, release] of releases) {
+        release({ ok: true, status: 200, json: async () => (url.startsWith('/api/connections/nous') ? NOUS_BLOCKED : snapshot()[1]) });
+    }
     await reading;
     assert.equal(root.children.length, 0, 'a late answer is not drawn');
 });

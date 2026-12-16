@@ -32,7 +32,7 @@ export function normalizeContinuitySnapshot(payload = {}) {
             || safeText(payload?.active_profile, 64)
             || 'gateway',
         model: safeText(session?.model, 160),
-        source: safeText(session?.source, 48) || 'Hermes',
+        source: safeText(session?.source, 48) || 'motor de IA',
         messageCount: safeCount(session?.message_count),
         inputTokens: safeCount(session?.input_tokens),
         outputTokens: safeCount(session?.output_tokens),
@@ -122,7 +122,7 @@ export function continuityTimeLabel(timestamp, now = Date.now() / 1000) {
 }
 
 export function continuityModeCopy(mode = 'offline') {
-    if (mode === 'native') return { label: 'Hermes nativo', tone: 'ready' };
+    if (mode === 'native') return { label: 'Motor de IA conectado', tone: 'ready' };
     if (mode === 'partial') return { label: 'Cobertura parcial', tone: 'partial' };
-    return { label: 'Hermes desconectado', tone: 'offline' };
+    return { label: 'Motor de IA desconectado', tone: 'offline' };
 }

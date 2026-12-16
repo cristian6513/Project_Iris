@@ -295,7 +295,8 @@ def _index(bundled: list[Mapping[str, Any]], installed: list[tuple[str, Mapping[
     lines = [
         '---',
         f'name: {SKILL_NAME}',
-        # Hermes 0.23.3 shows the first 60 characters in the prompt (SKILL_PROMPT_DESC_LIMIT).
+        # Hermes 0.23.3 shows the first 60 characters in the prompt (SKILL_PROMPT_DESC_LIMIT); on 1.0
+        # Iris widens the index (core/hermes_api_tools_worker.py::keep_skill_index_width).
         'description: "Apps de IRIS OS: qué hacen, cómo se abren y sus datos. Fichas generadas por IRIS OS, '
         'con sus acciones y permisos."',
         'version: 1.0.0',
@@ -376,7 +377,7 @@ def write_references(hermes_home: Path, files: Mapping[str, str]) -> dict[str, A
 
     home = Path(hermes_home)
     if not home.is_dir():
-        return {'ok': False, 'status': 'unavailable', 'detail': 'El perfil de Hermes no existe.'}
+        return {'ok': False, 'status': 'unavailable', 'detail': 'El perfil del motor de IA no existe.'}
     return sync_generated_skill(dict(files), home / 'skills' / SKILL_NAME)
 
 

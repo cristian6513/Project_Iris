@@ -1086,7 +1086,9 @@ def test_the_skill_says_the_same_general_rule_and_its_version_moved():
     for phrase in ("más de un minuto", "no una lista cerrada", "servidores de juegos", "Pregunta primero lo que falta",
                    "CAMBIAR_CONTRASEÑA", "Permitir una vez", "esperar a que termine", "10 minutos sin ningún avance"):
         assert phrase in reference, phrase
-    assert re.search(r"(?m)^version: 0\.8\.0$", manifest)  # Core syncs a newer bundled skill at start
+    found = re.search(r"(?m)^version: (\d+)\.(\d+)\.(\d+)$", manifest)
+    # 0.8.0 brought this rule; later changes move it on (Core syncs the bundled skill by its digest).
+    assert found and tuple(map(int, found.groups())) >= (0, 8, 0)
     assert "más de un minuto o necesita varios pasos o herramientas" in manifest
 
 
@@ -1178,9 +1180,11 @@ def test_progress_steps_are_clipped_redacted_and_plain_text():
     assert bt.describe_step("browser_click", "") == "Usando el navegador"
     assert bt.describe_step("mi_herramienta", "x") == "Usando mi_herramienta: x"
     assert bt.describe_step("_thinking", "pensando") == "" and bt.describe_step("", "x") == ""
-    secret = bt.describe_step("terminal", "mysql -u root --password=hunter2 && curl -H 'Authorization: Bearer abc.def'")
-    assert "hunter2" not in secret and "abc.def" not in secret and "•••" in secret
-    assert "sk-" not in bt.describe_step("terminal", "export OPENAI_KEY=sk-abcdefghijklmnopqrstuvwxyz")
+    # Invented values, put together here so secret scanners don't report the test as a leak.
+    password, token, key = "hun" + "ter2", "abc" + ".def", "sk-" + "abcdefghijklmnopqrstuvwxyz"
+    secret = bt.describe_step("terminal", f"mysql -u root --password={password} && curl -H 'Authorization: Bearer {token}'")
+    assert password not in secret and token not in secret and "•••" in secret
+    assert "sk-" not in bt.describe_step("terminal", f"export OPENAI_KEY={key}")
     assert bt.redact("monkey=banana") == "monkey=banana"  # only credential-looking names
     assert bt.describe_step("terminal", "echo a\u202eb\x1b[31m\nc") == "Usando la consola: echo a b [31m c"
 
@@ -1421,6 +1425,29 @@ def test_a_command_too_long_to_show_is_never_allowed_and_an_unreadable_wait_is_s
     asyncio.run(scenario())
 
 
+@pytest.mark.parametrize("fields", [
+    {"command": "computer_use: click at (40, 40)", "description": "Allow computer_use to perform `click`?"},
+    {"command": "something else", "description": "Allow computer_use to perform `type`?"},
+    {"command": "computer_use: type 'hola' [FOREGROUND — briefly raises the window / changes focus]",
+     "description": ""},
+])
+def test_a_background_task_never_gets_the_mouse_or_keyboard(tmp_path, fields):
+    """«Control del equipo» is for the person's own chat turn (Permisos says so): no dialog, a «no»."""
+    runs, clock = StreamRuns(), SimpleNamespace(now=1000.0)
+
+    async def scenario():
+        dialog = Dialog()
+        rt = stream_runtime(tmp_path, runs, clock, ask_approval=dialog)
+        await rt.launch(offer(), title="ordenar el escritorio", task="Ordena los iconos.")
+        runs.set(**approval_status(**fields))
+        await rt.poll_once()
+        await until(lambda: runs.approvals)
+        assert runs.approvals == [("run_1", "r1", None, "deny")] and dialog.asked == []
+        assert runs.stops == []  # the worker carries on without that step and reports it
+
+    asyncio.run(scenario())
+
+
 def test_the_dialog_shows_the_whole_command_in_iris_os_words():
     task = {"title": "servidor de ARK"}
     short = bt.approval_request(approval_status())
@@ -1635,3 +1662,118 @@ def test_a_task_from_before_the_update_keeps_its_deadline_and_is_told_as_too_lon
     row = runtime.store.get(task_id)
     assert row["state"] == "timed_out"
     assert bt.outcome_text(row) == "La tarea «revisar noticias» tardaba demasiado, así que la detuve."
+
+
+# ── Permisos: «Tareas en segundo plano» (agents.delegate) and «Avisos…» ───
+
+
+RULE = "REGLA DE ESTE TURNO, tareas en segundo plano"
+
+
+def launch_audit(core):
+    return [row for row in core.store.snapshot()["audit"] if row["kind"] == "background_task"]
+
+
+def test_blocked_background_tasks_are_never_offered_or_started(chat, core):
+    core.store.set_mode("agents.delegate", "deny")
+    asyncio.run(chat.server._handle_user_text_unlocked(chat.face, "Busca las noticias más importantes de hoy"))
+    thought = chat.agent.thoughts[-1]
+    assert CODE.search(thought.get("turn_note", "")) is None  # no code: nothing to launch with
+    assert RULE not in thought.get("turn_context", "")
+    assert chat.agent.launches == [] and chat.runs.submits == []
+
+
+def test_a_block_set_after_the_offer_still_refuses_the_launch(chat, core, monkeypatch):
+    verdicts = iter(["allow", "deny"])  # allowed when the turn started, blocked before Iris launches
+
+    async def verdict():
+        return next(verdicts)
+
+    monkeypatch.setattr(chat.server, "_background_delegate_verdict", verdict)
+    asyncio.run(chat.server._handle_user_text_unlocked(chat.face, "Busca las noticias más importantes de hoy"))
+    [answer] = chat.agent.launches
+    assert answer["status"] == "blocked" and "Permisos" in answer["message"]
+    assert chat.runs.submits == []
+    [entry] = launch_audit(core)
+    assert entry["capability"] == "agents.delegate" and entry["verdict"] == "deny"
+    assert "revisar noticias" in entry["detail"] and "Busca" not in entry["detail"]  # the title, never the task
+
+
+@pytest.mark.parametrize("confirmed", [True, False])
+def test_ask_shows_iris_dialog_and_starts_only_on_yes(chat, core, monkeypatch, confirmed):
+    from core import vision_snapshot
+
+    monkeypatch.setattr(core.server, "_background_approvals", vision_snapshot.SnapshotBroker())
+    core.store.set_mode("agents.delegate", "ask")
+    face = approval_surface(core)
+
+    async def scenario():
+        turn = asyncio.create_task(chat.server._handle_user_text_unlocked(
+            chat.face, "Busca las noticias más importantes de hoy"))
+        await until(lambda: any(m["type"] == "background_approval_request" for m in face.sent))
+        [payload] = [m["payload"] for m in face.sent if m["type"] == "background_approval_request"]
+        assert payload["title"] == "¿Empezar una tarea en segundo plano?"
+        assert "«revisar noticias»" in payload["message"] and "Permisos" in payload["message"]
+        assert payload["confirm_label"] == "Permitir una vez" and payload["cancel_label"] == "No"
+        assert payload["timeout_s"] == int(core.server.BACKGROUND_LAUNCH_TIMEOUT_S)
+        assert chat.runs.submits == []  # nothing runs while the person decides
+        await core.server._handle_face_message(face, {"type": "background_approval_answer", "payload": {
+            "request_id": payload["request_id"], "confirmed": confirmed}})
+        await turn
+
+    asyncio.run(scenario())
+    [answer] = chat.agent.launches
+    assert answer["status"] == ("started" if confirmed else "declined")
+    assert len(chat.runs.submits) == (1 if confirmed else 0)
+    [entry] = launch_audit(core)
+    assert entry["verdict"] == ("allow" if confirmed else "deny")
+
+
+def test_ask_without_an_iris_window_starts_nothing(chat, core):
+    core.store.set_mode("agents.delegate", "ask")
+    asyncio.run(chat.server._handle_user_text_unlocked(chat.face, "Busca las noticias más importantes de hoy"))
+    [answer] = chat.agent.launches
+    assert answer["status"] == "not_answered" and chat.runs.submits == []
+
+
+def test_blocked_notices_keep_a_finished_task_in_the_bandeja(chat, core):
+    core.store.set_mode("notifications.proactive", "deny")
+    task_id = finished_task(chat)
+    asyncio.run(chat.rt.poll_once())
+    chat.rt.store.update(task_id, states=bt.FINISHED, delivery="pending")
+    deliver(chat, task_id)
+    assert chat.rt.store.get(task_id)["delivery"] == "inbox"
+    assert len(chat.agent.responses) == 1  # only «Voy a revisarlas…»: the result was not told
+    assert not any(t["text"].startswith("[IRIS OS · resultado") for t in chat.agent.thoughts)
+
+
+def test_the_launch_dialog_says_what_and_where_to_change_it():
+    dialog = bt.launch_dialog("comparar precios de portátiles")
+    assert dialog["tone"] == "default" and "«comparar precios de portátiles»" in dialog["message"]
+    assert "Tareas en segundo plano" in dialog["message"] and "Hermes" not in json.dumps(dialog)
+    for code in ("blocked", "declined", "not_answered"):
+        assert bt.result(code)["message"] == bt.MESSAGES[code] and "Hermes" not in bt.MESSAGES[code]
+
+
+def test_a_run_whose_engine_tools_cannot_be_prepared_is_not_sent():
+    from core.automation_api import RUN_TOOLS_UNVERIFIED, HermesRunsTransport
+
+    sent, prepared = [], []
+
+    def request(method, path, **kwargs):
+        sent.append(path)
+        return {"ok": True, "status": 202, "data": {"run_id": "run_1"}}
+
+    def prepare(profile):
+        prepared.append(profile)
+        return len(prepared) > 1  # the first check fails, the next one passes
+
+    transport = HermesRunsTransport(request, lambda profile: ("", None, ""), lambda: ("http://127.0.0.1:8642", "k"),
+                                    prepare=prepare)
+    destination = transport.resolve("trabajo")
+    assert transport.submit(destination, {"input": "x"}, "key-1") == {"outcome": "rejected",
+                                                                      "error": RUN_TOOLS_UNVERIFIED}
+    assert sent == []
+    assert transport.submit(destination, {"input": "x"}, "key-1")["outcome"] == "accepted"
+    assert transport.submit(destination, {"input": "x"}, "key-1")["outcome"] == "accepted"  # resubmission
+    assert prepared == ["trabajo", "trabajo"] and len(sent) == 2  # the same run is not checked again

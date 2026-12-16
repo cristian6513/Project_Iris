@@ -1,10 +1,19 @@
 """Local capability policy and Hermes enforcement inventory for IRIS OS.
 
-IRIS owns only the policy for actions initiated by its own surfaces. Hermes
-continues to own tool availability, MCP authentication and dangerous-command
-approvals. An ``allow`` decision here never starts a sensor and never bypasses
-Hermes' guards; it only lets an IRIS-originated action advance to its next
-controller.
+Every capability is enforced somewhere (``tests/test_capability_enforcement.py``):
+
+- IRIS-side: Core evaluates it where IRIS starts the action (camera, screen, desktop
+  actions, background tasks, notices...).
+- Engine-side: ``engine_toolsets`` lists the Hermes toolsets the capability governs.
+  ``engine_blocks()`` turns them into ``agent.disabled_toolsets`` entries, which
+  ``core.hermes_api_tools`` writes into this PC's Hermes profile and verifies before
+  every chat turn, automation and background task. Hermes subtracts that list on every
+  surface (api_server, Telegram and other gateways, cron, CLI), so «Bloquear» blocks there too.
+  Hermes has no "ask before this toolset" setting: such capabilities offer only
+  «Permitir» and «Bloquear» (``modes``); Hermes' own approvals (dangerous commands,
+  sensitive writes) still apply when they are on.
+
+An ``allow`` decision never starts a sensor and never bypasses Hermes' guards.
 """
 
 from __future__ import annotations
@@ -29,6 +38,23 @@ from core.runtime_descriptor import get_runtime
 POLICY_SCHEMA = "iris.capability-policy/v1"
 SNAPSHOT_SCHEMA = "iris.capability-center/v1"
 ALLOWED_MODES = frozenset({"deny", "ask", "allow"})
+MODE_ORDER = ("deny", "ask", "allow")
+# Capabilities with nothing that can ask first: the engine's toolset switches (Hermes has no
+# "ask before this toolset" setting) and IRIS' own notices (asking would itself be a notice).
+NO_ASK_MODES = ("allow", "deny")
+# In ``engine_toolsets``: every MCP server configured in the profile or brought by an enabled
+# plugin package (the worker lists them).
+MCP_ALL_SERVERS = "mcp:*"
+# The engine's toolset for Nous' hosted connectors (``manage_connections``). While it is blocked
+# the worker also writes ``tools.connectors.enabled: false``, the switch every connector path
+# reads; «Permitir» puts back what that write replaced (core/hermes_api_tools_worker.py).
+CLOUD_CONNECTORS_TOOLSET = "connections"
+# The engine's mouse and keyboard (core.computer_use). It also takes screenshots without asking, so
+# «Control del equipo» and both capture rows govern it: «Bloquear» in any of them turns it off.
+COMPUTER_USE_TOOLSET = "computer_use"
+# Capabilities shown without a selector: nothing in IRIS or the engine can apply a choice.
+# Keep this list short and say why in the capability's note.
+INFORMATIVE_CAPABILITIES: frozenset[str] = frozenset()
 ALLOWED_TRIGGERS = frozenset({"manual", "suggested", "automatic", "system"})
 _SAFE_NAME = re.compile(r"^[A-Za-z0-9_.:-]{1,96}$")
 _TOOL_ROW = re.compile(
@@ -55,7 +81,7 @@ CAPABILITY_DEFINITIONS: tuple[dict[str, Any], ...] = (
         "default_mode": "deny",
         "hermes_tools": [],
         "description": "Permite a una superficie local abrir la cámara y producir señales locales.",
-        "note": "Permitir no enciende la cámara ni autoriza enviar imágenes a Hermes.",
+        "note": "Permitir no enciende la cámara ni autoriza enviar imágenes al motor de IA.",
     },
     {
         "id": "vision.context",
@@ -115,7 +141,7 @@ CAPABILITY_DEFINITIONS: tuple[dict[str, Any], ...] = (
         "default_mode": "deny",
         "hermes_tools": ["stt"],
         "description": "Autoriza solicitudes locales de captura de voz o wake word.",
-        "note": "El motor nativo de Hermes sigue apagado hasta una activación explícita.",
+        "note": "La voz del motor de IA sigue apagada hasta que la actives.",
     },
     {
         "id": "files.read",
@@ -123,10 +149,16 @@ CAPABILITY_DEFINITIONS: tuple[dict[str, Any], ...] = (
         "category_label": "Datos locales",
         "label": "Leer archivos",
         "risk": "medium",
-        "default_mode": "ask",
+        "default_mode": "allow",
+        "modes": NO_ASK_MODES,
         "hermes_tools": ["file"],
-        "description": "Leer contenido seleccionado dentro del equipo o workspace.",
-        "note": "No amplía el alcance del selector ni concede acceso a carpetas nuevas.",
+        "engine_toolsets": ["file"],
+        "description": "El motor de IA lee y busca archivos de tu equipo con sus herramientas de archivos.",
+        "note": (
+            "Bloquear apaga esas herramientas también para escribir: el motor de IA no separa leer de "
+            "escribir. También para las acciones de Iris que las usan: fotos y capturas que pide, música, "
+            "ventanas, apps y tareas en segundo plano. La terminal tiene su propio permiso."
+        ),
     },
     {
         "id": "files.write",
@@ -134,21 +166,32 @@ CAPABILITY_DEFINITIONS: tuple[dict[str, Any], ...] = (
         "category_label": "Datos locales",
         "label": "Modificar archivos",
         "risk": "high",
-        "default_mode": "ask",
+        "default_mode": "allow",
+        "modes": NO_ASK_MODES,
         "hermes_tools": ["file"],
-        "description": "Crear, editar, mover o eliminar datos mediante acciones de IRIS.",
-        "note": "Las operaciones destructivas continúan requiriendo las aprobaciones de Hermes.",
+        "engine_toolsets": ["file"],
+        "description": "El motor de IA crea, edita o borra archivos con sus herramientas de archivos.",
+        "note": (
+            "Aunque lo permitas, el motor de IA pide permiso antes de escribir en algunos archivos delicados. "
+            "Bloquear apaga sus herramientas de archivos, también para leer, y las acciones de Iris que las "
+            "usan. La terminal tiene su propio permiso."
+        ),
     },
     {
         "id": "memory.persist",
         "category": "data",
         "category_label": "Datos locales",
-        "label": "Memoria local",
+        "label": "Memoria a largo plazo",
         "risk": "medium",
         "default_mode": "allow",
+        "modes": NO_ASK_MODES,
         "hermes_tools": ["memory"],
-        "description": "Guardar preferencias y continuidad en los almacenes locales configurados.",
-        "note": "Borrar o exportar memoria conserva confirmaciones independientes.",
+        "engine_toolsets": ["memory"],
+        "description": "El motor de IA guarda notas sobre ti y tus gustos para recordarlas en otras conversaciones.",
+        "note": (
+            "Bloquear apaga su herramienta de memoria: no guarda notas nuevas ni cambia las que tiene. "
+            "Las notas que ya existen no se borran, y el historial de conversaciones no cambia."
+        ),
     },
     {
         "id": "terminal.execute",
@@ -156,10 +199,16 @@ CAPABILITY_DEFINITIONS: tuple[dict[str, Any], ...] = (
         "category_label": "Acciones",
         "label": "Terminal y código",
         "risk": "critical",
-        "default_mode": "ask",
+        "default_mode": "allow",
+        "modes": NO_ASK_MODES,
         "hermes_tools": ["terminal", "code_execution"],
-        "description": "Ejecutar comandos o código en el equipo desde una acción de IRIS.",
-        "note": "Hermes evalúa después blocklist, deny rules, allowlist y approvals.",
+        "engine_toolsets": ["terminal", "code_execution"],
+        "description": "El motor de IA ejecuta órdenes en la terminal y código en tu equipo.",
+        "note": (
+            "Aunque lo permitas, el motor de IA pide permiso antes de órdenes peligrosas y bloquea siempre las "
+            "más destructivas. Bloquear apaga la terminal y el código, y también las acciones de Iris: fotos y "
+            "capturas que pide, música, ventanas, apps y tareas en segundo plano, porque las ejecuta con la terminal."
+        ),
     },
     {
         "id": "automations.run",
@@ -170,11 +219,11 @@ CAPABILITY_DEFINITIONS: tuple[dict[str, Any], ...] = (
         "default_mode": "ask",
         "hermes_tools": [],
         "description": (
-            "Ejecutar en Hermes la tarea de una automatización que habilitaste cuando se cumple su condición."
+            "El motor de IA hace la tarea de una automatización que habilitaste cuando se cumple su condición."
         ),
         "note": (
             "Ocurre sin que estés, así que «Preguntar» no puede confirmarse: solo «Permitir» deja ejecutar. "
-            "Cada regla conserva sus límites y Hermes sus aprobaciones."
+            "Cada regla conserva sus límites, y los demás permisos de esta página también valen para ella."
         ),
     },
     {
@@ -185,8 +234,14 @@ CAPABILITY_DEFINITIONS: tuple[dict[str, Any], ...] = (
         "risk": "high",
         "default_mode": "ask",
         "hermes_tools": [],
+        # The engine's computer use looks at the screen without asking: blocking captures turns it off.
+        "engine_toolsets": [COMPUTER_USE_TOOLSET],
         "description": "Analizar una captura de la ventana o pantalla que elijas para responder a tu pregunta.",
-        "note": "Siempre eliges el origen y revisas la imagen antes de enviarla. No autoriza ratón, teclado ni captura continua.",
+        "note": (
+            "Siempre eliges el origen y revisas la imagen antes de enviarla. No autoriza ratón, teclado ni "
+            "captura continua. Bloquearlo también apaga «Control del equipo», porque el motor de IA mira la "
+            "pantalla sin preguntar cuando usa el ratón y el teclado."
+        ),
     },
     {
         "id": "screen.ai_request",
@@ -196,6 +251,7 @@ CAPABILITY_DEFINITIONS: tuple[dict[str, Any], ...] = (
         "risk": "high",
         "default_mode": "ask",
         "hermes_tools": [],
+        "engine_toolsets": [COMPUTER_USE_TOOLSET],  # as in «Capturas de pantalla a petición»
         "description": (
             "Iris puede pedirte una captura de pantalla cuando considere que la necesita para responderte, "
             "en una conversación que empezaste en este equipo."
@@ -204,7 +260,8 @@ CAPABILITY_DEFINITIONS: tuple[dict[str, Any], ...] = (
             "Siempre eliges la ventana o pantalla con un clic: lo exige Windows. Preguntar: revisas la imagen "
             "antes de enviarla. Permitir: se envía sin esa revisión. Verás un aviso cada vez. Una captura por "
             "turno; nunca desde Telegram ni automatizaciones. Bloquear «Capturas de pantalla a petición» "
-            "también la bloquea."
+            "también la bloquea. Bloquear esta también apaga «Control del equipo», porque el motor de IA mira "
+            "la pantalla sin preguntar cuando usa el ratón y el teclado."
         ),
     },
     {
@@ -234,12 +291,22 @@ CAPABILITY_DEFINITIONS: tuple[dict[str, Any], ...] = (
         "label": "Control del equipo",
         "risk": "critical",
         "default_mode": "ask",
-        "hermes_tools": ["computer_use"],
+        "hermes_tools": [COMPUTER_USE_TOOLSET],
+        "engine_toolsets": [COMPUTER_USE_TOOLSET],
         "description": "Mover el cursor, escribir o interactuar con aplicaciones visibles.",
         "note": (
-            "No se habilita automáticamente para Vision Assistant ni tareas en segundo plano. "
-            "Bloquearlo también bloquea las acciones de escritorio que Iris decide hacer "
-            "(teclas multimedia y ventanas)."
+            "El ratón y el teclado funcionan con un controlador que viene incluido con IRIS: no se "
+            "descarga nada al usarlo. El motor de IA te pregunta antes de cada clic, tecla o texto, y "
+            "«Permitir una vez» vale solo para ese paso. Mirar la pantalla o listar ventanas no pregunta: "
+            "por eso también se apaga si bloqueas «Capturas de pantalla a petición» o «Capturas que Iris "
+            "decide pedir». No se habilita automáticamente para Vision Assistant, y las tareas en segundo "
+            "plano nunca lo usan. Bloquearlo apaga el control del equipo del motor de IA y las acciones de "
+            "escritorio que Iris decide hacer (teclas multimedia y ventanas)."
+        ),
+        # Shown when the person picks «Permitir» (face/js/capability_center.js).
+        "allow_notice": (
+            "Permitir no quita las preguntas: Iris te pregunta antes de cada clic, tecla o texto, y cada "
+            "respuesta vale solo para ese paso. Puedes volver a Bloquear cuando quieras."
         ),
     },
     {
@@ -319,25 +386,34 @@ CAPABILITY_DEFINITIONS: tuple[dict[str, Any], ...] = (
         "id": "browser.control",
         "category": "actions",
         "category_label": "Acciones",
-        "label": "Navegador",
+        "label": "Navegador del motor de IA",
         "risk": "high",
-        "default_mode": "ask",
+        "default_mode": "allow",
+        "modes": NO_ASK_MODES,
         "hermes_tools": ["browser"],
-        "description": "Navegar, hacer clic y escribir dentro del browser controlado por Hermes.",
-        "note": "Sesiones, cookies y formularios siguen dentro del browser y sus propios límites.",
+        "engine_toolsets": ["browser"],
+        "description": "El motor de IA abre un navegador propio para navegar, hacer clic y escribir en páginas web.",
+        "note": (
+            "Es un navegador aparte, con sus propias sesiones; no toca el tuyo. Bloquear lo apaga."
+        ),
     },
     {
         "id": "network.remote",
         "category": "network",
         "category_label": "Red y servicios",
-        "label": "Enviar datos a internet",
+        "label": "Búsqueda web y servicios en línea",
         "risk": "high",
-        "default_mode": "ask",
+        "default_mode": "allow",
+        "modes": NO_ASK_MODES,
         "hermes_tools": ["web", "image_gen", "tts"],
+        "engine_toolsets": ["web", "image_gen", "tts", "video_gen", "x_search"],
         "description": (
-            "Usar proveedores, búsquedas web o servicios que reciben datos fuera del equipo."
+            "El motor de IA busca en internet, lee páginas y crea imágenes, audio o vídeo con servicios en línea."
         ),
-        "note": "El destino real debe seguir visible; IRIS no cambia proveedor silenciosamente.",
+        "note": (
+            "Bloquear apaga esas herramientas. No corta tu proveedor de IA: lo que escribes en el chat le sigue "
+            "llegando. La terminal y el navegador tienen su propio permiso."
+        ),
     },
     {
         "id": "mcp.execute",
@@ -345,32 +421,80 @@ CAPABILITY_DEFINITIONS: tuple[dict[str, Any], ...] = (
         "category_label": "Red y servicios",
         "label": "Herramientas MCP",
         "risk": "high",
-        "default_mode": "ask",
+        "default_mode": "allow",
+        "modes": NO_ASK_MODES,
         "hermes_tools": [],
-        "description": "Invocar herramientas aportadas por servidores MCP configurados en Hermes.",
-        "note": "Instalación, OAuth, selección de tools y health checks permanecen en Hermes.",
+        "engine_toolsets": [MCP_ALL_SERVERS],
+        "description": "El motor de IA usa las herramientas de los servidores MCP que le añadiste.",
+        "note": (
+            "Bloquear apaga todos tus servidores MCP en el motor de IA, también los que añadas después "
+            "y los que traiga un plugin habilitado. Instalarlos y conectarlos sigue igual."
+        ),
+    },
+    {
+        # Owner decision D1 (2026-12-09): allowed only through Permisos, blocked by default.
+        "id": "connectors.cloud",
+        "category": "network",
+        "category_label": "Red y servicios",
+        "label": "Conectores en la nube",
+        "risk": "high",
+        "default_mode": "deny",
+        "modes": NO_ASK_MODES,
+        "hermes_tools": [CLOUD_CONNECTORS_TOOLSET],
+        "engine_toolsets": [CLOUD_CONNECTORS_TOOLSET],
+        "description": (
+            "El motor de IA usa apps como Gmail, Google Drive, Notion o Slack a través de la nube de Nous."
+        ),
+        "note": (
+            "Bloquear: no puede conectar cuentas ni usar esas apps. Permitir: vinculas tus cuentas en el "
+            "portal de Nous, con una cuenta de Nous. Tus datos y los accesos a esas cuentas pasan por Nous, "
+            "no se quedan en este equipo. «Correo y Calendario en el chat» tiene su propio permiso."
+        ),
+        # Shown when the person picks «Permitir» (face/js/capability_center.js).
+        "allow_notice": (
+            "El motor de IA podrá usar las apps que vincules en tu cuenta de Nous. Tus datos y los accesos "
+            "a esas cuentas pasan por los servidores de Nous, no por IRIS. Puedes volver a Bloquear cuando quieras."
+        ),
     },
     {
         "id": "agents.delegate",
         "category": "automation",
         "category_label": "Automatización",
-        "label": "Delegar a agentes",
+        "label": "Tareas en segundo plano",
         "risk": "high",
-        "default_mode": "ask",
+        # What happened before this was enforced: tasks started without a dialog.
+        "default_mode": "allow",
         "hermes_tools": ["delegation"],
-        "description": "Crear trabajo asíncrono o delegar subtareas a otros perfiles.",
-        "note": "Cada creación debe mostrar alcance; steer y stop se negocian por capability.",
+        "engine_toolsets": ["delegation"],
+        # Telegram, other gateways and engine cron have nobody here to ask: only «Permitir» delegates there.
+        "engine_off_when": ["deny", "ask"],
+        "description": (
+            "Iris deja un encargo largo trabajando en segundo plano y te avisa al terminar, "
+            "en una conversación que empezaste en este equipo."
+        ),
+        "note": (
+            "Preguntar: IRIS OS te pregunta antes de empezar cada tarea; sin una ventana de Iris abierta no "
+            "empieza. Permitir: empieza sin preguntar. Bloquear: no empieza ninguna. En Telegram y en las "
+            "tareas programadas no hay a quién preguntar: el motor de IA solo crea subagentes allí con Permitir."
+        ),
     },
     {
         "id": "notifications.proactive",
         "category": "automation",
         "category_label": "Automatización",
-        "label": "Avisos proactivos",
+        "label": "Avisos que Iris muestra por su cuenta",
         "risk": "low",
         "default_mode": "allow",
+        "modes": NO_ASK_MODES,
         "hermes_tools": [],
-        "description": "Mostrar avisos locales de rutinas, privacidad, errores o Vision Assistant.",
-        "note": "Permitir avisos no concede voz, cámara, tools ni ejecución automática.",
+        "description": (
+            "Recordatorios del calendario y los que le pidas a Iris, avisos de apps, resultados de tareas "
+            "programadas, de tareas y de automatizaciones, y avisos de Vision Assistant que aparecen solos."
+        ),
+        "note": (
+            "Bloquear: no aparecen ni se leen solos; esperan en la Bandeja, también los resultados de tareas. "
+            "Los avisos de privacidad (cuando Iris usa la cámara, la pantalla o el escritorio) siguen apareciendo."
+        ),
     },
     {
         "id": "player.control",
@@ -400,20 +524,84 @@ CAPABILITY_DEFINITIONS: tuple[dict[str, Any], ...] = (
 )
 
 _CAPABILITIES_BY_ID = {item["id"]: item for item in CAPABILITY_DEFINITIONS}
+# IRIS checks these where it starts the action, and the engine turns its own toolsets off too.
+# Both capture rows: IRIS asks for its own captures; the engine's computer use, which also looks at
+# the screen, goes off with either of them.
+_ENFORCED_BY_BOTH = frozenset({"computer.control", "agents.delegate", "screen.snapshot", "screen.ai_request"})
+
+
+def capability_modes(capability_id: str) -> tuple[str, ...]:
+    """The modes a capability offers, in display order; none for an informative one."""
+    if capability_id in INFORMATIVE_CAPABILITIES:
+        return ()
+    offered = _CAPABILITIES_BY_ID[capability_id].get("modes") or MODE_ORDER
+    return tuple(mode for mode in MODE_ORDER if mode in offered)
+
+
+def capability_enforcement(capability_id: str) -> str:
+    """Where a choice applies: ``iris``, ``engine``, ``both`` or ``info`` (no selector)."""
+    if capability_id in INFORMATIVE_CAPABILITIES:
+        return "info"
+    if capability_id in _ENFORCED_BY_BOTH:
+        return "both"
+    return "engine" if _CAPABILITIES_BY_ID[capability_id].get("engine_toolsets") else "iris"
+
+
+def _effective_mode(capability_id: str, mode: str) -> str:
+    """``mode`` as this capability can apply it.
+
+    «Preguntar» saved before a capability lost it (IRIS OS 0.9.12 showed it everywhere) is
+    read as «Permitir»: that is what the engine really did then, so nothing changes silently.
+    """
+    modes = capability_modes(capability_id)
+    if mode in modes:
+        return mode
+    if "allow" in modes and mode == "ask":
+        return "allow"
+    return _CAPABILITIES_BY_ID[capability_id]["default_mode"]
+
+
 DEFAULT_POLICIES = {item["id"]: item["default_mode"] for item in CAPABILITY_DEFINITIONS}
 PRESETS: dict[str, dict[str, str]] = {
-    "strict": {item["id"]: "deny" for item in CAPABILITY_DEFINITIONS},
-    "balanced": dict(DEFAULT_POLICIES),
-    "collaborative": {
-        **DEFAULT_POLICIES,
-        "camera.capture": "ask",
-        "microphone.capture": "ask",
-        "files.read": "allow",
-        "browser.control": "allow",
-        "notifications.proactive": "allow",
-        "player.control": "allow",
-    },
+    name: {capability: _effective_mode(capability, mode) for capability, mode in policy.items()}
+    for name, policy in {
+        "strict": {item["id"]: "deny" for item in CAPABILITY_DEFINITIONS},
+        "balanced": dict(DEFAULT_POLICIES),
+        "collaborative": {
+            **DEFAULT_POLICIES,
+            "camera.capture": "ask",
+            "microphone.capture": "ask",
+            "files.read": "allow",
+            "browser.control": "allow",
+            "notifications.proactive": "allow",
+            "player.control": "allow",
+        },
+    }.items()
 }
+
+
+def _check_mode(capability_id: str, mode: str) -> None:
+    if capability_id not in _CAPABILITIES_BY_ID:
+        raise ValueError("Capacidad desconocida.")
+    if mode not in ALLOWED_MODES:
+        raise ValueError("Modo de permiso no válido.")
+    modes = capability_modes(capability_id)
+    if not modes:
+        raise ValueError("Este permiso es informativo: no tiene opciones que elegir.")
+    if mode not in modes:
+        raise ValueError("Este permiso solo tiene Permitir o Bloquear: no hay forma de preguntarte antes.")
+
+
+def engine_blocks(store: "CapabilityPermissionStore | None" = None) -> tuple[str, ...]:
+    """The engine toolsets Permisos turns off now, sorted (``agent.disabled_toolsets``).
+
+    ``MCP_ALL_SERVERS`` stands for every MCP server of the profile; the worker lists them.
+    """
+    off: set[str] = set()
+    for row in (store or CapabilityPermissionStore()).snapshot()["capabilities"]:
+        if row["mode"] in row["engine_off_when"]:
+            off.update(row["engine_toolsets"])
+    return tuple(sorted(off))
 
 
 def _now_iso() -> str:
@@ -430,7 +618,7 @@ def _hermes_version_label(output: Any) -> str:
     text = str(output or "")
     parsed = parse_hermes_version(text)
     if parsed is not None:
-        return f"Hermes Agent {parsed[0]}.{parsed[1]}.{parsed[2]}"
+        return f"Motor de IA {parsed[0]}.{parsed[1]}.{parsed[2]}"
     first_line = next((line.strip() for line in text.splitlines() if line.strip()), "")
     return _clean_text(first_line, 96)
 
@@ -464,7 +652,7 @@ class CapabilityPermissionStore:
             if mode not in ALLOWED_MODES:
                 continue
             policies[capability_id] = {
-                "mode": mode,
+                "mode": _effective_mode(capability_id, mode),
                 "updated_at": _clean_text(value.get("updated_at"), 64),
             }
         audit: list[dict[str, str]] = []
@@ -546,6 +734,10 @@ class CapabilityPermissionStore:
                     **definition,
                     "mode": saved.get("mode") or definition["default_mode"],
                     "updated_at": saved.get("updated_at") or "",
+                    "modes": list(capability_modes(definition["id"])),
+                    "enforcement": capability_enforcement(definition["id"]),
+                    "engine_toolsets": list(definition.get("engine_toolsets") or ()),
+                    "engine_off_when": list(definition.get("engine_off_when") or ("deny",)),
                 }
             )
         counts = {
@@ -596,10 +788,7 @@ class CapabilityPermissionStore:
     def set_mode(self, capability_id: str, mode: str) -> dict[str, Any]:
         capability_id = str(capability_id or "").strip()
         mode = str(mode or "").strip().lower()
-        if capability_id not in _CAPABILITIES_BY_ID:
-            raise ValueError("Capacidad desconocida.")
-        if mode not in ALLOWED_MODES:
-            raise ValueError("Modo de permiso no válido.")
+        _check_mode(capability_id, mode)
         with interprocess_file_lock(self.lock_path):
             document = self._read_unlocked()
             previous = (
@@ -620,7 +809,9 @@ class CapabilityPermissionStore:
         return self.snapshot()
 
     def set_section(self, category: str, mode: str) -> dict[str, Any]:
-        ids = [row["id"] for row in CAPABILITY_DEFINITIONS if row["category"] == category]
+        # A capability without that mode keeps its own choice.
+        ids = [row["id"] for row in CAPABILITY_DEFINITIONS
+               if row["category"] == category and mode in capability_modes(row["id"])]
         if not ids or mode not in ALLOWED_MODES:
             raise ValueError("Sección o modo de permiso no válido.")
         now = _now_iso()
@@ -652,10 +843,7 @@ class CapabilityPermissionStore:
         """
         capability_id = str(capability_id or "").strip()
         mode = str(mode or "").strip().lower()
-        if capability_id not in _CAPABILITIES_BY_ID:
-            raise ValueError("Capacidad desconocida.")
-        if mode not in ALLOWED_MODES:
-            raise ValueError("Modo de permiso no válido.")
+        _check_mode(capability_id, mode)
         with interprocess_file_lock(self.lock_path):
             document = self._read_unlocked()
             saved = document["policies"].get(capability_id, {})
@@ -930,7 +1118,7 @@ def capability_center_snapshot(
             "tools_error": _clean_text(
                 tools_result.get("error")
                 or (
-                    "Hermes no entregó un inventario de tools compatible."
+                    "El motor de IA no entregó una lista de herramientas compatible."
                     if tools_result.get("success") and not tools
                     else ""
                 ),
@@ -951,9 +1139,9 @@ def capability_center_snapshot(
                 "detail": (
                     "Dry-run oficial; nunca ejecuta el comando."
                     if approvals_available
-                    else "Hermes 0.21 fue detectado, pero approvals test no responde."
+                    else "El motor de IA no responde a la prueba de confirmaciones."
                     if has_pantheon_guards
-                    else "Requiere Hermes 0.21 o superior."
+                    else "Requiere una versión más reciente del motor de IA."
                 ),
             },
             "egress": {
@@ -966,9 +1154,9 @@ def capability_center_snapshot(
                 "detail": (
                     "Consulta OSV.dev solo cuando el usuario la inicia."
                     if security_audit_available
-                    else "Hermes 0.21 fue detectado, pero security audit no responde."
+                    else "El motor de IA no responde a la revisión de dependencias."
                     if has_pantheon_guards
-                    else "Requiere Hermes 0.21 o superior."
+                    else "Requiere una versión más reciente del motor de IA."
                 ),
             },
         },
@@ -993,7 +1181,7 @@ def set_hermes_tool_enabled(name: str, enabled: bool) -> dict[str, Any]:
             "success": False,
             "name": name,
             "enabled": bool(enabled),
-            "message": "Hermes no reconoce ese toolset en la plataforma CLI.",
+            "message": "El motor de IA no reconoce esa herramienta en su consola.",
         }
     if current["enabled"] is bool(enabled):
         return {
@@ -1002,7 +1190,7 @@ def set_hermes_tool_enabled(name: str, enabled: bool) -> dict[str, Any]:
             "enabled": bool(enabled),
             "message": (
                 f"{name} ya estaba "
-                f"{'habilitado' if enabled else 'deshabilitado'} en Hermes CLI."
+                f"{'habilitado' if enabled else 'deshabilitado'} en la consola del motor de IA."
             ),
         }
 
@@ -1027,10 +1215,10 @@ def set_hermes_tool_enabled(name: str, enabled: bool) -> dict[str, Any]:
     if success:
         message = (
             evidence
-            or f"{name} quedó {'habilitado' if enabled else 'deshabilitado'} en Hermes CLI."
+            or f"{name} quedó {'habilitado' if enabled else 'deshabilitado'} en la consola del motor de IA."
         )
     else:
-        message = "Hermes no confirmó el estado final del toolset."
+        message = "El motor de IA no confirmó el estado final de la herramienta."
         if evidence:
             message += f" Respuesta CLI: {evidence}"
     return {
@@ -1056,7 +1244,7 @@ def approval_dry_run(command: str) -> dict[str, Any]:
         return {
             "success": False,
             "verdict": "error",
-            "detail": _clean_text(result.get("error") or "Hermes no pudo evaluar el comando.", 500),
+            "detail": _clean_text(result.get("error") or "El motor de IA no pudo evaluar el comando.", 500),
             "rule": "",
             "normalized_variants": [],
         }
@@ -1067,7 +1255,7 @@ def approval_dry_run(command: str) -> dict[str, Any]:
             "success": False,
             "verdict": "error",
             "native_verdict": "",
-            "detail": "Hermes devolvió un diagnóstico no válido.",
+            "detail": "El motor de IA devolvió un diagnóstico no válido.",
             "rule": "",
             "normalized_variants": [],
         }
@@ -1102,7 +1290,7 @@ def test_mcp_server(name: str) -> dict[str, Any]:
     return {
         "success": bool(result.get("success") and connected),
         "name": name,
-        "message": message or "Hermes no confirmó la conexión con el servidor MCP.",
+        "message": message or "El motor de IA no confirmó la conexión con el servidor MCP.",
     }
 
 
@@ -1169,7 +1357,13 @@ __all__ = [
     "ALLOWED_MODES",
     "CAPABILITY_DEFINITIONS",
     "CapabilityPermissionStore",
+    "CLOUD_CONNECTORS_TOOLSET",
+    "INFORMATIVE_CAPABILITIES",
+    "MCP_ALL_SERVERS",
     "PRESETS",
+    "capability_enforcement",
+    "capability_modes",
+    "engine_blocks",
     "approval_dry_run",
     "capability_center_snapshot",
     "parse_egress_status",

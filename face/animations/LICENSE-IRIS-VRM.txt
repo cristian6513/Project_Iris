@@ -13,10 +13,14 @@ https://vrm.dev/licenses/1.0/):
   políticos o religiosos.
 - Se requiere el crédito «Iris — Cristian Betancourt».
 
+La demo oficial en iris-os.cloud/demo/ usa una copia comprimida para la web, hecha
+por su autor, con estas mismas condiciones.
+
 IRIS OS acepta cualquier otro modelo .vrm: desde el asistente de configuración,
 Configuración rápida («Usar mi propio VRM») o arrastrándolo a la ventana.
 
 English: the IRIS avatar (iris.vrm) is not covered by the MIT license of the
 IRIS OS code. It ships only as IRIS OS' default avatar. It may not be
 redistributed outside IRIS OS, and it may not be modified (see its VRM
-metadata, VRM Public License 1.0).
+metadata, VRM Public License 1.0). The official demo at iris-os.cloud/demo/
+uses a compressed web copy made by its author, under the same terms.

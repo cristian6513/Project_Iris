@@ -13995,6 +13995,24 @@ body.IRIS-workbench-focus .workbench-shell::after {
 .cap-mcp-panel > div > article { display: flex; justify-content: space-between; gap: 10px; align-items: center; padding: 10px 12px; border-bottom: 1px solid var(--os-line-soft); }
 .cap-mcp-panel > div > article > div { display: grid; gap: 3px; }
 .cap-mcp-panel > div > p { margin: 0; padding: 14px 12px; color: var(--os-muted); font: 600 .53rem/1.3 var(--font-body); }
+/* «Plugins del motor de IA» (core/engine_plugins.py): installed from Iris Store, allowed in Permisos. */
+.cap-plugins-panel { border: 1px solid var(--os-line); background: rgba(4, 10, 21, .74); box-shadow: inset 0 1px rgba(255,255,255,.025); }
+.cap-plugins-panel > header { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border-bottom: 1px solid var(--os-line-soft); }
+.cap-plugins-panel > header > div { display: grid; gap: 3px; }
+.cap-plugins-panel > header span { color: var(--os-cyan); font: 850 .55rem/1 var(--font-mono, monospace); letter-spacing: .08em; text-transform: uppercase; }
+.cap-plugins-panel > header small { color: var(--os-muted); font: 600 .48rem/1.2 var(--font-body); }
+.cap-plugins-panel > header strong { color: var(--cap-allow); font: 900 .49rem/1 var(--font-mono, monospace); }
+.cap-plugin-note { margin: 0; padding: 9px 12px; color: #ffd9b8; font: 600 .5rem/1.4 var(--font-body); border-bottom: 1px solid var(--os-line-soft); }
+.cap-plugin-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 12px; border-bottom: 1px solid var(--os-line-soft); border-left: 2px solid var(--cap-deny); }
+.cap-plugin-row[data-state="allow"] { border-left-color: var(--cap-allow); }
+.cap-plugin-row[data-state="outside"] { border-left-color: var(--cap-ask); }
+.cap-plugin-row > div:first-child { display: grid; gap: 3px; min-width: 0; }
+.cap-plugin-row strong { font: 800 .58rem/1 var(--font-body); }
+.cap-plugin-row small { color: var(--os-muted); font: 600 .48rem/1.3 var(--font-body); overflow-wrap: anywhere; }
+.cap-plugins-panel > div > p { margin: 0; padding: 14px 12px; color: var(--os-muted); font: 600 .53rem/1.3 var(--font-body); }
+.cap-plugin-row .cap-mode-switch { grid-template-columns: repeat(2, 1fr); min-width: 150px; }
+.cap-plugin-row .cap-mode-switch button.active[data-plugin-action="disable"] { color: #09101a; background: var(--cap-deny); }
+.cap-plugin-row .cap-mode-switch button.active[data-plugin-action="enable"] { color: #09101a; background: var(--cap-allow); }
 
 .cap-decision-lab { display: grid; grid-template-columns: minmax(180px, .65fr) minmax(250px, 1fr); gap: 12px; margin-top: 10px; padding: 14px; align-items: center; }
 .cap-lab-copy { display: grid; gap: 4px; }

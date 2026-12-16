@@ -4,7 +4,7 @@
   "id": "store",
   "name": "Iris Store",
   "version": "1.0.0",
-  "description": "Instala apps desde un archivo o una carpeta",
+  "description": "Instala apps y plugins del motor de IA",
   "icon": "download",
   "accent": "magenta",
   "presentation": "window",

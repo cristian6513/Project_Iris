@@ -176,6 +176,32 @@ def test_doctor_embeds_the_iris_compatibility_report() -> None:
     assert skill_check["status"] == "ok" and skill_check["label"] == "Skill de IRIS OS"
 
 
+@pytest.mark.parametrize("has_optional_mcps, command", [(True, ["mcp", "catalog"]), (False, ["mcp", "list"])])
+def test_doctor_reads_mcp_with_the_command_this_hermes_has(has_optional_mcps, command) -> None:
+    # Hermes 0.23 ships optional-mcps/ and `hermes mcp catalog`; 1.0 dropped both (2026-12-08).
+    with TemporaryDirectory() as temp_dir:
+        home = Path(temp_dir)
+        repo = home / "hermes-agent"
+        (repo / "optional-mcps" if has_optional_mcps else repo).mkdir(parents=True)
+        cli_result = {"success": True, "returncode": 0, "output": "", "error": "", "cli_path": "hermes"}
+        with (
+            patch("core.hermes_doctor.hermes_compatibility", return_value={"checks": []}),
+            patch("core.hermes_doctor.get_hermes_home", return_value=home),
+            patch("core.hermes_doctor.get_hermes_repo", return_value=repo),
+            patch("core.hermes_doctor.get_hermes_config_path", return_value=home / "config.yaml"),
+            patch("core.hermes_doctor.get_hermes_env_path", return_value=home / ".env"),
+            patch("core.hermes_doctor.resolve_hermes_cli", return_value="hermes"),
+            patch("core.hermes_doctor.run_hermes_cli", return_value=cli_result) as run_cli,
+            patch("core.hermes_doctor._kanban_probe",
+                  return_value={"success": True, "error": "", "counts": {}, "task_count": 0}),
+        ):
+            report = hermes_doctor()
+
+    assert command in [call.args[0] for call in run_cli.call_args_list]
+    mcp_check = next(check for check in report["checks"] if check["id"] == "mcp_catalog")
+    assert mcp_check["status"] == "ok"
+
+
 def test_managed_launcher_wins_over_an_old_global_path_entry() -> None:
     with TemporaryDirectory() as temp_dir:
         repo = Path(temp_dir) / "hermes-agent"
@@ -197,3 +223,4 @@ def test_the_validated_series_skip_the_never_validated_0_22() -> None:
 
     assert (0, 23) in IRIS_VALIDATED_HERMES_SERIES and (0, 22) not in IRIS_VALIDATED_HERMES_SERIES
     assert "0.23.x" in IRIS_VALIDATED_HERMES_VERSION and "0.22" not in IRIS_VALIDATED_HERMES_VERSION
+    assert (1, 0) in IRIS_VALIDATED_HERMES_SERIES and "1.0.x" in IRIS_VALIDATED_HERMES_VERSION

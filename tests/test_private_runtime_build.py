@@ -422,6 +422,7 @@ def build_inputs(tmp_path, monkeypatch):
     pin.pop("dependency_overrides", None)  # synthetic Hermes source has no real dependency exception
     pin.pop("shell", None)  # this fixture models Python/audio; shell has its own extraction tests
     pin.pop("archive_tool", None)  # 7-Zip too: tests/test_archive_tool_build.py
+    pin.pop("cua_driver", None)  # and the computer-use driver: tests/test_cua_driver_build.py
     # Each runtime's lock is named after its own CPython (cp311, or cp314 for Hermes 0.21.6).
     lock_files = {
         name: f"scripts/locks/{name}-windows-cp{builder.python_tag(builder.runtime_python(pin, name))}.txt"
@@ -451,6 +452,10 @@ def build_inputs(tmp_path, monkeypatch):
     pin["hermes"]["source_archive_filename"] = "hermes.tar"
     (cache / "hermes.tar").write_bytes(b"synthetic hermes archive")
     pin["hermes"]["source_archive_sha256"] = digest(b"synthetic hermes archive")
+    for plugin in pin["hermes"].get("bundled_plugins", []):  # Hermes 1.0: the google provider plugin
+        payload = f"synthetic {plugin['id']} plugin archive".encode()
+        (cache / plugin["source_archive_filename"]).write_bytes(payload)
+        plugin["source_archive_sha256"] = digest(payload)
     pin["iris"]["pyproject_sha256"] = digest(files["pyproject.toml"])
     pin["iris"]["uv_lock_sha256"] = digest(files["uv.lock"])
     pin["native_license_sources_sha256"] = digest(files["scripts/runtime_native_license_sources.json"])
@@ -900,9 +905,10 @@ def test_each_runtime_gets_its_own_cpython_search_path_lock_and_notice(build_inp
         (notices / "components.json").write_text(json.dumps({"licenses": []}), encoding="utf8")
 
     installed = []
+    hermes_source = Mock()
     monkeypatch.setattr(builder, "extract_python", python_payload)
     monkeypatch.setattr(builder, "extract_audio", audio_payload)
-    monkeypatch.setattr(builder, "extract_hermes_source", Mock())
+    monkeypatch.setattr(builder, "extract_hermes_source", hermes_source)
     monkeypatch.setattr(builder, "install_locked", lambda _uv, python, effective, *_a, **_k: installed.append(
         (python.parent.name, effective.read_bytes())))
     monkeypatch.setattr(builder.subprocess, "run", Mock())
@@ -926,6 +932,18 @@ def test_each_runtime_gets_its_own_cpython_search_path_lock_and_notice(build_inp
     assert dict(installed)["hermes"] == lock.read_bytes()
     cpython = {(item["component"], item["version"]) for item in seal.call_args.args[2] if item["package"] == "CPython"}
     assert cpython == {("iris-runtime", pin["python"]["version"]), ("hermes-runtime", "3.14.8")}
+    # Hermes 1.0: the google provider plugin comes from its own hashed archive in the build cache (no
+    # download on the user's PC), lands in the Hermes tree and its MIT licence is listed with Hermes'.
+    (google,) = pin["hermes"]["bundled_plugins"]
+    archive, destination, hermes_pin, plugin_archives = hermes_source.call_args.args
+    assert (archive.name, destination, hermes_pin) == ("hermes.tar", output / "hermes", pin["hermes"])
+    assert {key: path.name for key, path in plugin_archives.items()} == {"google": google["source_archive_filename"]}
+    source_records = [item for item in seal.call_args.args[2] if item["component"] == "hermes-source"]
+    assert [item["package"] for item in source_records] == ["hermes-agent", "hermes-official-plugins/google"]
+    assert source_records[1] == {
+        "component": "hermes-source", "package": "hermes-official-plugins/google", "version": google["version"],
+        "license": "MIT", "files": ["hermes/plugins/model-providers/google/LICENSE"], "source": google["source_url"],
+    }
 
 
 def test_hermes_cpython_is_validated_like_the_shared_one(build_inputs, tmp_path):

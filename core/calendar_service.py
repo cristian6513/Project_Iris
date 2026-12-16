@@ -9,6 +9,7 @@ from typing import Any, Callable
 
 from core.calendar_models import CalendarError, CalendarWindow, calendar_projection, normalize_events, text, utc_iso
 from core.google_connections import GoogleConnectionsService, GoogleServiceError
+from core.nous_connectors import is_nous_account, merge_calendar_caches
 
 SCHEMA = "iris.calendar/v1"
 MAX_EVENTS = 12_000
@@ -33,6 +34,14 @@ _MESSAGES = {
     "account_changed": (
         "La cuenta cambió durante la lectura. "
         "Actualiza la vista para consultar sus datos vigentes."
+    ),
+    "nous_pending": (
+        "Falta leer las cuentas de Nous desde que se abrió IRIS. "
+        "Se leerán solas en unos momentos, o pulsa «Actualizar»."
+    ),
+    "nous_window": (
+        "Las cuentas de Nous solo se leen desde un mes antes hasta cuatro meses después de hoy; "
+        "fuera de esas fechas pueden faltar eventos."
     ),
 }
 
@@ -61,17 +70,25 @@ def _public_sync(value: Any) -> dict:
 
 
 class CalendarService:
-    def __init__(self, google: GoogleConnectionsService | None, *, clock: Callable[[], float] = time.time) -> None:
+    def __init__(self, google: GoogleConnectionsService | None, *, clock: Callable[[], float] = time.time,
+                 nous=None) -> None:
         self.google = google
         self.clock = clock
+        # Nous hosted connectors (core/nous_connectors.py): read beside Google, in the same cache shape.
+        self.nous = nous
 
-    async def snapshot(self, start: str, end: str, time_zone: str = "UTC") -> dict:
-        window = CalendarWindow.parse(start, end, time_zone)
+    async def _cache(self) -> dict:
         if self.google is None:
             cache = {"available": False, "accounts": [], "calendars": [], "warnings": []}
         else:
             cache = await self.google.calendar_cache()
-        return await asyncio.to_thread(self._project, cache, window)
+        if self.nous is not None:
+            cache = merge_calendar_caches(cache, await self.nous.calendar_cache())
+        return cache
+
+    async def snapshot(self, start: str, end: str, time_zone: str = "UTC") -> dict:
+        window = CalendarWindow.parse(start, end, time_zone)
+        return await asyncio.to_thread(self._project, await self._cache(), window)
 
     def _project(self, cache: dict, window: CalendarWindow) -> dict:
         warnings, accounts, calendars, events = [], [], [], []
@@ -86,7 +103,8 @@ class CalendarService:
             sync = _public_sync((account.get("sync") or {}).get("calendar.read"))
             projected = {"id": account["id"], "email": text(account.get("email"), 320),
                          "label": text(account.get("label"), 200), "auth_state": account.get("auth_state"),
-                         "granted": _granted(account), "sync": sync}
+                         "granted": _granted(account), "sync": sync,
+                         "source": "nous" if account.get("source") == "nous" else "google"}
             accounts.append(projected)
             if _live(account):
                 if sync.get("state") == "running":
@@ -122,8 +140,18 @@ class CalendarService:
                     break
             except CalendarError as exc:
                 warnings.append(_warning(exc.code, account_id=account_id))
+        coverage = cache.get("nous_coverage")
+        if isinstance(coverage, dict) and any(account["id"] in connected_ids and account["source"] == "nous"
+                                              for account in accounts):
+            if not (isinstance(coverage.get("start"), str) and isinstance(coverage.get("end"), str)
+                    and coverage["start"] <= utc_iso(window.start) and utc_iso(window.end) <= coverage["end"]):
+                warnings.append(_warning("nous_window"))
+        # A Nous calendar in use but not read since IRIS started: the account inventory is unknown.
+        inventory_known = cache.get("nous_pending") is not True
+        if not inventory_known:
+            warnings.append(_warning("nous_pending"))
         available = cache.get("available") is True
-        if not available:
+        if not available and inventory_known:
             warnings.append(_warning("client_unavailable"))
         # Coalesce warning counts instead of echoing remote event ids or hundreds of repeated rows.
         unique = {}
@@ -140,15 +168,17 @@ class CalendarService:
                 # This inventory is consumed by reminders to retire removed calendars.
                 # A bounded or malformed projection is not proof that a calendar vanished.
                 "calendar_keys": [calendar["key"] for calendar in calendars] if available and not warnings else None,
-                "connected_account_ids": sorted(connected_ids) if available else None,
+                "connected_account_ids": sorted(connected_ids) if available and inventory_known else None,
+                # Nous accounts in use, not read since IRIS started: «Actualizar» reads them (sync(None)).
+                "nous_unread": cache.get("nous_unread") is True,
                 "events": sorted(events, key=lambda item: (item["start"], item["end"], item["id"])),
                 "warnings": list(unique.values())}
 
     async def sync(self, account_ids: list[str] | None = None) -> dict:
         """One explicit calendar-only request, never Gmail or enabling a periodic service."""
-        if self.google is None:
+        if self.google is None and self.nous is None:
             raise GoogleServiceError("client_unavailable")
-        cache = await self.google.calendar_cache()
+        cache = await self._cache()
         eligible = {account["id"] for account in cache.get("accounts", []) if isinstance(account, dict) and _live(account)}
         if account_ids is None:
             targets = sorted(eligible)
@@ -157,16 +187,31 @@ class CalendarService:
             raise CalendarError("invalid_request", "Selecciona cuentas válidas para actualizar el calendario.")
         else:
             targets = list(account_ids)
-        if not targets:
+        # «Actualizar» with Nous accounts not read yet since IRIS started: read them too.
+        nous_unread = account_ids is None and cache.get("nous_unread") is True and self.nous is not None
+        if not targets and not nous_unread:
             raise GoogleServiceError("not_connected")
         if any(account_id not in eligible for account_id in targets):
             raise GoogleServiceError("service_not_granted")
         # All requested identities/permissions were checked before dispatching the first round.
         accepted, errors = [], []
+        nous_targets = [account_id for account_id in targets if is_nous_account(account_id)]
         for account_id in targets:
+            if is_nous_account(account_id):
+                continue
             try:
                 await self.google.sync(account_id, ["calendar.read"])
                 accepted.append(account_id)
             except GoogleServiceError as exc:
                 errors.append({"account_id": account_id, "code": exc.code})
-        return {"accepted": bool(accepted), "account_ids": accepted, "errors": errors}
+        nous_started = False
+        if nous_targets or nous_unread:
+            # One read covers every Nous account of the service.
+            from core.nous_connectors import NousConnectorsError
+            try:
+                self.nous.request_sync(["calendar.read"])
+                accepted.extend(nous_targets)
+                nous_started = True
+            except NousConnectorsError as exc:
+                errors.extend({"account_id": account_id, "code": exc.code} for account_id in nous_targets or [None])
+        return {"accepted": bool(accepted) or nous_started, "account_ids": accepted, "errors": errors}
