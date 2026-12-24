@@ -45,6 +45,13 @@
 .manual-voice-panel button:disabled { opacity: .5; cursor: default; }
 .manual-voice-panel input:focus-visible { outline: 2px solid var(--voice-accent); outline-offset: 3px; }
 @media (max-height: 520px) { .manual-voice-panel { bottom: 16px; max-height: calc(100dvh - 32px); } }
+/* Next to an open chat, in the room it leaves free: never over the box where the person writes. */
+@media (min-width: 761px) {
+    body:has(#side-panel.open) .voice-conversation-bar {
+        left: calc((100vw - var(--command-center-width, 332px)) / 2);
+        width: min(320px, calc(100vw - var(--command-center-width, 332px) - 24px));
+    }
+}
 .manual-voice-panel > div { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 12px; }
 .manual-voice-panel button, .voice-conversation-bar button {
     font: inherit; font-size: 12px; color: inherit; background: transparent;

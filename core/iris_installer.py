@@ -13,11 +13,12 @@ needs Iris' rules runs here, with the code the update channel uses (A08.8):
               Companion Iris installed, before the installer copies a new
               version (exit code 3 when something was open).
 ``uninstall`` close, remove the Companion app Iris installed and, only when
-              asked, the Iris profile; then unlink every link inside the
-              installation, so the installer's recursive delete cannot follow
-              one. Hermes' home is never removed: Hermes Agent and other apps
-              share it.
-``profile``   print the profile folders (for the uninstaller's confirmation).
+              asked, the Iris profile and the data of both windows; then unlink
+              every link inside the installation, so the installer's recursive
+              delete cannot follow one. Hermes' home is never removed: Hermes
+              Agent and other apps share it.
+``profile``   print what that choice deletes, one per line (for the
+              uninstaller's confirmation).
 
 Only real version folders of this installation (``v/<8 hex>``, no link, inside
 ``v/`` once resolved, files matching their own manifests) ever run a program.
@@ -37,6 +38,7 @@ from __future__ import annotations
 import argparse
 import io
 import json
+import logging
 import os
 import shutil
 import stat
@@ -47,6 +49,9 @@ from typing import Any
 
 from core import iris_install as inst
 from core.iris_install import Install, InstallError
+from core.safe_errors import told
+
+logger = logging.getLogger("IRIS.installer")
 
 # Exit codes of ``plan``: what NSIS does with the extracted folder next.
 ACTIONS = {
@@ -404,7 +409,7 @@ def spawn_activation(install: Install, own: str, target: str) -> int:
             state = inst.read_state(install)
             state["pending"] = None
             inst.write_state(install, state)
-        raise InstallError(f"No se pudo iniciar el cambio de versión: {exc}") from exc
+        raise InstallError(told(logger, exc, "No se pudo iniciar el cambio de versión. Vuelve a abrir el instalador.")) from exc
     with inst.state_lock(install):
         state = inst.read_state(install)
         if state.get("pending") and state["pending"].get("helper") is None:
@@ -573,9 +578,110 @@ def delete_profile() -> dict[str, Any]:
     if home == Path.home() or len(home.parts) < 3 or not (paths.state / "format.json").is_file():
         return kept("La carpeta no parece un perfil de Iris; se conserva.")
     if _existing_compatible_writer_pids(ProfilePaths(home)):
-        return kept("Otra instalación de Iris está usando el perfil; se conserva.")
+        return {**kept("Otra instalación de Iris está usando el perfil; se conserva."), "in_use": True}
     remove_tree(home)
     return {"deleted": str(home), "kept_hermes": hermes}
+
+
+# What Windows keeps of each window outside the installation and the profile, by Tauri identifier
+# (tauri.conf.json): the WebView2 profile (cache, page preferences, permissions; hundreds of MB),
+# the window's log and its last position. Exactly these names: anything else in there stays.
+WINDOWS = {
+    "os.iris.desktop": "la ventana de Iris",
+    "os.iris.desktop-companion": "el Companion",
+}
+WINDOW_DATA = (("LOCALAPPDATA", ("EBWebView", "logs")), ("APPDATA", (".window-state.json",)))
+_WEBVIEW = "msedgewebview2.exe"
+
+
+def window_data_base(variable: str) -> Path | None:
+    """%LOCALAPPDATA% or %APPDATA%, or None when Windows does not say where it is."""
+    value = os.environ.get(variable, "").strip()
+    return Path(value) if value and os.path.isabs(value) and os.path.isdir(value) else None
+
+
+def window_folders(identifier: str) -> list[tuple[Path, list[Path]]]:
+    """(folder of that window, its known entries) that exist now."""
+    found = []
+    for variable, names in WINDOW_DATA:
+        base = window_data_base(variable)
+        if base is not None and os.path.lexists(base / identifier):
+            folder = base / identifier
+            found.append((folder, [folder / name for name in names if os.path.lexists(folder / name)]))
+    return found
+
+
+def _window_data_refusal(folder: Path, entries: list[Path], homes: dict[str, str]) -> str:
+    """Why that window's data must not be touched ('' when it may be deleted)."""
+    for path in (folder, *entries):
+        if is_link(path):
+            return f"{path} es un enlace"
+    if _canonical(folder) != os.path.normcase(os.path.join(os.path.realpath(folder.parent), folder.name)):
+        return f"{folder} no está donde Windows guarda esos datos"
+    for label, home in (("tu perfil de Iris", homes["iris_home"]), ("los datos del motor de IA", homes["hermes_home"])):
+        if os.path.lexists(home) and overlaps(home, folder):
+            return f"comparte carpeta con {label} ({home})"
+    return ""
+
+
+def _webviews_of(folder: Path) -> list[Any]:
+    """WebView2 processes still using that window's data (they close a moment after the window)."""
+    import psutil
+
+    inside, found = os.path.normcase(str(folder)) + os.sep, []
+    for process in psutil.process_iter(["name"]):
+        if (process.info.get("name") or "").casefold() != _WEBVIEW:
+            continue
+        try:
+            if inside in os.path.normcase(" ".join(process.cmdline())):
+                found.append(process)
+        except psutil.Error:
+            continue
+    return found
+
+
+def delete_window_data(kept: dict[str, str], homes: dict[str, str], timeout: float = 10) -> dict[str, Any]:
+    """Remove the data of both windows after explicit confirmation in the uninstaller.
+
+    *kept* names the windows that stay in use, with the reason. *homes* are the ``profile_folders``
+    read before deleting anything: asking again would create the profile folder just removed.
+    Links are refused, never followed. A WebView2 still running is waited for, never ended: its
+    data then stays, with a warning.
+    """
+    from core import iris_updates as upd
+
+    report: dict[str, Any] = {"deleted": [], "warnings": []}
+    for identifier, window in WINDOWS.items():
+        for folder, entries in window_folders(identifier):
+            reason = kept.get(identifier, "") or _window_data_refusal(folder, entries, homes)
+            if not reason and entries and upd._wait_gone(_webviews_of(folder), timeout):
+                reason = "esa ventana sigue abierta"
+            if not reason:
+                try:
+                    for entry in entries:
+                        if entry.is_dir():
+                            remove_tree(entry)
+                        else:
+                            entry.unlink()
+                    if any(folder.iterdir()):
+                        reason = "contiene archivos que Iris no reconoce"
+                    else:
+                        folder.rmdir()
+                        report["deleted"].append(str(folder))
+                except OSError:
+                    reason = "algunos archivos seguían en uso"
+            if reason:
+                report["warnings"].append(
+                    f"Los datos de {window} se conservaron, enteros o en parte, en {folder}: {reason}.")
+    return report
+
+
+def deletion_summary() -> list[str]:
+    """What «Borrar también mi perfil…» deletes, for the uninstaller's confirmation."""
+    lines = [f"{profile_folders()['iris_home']} (tu perfil)"]
+    for identifier, window in WINDOWS.items():
+        lines.extend(f"{folder} ({window})" for folder, _entries in window_folders(identifier))
+    return lines
 
 
 def uninstall(root: Path, delete_data: bool) -> dict[str, Any]:
@@ -601,6 +707,13 @@ def uninstall(root: Path, delete_data: bool) -> dict[str, Any]:
         report["profile"] = delete_profile()
         if not report["profile"].get("deleted"):
             warnings.append(f"Tu perfil de Iris no se borró: {report['profile']['reason']}")
+        stay = {}
+        if report["profile"].get("in_use"):
+            stay = dict.fromkeys(WINDOWS, "otra instalación de Iris los está usando")
+        elif report["companion"].get("kept") or report["companion"].get("warning"):
+            stay["os.iris.desktop-companion"] = "el Companion sigue instalado"
+        report["windows"] = delete_window_data(stay, folders)
+        warnings.extend(report["windows"]["warnings"])
     report["links_removed"] = unlink_links(install.root)
     report["warnings"] = warnings
     return report
@@ -645,7 +758,7 @@ def main(argv: list[str] | None = None) -> int:
                 return WARNINGS
             print(json.dumps(report, ensure_ascii=False))
         else:
-            print(json.dumps(profile_folders(), ensure_ascii=False))
+            print("\n".join(deletion_summary()))
         return 0
     except (InstallError, OSError, ValueError) as exc:
         print(str(exc) or "No se pudo completar la operación.")

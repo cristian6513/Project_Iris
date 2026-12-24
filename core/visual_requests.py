@@ -184,6 +184,13 @@ def result(code: str, *, message: str = "", **fields: Any) -> dict[str, Any]:
             "message": message or MESSAGES.get(code, ""), **fields}
 
 
+def blocked(source: str) -> dict[str, Any]:
+    """Permisos blocks that source: the reason the turn offered no code for it."""
+    what = "La cámara está bloqueada" if source == "camera" else "Ver la pantalla está bloqueado"
+    return result("permission_denied", message=(
+        f"{what} en Permisos, así que no hubo imagen. Díselo al usuario y no lo intentes por otro medio."))
+
+
 def described(source: str, analysis: str, route: dict[str, Any]) -> dict[str, Any]:
     """A successful look: what the vision model saw, framed as observed data."""
     model = str(route.get("model") or "").strip()

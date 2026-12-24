@@ -49,6 +49,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse
 
 from core.engine_plugin_source import PluginSources, SourceError, codeload_url, discard
+from core.engine_plugin_summaries import SUMMARIES
 from core.hermes_plugin_catalog import (
     CatalogEntry,
     read_index,
@@ -96,6 +97,9 @@ _TERMINAL_SETUP = re.compile(r"\bhermes\s+[\w-]+\s+setup\b", re.IGNORECASE)
 _OAUTH = re.compile(r"\b(?:OAuth|PKCE)\b", re.IGNORECASE)
 # The engine's name in catalog descriptions, replaced before a card shows them (brand rule D8).
 _ENGINE_NAME = re.compile(r"\b(?:(The|the|An|an|A|a) )?Hermes( Agent| Desktop)?('s|'(?=\s))?")
+# After one of these, or in «Hermes-managed», the name needs no article: «one of your AI engine profiles».
+_DETERMINER = re.compile(r"\b(?:your|our|my|his|her|its|their|this|that|these|those|each|every|any|some|no|another|"
+                         r"which|other|same)\s+$", re.IGNORECASE)
 # Lower-case forms: issue links, terminal commands in code spans, ``hermes-`` prefixes, a bare word.
 _ENGINE_ISSUE = re.compile(r"[\w.-]+/hermes-agent#(\d+)", re.IGNORECASE)
 _ENGINE_COMMAND = re.compile(r"`hermes\b[^`]*`", re.IGNORECASE)
@@ -185,7 +189,8 @@ def without_engine_name(text: str) -> str:
             word = "An" if article[0].isupper() else "an"
         else:
             word = "The" if (article and article[0].isupper()) or (not article and start) else "the"
-        phrase = f"{word} AI engine"
+        bare = not article and (text.startswith("-", match.end()) or _DETERMINER.search(text, 0, match.start()))
+        phrase = "AI engine" if bare else f"{word} AI engine"
         if kind == " Desktop":
             phrase = f"{phrase}'s desktop app"
         elif possessive:
@@ -194,7 +199,8 @@ def without_engine_name(text: str) -> str:
 
     text = _ENGINE_NAME.sub(swap, text)
     return _ENGINE_WORD.sub(
-        lambda match: "The AI engine" if _sentence_start(match.string, match.start()) else "the AI engine", text)
+        lambda match: "The AI engine" if _sentence_start(match.string, match.start()) else
+        "AI engine" if _DETERMINER.search(match.string, 0, match.start()) else "the AI engine", text)
 
 
 def title_without_engine(title: str, name: str) -> str:
@@ -368,6 +374,7 @@ def plugin_card(entry: CatalogEntry, *, repo: Path, engine_version: str | None, 
     return {
         "name": entry.name,
         "title": _plain(title_without_engine(entry.title, entry.name), 80),
+        "summary": SUMMARIES.get(entry.name, ""),  # ours, in Spanish; "description" is the catalog's
         "description": _plain(without_engine_name(entry.description), 600),
         "tier": entry.tier, "tier_label": TIER_LABELS.get(entry.tier, entry.tier),
         "category": entry.category, "category_label": CATEGORY_LABELS.get(entry.category, entry.category.capitalize()),

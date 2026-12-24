@@ -5,15 +5,22 @@
 > no a una validación nueva de todos los ejecutables.
 
 La habitación es la escena visual de IRIS OS. Esta guía recoge las acciones y
-controles de **0.9.4 QA25**, que conserva la sala de QA24. Los informes fechados mantienen sus mediciones
-originales. Consulta [Estado actual](../estado-actual.md) para las mejoras posteriores.
+controles de la beta vigente. Los informes fechados mantienen sus mediciones originales.
+Consulta [Estado actual](../estado-actual.md) para lo que solo está en el código.
 
 ## Qué incluye
 
 Los controles de la habitación y el **Centro
 de control** se muestran en español: **Visión**, **Chat**, **Estado de Iris**,
-**Configuración rápida**, **Conexión con Hermes** y **Conectar dispositivos**.
+**Configuración rápida**, **Asistente IRIS** y **Conectar dispositivos**.
 Los estilos Cyber, Sakura, Hacker y Classic conservan sus nombres.
+
+El Centro de control sigue los colores y las fuentes de Theme Studio. Sin nada
+abierto muestra ocho tarjetas con su descripción y su estado en palabras. Al abrir
+una, las ocho quedan arriba como iconos y el contenido ocupa el resto. Entonces una
+marca en el icono dice el estado: verde o el color de «listo» del tema, todo bien;
+«!», conviene mirarlo; vacía, apagado o cerrado. Al pasar el ratón se lee en palabras.
+Todo su estilo está en `face/css/command_center.css`.
 
 La cabecera del Centro de control incluye
 **Donaciones**, que abre la página de [Ko-fi de Iris](https://ko-fi.com/cristian_irisos)
@@ -98,7 +105,7 @@ orden nueva o el comienzo del habla lo cancela para que no siga desapareciendo
 mientras responde.
 
 Diseño y comprobaciones de rutinas (informe interno no distribuido) ·
-Recursos empaquetados y límites de QA24 (informe interno no distribuido).
+Recursos empaquetados y sus límites (informe interno no distribuido).
 
 ## Acercar el avatar
 
@@ -118,7 +125,7 @@ Comprobación fechada: acercamiento del avatar (informe interno no distribuido).
 
 ## Mimos
 
-Desde QA31. **Mimos**, arriba junto a **Explorar**, acerca la cámara a su cara.
+**Mimos**, arriba junto a **Explorar**, acerca la cámara a su cara.
 También se puede tocar su cabeza o su cara en la vista normal, sin entrar al modo.
 
 - **Acariciar:** mantén el clic sobre su cabeza y mueve el ratón. Al rato se
@@ -139,9 +146,7 @@ sobre su cabeza la acerca. Detalle: mimos (informe interno no distribuido).
 
 En una pantalla vertical o estrecha, la cámara de cada lugar (escritorio, sofá,
 cama, ventana) se aleja para que quepa el mismo encuadre, pero nunca más allá de
-las paredes, el techo o el suelo: si no le alcanza, abre un poco el ángulo. Antes
-de QA31, en un monitor vertical la vista quedaba vacía cuando Iris iba al
-escritorio a trabajar. La vista Iso de Explorar mira desde fuera a propósito.
+las paredes, el techo o el suelo: si no le alcanza, abre un poco el ángulo. La vista Iso de Explorar mira desde fuera a propósito.
 Detalle: cámara vertical (informe interno no distribuido).
 
 ## Ánimo y voz
@@ -223,7 +228,7 @@ zona. Conserva la exposición de la cámara y la iluminación dedicada al avatar
 las pantallas mantienen su propio brillo. Noche no es un ciclo día/noche:
 no usa horarios, ubicación, clima, estado de Vision, modos de silencio o audio.
 
-En la fuente posterior a QA19, el sofá y la cama incorporan relleno neutro y un
+El sofá y la cama tienen relleno neutro y un
 contorno tenue del color del tema, visible en ángulos rasantes. Ayuda a distinguir
 el cuero negro y la ropa de cama del suelo sin colorear toda su superficie. El
 contorno también se atenúa con el ambiente de su zona, incluido Noche, y cambia
@@ -259,8 +264,7 @@ físicas de cabello o ropa no gana esas físicas automáticamente. No necesita
 cámara ni modifica la cara o el cuerpo principal.
 
 El audio ambiente es otro control independiente: no se activa por encender la
-brisa o cambiar la luz. Estos cambios están incluidos en QA16; la QA instalada
-debe comprobar el comportamiento real junto con los controles visuales.
+brisa o cambiar la luz.
 
 ## Verificación
 
@@ -301,13 +305,13 @@ del sistema de movimiento durante una respuesta hablada. No usa una cuenta de
 Hermes ni reproduce una conversación real para esa comprobación.
 
 La revisión histórica del acabado de septiembre comprobó los cuatro temas y
-encuadres estrechos con una escena aislada. Para los recursos que hoy contiene
-la beta actual, consulta el resumen de QA24 (informe interno no distribuido).
+encuadres estrechos con una escena aislada. La silla gamer se generó con Tripo AI:
+[Recursos artísticos](art-credits.md).
 Los conteos de aquella escena corresponden a su propia prueba.
 
 ## Límites y próximos pasos
 
-QA25 incluye estas acciones y sus animaciones. Companion 0.1.10 ofrece
+IRIS OS incluye estas acciones y sus animaciones. El Companion ofrece
 alternativas de pie. Las comprobaciones de animación en Edge usaron a IRIS y
 avatares de prueba, con el reloj adelantado en muchos casos. Quedan por probar
 la voz real y los tiempos normales de Vida propia en WebView2 instalado.

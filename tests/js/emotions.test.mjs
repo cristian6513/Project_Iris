@@ -83,6 +83,21 @@ test('a pose\'s marks pop when its clip reaches them, again on every loop', () =
     assert.deepEqual(pulses, ['markDots', 'markDots']);
 });
 
+test('a mark may name several expressions: the first the face has pops, for its seconds', () => {
+    const { avatar, step } = poseFixture();
+    const pulses = [];
+    avatar.pulseExpression = (name, seconds) => pulses.push([name, seconds]);
+    const has = new Set(['blinkRight', 'blinkLeft', 'blink']);
+    avatar.vrm.expressionManager.getExpression = (n) => (has.has(n) ? {} : null);
+    avatar.poseFacialProfile = { emotion: null, strength: 0, eyes: {}, marks: [
+        { at: 1, mark: ['wink', 'blinkRight', 'blinkLeft'], seconds: 0.75 },
+        { at: 2, mark: ['wink', 'smirk'] },
+        { at: 3, mark: 'blink', seconds: 1.1 },
+    ] };
+    for (const t of [0.5, 1.2, 2.2, 3.2]) { avatar.poseClipTime = t; step(); }
+    assert.deepEqual(pulses, [['blinkRight', 0.75], ['blink', 1.1]], 'a VRM without a wink winks one eye; none of the list, no pulse');
+});
+
 test('a sleepy rest pose shows its ZZZ whole and lowers her eyelids', () => {
     const { avatar, values, step } = poseFixture();
     avatar.poseFacialProfile = { emotion: 'somnolienta', strength: 0.55, eyes: { lidClosure: 0.3 } };

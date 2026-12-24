@@ -323,6 +323,20 @@ class SurfaceRegistry:
         record = self._records.get(owner)
         return record.surface_id if record is not None else None
 
+    def announcer_surface_id(self, *, local_clients: Iterable[Any]) -> str | None:
+        """The one window of this computer whose screen reader says a reply.
+
+        The room and Companion show the same reply, so both could read it. It is the
+        same choice as for sound, but only among this computer's own windows: a phone
+        on the network has its own screen reader and must not silence this one.
+        """
+        allowed = set(local_clients)
+        candidates = [
+            row for row in self._records.values()
+            if row.client in allowed and row.role in {"face", "desktop_companion"}
+        ]
+        return max(candidates, key=self._audio_rank).surface_id if candidates else None
+
     def vision_owner(self, *, local_clients: Iterable[Any]) -> Any | None:
         """One visible, explicitly capable local surface; never a hidden fallback."""
         allowed = set(local_clients)

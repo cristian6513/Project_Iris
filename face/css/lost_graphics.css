@@ -1,0 +1,63 @@
+/* While the graphics card is away (face/js/lost_graphics.js): in the canvas' place, under the
+   chat and the panels. IRIS OS and the Companion share it. */
+.lost-graphics {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 18px;
+    padding: 24px;
+    background: #02060d;
+    text-align: center;
+    pointer-events: auto;
+}
+
+/* The Companion's window is transparent: a card, not a wall. */
+.avatar-shell .lost-graphics { background: rgba(5, 7, 12, 0.86); border-radius: 22px; }
+
+.lost-graphics [hidden],
+.lost-graphics[hidden] { display: none; }
+
+.lost-graphics-ring {
+    width: 44px;
+    height: 44px;
+    border: 2px solid rgba(115, 247, 255, 0.14);
+    border-top-color: #73f7ff;
+    border-right-color: #ff74d4;
+    border-radius: 50%;
+    animation: lost-graphics-spin 1.4s linear infinite;
+}
+
+.lost-graphics.is-late .lost-graphics-ring { display: none; }
+
+.lost-graphics-text {
+    max-width: 34ch;
+    margin: 0;
+    color: #dff6fa;
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+.lost-graphics-reload {
+    padding: 10px 20px;
+    border: 1px solid rgba(115, 247, 255, 0.5);
+    border-radius: 999px;
+    background: rgba(115, 247, 255, 0.1);
+    color: #dff6fa;
+    font: inherit;
+    font-size: 14px;
+    cursor: pointer;
+}
+
+.lost-graphics-reload:hover { background: rgba(115, 247, 255, 0.2); }
+.lost-graphics-reload:focus-visible { outline: 2px solid #73f7ff; outline-offset: 3px; }
+
+@keyframes lost-graphics-spin { to { transform: rotate(360deg); } }
+
+:root[data-iris-reduced-motion="true"] .lost-graphics-ring,
+body[data-reduced-motion="true"] .lost-graphics-ring { animation: none; }
+
+@media (prefers-reduced-motion: reduce) { .lost-graphics-ring { animation: none; } }

@@ -1,39 +1,43 @@
-import { desktopStatus } from './os_desktop_status.js?v=2';
+import { desktopStatus } from './os_desktop_status.js?v=4';
+import { errorText } from './error_text.js?v=1';
 import { ThemeFonts } from './os_fonts.js?v=2';
 import { FontStudio } from './os_font_studio.js?v=3';
 import { publishDesktopTheme } from './desktop_host.js';
-import { DesktopWidgets } from './os_widgets.js?v=16';
-import { ThemeHomePreview } from './os_theme_home_preview.js?v=17';
+import { DesktopWidgets } from './os_widgets.js?v=18';
+import { ThemeHomePreview } from './os_theme_home_preview.js?v=19';
 import { TransitionStudio } from './os_transition_studio.js?v=1';
 import { TransitionPlayer } from './os_transition_player.js?v=1';
 import { themeTransitions } from './os_transition_format.js?v=1';
 import { decodeThemeFile, encodeThemeFile, normalizeStoredTheme, managedThemeImage, THEME_FILE_MAX_BYTES } from './os_theme_file.js?v=4';
-import { DesktopHome, HomePreferences } from './os_desktop_home.js?v=10';
+import { DesktopHome, HomePreferences } from './os_desktop_home.js?v=11';
 import { OS_ICON_PATHS, osIconSvg } from './os_icons.js?v=3';
 // F17: bundled apps plus the ones installed from Iris Store, read once when the desktop loads.
-import { OS_APP_CATALOG, OS_APP_MODULES, OS_APP_STYLES, OS_WIDGET_CATALOG, INSTALLED_APPS, reloadInstalledApps } from './os_app_sources.js?v=8';
+import { OS_APP_CATALOG, OS_APP_MODULES, OS_APP_STYLES, OS_WIDGET_CATALOG, INSTALLED_APPS, reloadInstalledApps } from './os_app_sources.js?v=10';
 import { createAppHost } from './os_app_host.js?v=5';
 import { createAppRegistry } from './os_app_registry.js?v=6';
 import { OS_THEME_DEFAULT, OS_THEME_PRESETS } from './os_theme.js?v=4';
 import { installIrisCursor } from './iris_cursor.js?v=1';
-import { CAMERA_ERROR_MESSAGES, attachCameraPreview, hasLiveCameraStream } from './camera_preview.js?v=3';
+import { CAMERA_ERROR_MESSAGES, attachCameraPreview, hasLiveCameraStream } from './camera_preview.js?v=4';
 import * as THREE from 'three';
 import {
     filterMarketplaceEntries,
     marketplaceEntries,
     marketplacePage,
     marketplaceSummary,
-} from './marketplace_state.js?v=3';
-import { companionLocomotionStatus } from './companion_locomotion_policy.js?v=2';
-import { IrisPlayerApp } from './iris_player.js?v=8';
+    skillIdentifier,
+    skillReviewRequest,
+} from './marketplace_state.js?v=4';
+import { companionLocomotionStatus } from './companion_locomotion_policy.js?v=3';
+import { IrisPlayerApp } from './iris_player.js?v=9';
+import { TextSizeControl, currentTextScale } from './text_size.js?v=2';
 import { ContinuityCenterApp } from './continuity_center.js?v=11';
-import { ModelCatalogApp } from './model_catalog.js?v=3';
+import { ModelCatalogApp } from './model_catalog.js?v=4';
 import { VisionModelApp } from './vision_model_settings.js?v=2';
 import { RenderSettings } from './render_settings.js?v=5';
-import { CapabilityCenterApp } from './capability_center.js?v=11';
+import { CapabilityCenterApp } from './capability_center.js?v=14';
 import { NotificationCenterApp } from './notification_center.js?v=8';
 import { InboxApp } from './inbox_app.js?v=9';
-import { formatCronSchedule } from './routines_state.js?v=1';
+import { formatCronSchedule, routineErrorText, routineTimeText } from './routines_state.js?v=2';
 import { asyncRunCapabilities } from './async_agents_state.js?v=1';
 import {
     mergeWakeSettingsSnapshot,
@@ -74,6 +78,17 @@ const STATE_META = Object.freeze({
 
 
 
+/** The engine's mission states, in the words people read. */
+const MISSION_STATUS = Object.freeze({
+    triage: 'Por revisar', todo: 'Pendiente', pending: 'Pendiente', ready: 'Lista', running: 'En curso',
+    blocked: 'Bloqueada', done: 'Terminada', archived: 'Archivada',
+});
+
+function missionStatusLabel(status = '') {
+    const key = String(status || '').trim().toLowerCase();
+    return MISSION_STATUS[key] || (key ? String(status) : 'Sin estado');
+}
+
 const TOOL_TO_STATE = Object.freeze({
     skill: 'skill',
     skills: 'skill',
@@ -99,7 +114,7 @@ const TOOL_LABELS = Object.freeze({
     patch: 'Aplicando cambio',
     skills_list: 'Listando skills',
     skill_view: 'Leyendo skill',
-    cronjob: 'Tarea cron',
+    cronjob: 'Tarea programada',
 });
 
 const TOOL_DONE_LABELS = Object.freeze({
@@ -115,7 +130,7 @@ const TOOL_DONE_LABELS = Object.freeze({
     patch: 'Cambio aplicado',
     skills_list: 'Skills listadas',
     skill_view: 'Skill leída',
-    cronjob: 'Cron actualizado',
+    cronjob: 'Tarea programada actualizada',
 });
 
 function clampTimeline(items, max = 48) {
@@ -329,6 +344,7 @@ export class HermesActivityCanvas {
         this._selectedCronJobId = '';
         this._selectedCronOutputId = '';
         this._cronError = '';
+        this._cronActionError = '';
         this._cronJobOutputsError = '';
         this._cronLoading = false;
         this._cronJobOutputsLoading = false;
@@ -353,6 +369,8 @@ export class HermesActivityCanvas {
         this._skillsQuery = '';
         this._skillsOnlyEligible = false;
         this._skillsExpanded = '';
+        this._skillNotices = [];
+        this._skillNoticesHtml = '';
         this._skillsMarket = [];
         this._skillsMarketSummary = null;
         this._skillsMarketError = '';
@@ -565,7 +583,7 @@ export class HermesActivityCanvas {
                         <h2>IRIS OS</h2>
                         </div>
                     </div>
-                    <div class="os-top-status" role="status" aria-live="polite" aria-atomic="true" data-tone="checking">
+                    <div class="os-top-status" role="status" aria-live="off" data-tone="checking">
                         <span class="os-status-dot" aria-hidden="true"></span>
                         <strong class="os-status-readout">Comprobando conexión…</strong>
                     </div>
@@ -609,7 +627,7 @@ export class HermesActivityCanvas {
                         <div>${osIcon('camera')}<strong>Cámara</strong><em class="os-service-camera-status is-checking">Comprobando</em></div>
                         <div>${osIcon('voice')}<strong>Micrófono</strong><em class="os-service-mic-status is-checking">Comprobando</em></div>
                         <div>${osIcon('memory')}<strong>Memoria</strong><em class="os-service-memory-status is-checking">Comprobando</em></div>
-                        <div>${osIcon('skills')}<strong>Skills</strong><em class="os-service-skills-status is-checking">Comprobando</em></div>
+                        <div>${osIcon('skills')}<strong>Habilidades de IA</strong><em class="os-service-skills-status is-checking">Comprobando</em></div>
                         <div>${osIcon('gateway')}<strong>IA</strong><em class="os-service-gateway-status is-checking">Comprobando</em></div>
                     </div>
                 </aside>
@@ -681,6 +699,7 @@ export class HermesActivityCanvas {
                             </div>
                         </section>
                         <section class="os-widgets" aria-label="Widgets del escritorio"></section>
+                        <div class="os-home-engine"></div>
                         <div class="os-window-layer" aria-label="Ventanas de Iris OS"></div>
                         <div class="os-window-taskbar" aria-label="Ventanas abiertas"></div>
                         <div class="os-snap-preview" aria-hidden="true"></div>
@@ -764,7 +783,7 @@ export class HermesActivityCanvas {
                         </button>
                         <button class="os-app-card" type="button" data-os-open="marketplace" data-accent="magenta">
                             ${osIcon('marketplace')}
-                            <strong>Marketplace</strong>
+                            <strong>Habilidades de IA</strong>
                             <p class="os-marketplace-brief">Skills y MCP disponibles</p>
                         </button>
                         <button class="os-app-card" type="button" data-os-open="notifications" data-accent="cyan">
@@ -812,8 +831,8 @@ export class HermesActivityCanvas {
                                 <div class="os-holo-core" aria-hidden="true">
                                     <span></span><span></span><span></span>
                                 </div>
-                                <div class="os-device-stat"><small>CPU / Local</small><strong class="os-cpu-readout">N/D</strong></div>
-                                <div class="os-device-stat"><small>Runtime</small><strong class="os-network-readout">Comprobando</strong></div>
+                                <div class="os-device-stat"><small>Procesador</small><strong class="os-cpu-readout">N/D</strong></div>
+                                <div class="os-device-stat"><small>IRIS OS</small><strong class="os-network-readout">Comprobando</strong></div>
                                 <div class="os-device-stat"><small>Micrófono</small><strong class="os-mic-readout">Comprobando</strong></div>
                                 <div class="os-device-stat"><small>Cámara</small><strong class="os-camera-readout">Comprobando</strong></div>
                             </div>
@@ -833,7 +852,7 @@ export class HermesActivityCanvas {
                     </div>
                     <div class="os-bottom-bar">
                         <span class="os-bottom-dot"></span>
-                        <p class="os-footer-message">"No estoy aqui solo para responder. Estoy aqui para ayudarte a coordinar, recordar y crear."</p>
+                        <p class="os-footer-message">"No estoy aquí solo para responder. Estoy aquí para ayudarte a coordinar, recordar y crear."</p>
                         <strong>IRIS</strong>
                     </div>
                     </div>
@@ -862,7 +881,7 @@ export class HermesActivityCanvas {
                         <div class="os-status-line os-camera-status">Cámara en espera.</div>
                         <aside class="os-vision-controls">
                             <div class="os-vision-state-row">
-                                <span class="os-vision-state" data-state="off">OFF</span>
+                                <span class="os-vision-state" data-state="off">Apagada</span>
                                 <span>Procesamiento local</span>
                             </div>
                             <label class="os-vision-switch">
@@ -891,7 +910,7 @@ export class HermesActivityCanvas {
                                 <button type="button" data-vision-action="clear">Borrar historial</button>
                             </div>
                             <div class="os-vision-privacy">
-                                <strong>PRIVACY LOCK</strong>
+                                <strong>TU PRIVACIDAD</strong>
                                 <span>Sin audio · sin imágenes guardadas · sin conversación automática</span>
                             </div>
                             <div class="os-subhead">Actividad resumida</div>
@@ -903,17 +922,17 @@ export class HermesActivityCanvas {
                     <div class="workbench-current">
                         <span class="workbench-pulse"></span>
                         <div>
-                            <strong class="workbench-state">Idle</strong>
+                            <strong class="workbench-state">En espera</strong>
                             <p class="workbench-detail">IRIS en espera</p>
                         </div>
                     </div>
                     <div class="workbench-grid">
                         <div class="workbench-card">
-                            <span class="workbench-card-label">Tool</span>
-                            <strong class="workbench-tool">none</strong>
+                            <span class="workbench-card-label">Herramienta</span>
+                            <strong class="workbench-tool">ninguna</strong>
                         </div>
                         <div class="workbench-card">
-                            <span class="workbench-card-label">Queue</span>
+                            <span class="workbench-card-label">Actividad</span>
                             <strong class="workbench-count">0 eventos</strong>
                         </div>
                     </div>
@@ -1058,7 +1077,7 @@ export class HermesActivityCanvas {
                             <section class="os-compatibility-ribbon" data-state="standby" aria-label="Compatibilidad de IRIS con el motor de IA">
                                 <div class="os-compatibility-mark">IRIS<br><span>×</span><br>HERMES</div>
                                 <div>
-                                    <span>Compatibilidad del runtime</span>
+                                    <span>Compatibilidad del motor de IA</span>
                                     <strong class="os-compatibility-label">Pendiente de revisión</strong>
                                     <p class="os-compatibility-detail">Doctor verificará plataforma, instalación y versión antes de activar funciones avanzadas.</p>
                                 </div>
@@ -1072,7 +1091,7 @@ export class HermesActivityCanvas {
                                 <article><span>Avisos</span><strong class="os-doctor-warnings">0</strong></article>
                                 <article><span>Comprobaciones</span><strong class="os-doctor-check-total">0</strong></article>
                             </div>
-                            <section class="os-doctor-actions" aria-label="Doctor quick actions"></section>
+                            <section class="os-doctor-actions" aria-label="Acciones rápidas del diagnóstico"></section>
                             <section class="os-gateway-manager" aria-label="Servicio de IA">
                                 <header>
                                     <div>
@@ -1084,16 +1103,16 @@ export class HermesActivityCanvas {
                                 <div class="os-gateway-grid">
                                     <article><span>Puerto</span><strong class="os-gateway-port">8642</strong></article>
                                     <article><span>Entrega</span><strong class="os-gateway-delivery">Pendiente</strong></article>
-                                    <article><span>Cron</span><strong class="os-gateway-cron">Verificando</strong></article>
+                                    <article><span>Tareas programadas</span><strong class="os-gateway-cron">Verificando</strong></article>
                                 </div>
                                 <div class="os-gateway-actions">
                                     <button type="button" data-gateway-action="start">Iniciar IRIS</button>
                                     <button type="button" data-gateway-action="stop">Detener IA</button>
                                     <button type="button" data-gateway-action="restart">Reiniciar IRIS</button>
-                                    <button type="button" data-gateway-action="logs">Logs</button>
+                                    <button type="button" data-gateway-action="logs">Ver registro</button>
                                 </div>
                                 <p>Reinicia el asistente sin cerrar tus ventanas. Puede interrumpir una respuesta en curso.</p>
-                                <pre class="os-gateway-log">Los logs del gateway apareceran aqui.</pre>
+                                <pre class="os-gateway-log">El registro del servicio de IA aparecerá aquí.</pre>
                             </section>
                             <section class="os-doctor-check-panel">
                                 <header><span>Comprobaciones</span><strong class="os-doctor-check-state">En espera</strong></header>
@@ -1210,7 +1229,7 @@ export class HermesActivityCanvas {
                                 <p>Administra los servidores MCP que el motor de IA ya tiene configurados.</p>
                             </div>
                             <div class="os-section-actions">
-                                <button class="os-refresh" type="button" data-os-open="marketplace">Explorar Marketplace</button>
+                                <button class="os-refresh" type="button" data-os-open="marketplace">Buscar habilidades de IA</button>
                                 <button class="os-refresh" type="button" data-os-refresh="tools">Actualizar</button>
                             </div>
                         </div>
@@ -1227,10 +1246,11 @@ export class HermesActivityCanvas {
                                 <p>Estado, compatibilidad y configuración de las capacidades que el motor de IA ya conoce.</p>
                             </div>
                             <div class="os-section-actions">
-                                <button class="os-refresh" type="button" data-os-open="marketplace">Explorar Marketplace</button>
+                                <button class="os-refresh" type="button" data-os-open="marketplace">Buscar habilidades de IA</button>
                                 <button class="os-refresh" type="button" data-os-refresh="skills">Actualizar</button>
                             </div>
                         </div>
+                        <div class="os-skill-notices" role="status" hidden></div>
                         <div class="os-status-line os-skills-status">Cargando skills...</div>
                         <div class="os-skills-toolbar">
                             <input class="os-skills-search" type="search" placeholder="Buscar skill">
@@ -1238,8 +1258,8 @@ export class HermesActivityCanvas {
                         </div>
                         <div class="os-skills-summary">
                             <article><span>Total</span><strong class="os-skills-total">0</strong></article>
-                            <article><span>En espera</span><strong class="os-skills-ready">0</strong></article>
-                            <article><span>Setup</span><strong class="os-skills-setup">0</strong></article>
+                            <article><span>Listas</span><strong class="os-skills-ready">0</strong></article>
+                            <article><span>Por configurar</span><strong class="os-skills-setup">0</strong></article>
                             <article><span>Fuentes</span><strong class="os-skills-sources">0</strong></article>
                         </div>
                         <div class="os-list os-skills-list"></div>
@@ -1254,8 +1274,8 @@ export class HermesActivityCanvas {
                             </div>
                             <div>
                                 <span class="mission-kicker">AMPLÍA LO QUE IRIS PUEDE HACER</span>
-                                <strong>Marketplace</strong>
-                                <p>Explora habilidades y conexiones MCP. Revisa sus requisitos antes de añadirlas a Iris.</p>
+                                <strong>Habilidades de IA</strong>
+                                <p>Habilidades y herramientas (MCP) que la IA puede usar. Revisa qué necesitan antes de añadirlas. Para instalar apps del escritorio, abre Iris Store.</p>
                             </div>
                             <div class="os-marketplace-metrics" aria-label="Resumen del catálogo">
                                 <article><span>Total</span><strong class="os-market-total">0</strong></article>
@@ -1264,6 +1284,7 @@ export class HermesActivityCanvas {
                                 <article><span>Instaladas</span><strong class="os-market-installed">0</strong></article>
                             </div>
                         </section>
+                        <div class="os-skill-notices" role="status" hidden></div>
                         <nav class="os-marketplace-kinds" aria-label="Tipo de extensión">
                             <button type="button" class="active" data-market-kind="all">Todo</button>
                             <button type="button" data-market-kind="skill">Skills</button>
@@ -1272,7 +1293,7 @@ export class HermesActivityCanvas {
                         <section class="os-marketplace-toolbar">
                             <label class="os-marketplace-search">
                                 ${osIcon('marketplace')}
-                                <input class="os-market-search" type="search" placeholder="Buscar por nombre, función, fuente o categoría" autocomplete="off">
+                                <input class="os-market-search" type="search" aria-label="Buscar habilidades de IA" placeholder="Buscar por nombre, función, fuente o categoría" autocomplete="off">
                             </label>
                             <select class="os-market-category" aria-label="Filtrar categoría">
                                 <option value="all">Todas las categorías</option>
@@ -1288,16 +1309,16 @@ export class HermesActivityCanvas {
                         <div class="os-status-line os-market-status">Leyendo catálogos del motor de IA...</div>
                         <div class="os-marketplace-list"></div>
                         <footer class="os-marketplace-footnote">
-                            <span>Explorar no instala nada ni conecta servicios.</span>
+                            <span>Explorar no instala nada ni conecta servicios. IRIS no usa skills.sh ni ClawHub porque no revisan lo que publican.</span>
                             <strong>Las instalaciones las administra el motor de IA.</strong>
                         </footer>
                     </div>
                 </div>
                 <div class="workbench-view" data-workbench-view="player">
-                    <div class="iris-player-host" aria-live="polite"></div>
+                    <div class="iris-player-host"></div>
                 </div>
                 <div class="workbench-view" data-workbench-view="continuity">
-                    <div class="continuity-center-host" aria-live="polite"></div>
+                    <div class="continuity-center-host"></div>
                 </div>
                 <div class="workbench-view" data-workbench-view="models">
                     <div class="models-tabs" role="tablist" aria-label="Modelos">
@@ -1330,6 +1351,7 @@ ${this._moduleViewsHtml()}
                         </div>
                         <nav class="os-settings-jump" aria-label="Secciones de configuración">
                             <button type="button" data-settings-jump="settings-system">Sistema</button>
+                            <button type="button" data-settings-jump="settings-text-size">Tamaño del texto</button>
                             <button type="button" data-settings-jump="settings-performance">Rendimiento</button>
                             <button type="button" data-settings-jump="settings-connections">Cuentas</button>
                              <button type="button" data-settings-jump="settings-apps">Aplicaciones</button>
@@ -1374,6 +1396,10 @@ ${this._moduleViewsHtml()}
                                     <button type="button" data-settings-open-app="conexiones">Abrir Conexiones</button>
                                 </div>
                             </section>
+                            <section class="os-theme-card os-text-size-settings" id="settings-text-size">
+                                <header><span>Tamaño del texto</span></header>
+                                <p>Agranda el texto del chat, las aplicaciones, Companion y Configuración.</p>
+                            </section>
                             <section class="os-theme-card os-render-settings" id="settings-performance"></section>
                             <section class="os-theme-card os-home-apps-entry" id="settings-apps">
                                 <header><span>Inicio y aplicaciones</span><strong class="os-update-pill">Personalizar</strong></header>
@@ -1381,20 +1407,20 @@ ${this._moduleViewsHtml()}
                                 <div class="os-update-actions"><button type="button" data-settings-personalize>Personalizar inicio</button><button type="button" data-settings-open-app="app-manager">Administrar aplicaciones</button></div>
                             </section>
                             <section class="os-theme-card os-companion-settings" id="settings-companion" data-companion-settings-state="standby">
-                                <header><span>Desktop Companion</span><strong class="os-update-pill" data-companion-settings-pill>OPT-IN</strong></header>
+                                <header><span>Desktop Companion</span><strong class="os-update-pill" data-companion-settings-pill>Opcional</strong></header>
                                 <p>Configura la presencia flotante instalada. Guardar no abre, instala ni añade el Companion al inicio.</p>
                                 <div class="os-companion-signal" aria-label="Contrato de privacidad del Desktop Companion">
                                     <span><i></i><b>MIC</b><small>Solo escucha autorizada</small></span>
                                     <span><i></i><b>CAM</b><small>Clic + concesión exclusiva</small></span>
-                                    <span><i></i><b>DATA</b><small>Sin vídeo ni audio capturado por WebSocket</small></span>
-                                    <span><i></i><b>MOVE</b><small>Opt-in + área útil nativa</small></span>
+                                    <span><i></i><b>DATOS</b><small>No envía vídeo ni audio</small></span>
+                                    <span><i></i><b>MOVER</b><small>Solo si lo activas</small></span>
                                 </div>
                                 <div class="os-companion-lifecycle" aria-label="Diagnóstico local del Desktop Companion">
                                     <div class="os-companion-telemetry">
-                                        <article data-companion-channel="package"><span>PACKAGE</span><strong>WAIT</strong><small>Buscando instalador local…</small></article>
-                                        <article data-companion-channel="app"><span>APP</span><strong>WAIT</strong><small>Comprobando instalación…</small></article>
-                                        <article data-companion-channel="webview"><span>WEBVIEW</span><strong>WAIT</strong><small>Comprobando runtime…</small></article>
-                                        <article data-companion-channel="core"><span>CORE</span><strong>WAIT</strong><small>Comprobando loopback…</small></article>
+                                        <article data-companion-channel="package"><span>INSTALADOR</span><strong>EN ESPERA</strong><small>Buscando instalador local…</small></article>
+                                        <article data-companion-channel="app"><span>APP</span><strong>EN ESPERA</strong><small>Comprobando instalación…</small></article>
+                                        <article data-companion-channel="webview"><span>WEBVIEW2</span><strong>EN ESPERA</strong><small>Comprobando componente de Windows…</small></article>
+                                        <article data-companion-channel="core"><span>IRIS OS</span><strong>EN ESPERA</strong><small>Comprobando conexión…</small></article>
                                     </div>
                                     <label class="os-companion-setting-row os-companion-autostart-row">
                                         <span><strong>Iniciar con Windows</strong><small>Independiente del servicio de IA. Reversible y disponible solo después de instalar.</small></span>
@@ -1420,8 +1446,8 @@ ${this._moduleViewsHtml()}
                                     <input type="checkbox" data-companion-field="companion_reduced_motion">
                                 </label>
                                 <div class="os-companion-motion-state" data-companion-motion-state="off">
-                                    <span>MOTION CHANNEL</span>
-                                    <strong data-companion-motion-code>OFF</strong>
+                                    <span>MOVIMIENTO</span>
+                                    <strong data-companion-motion-code>APAGADO</strong>
                                     <small data-companion-motion-detail>La ventana permanece fija.</small>
                                 </div>
                                 <label class="os-companion-setting-row">
@@ -1429,7 +1455,7 @@ ${this._moduleViewsHtml()}
                                     <input type="checkbox" data-companion-field="companion_locomotion_enabled">
                                 </label>
                                 <label class="os-companion-setting-row">
-                                    <span><strong>Quiet mode</strong><small>Bloquea el desplazamiento sin borrar la preferencia de locomoción.</small></span>
+                                    <span><strong>Modo tranquilo</strong><small>Bloquea el desplazamiento sin borrar la preferencia de locomoción.</small></span>
                                     <input type="checkbox" data-companion-field="companion_quiet_mode">
                                 </label>
                                 <label class="os-companion-setting-row">
@@ -1442,7 +1468,7 @@ ${this._moduleViewsHtml()}
                                 </label>
                                 <label class="os-companion-scale-field">
                                     <span>Tamaño del avatar <output data-companion-scale-value>100%</output></span>
-                                    <input type="range" min="0.75" max="1.5" step="0.05" value="1" data-companion-field="companion_scale">
+                                    <input type="range" min="0.75" max="1.5" step="0.05" value="1" aria-label="Tamaño del avatar" data-companion-field="companion_scale">
                                 </label>
                                 <div class="os-update-actions">
                                     <button type="button" data-companion-action="save">Guardar preferencias</button>
@@ -1450,7 +1476,7 @@ ${this._moduleViewsHtml()}
                                 <div class="os-status-line os-companion-save-status" role="status" aria-live="polite">Guardar no abre ni cambia el estado de cámara o micrófono.</div>
                             </section>
                             <section class="os-theme-card os-voice-settings" id="settings-voice" data-voice-settings-state="off">
-                                <header><span>Activación por voz</span><strong class="os-update-pill" data-voice-settings-pill>OFF</strong></header>
+                                <header><span>Activación por voz</span><strong class="os-update-pill" data-voice-settings-pill>Apagada</strong></header>
                                 <p>El motor de voz detecta la frase localmente y toma el micrófono solo después de una activación explícita.</p>
                                 <label class="os-voice-switch-row">
                                     <span><strong>Restaurar escucha al iniciar</strong><small>Apagada por defecto. Esta preferencia no inicia una captura al guardarla.</small></span>
@@ -1475,7 +1501,7 @@ ${this._moduleViewsHtml()}
                                 </label>
                                 <label class="os-voice-phrase-field">
                                     <span>Sensibilidad <output data-voice-sensitivity-value>60%</output></span>
-                                    <input type="range" min="0" max="1" step="0.05" value="0.6" data-voice-field="sensitivity">
+                                    <input type="range" min="0" max="1" step="0.05" value="0.6" aria-label="Sensibilidad de la frase de activación" data-voice-field="sensitivity">
                                     <small>Más alta = más estricta y menos activaciones accidentales. El cambio se aplica localmente.</small>
                                 </label>
                                 <div class="os-voice-engine-state">
@@ -1556,6 +1582,7 @@ ${this._moduleViewsHtml()}
         });
         this._modelsTab = 'selector';
         this._renderSettings = new RenderSettings(this.panel.querySelector('.os-render-settings'));
+        new TextSizeControl(this.panel.querySelector('.os-text-size-settings'));
         const modelsTabs = this.panel.querySelector('.models-tabs');
         modelsTabs?.addEventListener('click', (event) => {
             const tab = event.target?.closest?.('[data-models-tab]');
@@ -1923,6 +1950,10 @@ ${this._moduleViewsHtml()}
             this._marketplaceVisibleLimit = 80;
             this._renderSkillsMarketplace();
         });
+        this.panel.querySelectorAll('.os-skill-notices').forEach((node) => node.addEventListener('click', async (ev) => {
+            const button = ev.target?.closest?.('[data-skill-folder]');
+            if (button) button.textContent = await this._copyText(button.dataset.skillFolder) ? 'Dirección copiada' : 'No se pudo copiar';
+        }));
         this.panel.querySelector('.os-marketplace-list')?.addEventListener('click', (ev) => {
             const loadMore = ev.target?.closest?.('[data-market-load-more]');
             if (loadMore) {
@@ -1992,7 +2023,7 @@ ${this._moduleViewsHtml()}
             this._companionSettingsDirty = false;
             this._companionSettingsLoaded = true;
         } catch (error) {
-            this._companionSettingsError = error?.message || 'No pude leer las preferencias del Companion.';
+            this._companionSettingsError = errorText(error, 'No pude leer las preferencias del Companion.');
         } finally {
             this._companionSettingsLoading = false;
             this._renderCompanionSettings();
@@ -2009,7 +2040,7 @@ ${this._moduleViewsHtml()}
             this._companionLifecycle = await this._responseJson(response, 'Diagnóstico del Companion');
         } catch (error) {
             this._companionLifecycle = null;
-            this._companionLifecycleError = error?.message || 'No pude diagnosticar el Desktop Companion.';
+            this._companionLifecycleError = errorText(error, 'No pude diagnosticar el Desktop Companion.');
         } finally {
             this._companionLifecycleLoading = false;
             this._renderCompanionLifecycle();
@@ -2065,7 +2096,7 @@ ${this._moduleViewsHtml()}
                     ? `Desktop Companion cerrado.${warnings ? ` ${warnings}` : ''}`
                     : warnings;
         } catch (error) {
-            this._companionLifecycleError = error?.message || 'No pude completar la acción del Companion.';
+            this._companionLifecycleError = errorText(error, 'No pude completar la acción del Companion.');
             this._renderCompanionLifecycle();
         } finally {
             this._companionLifecycleAction = '';
@@ -2089,7 +2120,7 @@ ${this._moduleViewsHtml()}
         };
         if (!report) {
             for (const name of ['package', 'app', 'webview', 'core']) {
-                setChannel(name, loading ? 'SCAN' : 'WAIT', loading ? 'Diagnóstico local en curso…' : 'Esperando diagnóstico.');
+                setChannel(name, loading ? 'REVISANDO' : 'EN ESPERA', loading ? 'Diagnóstico local en curso…' : 'Esperando diagnóstico.', loading ? 'scan' : 'wait');
             }
         } else {
             const pkg = report.package || {};
@@ -2098,7 +2129,7 @@ ${this._moduleViewsHtml()}
             const core = report.core || {};
             setChannel(
                 'package',
-                pkg.trusted ? 'VALID' : pkg.available ? 'BLOCK' : 'NONE',
+                pkg.trusted ? 'VÁLIDO' : pkg.available ? 'BLOQUEADO' : 'NO HAY',
                 pkg.trusted
                     ? `${pkg.version || 'sin versión'} · ${pkg.signed ? 'firmado' : 'sin firma digital'}`
                     : (pkg.error || 'No hay paquete local empaquetado.'),
@@ -2108,7 +2139,7 @@ ${this._moduleViewsHtml()}
                 && (install.installed || install.process_check_required);
             setChannel(
                 'app',
-                install.running ? 'LIVE' : processUnknown ? 'CHECK' : install.installed ? 'READY' : install.state === 'damaged' ? 'REPAIR' : 'ABSENT',
+                install.running ? 'ABIERTO' : processUnknown ? 'REVISAR' : install.installed ? 'LISTO' : install.state === 'damaged' ? 'REPARAR' : 'SIN INSTALAR',
                 install.installed
                     ? `${install.version || 'versión desconocida'} · ${install.running ? 'ejecutándose' : processUnknown ? 'estado de proceso no comprobable' : 'cerrado'}`
                     : processUnknown ? 'Instalación incompleta · proceso no comprobable.' : install.state === 'damaged' ? 'Registro incompleto o ejecutable ausente.' : 'Todavía no está instalado.',
@@ -2116,15 +2147,15 @@ ${this._moduleViewsHtml()}
             );
             setChannel(
                 'webview',
-                webview.available ? 'READY' : 'MISS',
+                webview.available ? 'LISTO' : 'FALTA',
                 webview.available
                     ? `WebView2 ${webview.version || 'detectado'}`
                     : report.package?.webview2_mode === 'downloadBootstrapper'
                         ? 'No detectado · el instalador puede requerir Internet.'
-                        : 'WebView2 Runtime no detectado.',
+                        : 'WebView2 no detectado.',
                 webview.available ? 'ready' : 'blocked',
             );
-            setChannel('core', core.available ? 'LIVE' : 'IDLE', core.available ? `IRIS Core responde en loopback:${core.port}` : `Core no responde en loopback:${core.port}`, core.available ? 'ready' : 'missing');
+            setChannel('core', core.available ? 'ABIERTO' : 'CERRADO', core.available ? `IRIS responde en este equipo (puerto ${core.port}).` : `IRIS no responde en este equipo (puerto ${core.port}).`, core.available ? 'ready' : 'missing');
         }
 
         const installButton = card.querySelector('[data-companion-lifecycle-action="install"]');
@@ -2206,7 +2237,7 @@ ${this._moduleViewsHtml()}
         if (card) {
             card.dataset.companionSettingsState = 'dirty';
             const pill = card.querySelector('[data-companion-settings-pill]');
-            if (pill) pill.textContent = 'DRAFT';
+            if (pill) pill.textContent = 'Sin guardar';
             const save = card.querySelector('[data-companion-action="save"]');
             if (save) save.disabled = false;
         }
@@ -2247,7 +2278,7 @@ ${this._moduleViewsHtml()}
             this._companionSettings = { ...this._companionSettings, ...data };
             this._companionSettingsDirty = false;
         } catch (error) {
-            this._companionSettingsError = error?.message || 'No pude guardar las preferencias del Companion.';
+            this._companionSettingsError = errorText(error, 'No pude guardar las preferencias del Companion.');
         } finally {
             this._companionSettingsLoading = false;
             this._renderCompanionSettings();
@@ -2297,8 +2328,8 @@ ${this._moduleViewsHtml()}
 
         const pill = card.querySelector('[data-companion-settings-pill]');
         if (pill) pill.textContent = this._companionSettingsError
-            ? 'ERROR'
-            : this._companionSettingsLoading ? 'SYNC' : this._companionSettingsDirty ? 'DRAFT' : 'LOCAL';
+            ? 'Error'
+            : this._companionSettingsLoading ? 'Actualizando' : this._companionSettingsDirty ? 'Sin guardar' : 'Guardado';
         const save = card.querySelector('[data-companion-action="save"]');
         if (save) {
             save.disabled = this._companionSettingsLoading || !this._companionSettingsLoaded || !this._companionSettingsDirty;
@@ -2321,7 +2352,7 @@ ${this._moduleViewsHtml()}
         state.dataset.companionMotionState = status.code.toLowerCase();
         const code = state.querySelector('[data-companion-motion-code]');
         const detail = state.querySelector('[data-companion-motion-detail]');
-        if (code) code.textContent = status.code;
+        if (code) code.textContent = status.label;
         if (detail) detail.textContent = status.detail;
     }
 
@@ -2339,7 +2370,7 @@ ${this._moduleViewsHtml()}
                 detail: data.runtime || {},
             }));
         } catch (error) {
-            this._wakeSettingsError = error?.message || 'No pude leer la activación por voz.';
+            this._wakeSettingsError = errorText(error, 'No pude leer la activación por voz.');
         } finally {
             this._wakeSettingsLoading = false;
             this._renderWakeSettings();
@@ -2359,7 +2390,7 @@ ${this._moduleViewsHtml()}
             this._sttSettings = data.settings || null;
             this._sttSettingsError = data.settings?.error || '';
         } catch (error) {
-            this._sttSettingsError = error?.message || 'No pude leer el idioma de la transcripción.';
+            this._sttSettingsError = errorText(error, 'No pude leer el idioma de la transcripción.');
         } finally {
             this._sttSettingsBusy = '';
             this._renderSttSettings();
@@ -2377,7 +2408,7 @@ ${this._moduleViewsHtml()}
             this._sttSettings = { ...this._sttSettings, ...saved };
             this._sttSettingsSaved = true;
         } catch (error) {
-            this._sttSettingsError = error?.message || 'No pude guardar el idioma de la transcripción.';
+            this._sttSettingsError = errorText(error, 'No pude guardar el idioma de la transcripción.');
         } finally {
             this._sttSettingsBusy = '';
             this._renderSttSettings();
@@ -2392,7 +2423,7 @@ ${this._moduleViewsHtml()}
         this._sttLanguageField.render(settings, { disabled: Boolean(this._sttSettingsBusy) });
         const pill = card.querySelector('[data-stt-settings-pill]');
         if (pill) pill.textContent = this._sttSettingsBusy
-            ? 'SYNC'
+            ? 'Actualizando'
             : !ready ? (this._sttSettingsError ? 'ERROR' : '…') : (settings.language || 'auto').toUpperCase();
         const status = card.querySelector('.os-stt-save-status');
         if (status) status.textContent = this._sttSettingsBusy === 'saving'
@@ -2476,7 +2507,7 @@ ${this._moduleViewsHtml()}
             }));
             window.dispatchEvent(new CustomEvent('IRIS:hermes-wake-settings-changed', { detail: data }));
         } catch (error) {
-            this._wakeSettingsError = error?.message || 'No pude guardar la activación por voz.';
+            this._wakeSettingsError = errorText(error, 'No pude guardar la activación por voz.');
             try {
                 const statusResponse = await fetch('/api/hermes-wake/settings?probe=false');
                 if (statusResponse.ok) {
@@ -2518,14 +2549,14 @@ ${this._moduleViewsHtml()}
                         : 'off';
         const pill = this.panel.querySelector('[data-voice-settings-pill]');
         if (pill) pill.textContent = active
-            ? 'LIVE'
+            ? 'Escuchando'
             : readiness.blocked
-                ? 'BLOCKED'
+                ? 'Bloqueada'
                 : enabled && readiness.ready
-                    ? 'READY'
+                    ? 'Lista'
                     : enabled
-                        ? 'SETUP'
-                        : 'OFF';
+                        ? 'Por configurar'
+                        : 'Apagada';
 
         const modeInput = this.panel.querySelector('[data-voice-field="mode"]');
         const customOption = this.panel.querySelector('[data-voice-custom-option]');
@@ -2598,7 +2629,7 @@ ${this._moduleViewsHtml()}
             processing: 'IRIS está respondiendo…',
             arming: 'Preparando motor local…',
             blocked: runtime.error || 'No se pudo abrir el micrófono',
-            disconnected: 'IRIS Core desconectado',
+            disconnected: 'IRIS no está abierto',
         };
         const profileDetail = this.panel.querySelector('[data-voice-profile-detail]');
         if (profileDetail) profileDetail.textContent = active
@@ -2779,12 +2810,14 @@ ${this._moduleViewsHtml()}
         this.panel.dataset.transparentCards = theme.transparentCards ? 'true' : 'false';
         this.panel.dataset.desktopTransition = theme.desktopTransition || 'none';
         // Dialogs and other overlays live on <body>, outside the workbench: give them the
-        // theme too (iris_dialog.css, command_palette.css, manual_voice.css).
+        // theme too (iris_dialog.css, command_center.css, command_palette.css, manual_voice.css).
         const root = globalThis.document?.documentElement;
         if (root?.style?.setProperty) {
             root.style.setProperty('--iris-theme-accent', theme.accent);
             root.style.setProperty('--iris-theme-accent-2', theme.accent2);
             root.style.setProperty('--iris-theme-ready', readyColor);
+            root.style.setProperty('--iris-theme-card-opacity', cardOpacity);
+            root.style.setProperty('--iris-theme-blur', blurIntensity);
             if (root.dataset) root.dataset.irisReducedMotion = theme.reducedMotion ? 'true' : 'false';
         }
         publishDesktopTheme(theme);
@@ -2842,10 +2875,22 @@ ${this._moduleViewsHtml()}
         if (!root || !label) return;
         const status = desktopStatus({ state: this.state, runtimeChecked: this._runtimeStatusLoadedAt > 0,
             runtimeReady: this._runtimeStatus?.status === 'running' && !this._runtimeStatusError,
-            wake: this._wakeRuntime, manualVoice: this._manualVoiceRuntime });
+            wake: this._wakeRuntime, manualVoice: this._manualVoiceRuntime, engine: this._engineState });
         if (label.textContent !== status.text) label.textContent = status.text;
         root.dataset.tone = status.tone;
         root.title = status.text;
+    }
+
+    /** Where js/engine_status.js shows its notice on the home. */
+    get engineNoticeHost() {
+        return this.panel?.querySelector('.os-home-engine') || null;
+    }
+
+    /** The AI engine ended, is coming back or needs the person: the header says so at once. */
+    setEngineState(state = '') {
+        this._engineState = state;
+        this._renderDesktopStatus();
+        if (this._gatewayLoadedAt) void this.loadGatewayStatus(true);
     }
 
     _renderDesktopHome() {
@@ -2854,6 +2899,9 @@ ${this._moduleViewsHtml()}
         this._renderDesktopNavigation();
         this.panel.querySelector('.os-home-welcome')?.classList.toggle('hidden', !!this._desktopWelcomeHidden);
         this.panel.querySelector('.os-home-launcher')?.classList.toggle('open', !!this._desktopLauncherOpen);
+        // The drawer covers the home: Tab must not go on to the icons behind it.
+        const behind = this.panel.querySelector('.os-widgets');
+        if (behind) behind.inert = !!this._desktopLauncherOpen;
         this.panel.querySelector('[data-os-launcher="toggle"]')?.classList.toggle('active', !!this._desktopLauncherOpen);
         this._renderWindowBar();
         this._syncDesktopWidgets?.();
@@ -3014,12 +3062,22 @@ ${this._moduleViewsHtml()}
     }
 
     _openOsApp(name = '') {
+        if (name === 'chat') { this.onOpenChat?.(); return; }
         const target = OS_APPS.resolve(name);
         if (target.kind === 'window') {
             this._openWindow(target.id);
             return;
         }
+        const from = globalThis.document?.activeElement;
         this._setTab(target.kind === 'tab' ? target.id : 'desktop');
+        if (target.kind !== 'tab' || !from?.closest?.('.os-home-launcher, .os-widgets')) return;
+        // The button that opened it is hidden now: the keyboard goes on in the view, not at the page's start.
+        const view = this.panel?.querySelector(`[data-workbench-view="${target.id}"]`);
+        if (!view) return;
+        view.tabIndex = -1;
+        view.setAttribute('role', 'region');
+        view.setAttribute('aria-label', target.app.name);
+        view.focus({ preventScroll: true });
     }
 
     /** The launcher's buttons, from the registry (visible apps in their order). */
@@ -3284,8 +3342,9 @@ ${this._moduleViewsHtml()}
         const fallback = {
             left: 42 + (count % 4) * 34,
             top: 36 + (count % 3) * 28,
-            width: app.window.width,
-            height: app.window.height,
+            // A larger text needs a larger window; the desktop's edges still limit it.
+            width: Math.round(app.window.width * currentTextScale()),
+            height: Math.round(app.window.height * currentTextScale()),
         };
         const layout = {
             ...this._windowLayoutFor(name, fallback),
@@ -3787,7 +3846,7 @@ ${this._moduleViewsHtml()}
             result = await reloadInstalledApps();
         } catch (error) {
             console.warn('[IRIS OS] No se pudo actualizar el catálogo de apps:', error);
-            return { ok: false, error: error?.message || 'No se pudo actualizar el escritorio.' };
+            return { ok: false, error: errorText(error, 'No se pudo actualizar el escritorio.') };
         }
         refreshAppCatalog();
         const { added, removed, updated } = result.changes;
@@ -4408,7 +4467,7 @@ ${this._moduleViewsHtml()}
         } catch (err) {
             if (generation !== this._cameraPreviewGeneration) return;
             this._cameraStream = null;
-            this._renderCameraPreview('No pude abrir la cámara: ' + (err?.message || err));
+            this._renderCameraPreview(errorText(err, 'No pude abrir la cámara. Comprueba que no la use otro programa.'));
         } finally {
             if (generation === this._cameraPreviewGeneration) this._cameraPreviewPending = false;
             const start = this.panel?.querySelector('[data-camera-action="start"]');
@@ -4457,7 +4516,7 @@ ${this._moduleViewsHtml()}
             this._visionEvents = Array.isArray(eventData.events) ? eventData.events : [];
             this._visionLoadedAt = Date.now();
         } catch (err) {
-            if (version === (this._visionStateVersion || 0)) this._visionError = err?.message || String(err);
+            if (version === (this._visionStateVersion || 0)) this._visionError = errorText(err);
         } finally {
             if (!this._visionSaving) this._visionLoading = false;
             this._renderVisionAssistant();
@@ -4509,7 +4568,7 @@ ${this._moduleViewsHtml()}
         } catch (err) {
             if (sequence !== this._visionSaveSequence) return;
             if (version === this._visionStateVersion) this._visionSettings = previous;
-            this._visionError = err?.message || String(err);
+            this._visionError = errorText(err);
         } finally {
             if (sequence === this._visionSaveSequence) {
                 this._visionSaving = false;
@@ -4537,7 +4596,7 @@ ${this._moduleViewsHtml()}
             if (!response.ok) throw new Error(await this._responseError(response, 'Borrar historial visual'));
             this._visionEvents = [];
         } catch (err) {
-            this._visionError = err?.message || String(err);
+            this._visionError = errorText(err);
         } finally {
             this._visionLoading = false;
             this._renderVisionAssistant();
@@ -4550,7 +4609,7 @@ ${this._moduleViewsHtml()}
         const paused = !!settings.enabled && Number(settings.paused_until || 0) > Date.now() / 1000;
         const state = !settings.enabled ? 'off' : paused ? 'paused' : String(settings.state || 'waiting_camera');
         const labels = {
-            off: 'OFF', paused: 'PAUSADO', waiting_camera: 'ESPERANDO CÁMARA',
+            off: 'APAGADA', paused: 'PAUSADO', waiting_camera: 'ESPERANDO CÁMARA',
             camera_ready: 'CÁMARA LOCAL', observing: 'OBSERVANDO LOCAL',
         };
         const badge = this.panel.querySelector('.os-vision-state');
@@ -4711,7 +4770,7 @@ ${this._moduleViewsHtml()}
                 }
             } catch (error) {
                 await irisAlert({ title: 'No se guardó la imagen', icon: 'warning',
-                    message: error?.message || 'No pude guardar esa imagen.' });
+                    message: errorText(error, 'No pude guardar esa imagen.') });
             }
         }, { once: true });
         input.click();
@@ -4758,7 +4817,7 @@ ${this._moduleViewsHtml()}
                 next.systemCursor = this._osTheme.systemCursor;
                 if (!this._commitTransitionTheme(next)) throw new Error('No pude guardar ese tema. Se conserva el anterior.');
             } catch (error) {
-                if (current()) await irisAlert({ title: 'Tema no importado', icon: 'warning', message: error.message || 'No pude importar ese tema.' });
+                if (current()) await irisAlert({ title: 'Tema no importado', icon: 'warning', message: errorText(error, 'No pude importar ese tema.') });
             }
         }, { once: true });
         input.click();
@@ -4824,7 +4883,7 @@ ${this._moduleViewsHtml()}
             window.dispatchEvent(new CustomEvent('IRIS:system-updates', { detail: this._systemUpdates }));
         } catch (err) {
             this._systemUpdateJob = null;
-            this._systemUpdateError = err?.message || 'No se pudieron buscar actualizaciones.';
+            this._systemUpdateError = errorText(err, 'No se pudieron buscar actualizaciones.');
         } finally {
             this._systemUpdateLoading = false;
             this._systemUpdateApplying = false;
@@ -4869,7 +4928,7 @@ ${this._moduleViewsHtml()}
             await this._followSystemUpdate(payload);
         } catch (err) {
             this._systemUpdateJob = null;
-            this._systemUpdateError = err?.message || 'No se pudo instalar la actualización.';
+            this._systemUpdateError = errorText(err, 'No se pudo instalar la actualización.');
         } finally {
             this._systemUpdateApplying = false;
             this._renderSystemUpdates();
@@ -5312,7 +5371,7 @@ ${this._moduleViewsHtml()}
             this._asyncRunsLoadedAt = Date.now();
             if (this._selectedAsyncRunId) await this.loadAsyncRunDetail(this._selectedAsyncRunId, force);
         } catch (err) {
-            this._asyncRunsError = err?.message || String(err);
+            this._asyncRunsError = errorText(err);
         } finally {
             this._asyncRunsLoading = false;
             this._renderAsyncAgents();
@@ -5354,7 +5413,7 @@ ${this._moduleViewsHtml()}
                 this._renderDashboard?.();
             }
         } catch (err) {
-            if (isCurrent() && err?.name !== 'AbortError') this._asyncRunDetailError = err?.message || String(err);
+            if (isCurrent() && err?.name !== 'AbortError') this._asyncRunDetailError = errorText(err);
         } finally {
             if (this._asyncRunDetailRequest === request) {
                 this._asyncRunDetailRequest = null;
@@ -5417,7 +5476,7 @@ ${this._moduleViewsHtml()}
                 if (data.warning) this._asyncRunsError = data.warning;
                 else await this.loadAsyncAgents(true);
             } catch (err) {
-                this._asyncRunsError = err?.message || String(err);
+                this._asyncRunsError = errorText(err);
             } finally {
                 this._asyncRunAction = '';
                 this._renderAsyncAgents();
@@ -5438,7 +5497,7 @@ ${this._moduleViewsHtml()}
                 this._asyncRunsLoadedAt = 0;
                 await this.loadAsyncAgents(true);
             } catch (err) {
-                this._asyncRunDetailError = err?.message || String(err);
+                this._asyncRunDetailError = errorText(err);
             } finally {
                 this._asyncRunAction = '';
                 this._renderAsyncAgents();
@@ -5487,7 +5546,7 @@ ${this._moduleViewsHtml()}
             }
             this._missionLoadedAt = Date.now();
         } catch (err) {
-            this.missionError = err?.message || String(err);
+            this.missionError = errorText(err);
         } finally {
             this._missionLoading = false;
             this._renderMissionBoard();
@@ -5515,7 +5574,7 @@ ${this._moduleViewsHtml()}
             this._runtimeStatus = await res.json();
         } catch (err) {
             this._runtimeStatus = null;
-            this._runtimeStatusError = err?.message || String(err);
+            this._runtimeStatusError = errorText(err);
         } finally {
             this._runtimeStatusLoadedAt = Date.now();
             this._renderDashboard();
@@ -5531,7 +5590,7 @@ ${this._moduleViewsHtml()}
             this._systemMetrics = await res.json();
         } catch (err) {
             this._systemMetrics = null;
-            this._systemMetricsError = err?.message || String(err);
+            this._systemMetricsError = errorText(err);
         } finally {
             this._systemMetricsLoadedAt = Date.now();
             this._renderDashboard();
@@ -5555,7 +5614,7 @@ ${this._moduleViewsHtml()}
                 cameras: devices.filter(device => device.kind === 'videoinput').length,
             };
         } catch (err) {
-            this._deviceAvailability = { supported: false, microphones: null, cameras: null, error: err?.message || String(err) };
+            this._deviceAvailability = { supported: false, microphones: null, cameras: null, error: errorText(err) };
         } finally {
             this._deviceAvailabilityLoadedAt = Date.now();
             this._renderDashboard();
@@ -5574,7 +5633,7 @@ ${this._moduleViewsHtml()}
             this._hermesDiagnostics = await res.json();
             this._hermesDiagnosticsLoadedAt = Date.now();
         } catch (err) {
-            this._hermesDiagnosticsError = err?.message || String(err);
+            this._hermesDiagnosticsError = errorText(err);
         } finally {
             this._hermesDiagnosticsLoading = false;
             this._renderDashboard();
@@ -5603,7 +5662,7 @@ ${this._moduleViewsHtml()}
                 });
             }
         } catch (err) {
-            this._hermesDoctorError = err?.message || String(err);
+            this._hermesDoctorError = errorText(err);
         } finally {
             this._hermesDoctorLoading = false;
             this._renderHermesDoctor();
@@ -5622,12 +5681,12 @@ ${this._moduleViewsHtml()}
         this._renderGatewayManager();
         try {
             const res = await fetch('/api/gateway-status', { cache: 'no-store' });
-            if (!res.ok) throw new Error(await this._responseError(res, 'Estado del Gateway'));
+            if (!res.ok) throw new Error(await this._responseError(res, 'Estado del servicio de IA'));
             this._gatewayStatus = await res.json();
             this._gatewayLoadedAt = Date.now();
             this._loadVisibleGatewayLogs(force);
         } catch (err) {
-            this._gatewayError = err?.message || String(err);
+            this._gatewayError = errorText(err);
         } finally {
             this._gatewayLoading = false;
             this._renderGatewayManager();
@@ -5641,11 +5700,11 @@ ${this._moduleViewsHtml()}
         this._gatewayLogsLoading = true;
         try {
             const res = await fetch('/api/gateway-logs?limit=90', { cache: 'no-store' });
-            if (!res.ok) throw new Error(await this._responseError(res, 'Logs del Gateway'));
+            if (!res.ok) throw new Error(await this._responseError(res, 'Registro del servicio de IA'));
             this._gatewayLogs = await res.json();
             this._gatewayLogsLoadedAt = Date.now();
         } catch (err) {
-            this._gatewayError = `Logs: ${err?.message || String(err)}`;
+            this._gatewayError = errorText(err, 'No pude leer los registros. Vuelve a intentarlo.');
         } finally {
             this._gatewayLogsLoading = false;
             this._renderGatewayManager();
@@ -5690,12 +5749,12 @@ ${this._moduleViewsHtml()}
             }
             this.pushEvent({
                 state: normalized === 'stop' ? 'waiting' : 'job',
-                label: `Gateway ${normalized}`,
-                detail: data.message || data.detail || 'Accion completada',
-                tool: 'Gateway Manager',
+                label: ({ start: 'Servicio de IA iniciado', stop: 'Servicio de IA detenido', restart: 'Servicio de IA reiniciado' })[normalized] || 'Servicio de IA',
+                detail: data.message || data.detail || 'Acción completada',
+                tool: 'Motor de IA',
             });
         } catch (err) {
-            this._gatewayError = err?.message || String(err);
+            this._gatewayError = errorText(err);
         } finally {
             this._gatewayAction = '';
             this._gatewayLoadedAt = 0;
@@ -5724,7 +5783,7 @@ ${this._moduleViewsHtml()}
         try {
             await this._runGatewayAction('start');
         } catch (err) {
-            this._hermesDoctorError = `Start gateway: ${err?.message || String(err)}`;
+            this._hermesDoctorError = errorText(err, 'No pude iniciar el motor de IA. Vuelve a intentarlo.');
         } finally {
             this._hermesDoctorLoadedAt = 0;
             await Promise.allSettled([
@@ -5763,7 +5822,7 @@ ${this._moduleViewsHtml()}
             this._cronLoadedAt = Date.now();
             this._loadSelectedCronHistory(force);
         } catch (err) {
-            this._cronError = err?.message || String(err);
+            this._cronError = errorText(err);
         } finally {
             this._cronLoading = false;
             this._renderRoutines();
@@ -5779,12 +5838,12 @@ ${this._moduleViewsHtml()}
         this._renderRoutines();
         try {
             const res = await fetch('/api/cron/outputs?limit=8');
-            if (!res.ok) throw new Error(await this._responseError(res, 'Salidas de cron'));
+            if (!res.ok) throw new Error(await this._responseError(res, 'Resultados de las rutinas'));
             const data = await res.json();
             this._cronOutputs = Array.isArray(data.outputs) ? data.outputs : [];
             this._cronOutputsLoadedAt = Date.now();
         } catch (err) {
-            this._cronError = `outputs: ${err?.message || String(err)}`;
+            this._cronError = errorText(err, 'No pude leer los resultados de las rutinas.');
         } finally {
             this._cronOutputsLoading = false;
             this._renderRoutines();
@@ -5814,7 +5873,7 @@ ${this._moduleViewsHtml()}
             this._cronJobOutputsLoadedAt = Date.now();
         } catch (err) {
             if (isCurrent() && err?.name !== 'AbortError') {
-                this._cronJobOutputsError = err?.message || String(err);
+                this._cronJobOutputsError = errorText(err);
                 this._cronJobOutputs = [];
                 this._cronJobOutputsLoadedAt = 0;
             }
@@ -5866,24 +5925,25 @@ ${this._moduleViewsHtml()}
         const normalized = String(action || '').trim();
         if (!normalized || this._cronAction) return;
         if (normalized === 'refresh') {
+            this._cronActionError = '';
             this._cronLoadedAt = 0;
             await this.loadRoutines(true);
             return;
         }
         if (normalized === 'start_gateway') {
             this._cronAction = normalized;
-            this._cronError = '';
+            this._cronActionError = '';
             this._renderRoutines();
             try {
                 await this._runGatewayAction('start');
                 this.pushEvent({
                     state: 'job',
-                    label: 'Gateway iniciado',
-                    detail: 'Cron puede ejecutar rutinas en segundo plano',
+                    label: 'Servicio de IA iniciado',
+                    detail: 'Las rutinas ya pueden ejecutarse en segundo plano',
                     tool: 'Motor de IA',
                 });
             } catch (err) {
-                this._cronError = `gateway: ${err?.message || String(err)}`;
+                this._cronActionError = errorText(err, 'No pude cambiar el motor de IA. Vuelve a intentarlo.');
             } finally {
                 this._cronAction = '';
                 this._cronLoadedAt = 0;
@@ -5900,7 +5960,7 @@ ${this._moduleViewsHtml()}
             if (!answer) return;
             const { name, schedule, prompt } = answer;
             this._cronAction = normalized;
-            this._cronError = '';
+            this._cronActionError = '';
             this._renderRoutines();
             try {
                 const res = await fetch('/api/cron/jobs', {
@@ -5919,7 +5979,7 @@ ${this._moduleViewsHtml()}
                     tool: 'Tareas programadas',
                 });
             } catch (err) {
-                this._cronError = `create: ${err?.message || String(err)}`;
+                this._cronActionError = routineErrorText(errorText(err, 'No pude crear la rutina. Vuelve a intentarlo.'));
             } finally {
                 this._cronAction = '';
                 this._cronLoadedAt = 0;
@@ -5939,7 +5999,7 @@ ${this._moduleViewsHtml()}
             if (!answer) return;
             const { name, schedule, prompt } = answer;
             this._cronAction = normalized;
-            this._cronError = '';
+            this._cronActionError = '';
             this._renderRoutines();
             try {
                 const res = await fetch(`/api/cron/jobs/${encodeURIComponent(id)}`, {
@@ -5953,12 +6013,12 @@ ${this._moduleViewsHtml()}
                 }
                 this.pushEvent({
                     state: 'done',
-                    label: 'Cron actualizado',
+                    label: 'Rutina guardada',
                     detail: name || id,
                     tool: 'Tareas programadas',
                 });
             } catch (err) {
-                this._cronError = `edit: ${err?.message || String(err)}`;
+                this._cronActionError = routineErrorText(errorText(err, 'No pude guardar la rutina. Vuelve a intentarlo.'));
             } finally {
                 this._cronAction = '';
                 this._cronLoadedAt = 0;
@@ -5987,7 +6047,7 @@ ${this._moduleViewsHtml()}
             if (!ok) return;
         }
         this._cronAction = normalized;
-        this._cronError = '';
+        this._cronActionError = '';
         this._renderRoutines();
         try {
             const res = await fetch(endpoint, { method: normalized === 'delete' ? 'DELETE' : 'POST' });
@@ -5997,13 +6057,13 @@ ${this._moduleViewsHtml()}
             }
             this.pushEvent({
                 state: normalized === 'run' ? 'job' : 'done',
-                label: `Cron ${normalized}`,
+                label: ({ pause: 'Rutina pausada', resume: 'Rutina reanudada', run: 'Rutina ejecutada', delete: 'Rutina eliminada' })[normalized] || 'Rutina actualizada',
                 detail: this._cronJobName(this._cronJobs.find(job => this._cronJobId(job) === id) || { id }),
                 tool: 'Tareas programadas',
             });
             if (normalized === 'delete') this._selectedCronJobId = '';
         } catch (err) {
-            this._cronError = `${normalized}: ${err?.message || String(err)}`;
+            this._cronActionError = routineErrorText(errorText(err, 'No pude cambiar la rutina. Vuelve a intentarlo.'));
         } finally {
             this._cronAction = '';
             this._cronLoadedAt = 0;
@@ -6030,7 +6090,7 @@ ${this._moduleViewsHtml()}
                 throw new Error(await this._responseError(response, 'Narración de la rutina'));
             }
         } catch (err) {
-            this._cronError = `speak: ${err?.message || String(err)}`;
+            this._cronError = errorText(err, 'No pude leer el resultado en voz alta. Vuelve a intentarlo.');
             this._renderRoutines();
         }
     }
@@ -6050,7 +6110,7 @@ ${this._moduleViewsHtml()}
             this._mcpCatalog = Array.isArray(data.catalog) ? data.catalog : [];
             this._mcpLoadedAt = Date.now();
         } catch (err) {
-            this._mcpError = err?.message || String(err);
+            this._mcpError = errorText(err);
         } finally {
             this._mcpLoading = false;
             this._renderMcpCatalog();
@@ -6070,9 +6130,10 @@ ${this._moduleViewsHtml()}
             if (!res.ok) throw new Error(await this._responseError(res, 'Skills'));
             const data = await res.json();
             this._skillsCatalog = Array.isArray(data.skills) ? data.skills : [];
+            this._setSkillNotices(data.installed_notices);
             this._skillsLoadedAt = Date.now();
         } catch (err) {
-            this._skillsError = err?.message || String(err);
+            this._skillsError = errorText(err);
         } finally {
             this._skillsLoading = false;
             this._renderSkills();
@@ -6127,10 +6188,11 @@ ${this._moduleViewsHtml()}
                 cache: 'no-store',
                 signal: controller.signal,
             });
-            if (!res.ok) throw new Error(await this._responseError(res, 'Marketplace de skills'));
+            if (!res.ok) throw new Error(await this._responseError(res, 'Habilidades de IA'));
             const data = await res.json();
             if (requestToken !== this._skillsMarketRequestToken) return;
             this._skillsMarketSummary = data || {};
+            this._setSkillNotices(data?.installed_notices);
             const incoming = Array.isArray(data.catalog) ? data.catalog : [];
             if (append && !normalizedQuery) {
                 const merged = new Map(this._skillsMarket.map((entry) => [entry.id || entry.identifier || entry.name, entry]));
@@ -6143,12 +6205,12 @@ ${this._moduleViewsHtml()}
             this._skillsMarketPages = Number(data?.hub?.hub_pages || 1);
             this._skillsMarketLastQuery = normalizedQuery;
             if (data.success === false) {
-                this._skillsMarketError = data.error || 'Marketplace no disponible.';
+                this._skillsMarketError = data.error || 'No pude leer el catálogo de habilidades. Vuelve a intentarlo.';
             }
             this._skillsMarketLoadedAt = Date.now();
         } catch (err) {
             if (err?.name === 'AbortError') return;
-            this._skillsMarketError = err?.message || String(err);
+            this._skillsMarketError = errorText(err);
         } finally {
             if (requestToken === this._skillsMarketRequestToken) {
                 this._skillsMarketLoading = false;
@@ -6183,14 +6245,14 @@ ${this._moduleViewsHtml()}
             if (assigneeInput) assigneeInput.value = '';
             this.pushEvent({
                 state: 'job',
-                label: 'Mision creada',
+                label: 'Misión creada',
                 detail: title,
                 tool: 'Misiones',
             });
             this._missionLoading = false;
             await this.loadMissions(true);
         } catch (err) {
-            this.missionError = err?.message || String(err);
+            this.missionError = errorText(err);
         } finally {
             this._missionLoading = false;
             this._renderMissionBoard();
@@ -6202,7 +6264,7 @@ ${this._moduleViewsHtml()}
         if (!id || this._missionDetailLoading) return;
         this._missionDetailLoading = true;
         this.missionDetailError = '';
-        this.missionDetail = { task: { id, title: 'Cargando mision...' } };
+        this.missionDetail = { task: { id, title: 'Cargando misión…' } };
         this._renderMissionBoard();
         try {
             const params = new URLSearchParams();
@@ -6214,7 +6276,7 @@ ${this._moduleViewsHtml()}
             }
             this.missionDetail = await res.json();
         } catch (err) {
-            this.missionDetailError = err?.message || String(err);
+            this.missionDetailError = errorText(err);
         } finally {
             this._missionDetailLoading = false;
             this._renderMissionBoard();
@@ -6243,7 +6305,7 @@ ${this._moduleViewsHtml()}
         this.pushEvent({
             state: 'thinking',
             label: 'Tarea enviada al motor de IA',
-            detail: summary ? `Esperando actividad real: ${summary}` : 'Esperando actividad real del runtime',
+            detail: summary ? `Esperando actividad real: ${summary}` : 'Esperando actividad real del motor de IA',
             tool: 'Motor de IA',
         });
     }
@@ -6446,7 +6508,7 @@ ${this._moduleViewsHtml()}
         const listEl = this.panel.querySelector('.workbench-timeline');
         if (stateEl) stateEl.textContent = meta.label;
         if (detailEl) detailEl.textContent = this.currentDetail || meta.detail;
-        if (toolEl) toolEl.textContent = this.currentTool || 'none';
+        if (toolEl) toolEl.textContent = this.currentTool && this.currentTool !== 'none' ? this.currentTool : 'ninguna';
         if (countEl) countEl.textContent = `${this.timeline.length} eventos`;
         if (listEl) {
             listEl.innerHTML = this.timeline.slice(-12).reverse().map((item) => {
@@ -6512,12 +6574,12 @@ ${this._moduleViewsHtml()}
             : this._gatewayAction
                 ? `${({ start: 'Iniciando IRIS…', restart: 'Reiniciando IRIS…', stop: 'Deteniendo el servicio de IA…' })[this._gatewayAction] || 'Procesando…'}`
                 : running
-                    ? (healthy ? 'Ready' : 'Port only')
+                    ? (healthy ? 'Listo' : 'Responde con problemas')
                     : stopped
-                        ? 'Stopped'
+                        ? 'Detenido'
                         : diagnosticsGateway
                             ? diagnosticsGateway.split(/[(-]/)[0].trim()
-                            : 'Not checked';
+                            : 'Sin comprobar';
         return {
             status,
             healthStatus,
@@ -6619,21 +6681,21 @@ ${this._moduleViewsHtml()}
                 : asyncRuns.length
                     ? `${asyncRuns.length} tareas recientes`
                     : 'Tareas manuales y del chat');
-        setText('.os-mission-brief', this.missionError ? 'Kanban sin respuesta' : `${activeMissions} misiones activas`);
+        setText('.os-mission-brief', this.missionError ? 'Misiones sin respuesta' : `${activeMissions} misiones activas`);
         const cronGatewayDown = gatewayRuntime.stopped;
         const gatewayLabel = gatewayRuntime.label;
 
         setText('.os-cron-brief', this._cronError
-            ? 'Cron sin respuesta'
+            ? 'Rutinas sin respuesta'
             : cronGatewayDown
-                ? 'Gateway detenido. Cron no dispara rutinas'
+                ? 'IA detenida: las rutinas no se ejecutan'
                 : `${activeCron} rutinas activas`);
         setText('.os-mcp-brief', this._mcpError ? 'Catálogo no disponible' : `${this._mcpCatalog.length} disponibles · ${installedMcp} instalados (${mcpSource})`);
         setText('.os-skills-brief', this._skillsError
             ? 'Habilidades no disponibles'
             : totalSkills
                 ? `${readySkills}/${totalSkills} listas · el asistente decide cuándo usarlas`
-                : 'Skills instaladas');
+                : 'Habilidades instaladas');
         const marketplaceCount = this._skillsMarket.length + this._mcpCatalog.length;
         setText('.os-marketplace-brief', this._skillsMarketError && this._mcpError
             ? 'Catálogo no disponible'
@@ -6641,7 +6703,7 @@ ${this._moduleViewsHtml()}
         const doctorSummary = this._hermesDoctor?.summary || {};
         const doctorIssueCount = Number(doctorSummary.issue_count || 0);
         setText('.os-doctor-brief', this._hermesDoctorError
-            ? 'Doctor sin respuesta'
+            ? 'Diagnóstico sin respuesta'
             : this._hermesDoctorLoading
                 ? 'Ejecutando diagnóstico...'
                 : this._hermesDoctor
@@ -6673,14 +6735,14 @@ ${this._moduleViewsHtml()}
             node.classList.add(runtimeReady ? 'is-ready' : runtimeChecked ? 'is-offline' : 'is-checking');
         });
         setText('.os-home-readiness-kicker', gatewayReady ? 'Sistema listo' : runtimeReady ? 'IRIS OS local' : runtimeChecked ? 'Sin conexión local' : 'Comprobando sistema');
-        setText('.os-home-readiness-detail', gatewayReady ? 'IRIS OS y su motor de IA disponibles' : runtimeReady ? 'La conexión de IA no está lista' : runtimeChecked ? 'No se pudo verificar el runtime' : 'Consultando servicios locales');
+        setText('.os-home-readiness-detail', gatewayReady ? 'IRIS OS y su motor de IA disponibles' : runtimeReady ? 'La conexión de IA no está lista' : runtimeChecked ? 'IRIS OS no respondió' : 'Consultando servicios locales');
         setText('.os-system-summary', gatewayReady
             ? 'IRIS OS y su motor de IA están disponibles.'
             : runtimeReady
                 ? 'IRIS OS está activo; la conexión de IA requiere atención.'
                 : runtimeChecked
-                    ? 'El runtime local no respondió. Algunas funciones no están disponibles.'
-                    : 'Comprobando el runtime y los servicios locales.');
+                    ? 'IRIS OS no respondió. Algunas funciones no están disponibles.'
+                    : 'Comprobando IRIS OS y sus servicios.');
         setText('.os-footer-message', footerMessage);
         const gatewayServiceState = this._gatewayError
             ? 'error'
@@ -6692,9 +6754,9 @@ ${this._moduleViewsHtml()}
                         ? 'warning'
                     : 'unknown';
         const gatewayServiceLabel = gatewayServiceState === 'ready'
-            ? 'Listo'
+            ? 'Lista'
             : gatewayServiceState === 'stopped'
-                ? 'Detenido'
+                ? 'Detenida'
                 : gatewayLabel;
         setText('.os-service-gateway-status', gatewayServiceLabel);
         this.panel.querySelectorAll('.os-service-gateway-status').forEach((node) => {
@@ -6725,10 +6787,10 @@ ${this._moduleViewsHtml()}
         setHtml('.os-pending-list', pendingMissions.length
             ? pendingMissions.slice(0, 4).map((task) => {
                 const title = task.title || task.name || task.id || 'Tarea de IRIS';
-                const status = task.status || task.column || 'pending';
+                const status = missionStatusLabel(task.status || task.column || 'todo');
                 return `<article><b>${this._escape(title)}</b><span>${this._escape(status)}</span></article>`;
             }).join('')
-            : '<article class="is-empty"><b>Sin misiones pendientes</b><span>clear</span></article>');
+            : '<article class="is-empty"><b>Sin misiones pendientes</b><span>al día</span></article>');
 
         const completed = [...this.timeline].reverse().find(item => ['done', 'job'].includes(item.state)) || last;
         setText('.os-last-state', completed?.state === 'done' ? 'Completado' : (completed?.state ? 'Activo' : 'Listo'));
@@ -6739,7 +6801,7 @@ ${this._moduleViewsHtml()}
         const nextRoutine = this._nextCronJob();
         const nextRoutineName = nextRoutine?.name || nextRoutine?.title || nextRoutine?.id || '';
         const nextRoutineSchedule = nextRoutine?.schedule || nextRoutine?.cron || nextRoutine?.when || '';
-        setText('.os-routine-state', activeCron ? 'Programado' : 'Cron');
+        setText('.os-routine-state', activeCron ? 'Programado' : 'Sin rutinas');
         setText('.os-next-routine', nextRoutineName
             ? `${nextRoutineName} · ${this._cronNextLabel(nextRoutine)}${nextRoutineSchedule ? ` (${nextRoutineSchedule})` : ''}`.slice(0, 120)
             : 'Sin rutina activa.');
@@ -6749,7 +6811,7 @@ ${this._moduleViewsHtml()}
                 const itemMeta = STATE_META[item.state] || STATE_META.tool;
                 return `<article style="--event-color:${itemMeta.accent}"><b>${this._escape(item.label)}</b><span>${this._escape(item.time)}</span></article>`;
             }).join('')
-            : '<article class="is-empty"><b>Sin eventos recientes</b><span>idle</span></article>');
+            : '<article class="is-empty"><b>Sin eventos recientes</b><span>en calma</span></article>');
     }
 
     _projectLoadPercent(operationProgress = 18, context = {}) {
@@ -6824,7 +6886,7 @@ ${this._moduleViewsHtml()}
             const ms = numeric > 9999999999 ? numeric : numeric * 1000;
             return new Date(ms).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' });
         }
-        return String(value);
+        return routineTimeText(value);
     }
 
     _cronLastLabel(job = {}) {
@@ -6835,7 +6897,7 @@ ${this._moduleViewsHtml()}
             const ms = numeric > 9999999999 ? numeric : numeric * 1000;
             return new Date(ms).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' });
         }
-        return String(value);
+        return routineTimeText(value);
     }
 
     _cronDeliveryLabel(job = {}) {
@@ -6851,7 +6913,7 @@ ${this._moduleViewsHtml()}
         const selected = output.id && output.id === this._selectedCronOutputId;
         return `
             <article class="os-cron-output-row ${compact ? 'compact' : ''} ${selected ? 'selected' : ''}" data-state="${this._escape(status)}" data-cron-output-id="${this._escapeAttr(output.id || '')}" data-cron-job-id="${this._escapeAttr(output.job_id || '')}">
-                <span>${status === 'error' ? 'ERR' : 'OUT'}</span>
+                <span>${status === 'error' ? '!' : 'OK'}</span>
                 <div>
                     <strong>${this._escape(name)}</strong>
                     <p>${this._escape(String(summary).slice(0, compact ? 110 : 180))}</p>
@@ -6876,16 +6938,18 @@ ${this._moduleViewsHtml()}
         const gatewayRuntime = this._gatewayRuntimeState();
         const cronGatewayDown = gatewayRuntime.stopped;
         if (status) {
-            status.classList.toggle('error', !!this._cronError || cronGatewayDown);
+            status.classList.toggle('error', !!this._cronError || !!this._cronActionError || cronGatewayDown);
             status.textContent = this._cronError
-                ? `No pude leer cron: ${this._cronError}`
+                ? `No pude leer tus rutinas: ${this._cronError}`
+                : this._cronActionError  // what the person just tried; the reload that follows must not hide it
+                    ? `No se hizo el cambio. ${this._cronActionError}`
                 : cronGatewayDown
-                    ? 'Gateway detenido: las rutinas se pueden crear/listar, pero no se ejecutan solas.'
+                    ? 'La IA está detenida: puedes crear y ver rutinas, pero no se ejecutan solas.'
                 : this._cronLoading
                     ? 'Sincronizando tareas programadas…'
                     : this._cronOutputsLoading
-                        ? `${this._cronJobs.length} routines · leyendo entregas recientes...`
-                        : `${this._cronJobs.length} routines · ${this._cronOutputs.length} recent outputs`;
+                        ? `${this._cronJobs.length} rutinas · leyendo entregas recientes…`
+                        : `${this._cronJobs.length} rutinas · ${this._cronOutputs.length} entregas recientes`;
         }
         if (jobsList) {
             if (this._cronError) {
@@ -6901,11 +6965,11 @@ ${this._moduleViewsHtml()}
                     const schedule = this._cronScheduleLabel(job);
                     return `
                         <article class="os-row os-cron-job-card ${selected ? 'selected' : ''}" data-state="${this._escape(state)}" data-cron-job-id="${this._escapeAttr(id)}">
-                            <span>${state === 'active' ? 'ON' : 'PA'}</span>
+                            <span>${state === 'active' ? 'SÍ' : 'NO'}</span>
                             <div>
                                 <strong>${this._escape(name)}</strong>
                                 <p>${this._escape(schedule)}</p>
-                                <small>Next: ${this._escape(this._cronNextLabel(job))}</small>
+                                <small>Próxima: ${this._escape(this._cronNextLabel(job))}</small>
                                 <small>Entrega: ${this._escape(this._cronDeliveryLabel(job)).slice(0, 72)}</small>
                             </div>
                         </article>
@@ -6923,11 +6987,11 @@ ${this._moduleViewsHtml()}
             } else if (selectedOutput) {
                 selectedEl.innerHTML = `
                     <article class="os-cron-selected-card" data-state="historical">
-                        <span>HIST</span>
+                        <span>ANTES</span>
                         <div>
                             <strong>${this._escape(selectedOutput.name || selectedOutput.job_id || 'Entrega histórica')}</strong>
-                            <p>Esta entrega existe en cron/output, pero la rutina ya no está en jobs.json.</p>
-                            <small>Job ID histórico: ${this._escape(selectedOutput.job_id || 'desconocido')}</small>
+                            <p>Se conserva esta entrega, pero su rutina ya no existe.</p>
+                            <small>Rutina original: ${this._escape(selectedOutput.job_id || 'desconocido')}</small>
                             <small>Fecha: ${this._escape(selectedOutput.run_time || 'sin fecha')}</small>
                             <small>Editar/eliminar no aplica a entregas históricas.</small>
                         </div>
@@ -6937,7 +7001,7 @@ ${this._moduleViewsHtml()}
                 const state = this._cronJobState(selectedJob);
                 selectedEl.innerHTML = `
                     <article class="os-cron-selected-card" data-state="${this._escape(state)}">
-                        <span>${this._cronEnabled(selectedJob) ? 'RUN' : 'PAUSED'}</span>
+                        <span>${this._cronEnabled(selectedJob) ? 'ACTIVA' : 'EN PAUSA'}</span>
                         <div>
                             <strong>${this._escape(this._cronJobName(selectedJob))}</strong>
                             <p>${this._escape(this._cronScheduleLabel(selectedJob))}</p>
@@ -6996,7 +7060,7 @@ ${this._moduleViewsHtml()}
             if (this._cronOutputsLoading) {
                 outputsList.innerHTML = '<div class="os-empty">Leyendo entregas históricas...</div>';
             } else if (!this._cronOutputs.length) {
-                outputsList.innerHTML = '<div class="os-empty">Aun no hay entregas locales.</div>';
+                outputsList.innerHTML = '<div class="os-empty">Aún no hay entregas locales.</div>';
             } else {
                 outputsList.innerHTML = this._cronOutputs.slice(0, 5).map(output => this._cronOutputRow(output, true)).join('');
             }
@@ -7026,20 +7090,20 @@ ${this._moduleViewsHtml()}
                     : this._gatewayLoading
                         ? 'Verificando...'
                         : running
-                            ? (healthy ? 'Running - Health OK' : 'Port only - revisa health')
-                            : 'Stopped';
+                            ? (healthy ? 'En marcha' : 'Responde con problemas: reinícialo')
+                            : 'Detenido';
             stateEl.dataset.state = stateName;
         }
         if (portEl) {
             portEl.textContent = runtime.healthStatus
-                ? `${status.port || 8642} / health ${runtime.healthStatus}`
+                ? `${status.port || 8642} · respuesta ${runtime.healthStatus}`
                 : String(status.port || 8642);
         }
         if (deliveryEl) {
             const recent = this._cronOutputs?.[0];
             const cronWithDeliveryError = this._cronJobs.find(job => job.last_delivery_error || job.delivery_error);
             deliveryEl.textContent = recent
-                ? (recent.has_error ? 'Error reciente' : recent.delivery_status || 'Local output')
+                ? (recent.has_error ? 'Error reciente' : recent.delivery_status || 'Guardada en este equipo')
                 : cronWithDeliveryError
                     ? `Error: ${cronWithDeliveryError.last_delivery_error || cronWithDeliveryError.delivery_error}`.slice(0, 120)
                 : 'Sin entregas';
@@ -7062,13 +7126,13 @@ ${this._moduleViewsHtml()}
             const sources = Array.isArray(this._gatewayLogs?.sources)
                 ? this._gatewayLogs.sources.filter(source => source.exists).map(source => source.label).join(', ')
                 : '';
-            const hint = this._gatewayLogs?.message || (running ? 'Gateway activo. Sin logs recientes.' : 'Gateway detenido. Usa Iniciar para levantarlo.');
+            const hint = this._gatewayLogs?.message || (running ? 'Servicio de IA en marcha. Sin registros recientes.' : 'Servicio de IA detenido. Pulsa «Iniciar IRIS».');
             logEl.textContent = this._gatewayError
                 ? this._gatewayError
                 : status.health_error && running && status.healthy !== true
-                    ? `Health: ${status.health_error}`
+                    ? status.health_error
                 : lines.length
-                    ? `${sources ? `Sources: ${sources}\n` : ''}${lines.slice(-16).join('\n')}`
+                    ? `${sources ? `Origen: ${sources}\n` : ''}${lines.slice(-16).join('\n')}`
                     : hint;
         }
     }
@@ -7103,8 +7167,8 @@ ${this._moduleViewsHtml()}
                 ? {
                     ...check,
                     status: 'ok',
-                    summary: 'Gateway activo y respondiendo health 200.',
-                    detail: 'Gateway activo y respondiendo health 200.',
+                    summary: 'El servicio de IA está en marcha y responde bien.',
+                    detail: 'El servicio de IA está en marcha y responde bien.',
                     recommendation: '',
                 }
                 : check)
@@ -7143,7 +7207,7 @@ ${this._moduleViewsHtml()}
         setText('.os-doctor-critical', `${summary.critical_count ?? 0}`);
         setText('.os-doctor-warnings', `${summary.warning_count ?? 0}`);
         setText('.os-doctor-check-total', `${checks.length || 0}`);
-        setText('.os-doctor-check-state', statusValue ? statusValue.toUpperCase() : 'Standby');
+        setText('.os-doctor-check-state', statusValue ? (({ ok: 'BIEN', ready: 'LISTO', warning: 'AVISOS', warn: 'AVISOS', error: 'ERROR', critical: 'CRÍTICO', attention: 'REVISAR' })[statusValue.toLowerCase()] || statusValue.toUpperCase()) : 'En espera');
         setText('.os-doctor-rec-count', `${recommendations.length || 0}`);
         setText('.os-compatibility-label', report
             ? (compatibilitySummary.label || 'Compatibilidad sin datos')
@@ -7249,19 +7313,19 @@ ${this._moduleViewsHtml()}
         }
         if (!list) return;
         if (this._mcpError) {
-            list.innerHTML = '<div class="os-empty">El catálogo MCP no respondió. Reinicia IRIS y vuelve a intentarlo.</div>';
+            list.innerHTML = '<div class="os-empty">El catálogo de herramientas no respondió. Reinicia IRIS y vuelve a intentarlo.</div>';
             return;
         }
         if (!installedEntries.length && !this._mcpLoading) {
-            list.innerHTML = '<div class="os-empty">No hay MCP instalados. Explora Marketplace para revisar opciones y requisitos reales.</div>';
+            list.innerHTML = '<div class="os-empty">No hay herramientas instaladas. Abre «Habilidades de IA» para ver opciones y qué necesitan.</div>';
             return;
         }
         list.innerHTML = installedEntries.map((entry) => {
             const state = entry.enabled === false ? 'paused' : 'installed';
-            const desc = entry.description || `${entry.transport || 'unknown'} · auth ${entry.auth || 'none'}`;
+            const desc = entry.description || `Conexión ${entry.transport || 'desconocida'} · ${entry.auth && entry.auth !== 'none' ? `acceso ${entry.auth}` : 'sin clave'}`;
             return `
                 <article class="os-row" data-state="${this._escape(state)}">
-                    <span>${entry.enabled === false ? 'OFF' : 'ON'}</span>
+                    <span>${entry.enabled === false ? 'NO' : 'SÍ'}</span>
                     <div>
                         <strong>${this._escape(entry.name || 'mcp')}</strong>
                         <p>${this._escape(desc)}</p>
@@ -7305,7 +7369,7 @@ ${this._moduleViewsHtml()}
             return;
         }
         if (!total && !this._skillsLoading) {
-            list.innerHTML = '<div class="os-empty">No hay Skills instaladas. Explora Marketplace para descubrir capacidades compatibles.</div>';
+            list.innerHTML = '<div class="os-empty">No hay Skills instaladas. Abre «Habilidades de IA» para descubrir cuáles son compatibles.</div>';
             return;
         }
 
@@ -7344,6 +7408,24 @@ ${this._moduleViewsHtml()}
                 </article>
             `;
         }).join('');
+    }
+
+    /** Skills already installed that IRIS no longer uses, in the words of the Bandeja (core/installed_skills.py). */
+    _setSkillNotices(notices) {
+        if (!Array.isArray(notices)) return;
+        this._skillNotices = notices;
+        const html = notices.map((notice) => `
+            <article class="os-skill-notice" data-kind="${this._escapeAttr(notice.kind)}">
+                <strong>${this._escape(notice.title)}</strong>
+                <p>${this._escape(notice.text)}</p>
+                ${notice.folder ? `<button class="os-refresh" type="button" data-skill-folder="${this._escapeAttr(notice.folder)}">Copiar dirección de la carpeta</button>` : ''}
+            </article>`).join('');
+        if (html === this._skillNoticesHtml) return; // a screen reader would say it again
+        this._skillNoticesHtml = html;
+        this.panel?.querySelectorAll('.os-skill-notices').forEach((node) => {
+            node.innerHTML = html;
+            node.hidden = !html;
+        });
     }
 
     _renderSkillsMarketplace() {
@@ -7430,7 +7512,7 @@ ${this._moduleViewsHtml()}
         }
         if (!list) return;
         if (!entries.length && (this._skillsMarketError || this._mcpError)) {
-            list.innerHTML = '<div class="os-empty">Marketplace no pudo leer los catálogos. Abre Diagnóstico y vuelve a sincronizar.</div>';
+            list.innerHTML = '<div class="os-empty">No pude leer los catálogos. Abre Diagnóstico y vuelve a sincronizar.</div>';
             return;
         }
         if (!entries.length && !this._skillsMarketLoading && !this._mcpLoading) {
@@ -7447,16 +7529,17 @@ ${this._moduleViewsHtml()}
             const stateLabel = state === 'installed'
                 ? 'Instalado'
                 : state === 'ready' ? 'Disponible' : 'Configurar';
-            const tags = Array.isArray(entry.tags) ? entry.tags.slice(0, 4) : [];
+            const tags = (Array.isArray(entry.tags) ? entry.tags.slice(0, 4) : []).map((tag) => (tag === 'none' ? 'sin clave' : tag));
             const id = entry.id || entry.name || '';
             const expanded = this._skillsMarketExpanded === id;
             const homepage = this._safeExternalUrl(entry.homepage);
+            const skill = entry.kind === 'skill' ? skillIdentifier(entry.command) : '';
             const actionLabel = entry.action === 'manage'
                 ? 'Administrar'
-                : entry.action === 'copy' ? 'Copiar comando' : 'Ver requisitos';
+                : entry.action === 'copy' ? (skill ? 'Copiar para el chat' : 'Copiar comando') : 'Ver requisitos';
             const action = entry.action === 'docs' ? 'details' : entry.action;
             const requirements = entry.requires
-                || (entry.kind === 'mcp' ? `Transporte ${entry.transport || 'managed'} · auth ${entry.auth || 'none'}` : 'Consulta la ficha antes de instalar.');
+                || (entry.kind === 'mcp' ? `Conexión ${entry.transport || 'gestionada'} · ${entry.auth && entry.auth !== 'none' ? `acceso ${entry.auth}` : 'sin clave'}` : 'Consulta la ficha antes de instalar.');
             return `
                 <article class="os-market-card" data-kind="${this._escapeAttr(entry.kind)}" data-state="${this._escapeAttr(state)}" data-expanded="${expanded ? 'true' : 'false'}" data-skill-id="${this._escapeAttr(id)}">
                     <header>
@@ -7481,8 +7564,8 @@ ${this._moduleViewsHtml()}
                         </section>
                     ` : ''}
                     <footer>
-                        <code>${this._escape(entry.command || (entry.installed ? 'Administrado por el motor de IA' : 'Revisa requisitos'))}</code>
-                        <button type="button" data-market-action="${this._escapeAttr(action)}" data-market-kind="${this._escapeAttr(entry.kind)}" data-market-command="${this._escapeAttr(entry.command)}">${actionLabel}</button>
+                        <code>${this._escape(skill || entry.command || (entry.installed ? 'Administrado por el motor de IA' : 'Revisa requisitos'))}</code>
+                        <button type="button" data-market-action="${this._escapeAttr(action)}" data-market-kind="${this._escapeAttr(entry.kind)}" data-market-command="${this._escapeAttr(entry.command)}"${skill ? ` data-market-path="${this._escapeAttr(entry.path || '')}"` : ''}>${actionLabel}</button>
                     </footer>
                 </article>
             `;
@@ -7493,6 +7576,29 @@ ${this._moduleViewsHtml()}
                 ? `<button class="os-market-load-more" type="button" data-market-load-more data-filtered-remaining="0">Cargar 60 más <small>página ${this._skillsMarketPage + 1} de ${this._skillsMarketPages.toLocaleString('es-CO')}</small></button>`
                 : '';
         list.innerHTML = cards + loadMore;
+    }
+
+    async _copyText(text) {
+        try {
+            await navigator.clipboard.writeText(text);
+            return true;
+        } catch {
+            // No Clipboard API here, or its permission is refused: the older way needs neither.
+        }
+        const input = document.createElement('textarea');
+        try {
+            input.value = text;
+            input.setAttribute('readonly', '');
+            input.style.position = 'fixed';
+            input.style.opacity = '0';
+            document.body.appendChild(input);
+            input.select();
+            return Boolean(document.execCommand?.('copy'));
+        } catch {
+            return false;
+        } finally {
+            input.remove();
+        }
     }
 
     async _runMarketplaceAction(action = '', kind = '', command = '', _url = '', button = null) {
@@ -7509,32 +7615,22 @@ ${this._moduleViewsHtml()}
             return;
         }
         if (action !== 'copy' || !command) return;
-        try {
-            if (navigator.clipboard?.writeText) {
-                await navigator.clipboard.writeText(command);
-            } else {
-                const input = document.createElement('textarea');
-                try {
-                    input.value = command;
-                    input.setAttribute('readonly', '');
-                    input.style.position = 'fixed';
-                    input.style.opacity = '0';
-                    document.body.appendChild(input);
-                    input.select();
-                    if (!document.execCommand?.('copy')) throw new Error('clipboard-unavailable');
-                } finally {
-                    input.remove();
-                }
-            }
-            this._marketplaceNotice = 'Comando copiado. Ejecútalo en la consola del motor de IA para conservar sus confirmaciones y su diagnóstico.';
-        } catch {
-            this._marketplaceNotice = `No pude copiar automáticamente. Comando: ${command}`;
+        const request = kind === 'skill' ? skillReviewRequest(command, button?.dataset?.marketPath) : '';
+        const copied = await this._copyText(request || command);
+        if (request) {
+            this._marketplaceNotice = copied
+                ? 'Copiado. Pégalo en el chat: la IA la revisa primero y espera tu respuesta antes de instalarla.'
+                : `No se pudo copiar. Escribe en el chat: «Revisa la habilidad ${skillIdentifier(command)} sin instalarla y dime si ves algo raro».`;
+        } else {
+            this._marketplaceNotice = copied
+                ? 'Comando copiado. Ejecútalo en la consola del motor de IA para conservar sus confirmaciones y su diagnóstico.'
+                : `No pude copiar automáticamente. Comando: ${command}`;
         }
         this._renderSkillsMarketplace();
         window.setTimeout?.(() => {
             this._marketplaceNotice = '';
             this._renderSkillsMarketplace();
-        }, 4200);
+        }, request ? 9000 : 4200);
     }
 
     _runState(run = {}) {
@@ -7672,7 +7768,7 @@ ${this._moduleViewsHtml()}
         }
         if (statusEl) {
             if (this.missionError) {
-                statusEl.textContent = `No pude leer Kanban: ${this.missionError}`;
+                statusEl.textContent = `No pude leer las misiones: ${this.missionError}`;
                 statusEl.classList.add('error');
             } else {
                 statusEl.classList.remove('error');
@@ -7696,13 +7792,8 @@ ${this._moduleViewsHtml()}
         }
 
         const columns = [
-            ['triage', 'Triage'],
-            ['todo', 'Todo'],
-            ['ready', 'Ready'],
-            ['running', 'Running'],
-            ['blocked', 'Blocked'],
-            ['done', 'Done'],
-        ];
+            'triage', 'todo', 'ready', 'running', 'blocked', 'done',
+        ].map((id) => [id, missionStatusLabel(id)]);
         const byStatus = new Map(columns.map(([id]) => [id, []]));
         for (const task of tasks) {
             const key = byStatus.has(task.status) ? task.status : 'todo';
@@ -7719,7 +7810,7 @@ ${this._moduleViewsHtml()}
                     </header>
                     <div class="mission-stack">
                         ${group.slice(0, 8).map(task => this._missionCard(task)).join('') ||
-                            '<div class="mission-column-empty">quiet</div>'}
+                            '<div class="mission-column-empty">Vacía</div>'}
                     </div>
                 </section>
             `;
@@ -7740,22 +7831,22 @@ ${this._moduleViewsHtml()}
             assignee,
             task.priority ? `P${task.priority}` : '',
             childCount ? `${childCount} subtareas` : '',
-            runCount ? `${runCount} runs` : '',
+            runCount ? `${runCount} ejecuciones` : '',
             task.current_step_key ? `fase ${task.current_step_key}` : '',
         ].filter(Boolean).join(' · ');
         const signal = task.status === 'running'
-            ? 'live'
+            ? 'en curso'
             : task.status === 'blocked'
-                ? 'needs input'
-                : task.status;
-        const phase = task.phase || task.current_phase || task.current_step_key || task.workspace_kind || task.tenant || 'mission';
+                ? 'te necesita'
+                : missionStatusLabel(task.status);
+        const phase = task.phase || task.current_phase || task.current_step_key || task.workspace_kind || task.tenant || 'misión';
         return `
             <article class="mission-card" data-status="${this._escape(task.status || '')}" data-task-id="${this._escape(task.id || '')}">
                 <div class="mission-card-row">
                     <span class="mission-id">${this._escape(task.id || '')}</span>
                     <span class="mission-signal">${this._escape(signal)}</span>
                 </div>
-                <strong>${this._escape(task.title || 'Untitled mission')}</strong>
+                <strong>${this._escape(task.title || 'Misión sin título')}</strong>
                 <p>${this._escape(meta)}</p>
                 <small>${this._escape(phase)}</small>
             </article>
@@ -7775,7 +7866,7 @@ ${this._moduleViewsHtml()}
         if (this.missionDetailError) {
             detailEl.innerHTML = `
                 <button class="mission-detail-close" type="button" aria-label="Cerrar">x</button>
-                <strong>No pude abrir la mision</strong>
+                <strong>No pude abrir la misión</strong>
                 <p>${this._escape(this.missionDetailError)}</p>
             `;
             detailEl.querySelector('.mission-detail-close')?.addEventListener('click', () => this._closeMissionDetail());
@@ -7790,29 +7881,29 @@ ${this._moduleViewsHtml()}
         const family = [
             task.parent_count ? `${task.parent_count} padres` : '',
             task.child_count ? `${task.child_count} subtareas` : '',
-            activeRun ? `run activo ${activeRun.id || activeRun.step_key || ''}`.trim() : '',
+            activeRun ? `ejecución activa ${activeRun.id || activeRun.step_key || ''}`.trim() : '',
         ].filter(Boolean).join(' · ');
         detailEl.innerHTML = `
             <button class="mission-detail-close" type="button" aria-label="Cerrar">x</button>
             <div class="mission-detail-head">
                 <span>${this._escape(task.id || '')}</span>
-                <strong>${this._escape(task.title || 'Mision')}</strong>
-                <p>${this._escape(task.status || 'unknown')} ${task.assignee ? `- ${this._escape(task.assignee)}` : ''}</p>
+                <strong>${this._escape(task.title || 'Misión')}</strong>
+                <p>${this._escape(missionStatusLabel(task.status))} ${task.assignee ? `- ${this._escape(task.assignee)}` : ''}</p>
                 ${family ? `<p>${this._escape(family)}</p>` : ''}
             </div>
             <div class="mission-detail-summary">${this._escape(summary).slice(0, 520)}</div>
             <div class="mission-detail-grid">
                 <section>
-                    <h3>Runs</h3>
+                    <h3>Ejecuciones</h3>
                     ${runs.map((run) => `
-                        <p><b>${this._escape(run.status || run.outcome || 'run')}</b> ${this._escape(run.profile || 'perfil predeterminado')} ${run.error ? `- ${this._escape(run.error).slice(0, 80)}` : ''}</p>
-                    `).join('') || '<p>Sin ejecuciones aun.</p>'}
+                        <p><b>${this._escape(run.status || run.outcome || 'ejecución')}</b> ${this._escape(run.profile || 'perfil predeterminado')} ${run.error ? `- ${this._escape(run.error).slice(0, 80)}` : ''}</p>
+                    `).join('') || '<p>Sin ejecuciones aún.</p>'}
                 </section>
                 <section>
-                    <h3>Events</h3>
+                    <h3>Eventos</h3>
                     ${events.map((event) => `
-                        <p><b>${this._escape(event.kind || 'event')}</b> ${this._escape(this._formatMissionTime(event.created_at))}</p>
-                    `).join('') || '<p>Sin eventos aun.</p>'}
+                        <p><b>${this._escape(event.kind || 'evento')}</b> ${this._escape(this._formatMissionTime(event.created_at))}</p>
+                    `).join('') || '<p>Sin eventos aún.</p>'}
                 </section>
                 <section>
                     <h3>Artifacts</h3>
@@ -7833,7 +7924,7 @@ ${this._moduleViewsHtml()}
 
     async _responseError(response, context = 'Solicitud') {
         const status = Number(response?.status) || 0;
-        const fallback = `${context}: HTTP ${status || 'desconocido'}`;
+        const fallback = `${context}: no se pudo completar${status ? ` (código ${status})` : ''}. Vuelve a intentarlo.`;
         let raw = '';
         try {
             raw = await response.text();
@@ -7864,7 +7955,7 @@ ${this._moduleViewsHtml()}
         try {
             return await response.json();
         } catch {
-            throw new Error(`${context}: respuesta inválida del backend.`);
+            throw new Error(`${context}: IRIS respondió algo inesperado. Vuelve a intentarlo.`);
         }
     }
 

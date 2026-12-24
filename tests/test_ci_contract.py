@@ -1,7 +1,10 @@
+import json
+import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOW = ROOT / ".github" / "workflows" / "ci.yml"
+NIGHTLY = ROOT / ".github" / "workflows" / "windows-nightly.yml"
 
 
 def _workflow() -> str:
@@ -28,7 +31,10 @@ def test_ci_runs_every_automated_release_gate() -> None:
         "uv run --no-sync pytest -q",
         "uv build",
         "uv run --no-sync python scripts/verify_distribution.py dist",
+        "uv run --no-sync ruff check --select F core wizard",
         "node --test tests/js/*.test.mjs",
+        "node --test apps/*/tests/*.test.mjs",
+        "node scripts/build_app_catalog.mjs --check",
         "npm --prefix companion ci",
         "npm --prefix companion run build",
         "cargo test --locked --manifest-path companion/src-tauri/Cargo.toml",
@@ -60,3 +66,45 @@ def test_ci_has_manual_and_change_driven_entry_points() -> None:
     assert '- "[0-9]+.[0-9]+.[0-9]+"' in push
     assert '- "v[0-9]+.[0-9]+.[0-9]+*"' in push
     assert workflow.count("timeout-minutes:") == 3
+
+
+def test_the_nightly_job_only_reads_and_every_action_is_pinned_by_commit() -> None:
+    workflow = NIGHTLY.read_text(encoding="utf-8")
+
+    assert "permissions:\n  contents: read" in workflow
+    assert "secrets." not in workflow and "continue-on-error" not in workflow
+    assert workflow.count("persist-credentials: false") == workflow.count("actions/checkout@")
+    # The same reviewed commits as CI, never a tag that can move.
+    for used in re.findall(r"uses: (\S+)", workflow):
+        assert re.fullmatch(r"[\w./-]+@[0-9a-f]{40}", used) and used in _workflow(), used
+    triggers = workflow[workflow.index("\non:"):workflow.index("\npermissions:")]
+    assert "schedule:" in triggers and "workflow_dispatch:" in triggers
+    assert "push:" not in triggers and "pull_request:" not in triggers
+
+
+def test_the_nightly_job_runs_what_ci_skips_and_a_skip_fails_it() -> None:
+    workflow = NIGHTLY.read_text(encoding="utf-8")
+
+    for name in ("tests/js/os_window_focus.test.mjs", "tests/js/pagina_iris_demo_browser.test.mjs",
+                 "tests/js/pagina_iris_interactions.test.mjs", "tests/test_avatar_archives.py",
+                 "tests/test_engine_contract.py", "tests/test_engine_skill_policy.py",
+                 "tests/test_hermes_microphone_release.py",
+                 "tests/test_google_worker.py", "tests/test_google_worker_review.py"):
+        assert name in workflow and (ROOT / name).is_file(), name
+    assert workflow.count("was skipped: see its reason above") == 2
+    # Every browser test that needs Playwright is in the list.
+    for test in (ROOT / "tests/js").glob("*.test.mjs"):
+        if "IRIS_SITE_PLAYWRIGHT" in test.read_text(encoding="utf-8"):
+            assert f"tests/js/{test.name}" in workflow, test.name
+
+
+def test_the_nightly_playwright_is_locked_with_its_hashes() -> None:
+    folder = ROOT / "tests" / "browser"
+    package = json.loads((folder / "package.json").read_text(encoding="utf-8"))
+    lock = json.loads((folder / "package-lock.json").read_text(encoding="utf-8"))["packages"]
+
+    assert lock[""]["dependencies"] == package["dependencies"]
+    assert lock["node_modules/playwright"]["version"] == package["dependencies"]["playwright"]
+    for name, item in lock.items():
+        assert not name or (item["integrity"].startswith("sha512-")
+                            and item["resolved"].startswith("https://registry.npmjs.org/")), name

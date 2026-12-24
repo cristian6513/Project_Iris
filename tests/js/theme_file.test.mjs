@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { errorText } from '../../face/js/error_text.js';
 import { readFile } from 'node:fs/promises';
 import { OS_THEME_DEFAULT, OS_THEME_PRESETS } from '../../face/js/os_theme.js';
 import { decodeThemeFile, encodeThemeFile, managedThemeImage, normalizeStoredTheme, THEME_FILE_MAX_BYTES } from '../../face/js/os_theme_file.js';
@@ -104,7 +105,7 @@ function setup({ approve = false, persistence = true, confirm } = {}) {
         decodeThemeFile, encodeThemeFile, THEME_FILE_MAX_BYTES, OS_THEME_STORAGE_KEY: 'theme', OS_THEME_USER_OVERRIDE_KEY: 'override',
         OS_THEME_INSTALLER_SOURCE_KEY: 'installer', OS_THEME_LEGACY_STORAGE_KEYS: [],
         irisAlert: async value => notices.push(value), irisConfirm: async value => { questions.push(value); return confirm ? confirm(value) : approve; },
-        publishDesktopTheme: value => published.push(value), Blob, OS_APPS: { list: () => [] },
+        errorText, publishDesktopTheme: value => published.push(value), Blob, OS_APPS: { list: () => [] },
         URL: { createObjectURL(value) { blob = value; return 'blob:fixture'; }, revokeObjectURL: value => revoked.push(value) },
         setTimeout(fn) { scheduled.push(fn); return { unref() {} }; },
     };

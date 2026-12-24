@@ -101,7 +101,7 @@ function _renderProviderModelsAccess() {
                 : `${access.result.models.length} modelos para esta cuenta. La cuota depende de tu plan.`
         : matches && access.state === 'error' ? access.result?.message || 'No se pudo cargar el catálogo. Reintenta.'
             : _providerModelsDraft().use_oauth ? 'Primero conecta tu cuenta. Después Iris cargará sus modelos.'
-                : 'Pega tu API key y pulsa «Cargar modelos». No se guarda ni se genera una respuesta al consultar la lista.';
+                : 'Pega tu clave y pulsa «Cargar modelos». Ver la lista no la guarda ni gasta nada de tu cuenta.';
 }
 function invalidateProviderModels() {
     _providerModelPickerOpen = false;

@@ -143,7 +143,7 @@ def setup_recommendations(
         "inference": inference,
         "voice": {
             "provider": "edge-tts",
-            "label": "Edge TTS",
+            "label": "Voz de Microsoft",
             "reason": f"Es la opción ligera predeterminada y requiere internet. {local_voice}",
         },
         "local_inference": {

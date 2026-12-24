@@ -19,6 +19,7 @@ import argparse
 import hashlib
 import ipaddress
 import json
+import logging
 import os
 import re
 import shutil
@@ -36,8 +37,10 @@ from urllib.parse import urljoin, urlsplit
 
 from core import iris_install as inst
 from core.iris_install import Install, InstallError
+from core.safe_errors import failure_detail, told
 from core.update_signing import SignatureError, parse_trusted_keys, strict_json, verify_envelope
 
+logger = logging.getLogger("IRIS.updates")
 MAX_MANIFEST = 1024 * 1024
 MAX_PACKAGE = 4 * 1024 ** 3
 MAX_UNPACKED = 8 * 1024 ** 3
@@ -575,7 +578,7 @@ def start_activation(install: Install, target: str, operation: str) -> dict[str,
             state = inst.read_state(install)
             state["pending"] = None
             inst.write_state(install, state)
-        raise UpdateError(f"No se pudo iniciar el proceso de activación: {exc}") from exc
+        raise UpdateError(told(logger, exc, "No se pudo iniciar el cambio de versión. Vuelve a intentarlo.")) from exc
     with inst.state_lock(install):
         state = inst.read_state(install)
         if state.get("pending") and state["pending"].get("helper") is None:
@@ -664,10 +667,12 @@ def _close_desktop(install: Install, version: str) -> None:
 
 
 def _stop_own_services() -> dict[str, Any]:
+    from core.engine_supervisor import forget_engine
     from core.process_launcher import stop_iris
     from core.hermes_service_registry import stop_owned_gateway
     from core.workspace_sync import get_hermes_home
 
+    forget_engine()  # On purpose: Core must not start it again.
     core = stop_iris()
     gateway = stop_owned_gateway(get_hermes_home())
     return {"core": bool(core), "gateway": gateway.get("stopped", False), "blocked": gateway.get("blocked", False)}
@@ -836,8 +841,9 @@ def activate(install: Install, target: str, operation: str, confirm_timeout: flo
             import traceback
 
             _log(traceback.format_exc())
-        message = str(exc) or "No se pudo cambiar de versión."
-        _log(f"refused before switching: {message}")
+        _log(f"refused before switching: {failure_detail(exc)}")
+        message = told(logger, exc, "Algo falló al preparar la versión nueva. Vuelve a intentarlo.",
+                       own=(_Refused, ProfileBusyError, InstallError))
         with inst.state_lock(install):
             fresh = inst.read_state(install)
             if fresh.get("pending") and fresh["pending"].get("phase") != "switched":
@@ -899,7 +905,8 @@ def _revert(install: Install, own: str, target: str, reason: str) -> bool:
                 inst.restore_profile(get_iris_home(), get_hermes_home(), Path(pending["backup"]))
                 message += " El perfil se restauró desde la copia previa."
             except Exception as exc:
-                message += f" No se pudo restaurar la copia del perfil ({exc}); está en {pending['backup']}."
+                _log(f"profile not restored: {failure_detail(exc)}")
+                message += f" No se pudo restaurar la copia del perfil; está en {pending['backup']}."
         state["active"], state["confirmed"] = own, True
         state["previous"] = pending.get("previous_before")
         inst._outcome(state, "reverted", message, pending or {"operation": "upgrade", "from": own, "to": target})
@@ -981,7 +988,8 @@ def run_update_job() -> None:
         _job(active=False, ok=False, phase="failed", message=str(exc), progress=None)
     except Exception as exc:  # unexpected: reported, never half-activated
         _job(active=False, ok=False, phase="failed", progress=None,
-             message=f"La actualización no se completó: {exc}")
+             message=told(logger, exc, "La actualización no se completó. Vuelve a intentarlo; si sigue igual, "
+                                       "descarga el instalador."))
 
 
 def run_rollback_job() -> None:

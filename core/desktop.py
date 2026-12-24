@@ -25,7 +25,11 @@ from fastapi.responses import FileResponse, JSONResponse
 from core.companion_auth import COMPANION_TOKEN_HEADER, companion_token_path
 from core.config import ENGINE_CONSENT_MESSAGE, IRISConfig, get_iris_home
 from core.desktop_theme import DesktopTheme, read_theme_cache, save_theme_cache
+from core.engine_supervisor import engine_running
+from core.event_loop import run as run_event_loop
+from core.local_ports import nobody_listens
 from core.process_launcher import _port_open, _read_pid_file, launch_iris, running_iris_pid
+from core.request_security import refuse_foreign_frames
 from core.runtime_descriptor import (
     RuntimeDescriptorError, RuntimePolicyError, get_runtime,
     runtime_public_info, runtime_service_identity,
@@ -33,7 +37,13 @@ from core.runtime_descriptor import (
 
 logger = logging.getLogger("IRIS.desktop")
 ROOT = Path(__file__).resolve().parent.parent
-SETUP_CODES = {"missing_api_key", "missing_oauth", "hermes_not_found", "security_ack_required"}
+# What is missing is the AI itself: the setup button goes straight to that step.
+AI_CODES = {"missing_provider", "missing_api_key", "missing_oauth"}
+SETUP_CODES = AI_CODES | {"hermes_not_found", "security_ack_required"}
+
+
+def _engine_started(result: dict[str, Any]) -> bool:
+    return result.get("status") in {"ok", "success", "started", "running"}
 
 
 def _port_bindable(port: int) -> bool:
@@ -85,6 +95,8 @@ async def probe_iris(config: IRISConfig) -> str | None:
     headers = {"Origin": "http://tauri.localhost", COMPANION_TOKEN_HEADER: token}
     async with httpx.AsyncClient(timeout=1.5, trust_env=False, headers=headers) as client:
         for port in candidate_ports(config):
+            if nobody_listens(port):
+                continue
             base = f"http://127.0.0.1:{port}"
             try:
                 response = await client.get(f"{base}/api/status")
@@ -107,19 +119,22 @@ class DesktopRuntime:
     def __init__(self, *, ready_timeout: float = 120) -> None:
         self.ready_timeout = ready_timeout
         self.task: asyncio.Task | None = None
+        self.engine: asyncio.Task | None = None  # the AI engine's start; it can outlast ``task``
+        self._confirming: asyncio.Task | None = None
         self._config: IRISConfig | None = None
         self._next_probe = 0.0
         self._misses = 0
         self.state: dict[str, Any] = {
             "phase": "idle",
             "message": "Tu espacio está listo para comenzar.",
+            "section": "",  # the wizard step the setup button opens
             "face_url": "",
             "reused": False,
             "log_path": "",
         }
 
     def update(self, phase: str, message: str, **details: Any) -> None:
-        self.state.update(phase=phase, message=message, **details)
+        self.state.update({"phase": phase, "message": message, "section": "", **details})
         if phase == "ready":
             self._next_probe = time.monotonic() + 5
             self._misses = 0
@@ -161,13 +176,63 @@ class DesktopRuntime:
                 "error",
                 "No se pudo iniciar Iris. Revisa el registro y vuelve a intentarlo.",
             )
-        if self.state["phase"] in {"ready", "setup"}:
+        if self.state["phase"] == "ready" and self.engine is not None and not self.engine.done():
+            # The room is open and the engine is still starting: this version is not proven yet.
+            self._confirming = asyncio.create_task(self._confirm_with_engine(self.engine),
+                                                   name="iris-desktop-confirm")
+        elif self.state["phase"] in {"ready", "setup"}:
             # A08.8: a version that reaches here after an activation is confirmed.
             await asyncio.to_thread(confirm_installation)
 
+    async def _confirm_with_engine(self, engine: asyncio.Task) -> None:
+        try:
+            started = _engine_started(await asyncio.shield(engine))
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            logger.exception("The AI engine could not be started")
+            started = False
+        if started:
+            await asyncio.to_thread(confirm_installation)
+
+    async def _start_engine(self) -> dict[str, Any]:
+        """Start the AI engine: the launcher's answer once it is up, or why it is not."""
+        from wizard.app import start_gateway
+
+        response = await start_gateway()
+        result = json.loads(response.body)
+        if get_runtime().packaged:
+            deadline = asyncio.get_running_loop().time() + self.ready_timeout
+            while response.status_code == 202 and result.get("code") == "gateway_runtime_pending":
+                if asyncio.get_running_loop().time() >= deadline:
+                    return {"status": "error", "message": "El motor de IA sigue arrancando. Puedes volver a "
+                                                          "comprobarlo sin iniciar otra copia."}
+                await asyncio.sleep(0.5)
+                response = await start_gateway()
+                result = json.loads(response.body)
+        if response.status_code >= 400 and _engine_started(result):
+            result = {**result, "status": "error"}
+        return result
+
+    def _engine_refused(self, engine: asyncio.Task) -> bool:
+        """Whether the engine's start ended without an engine; then the welcome screen says why."""
+        if not engine.done():
+            return False
+        result = engine.result()
+        if _engine_started(result):
+            return False
+        if result.get("code") == "gateway_runtime_pending" and engine_running():
+            return False  # Another window is starting it: Iris says so in the room.
+        self.update(
+            "setup" if result.get("code") in SETUP_CODES else "error",
+            str(result.get("message") or "El motor de IA todavía no está disponible."),
+            section="ai" if result.get("code") in AI_CODES else "",
+            log_path=str(result.get("log_path") or ""),
+        )
+        return True
+
     async def _start_services(self) -> None:
         from core.hermes_runtime import resolve_hermes_python
-        from wizard.app import start_gateway
 
         runtime = get_runtime()
         config = await asyncio.to_thread(IRISConfig.load)
@@ -190,29 +255,15 @@ class DesktopRuntime:
             return
 
         self.update("hermes", "Arrancando motores…")
-        response = await start_gateway()
-        result = json.loads(response.body)
-        if runtime.packaged:
-            deadline = asyncio.get_running_loop().time() + self.ready_timeout
-            while response.status_code == 202 and result.get("code") == "gateway_runtime_pending":
-                self.update("hermes", "Los motores siguen calentando…")
-                if asyncio.get_running_loop().time() >= deadline:
-                    self.update("error", "El motor de IA sigue arrancando. Puedes volver a comprobarlo sin iniciar otra copia.")
-                    return
-                await asyncio.sleep(0.5)
-                response = await start_gateway()
-                result = json.loads(response.body)
-        if response.status_code >= 400 or result.get("status") not in {
-            "ok",
-            "success",
-            "started",
-            "running",
-        }:
-            self.update(
-                "setup" if result.get("code") in SETUP_CODES else "error",
-                str(result.get("message") or "El motor de IA todavía no está disponible."),
-                log_path=str(result.get("log_path") or ""),
-            )
+        if self.engine is None or self.engine.done():
+            self.engine = asyncio.create_task(self._start_engine(), name="iris-desktop-engine")
+        engine = self.engine
+        # The room waits for the engine's process, not for the engine: it needs some 15 s more to answer
+        # and Iris opens meanwhile, saying that her AI is getting ready. What stops a start for good (no
+        # AI chosen, another program on its port) is known before there is a process.
+        while not engine.done() and not await asyncio.to_thread(engine_running):
+            await asyncio.wait({engine}, timeout=0.1)
+        if self._engine_refused(engine):
             return
 
         if face_url:
@@ -253,7 +304,9 @@ class DesktopRuntime:
             if not await asyncio.to_thread(running_iris_pid, pending.pid):
                 self.update("error", "Iris se detuvo durante el arranque. Revisa el registro.")
                 return
-            await asyncio.sleep(0.5)
+            if self._engine_refused(engine):
+                return
+            await asyncio.sleep(0.25)
         self.update(
             "error",
             "Iris sigue arrancando y está tardando más de lo esperado. "
@@ -261,9 +314,10 @@ class DesktopRuntime:
         )
 
     async def close(self) -> None:
-        if self.task and not self.task.done():
-            self.task.cancel()
-            await asyncio.gather(self.task, return_exceptions=True)
+        pending = [task for task in (self.task, self._confirming, self.engine) if task and not task.done()]
+        for task in pending:
+            task.cancel()
+        await asyncio.gather(*pending, return_exceptions=True)
 
 
 def startup_message(error: BaseException | None) -> str:
@@ -292,7 +346,10 @@ def installation_check(runtime=None) -> str | None:
     try:
         return iris_install.startup_check(install, iris_install.own_version_id(runtime))
     except (iris_install.InstallError, OSError) as exc:
-        return f"No se pudo leer el estado de la instalación de Iris: {exc}"
+        from core.safe_errors import told
+
+        return "No se pudo leer el estado de la instalación de Iris. " + told(
+            logger, exc, "Repárala con su instalador.", own=(iris_install.InstallError,))
 
 
 def confirm_installation() -> bool:
@@ -345,7 +402,7 @@ def create_desktop_app(runtime: DesktopRuntime | None = None) -> FastAPI:
         response = await call_next(request)
         if request.url.path.startswith("/desktop"):
             response.headers["Cache-Control"] = "no-store"
-            response.headers["X-Frame-Options"] = "SAMEORIGIN"
+            refuse_foreign_frames(response)
             response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
         return response
 
@@ -457,7 +514,7 @@ def main() -> None:
     sys.stdout = sys.stderr
     os.environ["PYTHONIOENCODING"] = "utf-8"
     logging.basicConfig(level=logging.INFO)
-    if not asyncio.run(serve()):
+    if not run_event_loop(serve()):
         # Skip interpreter finalization: the stdin watcher is still blocked in a read.
         logging.shutdown()
         os._exit(1)

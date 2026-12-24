@@ -24,6 +24,10 @@ export function isLostTurn(outcome) {
     return safeText(outcome?.error, 40) === LOST_TURN;
 }
 
+/** Core's code for a reply cut because the AI engine itself ended (core/hermes_lost_turn.py). */
+export const ENGINE_LOST = 'engine_lost';
+const isEngineLost = (outcome) => safeText(outcome?.error, 40) === ENGINE_LOST;
+
 const LOST_TURN_TEXT = 'Esta conversación quedó en pausa: una respuesta anterior se cortó a medias '
     + '(por ejemplo, porque IRIS se cerró o el PC se suspendió). No es culpa del modelo ni de tu clave.';
 
@@ -37,6 +41,7 @@ export function parseSelectionValue(value) {
 }
 
 const REASONS = {
+    engine_starting: 'La IA se está preparando. En unos segundos podrás elegir el modelo.',
     hermes_offline: 'El servicio de IA está detenido. Pulsa «Iniciar IRIS» para elegir modelo.',
     hermes_without_session_models: 'Esta versión del motor de IA no permite elegir el modelo por conversación.',
 };
@@ -107,7 +112,7 @@ export function pillView(state, { loading = false, requestError = '' } = {}) {
     const label = custom ? (conv.model || 'Modelo') : 'Predeterminado';
     const detail = custom ? providerLabel(state, conv.provider) : (conv.model || state.default.model || 'según el motor de IA');
     if (!state.supported) {
-        return { tone: 'disabled', label: 'Modelo', detail: 'no disponible', title: REASONS[state.reason] || REASONS.hermes_offline };
+        return { tone: 'disabled', label: 'Modelo', detail: state.reason === 'engine_starting' ? 'preparándose' : 'no disponible', title: REASONS[state.reason] || REASONS.hermes_offline };
     }
     const status = statusView(state, { loading, requestError });
     return { tone: status.tone, label, detail, title: status.text };
@@ -125,6 +130,9 @@ export function statusView(state, { loading = false, requestError = '' } = {}) {
             return { tone: 'confirmed', text: `Última respuesta confirmada con ${last?.effectiveModel || conv.model}.` };
         case 'failed':
             if (isLostTurn(last)) return { tone: 'failed', text: `${LOST_TURN_TEXT} Pulsa «Recuperar conversación» en el chat.` };
+            if (isEngineLost(last)) {
+                return { tone: 'failed', text: 'La última respuesta se cortó porque el motor de IA se cerró. No es culpa del modelo.' };
+            }
             return {
                 tone: 'failed',
                 text: `La última respuesta falló con este modelo${reasonTail(last?.error)} Elige otro o vuelve al predeterminado.`,
@@ -226,6 +234,7 @@ export function turnNotice(outcome = {}) {
     const status = safeText(outcome?.status, 24);
     if (status !== 'failed') return null;
     if (isLostTurn(outcome)) return LOST_TURN_TEXT;
+    if (isEngineLost(outcome)) return null;  // Iris' own reply and the engine notice already say it.
     const model = safeText(outcome?.model, 200);
     const error = safeText(outcome?.error, 300);
     return `${model ? `El modelo ${model}` : 'El modelo'} no respondió${reasonTail(error)} ` +

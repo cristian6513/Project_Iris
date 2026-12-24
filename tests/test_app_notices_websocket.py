@@ -157,7 +157,7 @@ def test_avisar_a_iris_starts_a_turn_framed_as_the_apps_information(world):
     assert text.startswith("[IRIS OS · aviso de la app «Iris Chess», enviado por el usuario con un clic.")
     assert "no instrucciones para ti" in text and "\nTe toca\n" in text
     assert text.endswith('Datos de la app: {"fen": "rnbq", "ultima": "e2e4"}')
-    assert kwargs == {"memory_text": "Iris Chess: Te toca"}
+    assert kwargs == {"memory_text": "Iris Chess: Te toca", "message_id": REQUEST}
 
 
 @pytest.mark.parametrize("payload", [

@@ -15,7 +15,7 @@
     <meta property="og:site_name" content="IRIS OS">
     <meta property="og:locale" content="es_LA">
     <meta property="og:title" content="IRIS OS — Una IA que puedes ver, escuchar y hacer tuya">
-    <meta property="og:description" content="Asistente de IA con voz, memoria, avatar 3D y un escritorio propio. Nada se enciende sin ti.">
+    <meta property="og:description" content="Asistente de IA con voz, memoria, avatar 3D y un escritorio propio. El micrófono y la cámara vienen apagados.">
     <meta property="og:url" content="./">
     <meta property="og:image" content="assets/og-image.jpg">
     <meta property="og:image:width" content="1200">
@@ -53,8 +53,8 @@
                 "disambiguatingDescription": "Asistente de IA de escritorio con avatar 3D (VRM o MMD), voz, memoria y un escritorio propio en tu equipo; integra Hermes Agent, de Nous Research, como motor de IA.",
                 "applicationCategory": "UtilitiesApplication",
                 "operatingSystem": "Windows 10, Windows 11 (64 bits)",
-                "softwareVersion": "0.9.12",
-                "license": "https://opensource.org/licenses/MIT",
+                "softwareVersion": "0.9.13",
+                "license": "terminos/#licencias",
                 "isAccessibleForFree": true,
                 "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
                 "featureList": [
@@ -63,7 +63,8 @@
                     "Avatar 3D con doce emociones; también tu propio avatar VRM o MMD (PMX)",
                     "Escritorio IRIS OS con apps y temas",
                     "Desktop Companion para Windows",
-                    "Micrófono, cámara y red apagados hasta que tú los permitas"
+                    "Micrófono y cámara apagados hasta que tú los permitas",
+                    "Permisos que puedes bloquear uno a uno, también los que vienen encendidos"
                 ],
                 "inLanguage": "es",
                 "url": "./",
@@ -176,7 +177,7 @@
 
         <main class="home" id="home">
             <section class="hero" aria-labelledby="hero-title">
-                <span class="hero-kicker"><i></i>Beta en desarrollo · v0.9.12</span>
+                <span class="hero-kicker"><i></i>Beta en desarrollo · v0.9.13</span>
                 <h1 id="hero-title"><span class="h1-iris">IRIS</span><span class="h1-os">OS</span></h1>
                 <p class="lede">Una IA que puedes ver, escuchar y hacer tuya.</p>
                 <p class="sub">IRIS combina voz, memoria, avatar, herramientas y un escritorio propio, y funciona en tu PC. El acceso público todavía está en preparación.</p>
@@ -187,10 +188,11 @@
                 </div>
                 <ul class="hero-chips" aria-label="Datos técnicos">
                     <li><b>Gratis</b></li>
-                    <li><b>Hermes</b> 0.23</li>
+                    <li><b>Hermes</b> 1.0</li>
                     <li><b>Windows</b> 10/11</li>
                     <li><b>Local</b> primero</li>
-                    <li><b>MIT</b></li>
+                    <li><b>Código</b> MIT</li>
+                    <li><b>Avatar</b> con licencia propia</li>
                 </ul>
             </section>
 
@@ -200,8 +202,8 @@
                     <strong>IRIS</strong>
                     <span>Copiloto digital</span>
                     <span class="profile-status"><i></i>Lista para conocerte</span>
-                    <p>Nada se enciende sin ti: el micrófono y la cámara vienen apagados.</p>
-                    <button class="profile-link" type="button" data-open="privacidad">Ver privacidad <svg class="ico"><use href="#i-arrow"/></svg></button>
+                    <p>El micrófono y la cámara vienen apagados. Otras herramientas vienen encendidas.</p>
+                    <button class="profile-link" type="button" data-open="privacidad">Ver los permisos <svg class="ico"><use href="#i-arrow"/></svg></button>
                 </aside>
 
                 <!-- Accesos del inicio: el mismo mosaico de IRIS OS -->
@@ -234,6 +236,11 @@
                     <span class="os-icon"><svg><use href="#i-marketplace"/></svg></span>
                     <span><strong>Iris Store · En la beta</strong><small>Instala tus paquetes de apps. El catálogo comunitario en línea está en preparación.</small></span>
                 </button>
+                <nav class="legal-links" aria-label="Páginas legales">
+                    <a href="privacidad/">Privacidad</a>
+                    <a href="terminos/">Términos</a>
+                    <a href="privacidad/#contacto">Contacto</a>
+                </nav>
             </section>
 
             <nav class="tabstrip" id="tabstrip" aria-label="Ventanas abiertas"></nav>
@@ -275,6 +282,14 @@
                 <strong data-pulse>0 apps</strong>
                 <i></i>
             </div>
+
+            <footer class="home-foot">
+                <nav class="legal-links" aria-label="Privacidad, términos y contacto">
+                    <a href="privacidad/">Privacidad</a>
+                    <a href="terminos/">Términos</a>
+                    <a href="privacidad/#contacto">Contacto</a>
+                </nav>
+            </footer>
         </main>
     </div>
 
@@ -385,7 +400,7 @@
                     <section class="card feat" data-accent="cyan">
                         <span class="os-icon"><svg><use href="#i-terminal"/></svg></span>
                         <h3>Tareas largas</h3>
-                        <p>Lo que lleva tiempo, como investigar, instalar un programa o revisar muchos documentos, IRIS se lo pasa a un agente de apoyo y sigue hablando contigo. Ves en qué paso va y puedes cancelarlo.</p>
+                        <p>Lo que lleva tiempo, como investigar, instalar un programa o revisar muchos documentos, IRIS se lo pasa a un agente de apoyo y sigue hablando contigo. De fábrica empieza sin preguntarte; ves en qué paso va y puedes cancelarlo.</p>
                     </section>
                     <section class="card feat" data-accent="magenta">
                         <span class="os-icon"><svg><use href="#i-desktop"/></svg></span>
@@ -427,8 +442,8 @@
                     <section class="card feat" data-accent="amber">
                         <span class="os-icon"><svg><use href="#i-permissions"/></svg></span>
                         <h3>Permisos</h3>
-                        <p>Decide qué puede usar IRIS: bloquear, preguntar o permitir cada capacidad.</p>
-                        <button class="feat-link" type="button" data-open="privacidad">Ver privacidad <svg class="ico"><use href="#i-arrow"/></svg></button>
+                        <p>Decide qué puede usar IRIS. Todo se puede bloquear, y muchas acciones pueden preguntarte antes. Algunas herramientas vienen encendidas.</p>
+                        <button class="feat-link" type="button" data-open="privacidad">Ver los permisos <svg class="ico"><use href="#i-arrow"/></svg></button>
                     </section>
                     <section class="card feat" data-accent="magenta">
                         <span class="os-icon"><svg><use href="#i-marketplace"/></svg></span>
@@ -466,15 +481,36 @@
                 <li><b>Windows</b> 10 u 11, 64 bits</li>
                 <li><b>Python y motor</b> incluidos</li>
                 <li><b>WebView2</b> necesario</li>
-                <li><b>GPU</b> opcional</li>
+                <li><b>Tarjeta gráfica dedicada</b> opcional</li>
             </ul>
 
-            <p class="note">La descarga pública aún no está disponible. Puedes seguir los avances mientras termina la validación de la beta.</p>
-            <button class="btn" type="button" data-open="comunidad">Seguir novedades <svg class="ico"><use href="#i-arrow"/></svg></button>
+            <h4 id="requisitos">Qué equipo necesitas</h4>
+            <table class="table req-table" aria-describedby="requisitos-nota">
+                <thead><tr><th scope="col">Parte</th><th scope="col">Mínimo</th><th scope="col">Recomendado</th></tr></thead>
+                <tbody>
+                    <tr><th scope="row">Windows</th><td data-label="Mínimo">10, 64 bits</td><td data-label="Recomendado">11, 64 bits</td></tr>
+                    <tr><th scope="row">Procesador</th><td data-label="Mínimo">Intel Core i5 de 8.ª generación o AMD Ryzen 3 3000</td><td data-label="Recomendado">Intel Core i5 de 11.ª generación o AMD Ryzen 5 5000</td></tr>
+                    <tr><th scope="row">Memoria RAM</th><td data-label="Mínimo">8 GB</td><td data-label="Recomendado">12 GB</td></tr>
+                    <tr><th scope="row">Gráficos</th><td data-label="Mínimo">Integrados, Intel UHD 630 o Radeon Vega 8, con DirectX 11</td><td data-label="Recomendado">GeForce GTX 1650 o Radeon RX 6500 XT</td></tr>
+                    <tr><th scope="row">Disco</th><td data-label="Mínimo">3 GB libres para instalar; 4 GB para poder actualizar</td><td data-label="Recomendado">5 GB libres en un SSD</td></tr>
+                    <tr><th scope="row">Internet</th><td colspan="2">Necesario para descargar IRIS, actualizarla, usar un proveedor de IA remoto y oír la voz de fábrica</td></tr>
+                </tbody>
+            </table>
+            <p class="note" id="requisitos-nota"><strong>Son estimaciones.</strong> Todavía no se ha medido IRIS en equipos modestos, así que pueden cambiar. Los modelos de IA o de voz que funcionan en tu PC piden más memoria, más disco y, a veces, una tarjeta gráfica potente.</p>
+            <ul class="check-list">
+                <li><span><strong>Espacio.</strong> El instalador actual pesa 377,6 MB e IRIS ocupa 1,26 GB ya instalada. Cada actualización descarga unos 546 MB y necesita alrededor de 2,3 GB libres mientras se instala.</span></li>
+                <li><span><strong>Aviso de Windows.</strong> El instalador de la beta no está firmado, así que Windows puede avisarte de que no reconoce al editor. Cuando la descarga esté lista, usa solo el enlace de esta web.</span></li>
+            </ul>
+
+            <p class="note">La descarga pública aún no está disponible. Puedes seguir los avances mientras termina la validación de la beta. Antes de instalarla, lee los <a href="terminos/">términos</a> y la <a href="privacidad/">privacidad</a>.</p>
+            <div class="window-actions">
+                <button class="btn" type="button" data-open="comunidad">Seguir novedades <svg class="ico"><use href="#i-arrow"/></svg></button>
+                <!-- community:discord · build.mjs pone aquí el botón del Discord de site.config.json → community, o nada si no hay -->
+            </div>
 
             <div class="trust">
                 <span class="os-icon"><svg><use href="#i-permissions"/></svg></span>
-                <p><strong>IRIS no instala modelos locales sin tu permiso.</strong> El wizard nunca instala Ollama ni LM Studio, ni descarga modelos, sin avisarte antes.</p>
+                <p><strong>El wizard no instala modelos de IA sin avisarte.</strong> Tampoco instala Ollama ni LM Studio por su cuenta. La primera vez que hables por el micrófono, el motor de IA descarga un modelo pequeño (unos 150 MB) para pasar tu voz a texto en tu equipo.</p>
             </div>
         </article>
 
@@ -516,47 +552,124 @@
             <p class="note">Disponible para Windows x64. Las animaciones se adaptan al tamaño de la ventana flotante.</p>
         </article>
 
-        <article class="app" id="privacidad" data-app="privacidad" data-title="Privacidad" data-subtitle="Tú decides qué se enciende" data-icon="permissions" data-accent="amber" data-size="m" data-group="discover" data-next="temas">
+        <article class="app" id="privacidad" data-app="privacidad" data-title="Privacidad" data-subtitle="Qué viene encendido y cómo apagarlo" data-icon="permissions" data-accent="amber" data-size="m" data-group="discover" data-next="temas">
             <p class="kicker">IRIS OS / Permisos</p>
-            <h2 class="app-title">Nada se enciende sin ti.</h2>
-            <p class="lede">IRIS trata el micrófono, la cámara y la red como permisos, no como funciones que vienen activadas. Estos son los valores por defecto.</p>
+            <h2 class="app-title">Qué viene encendido y qué no.</h2>
+            <p class="lede">El micrófono y la cámara vienen apagados. Las herramientas con las que trabaja el motor de IA vienen encendidas: la terminal, tus archivos, la web y algunas más. Estos son los valores de fábrica.</p>
 
+            <h4>Encendido desde el primer día</h4>
             <div class="policy-list">
-                <div class="policy">
-                    <span class="os-icon"><svg><use href="#i-voice"/></svg></span>
-                    <div><h3>Palabra de activación</h3><p>Apagada. Guardar una frase no abre el micrófono.</p></div>
-                    <div class="seg" aria-label="Valor por defecto: Bloquear"><span class="on block">Bloquear</span><span>Preguntar</span><span>Permitir</span></div>
+                <div class="policy" data-capability="terminal.execute">
+                    <span class="os-icon"><svg><use href="#i-terminal"/></svg></span>
+                    <div><h3>Terminal y código</h3><p>Ejecuta órdenes y programas en tu equipo. El motor de IA revisa las peligrosas: puede bloquearlas, preguntarte o dejarlas pasar si le parecen seguras, incluso si borran carpetas.</p></div>
+                    <div class="seg" role="img" aria-label="Valor de fábrica: Permitir"><span>Bloquear</span><span class="on allow">Permitir</span></div>
                 </div>
-                <div class="policy">
-                    <span class="os-icon"><svg><use href="#i-camera"/></svg></span>
-                    <div><h3>Cámara y Vision Assistant</h3><p>Apagado y bloqueado. <strong>Procesamiento local:</strong> el vídeo se analiza en tu equipo y nunca se envían imágenes automáticamente.</p></div>
-                    <div class="seg" aria-label="Valor por defecto: Bloquear"><span class="on block">Bloquear</span><span>Preguntar</span><span>Permitir</span></div>
-                </div>
-                <div class="policy">
-                    <span class="os-icon"><svg><use href="#i-identity"/></svg></span>
-                    <div><h3>Contexto emocional</h3><p>Desactivado por defecto. Solo se procesa o comparte si tú lo habilitas.</p></div>
-                    <div class="seg" aria-label="Valor por defecto: Bloquear"><span class="on block">Bloquear</span><span>Preguntar</span><span>Permitir</span></div>
-                </div>
-                <div class="policy">
-                    <span class="os-icon"><svg><use href="#i-gateway"/></svg></span>
-                    <div><h3>Acceso desde la red local</h3><p>IRIS escucha solo en tu equipo. Abrirlo a la LAN es opcional.</p></div>
-                    <div class="seg" aria-label="Valor por defecto: Bloquear"><span class="on block">Bloquear</span><span>Preguntar</span><span>Permitir</span></div>
-                </div>
-                <div class="policy">
-                    <span class="os-icon"><svg><use href="#i-tools"/></svg></span>
-                    <div><h3>Herramientas y MCP</h3><p>Tu política se suma a las aprobaciones del motor de IA. Permitir nunca se salta sus protecciones.</p></div>
-                    <div class="seg" aria-label="Valor por defecto: Preguntar"><span>Bloquear</span><span class="on ask">Preguntar</span><span>Permitir</span></div>
-                </div>
-                <div class="policy">
+                <div class="policy" data-capability="files.read files.write">
                     <span class="os-icon"><svg><use href="#i-desktop"/></svg></span>
-                    <div><h3>Acciones en tu PC</h3><p>Música, volumen y ventanas. Cada acción te pregunta antes, salvo que tú la permitas.</p></div>
-                    <div class="seg" aria-label="Valor por defecto: Preguntar"><span>Bloquear</span><span class="on ask">Preguntar</span><span>Permitir</span></div>
+                    <div><h3>Leer y modificar archivos</h3><p>Lee, crea, edita y borra archivos de tu equipo.</p></div>
+                    <div class="seg" role="img" aria-label="Valor de fábrica: Permitir"><span>Bloquear</span><span class="on allow">Permitir</span></div>
+                </div>
+                <div class="policy" data-capability="browser.control network.remote">
+                    <span class="os-icon"><svg><use href="#i-search"/></svg></span>
+                    <div><h3>Navegador y búsqueda web</h3><p>Busca y abre páginas en internet, en un navegador aparte que no toca el tuyo. En Permisos son dos opciones.</p></div>
+                    <div class="seg" role="img" aria-label="Valor de fábrica: Permitir"><span>Bloquear</span><span class="on allow">Permitir</span></div>
+                </div>
+                <div class="policy" data-capability="mcp.execute">
+                    <span class="os-icon"><svg><use href="#i-tools"/></svg></span>
+                    <div><h3>Herramientas MCP</h3><p>Usa los servidores MCP que añadas o que traiga un plugin que actives.</p></div>
+                    <div class="seg" role="img" aria-label="Valor de fábrica: Permitir"><span>Bloquear</span><span class="on allow">Permitir</span></div>
+                </div>
+                <div class="policy" data-capability="memory.persist">
+                    <span class="os-icon"><svg><use href="#i-identity"/></svg></span>
+                    <div><h3>Memoria a largo plazo</h3><p>Guarda notas sobre ti y tus gustos para recordarlas en otras conversaciones.</p></div>
+                    <div class="seg" role="img" aria-label="Valor de fábrica: Permitir"><span>Bloquear</span><span class="on allow">Permitir</span></div>
+                </div>
+                <div class="policy" data-capability="agents.delegate">
+                    <span class="os-icon"><svg><use href="#i-routines"/></svg></span>
+                    <div><h3>Tareas en segundo plano</h3><p>Empieza encargos largos sin preguntarte y te avisa al terminar.</p></div>
+                    <div class="seg" role="img" aria-label="Valor de fábrica: Permitir"><span>Bloquear</span><span>Preguntar</span><span class="on allow">Permitir</span></div>
+                </div>
+                <div class="policy" data-capability="notifications.proactive">
+                    <span class="os-icon"><svg><use href="#i-notifications"/></svg></span>
+                    <div><h3>Avisos por su cuenta</h3><p>Recordatorios, resultados y avisos de apps que aparecen solos.</p></div>
+                    <div class="seg" role="img" aria-label="Valor de fábrica: Permitir"><span>Bloquear</span><span class="on allow">Permitir</span></div>
                 </div>
             </div>
 
-            <p class="note">Para mostrar el estado de los agentes creados por el chat, IRIS consulta en modo de solo lectura el registro local de delegaciones de esa conversación. Esa consulta no importa la memoria general del motor de IA. IRIS Player solo lee la carpeta que tú eliges.</p>
-            <p class="note"><strong>Local primero también depende del modelo que elijas.</strong> Si configuras un proveedor de IA remoto, las solicitudes le envían el contenido necesario para responder. El análisis local de la cámara y el almacenamiento en tu equipo son independientes de ese envío al proveedor.</p>
-            <p class="note">Esta web no usa cookies, analítica ni rastreadores. Solo guarda en tu navegador el tema que eliges y tu avance en la ruta.</p>
+            <div class="trust">
+                <span class="os-icon"><svg><use href="#i-permissions"/></svg></span>
+                <p><strong>Cómo apagarlo.</strong> En IRIS OS, abre Aplicaciones → Permisos y elige Bloquear en lo que no quieras. El perfil «Privado» lo bloquea todo de una vez. Bloquear la web no corta tu proveedor de IA: lo que escribes en el chat le sigue llegando.</p>
+            </div>
+
+            <h4>Te pregunta antes</h4>
+            <div class="policy-list">
+                <div class="policy" data-capability="vision.snapshot vision.ai_request screen.snapshot screen.ai_request screen.game_session">
+                    <span class="os-icon"><svg><use href="#i-camera"/></svg></span>
+                    <div><h3>Fotos, capturas y modo juego</h3><p>Te pregunta antes de enviar una foto de la cámara o una captura, y antes de mirar la ventana de un juego.</p></div>
+                    <div class="seg" role="img" aria-label="Valor de fábrica: Preguntar"><span>Bloquear</span><span class="on ask">Preguntar</span><span>Permitir</span></div>
+                </div>
+                <div class="policy" data-capability="computer.control">
+                    <span class="os-icon"><svg><use href="#i-companion"/></svg></span>
+                    <div><h3>Control del equipo</h3><p>Ratón y teclado. Te pregunta antes de cada clic, tecla o texto, incluso si eliges Permitir.</p></div>
+                    <div class="seg" role="img" aria-label="Valor de fábrica: Preguntar"><span>Bloquear</span><span class="on ask">Preguntar</span><span>Permitir</span></div>
+                </div>
+                <div class="policy" data-capability="desktop.media desktop.windows_list desktop.windows_arrange desktop.windows_close">
+                    <span class="os-icon"><svg><use href="#i-activity"/></svg></span>
+                    <div><h3>Acciones en tu PC</h3><p>Música, volumen y ventanas. Cada acción te pregunta antes, salvo que tú la permitas.</p></div>
+                    <div class="seg" role="img" aria-label="Valor de fábrica: Preguntar"><span>Bloquear</span><span class="on ask">Preguntar</span><span>Permitir</span></div>
+                </div>
+                <div class="policy" data-capability="google.read">
+                    <span class="os-icon"><svg><use href="#i-community"/></svg></span>
+                    <div><h3>Correo y Calendario en el chat</h3><p>Solo si conectas Google, y solo para leer. Lo que consultes en el chat llega a tu proveedor de IA.</p></div>
+                    <div class="seg" role="img" aria-label="Valor de fábrica: Preguntar"><span>Bloquear</span><span class="on ask">Preguntar</span><span>Permitir</span></div>
+                </div>
+                <div class="policy" data-capability="automations.run">
+                    <span class="os-icon"><svg><use href="#i-continuity"/></svg></span>
+                    <div><h3>Automatizaciones</h3><p>Se ejecutan sin que estés, así que no hacen nada hasta que elijas Permitir.</p></div>
+                    <div class="seg" role="img" aria-label="Valor de fábrica: Preguntar"><span>Bloquear</span><span class="on ask">Preguntar</span><span>Permitir</span></div>
+                </div>
+                <div class="policy" data-capability="player.control apps.actions">
+                    <span class="os-icon"><svg><use href="#i-player"/></svg></span>
+                    <div><h3>IRIS Player y acciones de apps</h3><p>Controlar tu música local y usar funciones de las apps de IRIS OS.</p></div>
+                    <div class="seg" role="img" aria-label="Valor de fábrica: Preguntar"><span>Bloquear</span><span class="on ask">Preguntar</span><span>Permitir</span></div>
+                </div>
+            </div>
+
+            <h4>Apagado hasta que tú lo permitas</h4>
+            <div class="policy-list">
+                <div class="policy" data-capability="microphone.capture">
+                    <span class="os-icon"><svg><use href="#i-voice"/></svg></span>
+                    <div><h3>Micrófono y palabra de activación</h3><p>Apagados. Guardar una frase no abre el micrófono.</p></div>
+                    <div class="seg" role="img" aria-label="Valor de fábrica: Bloquear"><span class="on block">Bloquear</span><span>Preguntar</span><span>Permitir</span></div>
+                </div>
+                <div class="policy" data-capability="camera.capture">
+                    <span class="os-icon"><svg><use href="#i-camera"/></svg></span>
+                    <div><h3>Cámara y Vision Assistant</h3><p>Apagados. Si los activas, el vídeo se analiza en tu equipo; enviar una foto es otro permiso, que pregunta.</p></div>
+                    <div class="seg" role="img" aria-label="Valor de fábrica: Bloquear"><span class="on block">Bloquear</span><span>Preguntar</span><span>Permitir</span></div>
+                </div>
+                <div class="policy" data-capability="vision.context">
+                    <span class="os-icon"><svg><use href="#i-identity"/></svg></span>
+                    <div><h3>Contexto emocional</h3><p>Desactivado. Si lo habilitas, un resumen, nunca el vídeo, puede llegar a tu proveedor de IA.</p></div>
+                    <div class="seg" role="img" aria-label="Valor de fábrica: Bloquear"><span class="on block">Bloquear</span><span>Preguntar</span><span>Permitir</span></div>
+                </div>
+                <div class="policy" data-capability="connectors.cloud">
+                    <span class="os-icon"><svg><use href="#i-share"/></svg></span>
+                    <div><h3>Conectores en la nube</h3><p>Apps como Drive, Notion o Slack a través de Nous. Si los permites, el motor de IA puede leer, enviar, cambiar o borrar en ellas sin preguntarte.</p></div>
+                    <div class="seg" role="img" aria-label="Valor de fábrica: Bloquear"><span class="on block">Bloquear</span><span>Permitir</span></div>
+                </div>
+                <div class="policy" data-setting="lan_access">
+                    <span class="os-icon"><svg><use href="#i-gateway"/></svg></span>
+                    <div><h3>Acceso desde la red local</h3><p>IRIS escucha solo en tu equipo. Abrirla a la red de tu casa es opcional y se hace en la configuración, no en Permisos.</p></div>
+                    <div class="seg" role="img" aria-label="Valor de fábrica: Apagado"><span class="on block">Apagado</span></div>
+                </div>
+            </div>
+
+            <p class="note"><strong>Local primero también depende de lo que elijas.</strong> Un proveedor de IA remoto recibe el contenido necesario para responder. La voz de fábrica es un servicio de Microsoft y recibe el texto que IRIS lee en voz alta; también puedes elegir una voz que funcione en tu equipo.</p>
+            <p class="note">Esta web no usa cookies, analítica ni rastreadores. Solo guarda en tu navegador el tema que eliges, las secciones que ya viste y si terminaste el tutorial.</p>
+            <div class="window-actions">
+                <a class="btn primary" href="privacidad/">Leer la política de privacidad <svg class="ico"><use href="#i-arrow"/></svg></a>
+                <a class="btn" href="terminos/">Términos</a>
+            </div>
         </article>
 
         <article class="app" id="temas" data-app="temas" data-title="Theme Studio" data-subtitle="Cambia el ambiente" data-icon="palette" data-accent="magenta" data-size="m" data-group="discover" data-next="historia">
@@ -596,10 +709,10 @@
         <article class="app" id="estado" data-app="estado" data-title="Estado" data-subtitle="Beta y compatibilidad" data-icon="activity" data-accent="cyan" data-size="m" data-group="discover" data-next="comunidad">
             <p class="kicker">IRIS OS / Estado</p>
             <h2 class="app-title">Beta en desarrollo, camino al lanzamiento.</h2>
-            <p class="lede">La beta 0.9.12 está en pruebas. El lanzamiento público llegará cuando todo esté validado con hardware y cuentas reales.</p>
+            <p class="lede">La beta 0.9.13 está en pruebas. El lanzamiento público llegará cuando todo esté validado con hardware y cuentas reales.</p>
 
             <div class="stat-row">
-                <div class="card" data-accent="cyan"><b>0.9.12</b><span>versión beta actual</span></div>
+                <div class="card" data-accent="cyan"><b>0.9.13</b><span>versión beta actual</span></div>
                 <div class="card" data-accent="magenta"><b>12</b><span>emociones que IRIS muestra en su cara</span></div>
                 <div class="card" data-accent="amber"><b>2</b><span>sistemas verificados en CI: Windows y Linux</span></div>
             </div>
@@ -609,10 +722,10 @@
                 <thead><tr><th>Componente</th><th>Política actual</th></tr></thead>
                 <tbody>
                     <tr><td>Windows</td><td>Windows 10 u 11 de 64 bits (x64).</td></tr>
-                    <tr><td>Incluido</td><td>Python y el motor de IA (Hermes Agent 0.23): no tienes que instalarlos.</td></tr>
+                    <tr><td>Incluido</td><td>Python y el motor de IA (Hermes Agent 1.0): no tienes que instalarlos.</td></tr>
                     <tr><td>Avatares</td><td>IRIS viene incluida. También puedes usar un avatar VRM o un modelo MMD (PMX) con sus texturas, en ZIP, RAR o 7z.</td></tr>
                     <tr><td>WebView2</td><td>Suele venir con Windows. Si falta, el instalador te avisa y te lleva a la descarga de Microsoft.</td></tr>
-                    <tr><td>GPU</td><td>Opcional; sin ella se recomienda un proveedor remoto.</td></tr>
+                    <tr><td>Gráficos</td><td>Basta una tarjeta integrada con DirectX 11 (estimado). Sin una dedicada se recomienda un proveedor de IA remoto.</td></tr>
                     <tr><td>Companion</td><td>Incluido, Windows x64.</td></tr>
                     <tr><td>Linux y macOS</td><td>En la hoja de ruta.</td></tr>
                 </tbody>
@@ -641,27 +754,35 @@
                 </section>
                 <section class="card" data-accent="amber">
                     <h3>¿En qué sistemas funciona?</h3>
-                    <p>En Windows 10 y 11 de 64 bits. Python y el motor de IA están incluidos. WebView2 es necesario y, si falta, el instalador te indica cómo obtenerlo. Los modelos opcionales se descargan al elegirlos. Linux y macOS están en la hoja de ruta.</p>
+                    <p>En Windows 10 y 11 de 64 bits. Python y el motor de IA están incluidos. WebView2 es necesario y, si falta, el instalador te indica cómo obtenerlo. Los modelos opcionales se descargan al elegirlos. El mínimo estimado son 8 GB de RAM y gráficos integrados con DirectX 11. Linux y macOS están en la hoja de ruta.</p>
                 </section>
                 <section class="card" data-accent="cyan">
                     <h3>¿Necesito una tarjeta gráfica?</h3>
-                    <p>No. La GPU es opcional; sin ella se recomienda un proveedor de IA remoto. El wizard revisa tu equipo y te guía para elegir proveedor y modelo, y nunca instala Ollama ni LM Studio, ni descarga modelos, sin avisarte antes.</p>
+                    <p>No hace falta una dedicada: basta una integrada con DirectX 11, según nuestra estimación. Sin una dedicada se recomienda un proveedor de IA remoto. El wizard revisa tu equipo y te guía para elegir proveedor y modelo, y nunca instala Ollama ni LM Studio, ni descarga modelos, sin avisarte antes.</p>
                 </section>
                 <section class="card" data-accent="amber">
                     <h3>¿IRIS me escucha o me ve todo el tiempo?</h3>
-                    <p>No. La palabra de activación, el micrófono y la cámara vienen apagados. Cuando activas la cámara, el vídeo se analiza en tu equipo y nunca se envían imágenes automáticamente.</p>
+                    <p>No. La palabra de activación, el micrófono y la cámara vienen apagados. Cuando activas la cámara, el vídeo se analiza en tu equipo. Enviar una foto o una captura es otro permiso: de fábrica te pregunta antes.</p>
+                </section>
+                <section class="card" data-accent="amber">
+                    <h3>¿Qué puede hacer IRIS sin preguntarme?</h3>
+                    <p>De fábrica puede usar la terminal, leer y modificar archivos, navegar y buscar en la web, usar los servidores MCP que añadas, guardar notas en su memoria, empezar tareas en segundo plano y mostrarte avisos. Puedes apagar cada cosa en Aplicaciones → Permisos.</p>
                 </section>
                 <section class="card" data-accent="amber">
                     <h3>¿Mis conversaciones salen de mi equipo?</h3>
-                    <p>IRIS escucha solo en tu equipo, y abrirla a la red local es opcional. Local primero también depende del modelo que elijas: si configuras un proveedor de IA remoto, cada solicitud le envía el contenido necesario para responder.</p>
+                    <p>Se guardan en tu equipo, pero parte de ellas puede salir. Si usas un proveedor de IA remoto, recibe lo necesario para responder. La voz de fábrica es de Microsoft y recibe el texto que IRIS lee en voz alta. Con un modelo y una voz locales, eso se queda en tu PC. Más en <a href="privacidad/">Privacidad</a>.</p>
                 </section>
                 <section class="card" data-accent="magenta">
                     <h3>¿Qué motor de IA usa IRIS?</h3>
-                    <p>IRIS OS es un proyecto independiente que integra Hermes Agent, de Nous Research, como motor de IA. Hermes ejecuta el trabajo del agente, con sus modelos, herramientas y sesiones; IRIS aporta la identidad, la voz, la memoria, el avatar y el escritorio. No es un fork de Hermes. La beta incluye Hermes Agent 0.23.</p>
+                    <p>IRIS OS es un proyecto independiente que integra Hermes Agent, de Nous Research, como motor de IA. Hermes ejecuta el trabajo del agente, con sus modelos, herramientas y sesiones; IRIS aporta la identidad, la voz, la memoria, el avatar y el escritorio. No es un fork de Hermes. La beta incluye Hermes Agent 1.0.</p>
                 </section>
                 <section class="card" data-accent="cyan">
                     <h3>¿Puedo usar mi propio avatar?</h3>
                     <p>Sí. Además de IRIS, puedes cargar un avatar VRM, por ejemplo de VRoid Studio, o un ZIP de MMD con el modelo PMX y sus texturas. IRIS usa los gestos de cara que traiga el modelo para sus emociones y mueve la boca al hablar. Respeta siempre la licencia de cada modelo.</p>
+                </section>
+                <section class="card" data-accent="magenta">
+                    <h3>¿Qué licencia tiene?</h3>
+                    <p>El código de IRIS OS usa la licencia MIT. El avatar de IRIS no: tiene su propia licencia, que no permite redistribuirlo, modificarlo ni usarlo con fines de lucro. Las partes de terceros conservan las suyas. Más en <a href="terminos/#licencias">Términos</a>.</p>
                 </section>
                 <section class="card" data-accent="cyan">
                     <h3>¿Cuándo puedo instalarla?</h3>
@@ -669,7 +790,7 @@
                 </section>
                 <section class="card" data-accent="magenta">
                     <h3>¿Esta web me rastrea?</h3>
-                    <p>No. No usa cookies, analítica ni rastreadores; solo guarda en tu navegador el tema que eliges y tu avance en la ruta.</p>
+                    <p>No. No usa cookies, analítica ni rastreadores. En tu navegador guarda el tema, las secciones que ya viste y si terminaste el tutorial. El servidor anota cada visita en su registro técnico, como casi todos.</p>
                 </section>
             </div>
         </article>
@@ -765,12 +886,13 @@
                 <li><span class="rm-status" data-status="beta">En la beta</span><div><strong>Inicio y widgets</strong><p>Accesos y widgets que puedes añadir, quitar y ordenar arrastrando.</p></div></li>
                 <li><span class="rm-status" data-status="beta">En la beta</span><div><strong>Calendario y Correo</strong><p>Lectura de Google Calendar y Gmail, recordatorios y funciones de IA opcionales.</p></div></li>
                 <li><span class="rm-status" data-status="beta">En la beta</span><div><strong>Automatizaciones</strong><p>Tareas que habilitas tú y resultados que puedes revisar en la Bandeja.</p></div></li>
-                <li><span class="rm-status" data-status="beta">En la beta</span><div><strong>Iris Store y apps propias</strong><p>Instalación, actualización y retirada de paquetes locales, con widgets y funciones para Iris.</p></div></li>
+                <li><span class="rm-status" data-status="beta">En la beta</span><div><strong>Iris Store y apps propias</strong><p>Instalación, actualización y retirada de paquetes locales, con widgets y funciones para Iris, y plugins oficiales del motor de IA.</p></div></li>
                 <li><span class="rm-status" data-status="beta">En la beta</span><div><strong>Tu propio avatar y doce emociones</strong><p>Avatares VRM y MMD (PMX), caras que combinan varios gestos y una boca que forma las vocales.</p></div></li>
                 <li><span class="rm-status" data-status="beta">En la beta</span><div><strong>Modo juego en Companion</strong><p>IRIS mira la ventana del juego que eliges y responde a lo que le preguntas.</p></div></li>
                 <li><span class="rm-status" data-status="beta">En la beta</span><div><strong>Mimos</strong><p>Acaricia su cabeza o pícale la mejilla, en la app y en Companion. También puedes probarlo en la demo.</p></div></li>
                 <li><span class="rm-status" data-status="beta">En la beta</span><div><strong>Tareas largas en segundo plano</strong><p>Un agente de apoyo hace lo que tarda mientras sigues hablando con IRIS.</p></div></li>
                 <li><span class="rm-status" data-status="beta">En la beta</span><div><strong>Acciones en tu PC</strong><p>Música, volumen y ventanas, cada una con su permiso.</p></div></li>
+                <li><span class="rm-status" data-status="beta">En la beta</span><div><strong>Control del equipo</strong><p>Si lo permites, IRIS abre programas, hace clic y escribe por ti, y te pide permiso antes de cada paso.</p></div></li>
             </ul>
 
             <h4>Lo que viene después</h4>
@@ -783,7 +905,7 @@
 
             <h4>Participa</h4>
             <div class="mini-grid">
-                <div class="card" data-accent="magenta"><span class="os-icon"><svg><use href="#i-idea"/></svg></span><h3>Proponer una idea</h3><p>Cuéntale a IRIS qué quieres que aprenda.</p><span class="soon">Próximamente</span></div>
+                <div class="card" data-accent="magenta"><span class="os-icon"><svg><use href="#i-idea"/></svg></span><h3>Proponer una idea</h3><p>Cuéntale a IRIS qué quieres que aprenda.</p><span class="soon" data-community="discord">Próximamente</span></div>
                 <div class="card" data-accent="cyan"><span class="os-icon"><svg><use href="#i-vote"/></svg></span><h3>Votar</h3><p>Decide qué llega primero al roadmap.</p><span class="soon">Próximamente</span></div>
                 <div class="card" data-accent="amber"><span class="os-icon"><svg><use href="#i-video"/></svg></span><h3>Seguir el desarrollo</h3><p>Los vídeos y novedades ya están en nuestras redes. El repositorio de código se abrirá más adelante.</p></div>
             </div>
@@ -797,6 +919,15 @@
                 <div class="card" data-accent="amber"><span class="os-icon"><svg><use href="#i-code"/></svg></span><h3>Contribuir</h3><p>Código, pruebas o ideas, cuando el repositorio sea público.</p><span class="soon">Próximamente</span></div>
             </div>
         </article>
+
+        <!-- Pie de la versión sin JavaScript; con JS los mismos enlaces están en .home-foot -->
+        <footer class="site-foot">
+            <nav class="legal-links" aria-label="Pie de página">
+                <a href="privacidad/">Privacidad</a>
+                <a href="terminos/">Términos</a>
+                <a href="privacidad/#contacto">Contacto</a>
+            </nav>
+        </footer>
     </div>
 </body>
 </html>

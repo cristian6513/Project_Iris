@@ -687,7 +687,7 @@ def test_provider_catalog_refreshes_daily_and_repaints_without_reload() -> None:
     assert "fetch('/api/providers', { cache: 'no-store' })" in source
     assert "await loadProviderCatalog()" not in source
     assert "Se conserva la última lista válida" in source
-    assert "El stream terminó sin confirmar si el catálogo fue actualizado" in source
+    assert "La actualización terminó sin confirmar el resultado. Vuelve a intentarlo." in source
     assert "catálogos de modelos" in source
     assert "${evt.providers_count} proveedores" not in source
     oauth_matrix = source[
@@ -1090,7 +1090,7 @@ def test_oauth_stream_rejects_external_browser_origins_before_spawning() -> None
 def test_provider_warnings_and_help_match_real_auth_modes() -> None:
     assert warning_for("google") is None
     assert warning_for("oc-google-gemini-cli")["level"] == "warn"
-    assert "Codex" in warning_for("openai")["title"]
+    assert "tu cuenta de ChatGPT" in warning_for("openai")["title"]
     assert "Claude Code" in warning_for("anthropic")["body"]
     assert get_provider("anthropic")["url"] == "https://platform.claude.com/settings/keys"
 
@@ -1103,8 +1103,8 @@ def test_provider_warnings_and_help_match_real_auth_modes() -> None:
 def test_minimax_oauth_never_claims_to_authorize_tts_or_voice_cloning() -> None:
     provider = get_provider("minimax-oauth")
     hint = str(provider.get("hint") or "")
-    assert "OAuth para chat" in hint
-    assert "API key de MiniMax aparte" in hint
+    assert "sirve para el chat" in hint
+    assert "la voz necesita una clave de MiniMax aparte" in hint
 
 
 def test_merged_catalog_only_synthesizes_locally_confirmed_providers() -> None:
@@ -1244,7 +1244,7 @@ def test_empty_response_diagnostic_sees_a_first_codex_login(tmp_path) -> None:
             patch("wizard.hermes_config.get_hermes_home", side_effect=AssertionError("the bridge passes its home")):
         message = _diagnose_empty_response()
     assert "necesita que conectes tu cuenta" not in message and "no encuentro su clave" not in message
-    assert "autenticado con OAuth" in message
+    assert "conectado con tu cuenta" in message
 
 
 # ── A08.9: the final summary asks what the launch will ask ──

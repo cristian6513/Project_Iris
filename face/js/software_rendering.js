@@ -3,7 +3,8 @@
  * driver) runs WebGL on the CPU. There «Equilibrado» at 60 FPS can be too much, and a
  * first-time user would not know to look in Ajustes → Rendimiento.
  *
- * Iris offers «Ahorro» at 30 FPS once, and changes nothing unless the user accepts.
+ * Iris offers «Ahorro» at 30 FPS once, and changes nothing unless the user accepts. The same
+ * single offer covers a PC with a graphics card that still draws slowly (slow_rendering.js).
  * The offer needs the saved settings read from Core: without them Iris cannot tell
  * the factory values from a choice, and a guess could undo that choice (Codex,
  * 2026-11-17: a failed read made the first version overwrite «Alta, sin límite»).
@@ -47,6 +48,17 @@ export function savingSuggestion(saved) {
     };
 }
 
+/** The same, for a room that has been slow for a while (slow_rendering.js). */
+export function slowSuggestion(saved) {
+    return {
+        ...savingSuggestion(saved),
+        title: 'La habitación va lenta',
+        message: 'Tu equipo lleva un rato dibujando la habitación con poca fluidez. '
+            + `Ahora usas ${settingsLabel(saved)}. Con Ahorro a 30 FPS suele moverse mejor y pide menos al equipo. `
+            + 'Solo te lo pregunto esta vez; puedes cambiarlo cuando quieras en Ajustes → Rendimiento.',
+    };
+}
+
 function wasHandled(storage) {
     try { return storage?.getItem(SOFTWARE_RENDERING_KEY) === '1'; } catch { return false; }
 }
@@ -66,22 +78,27 @@ async function savedSettings(fetchImpl) {
     }
 }
 
+/** Offers «Ahorro» at 30 FPS when the renderer is software. Returns what `offerSaving` does. */
+export async function suggestSavingOnSoftwareRendering({ gl, ...offer } = {}) {
+    return isSoftwareRenderer(rendererName(gl)) ? offerSaving(offer) : null;
+}
+
 /**
- * Offers «Ahorro» at 30 FPS when the renderer is software. Returns what happened:
- * null (no offer), 'kept', 'saved' or 'unsaved' (accepted, applied for this session,
- * but Core did not save it; the offer comes back on the next start).
+ * The one offer. Returns what happened: null (no offer), 'kept', 'saved' or 'unsaved'
+ * (accepted, applied for this session, but Core did not save it; the offer comes back on the
+ * next start).
  */
-export async function suggestSavingOnSoftwareRendering({
-    gl, ask, apply, storage = globalThis.localStorage, fetchImpl = globalThis.fetch,
+export async function offerSaving({
+    ask, apply, suggestion = savingSuggestion, storage = globalThis.localStorage, fetchImpl = globalThis.fetch,
 } = {}) {
-    if (!isSoftwareRenderer(rendererName(gl)) || wasHandled(storage)) return null;
+    if (wasHandled(storage)) return null;
     const saved = await savedSettings(fetchImpl);
     if (!saved) return null;
     if (saved.render_quality === 'saving' && saved.render_fps_limit === 30) {
         markHandled(storage);
         return null;
     }
-    if (!await ask(savingSuggestion(saved))) {
+    if (!await ask(suggestion(saved))) {
         markHandled(storage);
         return 'kept';
     }

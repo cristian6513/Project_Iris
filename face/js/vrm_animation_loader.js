@@ -63,6 +63,17 @@ function ensureLookAtProxy(vrm) {
 // An eased fade reaches 1.5 times the speed of a linear one at its middle, so it runs longer to match.
 const EASED_FADE_STRETCH = 1.4;
 
+// The library's other clips load this many at a time, each group once the page has a quiet moment.
+const CLIP_GROUP = 3;
+const QUIET_AT_MOST = 1500;   // ms: a page that never rests still gets its next group
+// How long a clip still on its way says it lasts. It stays at its first instant until it arrives.
+const STAND_IN_SECONDS = 60;
+
+function whenQuiet(callback) {
+    if (typeof globalThis.requestIdleCallback === 'function') globalThis.requestIdleCallback(callback, { timeout: QUIET_AT_MOST });
+    else setTimeout(callback, 0);
+}
+
 export class VRMAnimationPlayer {
     /**
      * @param {object} vrm - @pixiv/three-vrm VRM instance (must have .scene + .humanoid)
@@ -88,13 +99,14 @@ export class VRMAnimationPlayer {
         this._loopWeight = 1;
         this._pendingLoop = null;
         this._onLoop = event => {
-            if (event.action !== this.current || !this._loopBlend) return;
+            const moving = this._moving;
+            if (event.action !== moving || !this._loopBlend) return;
             // Three emits loop before writing the wrapped sample. Preserve the
             // visible pose now, then blend AFTER the mixer's binding pass.
             this._pendingLoop = {
                 snapshot: this._captureTransitionPose(),
-                duration: Math.min(0.35 + this._measurePoseDistance(this.current) * 0.35,
-                    this.current.getClip().duration * 0.25),
+                duration: Math.min(0.35 + this._measurePoseDistance(moving) * 0.35,
+                    moving.getClip().duration * 0.25),
             };
         };
         this.mixer.addEventListener('loop', this._onLoop);
@@ -108,6 +120,116 @@ export class VRMAnimationPlayer {
         this._loads = new Map();
         this._candidates = new Set();
         this._retiredClips = new Set();
+
+        // Clips the library has and this player has not loaded yet: name → its load. They count
+        // as available (`hasAnimation`) and load by groups, or at once when something plays them.
+        this._expected = new Map();
+        this._pacing = false;
+        // While a clip that was asked for arrives: { name, action, moving… }. `action` is
+        // `current` from the first instant, so whoever asked sees its clip start; what she was
+        // doing (`moving`) goes on until the clip is here and takes over with its fade.
+        this._standIn = null;
+    }
+
+    /** The clip that was asked for and is still on its way, or null. */
+    get awaiting() {
+        return this._standIn?.name ?? null;
+    }
+
+    /** The action her body shows: the current one, or what she does while the current one arrives. */
+    get _moving() {
+        return this._standIn ? this._standIn.moving : this.current;
+    }
+
+    /**
+     * Count on a clip of the library without loading it yet; `load` does it, and resolves to
+     * whether it could. Resolves the same way once it is here, or to false if it is called off.
+     */
+    expect(name, load) {
+        if (this._disposed) return Promise.resolve(false);
+        const before = this._expected.get(name);
+        const entry = { load, started: false };
+        entry.arrival = new Promise(resolve => { entry.settle = resolve; });
+        this._expected.set(name, entry);
+        // A newer library can bring the same clip again: one already asked for keeps its place.
+        if (before) { before.settle(false); if (before.started) this.hurry(name); }
+        this._pace();
+        return entry.arrival;
+    }
+
+    /** Load an expected clip now, ahead of the groups. Its arrival, or null if it is not expected. */
+    hurry(name) {
+        const entry = this._expected.get(name);
+        if (!entry) return null;
+        if (!entry.started) {
+            entry.started = true;
+            entry.load().catch(() => false).then(loaded => {
+                if (this._expected.get(name) === entry) {
+                    this._expected.delete(name);
+                    if (!loaded) this._neverArrived(name);
+                }
+                entry.settle(loaded);
+            });
+        }
+        return entry.arrival;
+    }
+
+    /** Names of the clips it still expects. */
+    expected() {
+        return [...this._expected.keys()];
+    }
+
+    _forget(name) {
+        const entry = this._expected.get(name);
+        this._expected.delete(name);
+        entry?.settle(false);
+    }
+
+    _pace() {
+        if (this._pacing || this._disposed || !this._expected.size) return;
+        this._pacing = true;
+        whenQuiet(async () => {
+            // Those somebody hurried first: a group never competes with them.
+            await Promise.all([...this._expected.values()].filter(entry => entry.started).map(entry => entry.arrival));
+            const group = [...this._expected].filter(([, entry]) => !entry.started).slice(0, CLIP_GROUP);
+            await Promise.all(group.map(([name]) => this.hurry(name)));
+            this._pacing = false;
+            this._pace();
+        });
+    }
+
+    /** Whoever waited for it is told: idle_system.js takes her back to rest. */
+    _neverArrived(name) {
+        if (this._standIn?.name !== name) return;
+        const { action, moving, movingName } = this._standIn;
+        this._dropStandIn();
+        this.current = moving;
+        this.currentName = movingName;
+        this.mixer.dispatchEvent({ type: 'action_unavailable', action, name });
+    }
+
+    _dropStandIn() {
+        if (!this._standIn) return;
+        const { action } = this._standIn;
+        this._standIn = null;
+        action.stop();
+        this.mixer.uncacheClip(action.getClip());
+    }
+
+    /** Take an expected clip as playing from now on, and ask for it at once. */
+    _playOnArrival(name, opts) {
+        const moving = this._moving, movingName = this._standIn ? this._standIn.movingName : this.currentName;
+        this._dropStandIn();
+        const action = this.mixer.clipAction(new THREE.AnimationClip(`__awaiting_${name}`, STAND_IN_SECONDS, []));
+        action.setLoop(opts.loop !== false ? THREE.LoopRepeat : THREE.LoopOnce, Infinity);
+        action.clampWhenFinished = opts.loop === false;
+        action.play();
+        action.paused = true;
+        this._standIn = { name, action, moving, movingName, fadeIn: opts.fadeIn ?? 0.3, weight: opts.weight ?? 1 };
+        this.current = action;
+        this.currentName = name;
+        this.hurry(name);
+        return true;
     }
 
     /**
@@ -177,11 +299,21 @@ export class VRMAnimationPlayer {
     }
 
     _installClip(name, clip) {
-        const previous = this.actions.get(name);
+        const awaited = this._standIn?.name === name ? this._standIn : null;
+        const previous = awaited?.action ?? this.actions.get(name);
         const active = previous && previous === this.current;
         this.clips.set(name, clip);
         this.actions.set(name, this.mixer.clipAction(clip));
-        if (active) {
+        if (awaited) {
+            // From the pose she is in now, as if the clip had been here all along.
+            const { loop, time } = previous;
+            this.play(name, { loop: loop !== THREE.LoopOnce, weight: awaited.weight, fadeIn: awaited.fadeIn });
+            if (time > 0) {   // asked to start further on (a seat reached from another)
+                this.current.time = time;
+                this.mixer.update(0);
+            }
+            this.mixer.dispatchEvent({ type: 'action_replaced', previous, action: this.current });
+        } else if (active) {
             const loop = previous.loop !== THREE.LoopOnce;
             const weight = this._loopWeight;
             // play captures the visible pose BEFORE it stops outgoing bindings.
@@ -197,6 +329,8 @@ export class VRMAnimationPlayer {
     remove(name) {
         this._requests.delete(name);
         this._loads.delete(name);
+        this._forget(name);
+        if (this._standIn?.name === name) this.stop(0.3);
         const action = this.actions.get(name);
         if (action === this.current && action) {
             this.stop(0.3); // Saved authored rest is the final fallback.
@@ -264,6 +398,8 @@ export class VRMAnimationPlayer {
                             // warning and keeps every loaded clip on the same path.
                             ensureLookAtProxy(this.vrm);
                             const clip = _createClip(vrmAnim, this.vrm);
+                            // On a body that is not IRIS', her clips are fitted to it here (clip_fit.js).
+                            this.vrm.clipFit?.fit(clip, name, vrmAnim.restHipsPosition);
                             // A single-frame VRMA is a valid held pose. Give its
                             // action positive duration so Three never loops modulo 0.
                             if (clip.duration === 0 && clip.tracks.length) clip.duration = 1 / 24;
@@ -410,8 +546,9 @@ export class VRMAnimationPlayer {
         return new Set(results.filter(Boolean));
     }
 
+    /** Can it be played? Loaded, or in the library and on its way. */
     hasAnimation(name) {
-        return this.actions.has(name);
+        return this.actions.has(name) || this._expected.has(name);
     }
 
     /** Set a retargeted pose directly, without an action restoring old bindings. */
@@ -564,7 +701,7 @@ export class VRMAnimationPlayer {
     play(name, opts = {}) {
         if (this._disposed) return false;
         const action = this.actions.get(name);
-        if (!action) return false;
+        if (!action) return this._expected.has(name) ? this._playOnArrival(name, opts) : false;
         this._pendingLoop = null;
         this._loopBlend = opts.loop !== false && this._hasLoopSeam(action.getClip());
         this._loopWeight = opts.weight ?? 1;
@@ -575,6 +712,7 @@ export class VRMAnimationPlayer {
         // fade or a replay of the SAME action. Resetting/fading the outgoing
         // actions instead jumps to their targets or the saved rest pose.
         const snapshot = fadeIn > 0 ? this._captureTransitionPose(action) : null;
+        this._dropStandIn();
         this.mixer.stopAllAction();
         this._clearTransition();
         if (snapshot) this._startTransition(snapshot, fadeIn);
@@ -616,7 +754,7 @@ export class VRMAnimationPlayer {
 
     _captureTransitionPose(nextAction = null) {
         const tracks = new Map();
-        for (const action of [this._transitionAction, this.current, nextAction]) {
+        for (const action of [this._transitionAction, this._moving, nextAction]) {
             for (const track of action?.getClip().tracks || []) tracks.set(track.name, track);
         }
         const heldTracks = [];
@@ -680,6 +818,7 @@ export class VRMAnimationPlayer {
         this._pendingLoop = null;
         this._loopBlend = false;
         const snapshot = fadeOut > 0 ? this._captureTransitionPose() : null;
+        this._dropStandIn();
         this.mixer.stopAllAction();
         this._clearTransition();
         this.current = null;
@@ -702,7 +841,7 @@ export class VRMAnimationPlayer {
             this._clearTransition();
             if (snapshot && duration > 0) {
                 this._startTransition(snapshot, duration);
-                this._easeIn(this.current, this._loopWeight, duration);
+                this._easeIn(this._moving, this._loopWeight, duration);
                 this.mixer.update(0);
             }
         }
@@ -717,6 +856,8 @@ export class VRMAnimationPlayer {
         this._generation++;
         for (const candidate of this._candidates) candidate.dispose();
         this._candidates.clear();
+        for (const name of this.expected()) this._forget(name);
+        this._dropStandIn();
         this._requests.clear();
         this._loads.clear();
         this._revisions.clear();

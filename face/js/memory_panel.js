@@ -23,7 +23,9 @@
  *   yellow, 5k red — visual nudge before the user pushes a chunk that
  *   would burn an entire context window on a reminder.
  */
+import { errorText } from './error_text.js?v=1';
 import { irisConfirm } from './iris_dialog.js?v=9';
+import { modalFocus } from './modal_focus.js?v=1';
 
 (() => {
     'use strict';
@@ -61,6 +63,7 @@ import { irisConfirm } from './iris_dialog.js?v=9';
     let searchDebounce = 0;
 
     // ── Open / close ────────────────────────────────────────────
+    const focus = modalFocus(modal);
     btnOpen.addEventListener('click', () => openModal());
     btnClose.addEventListener('click', () => closeModal());
     modal.querySelector('.memory-backdrop')?.addEventListener('click', () => closeModal());
@@ -71,10 +74,12 @@ import { irisConfirm } from './iris_dialog.js?v=9';
     function openModal() {
         modal.classList.remove('hidden');
         modal.setAttribute('aria-hidden', 'false');
+        focus.opened();
         refresh();
     }
     function closeModal() {
         modal.classList.add('hidden');
+        focus.closed();
         modal.setAttribute('aria-hidden', 'true');
         selected.clear();
     }
@@ -117,7 +122,7 @@ import { irisConfirm } from './iris_dialog.js?v=9';
             renderStats(stats, data.total);
             renderList(data.turns || []);
         } catch (e) {
-            listEl.innerHTML = `<p class="memory-empty">Error: ${escapeHtml(e.message)}</p>`;
+            listEl.innerHTML = `<p class="memory-empty">${escapeHtml(errorText(e, 'No pude leer los recuerdos. Vuelve a intentarlo.'))}</p>`;
         }
     }
 
@@ -246,14 +251,15 @@ import { irisConfirm } from './iris_dialog.js?v=9';
             });
             if (!res.ok) {
                 const txt = await res.text();
-                throw new Error(`HTTP ${res.status}: ${txt.slice(0, 200)}`);
+                console.warn('[memory]', res.status, txt.slice(0, 200));
+                throw new Error(`HTTP ${res.status}`);
             }
             const data = await res.json();
             flashStatus(`✓ ${data.turns_count} turnos recordados — IRIS respondió.`);
             // Close modal so the user sees the avatar's TTS reply.
             setTimeout(closeModal, 600);
         } catch (e) {
-            flashStatus(`✗ Error: ${e.message}`, true);
+            flashStatus(`✗ ${errorText(e, 'No se pudo completar. Vuelve a intentarlo.')}`, true);
         } finally {
             restore(btnRecall, '💬 Recordar a IRIS');
         }
@@ -285,7 +291,7 @@ import { irisConfirm } from './iris_dialog.js?v=9';
             selected.clear();
             await refresh();
         } catch (e) {
-            flashStatus(`✗ Error: ${e.message}`, true);
+            flashStatus(`✗ ${errorText(e, 'No se pudo completar. Vuelve a intentarlo.')}`, true);
         } finally {
             restore(btnDelete, '🗑️ Borrar seleccionados');
         }
@@ -317,7 +323,7 @@ import { irisConfirm } from './iris_dialog.js?v=9';
             selected.clear();
             await refresh();
         } catch (e) {
-            flashStatus(`✗ Error: ${e.message}`, true);
+            flashStatus(`✗ ${errorText(e, 'No se pudo completar. Vuelve a intentarlo.')}`, true);
         } finally {
             restore(btnClearAll, '⚠️ Limpiar todo');
         }
@@ -343,11 +349,12 @@ import { irisConfirm } from './iris_dialog.js?v=9';
             });
             if (!res.ok) {
                 const txt = await res.text();
-                throw new Error(`HTTP ${res.status}: ${txt.slice(0, 200)}`);
+                console.warn('[memory]', res.status, txt.slice(0, 200));
+                throw new Error(`HTTP ${res.status}`);
             }
             flashStatus('✓ Conversaciones del motor de IA borradas.');
         } catch (e) {
-            flashStatus(`✗ Error: ${e.message}`, true);
+            flashStatus(`✗ ${errorText(e, 'No se pudo completar. Vuelve a intentarlo.')}`, true);
         } finally {
             restore(btnResetHermes, 'Borrar sesiones del motor de IA');
         }

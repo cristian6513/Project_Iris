@@ -184,9 +184,9 @@ test('selecting an Edge voice updates the keyboard control without playing it',(
 // «No hay voces para este filtro», as if the filter were wrong.
 test('voices that cannot be listed say why, offer a retry and never show the raw error',async()=>{
     for(const [reply,expected] of [
-        [{voices:[],error:'Cannot connect to host 127.0.0.1:9 ssl:<ssl.SSLContext object>'},/Necesita conexión a internet/],
-        [{voices:[],error:'edge-tts not installed'},/no está instalado/],
-        [null,/Necesita conexión a internet/],
+        [{voices:[],error:'Cannot connect to host 127.0.0.1:9 ssl:<ssl.SSLContext object>'},/Necesitan conexión a internet/],
+        [{voices:[],error:'edge-tts not installed'},/no está instalada/],
+        [null,/Necesitan conexión a internet/],
     ]){
         const list={innerHTML:''};
         const ctx=vm.createContext({AbortController,_voiceListGeneration:0,_voiceListController:null,allVoices:[],
@@ -239,7 +239,7 @@ for(const provider of ['elevenlabs','minimax','fish-audio'])test(`preview uses o
         'tts-test-result':{style:{},innerHTML:'',querySelector:()=>null},'tts-test-text':{value:'Frase inventada'},
         'key-elevenlabs':{value:'fake-eleven-key'},'key-minimax':{value:'fake-minimax-key'},
         'key-elevenlabs-voice':{value:'eleven-voice'},'key-minimax-voice':{value:'mini-voice'},
-        'key-fish-audio':{value:'fake-fish-key'},'key-fish-audio-voice':{value:'fish-voice'},'fish-audio-model':{value:'s2.1-pro-free'},
+        'key-fish-audio':{value:'fake-fish-key'},'key-fish-audio-voice':{value:'fish-voice'},'fish-audio-model':{value:'s3-pro-free'},
     };
     const ctx=vm.createContext({document:{getElementById:id=>nodes[id]},wizardState:{},
         _ttsPreviewGeneration:0,_ttsPreviewController:null,_ttsPreviewBlobUrl:'',
@@ -253,7 +253,7 @@ for(const provider of ['elevenlabs','minimax','fish-audio'])test(`preview uses o
     assert.equal(sent.headers['X-IRIS-Intent'],'preview-tts');
     assert.ok(!sent.url.includes('key'));
     assert.equal(JSON.parse(sent.body).voice,{'elevenlabs':'eleven-voice','minimax':'mini-voice','fish-audio':'fish-voice'}[provider]);
-    if(provider==='fish-audio')assert.equal(JSON.parse(sent.body).model,'s2.1-pro-free');
+    if(provider==='fish-audio')assert.equal(JSON.parse(sent.body).model,'s3-pro-free');
 });
 
 test('voice engine selection is exclusive across collapsed groups and the recommended card',()=>{

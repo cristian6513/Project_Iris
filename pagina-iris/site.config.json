@@ -1,15 +1,20 @@
 {
     "siteUrl": "https://iris-os.cloud/",
     "indexable": true,
-    "securityContact": "",
+    "contact": {
+        "email": "cristian1313betancourt@gmail.com"
+    },
     "social": {
-        "instagram": "",
+        "instagram": "https://www.instagram.com/iris_os.cristian/",
         "tiktok": "https://www.tiktok.com/@cristian_irisos",
         "youtube": "https://www.youtube.com/@Cristian_IrisOS",
         "x": "https://x.com/Cristian_IrisOS"
     },
     "support": {
         "kofi": "https://ko-fi.com/cristian_irisos"
+    },
+    "community": {
+        "discord": "https://discord.gg/jZ6CVGp6Wd"
     },
     "deploy": {
         "path": "/var/www/iris-os",

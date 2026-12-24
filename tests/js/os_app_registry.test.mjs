@@ -63,7 +63,7 @@ test('the launcher keeps its order and labels', () => {
     assert.deepEqual(registry.launcher().map((app) => app.launcher.label || app.name), [
         'Theme Studio', 'Cámara', 'IRIS Player', 'Conexiones', 'Calendario', 'Correo', 'Iris Store',
         'Ajustes', 'Permisos', 'Modelos', 'Notificaciones', 'Automatizaciones', 'Agentes', 'Actividad', 'Tablero de tareas', 'Tareas programadas',
-        'Marketplace', 'Skills', 'Herramientas MCP', 'Perfiles y sesiones', 'Administrar aplicaciones', 'Diagnóstico',
+        'Habilidades de IA', 'Skills', 'Herramientas MCP', 'Perfiles y sesiones', 'Administrar aplicaciones', 'Diagnóstico',
     ]);
     const escape = (value) => String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
     const osIcon = (name) => `<i data-icon="${name}"></i>`;

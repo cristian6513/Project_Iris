@@ -16,8 +16,9 @@
  *   2. Pone un hash de contenido en el nombre de assets, fuentes, CSS y JS
  *      (caché de un año sin riesgo) y reescribe todas las referencias.
  *   3. Convierte en absolutas las URLs de SEO (canonical, Open Graph, JSON-LD) y añade
- *      los perfiles de redes de site.config.json (enlaces, sameAs y twitter:site).
- *   4. Genera robots.txt, sitemap.xml y, si hay contacto, .well-known/security.txt.
+ *      los perfiles de redes de site.config.json (enlaces, sameAs y twitter:site) y el correo
+ *      de contacto en /privacidad/ y /terminos/. Sin correo, el build falla.
+ *   4. Genera robots.txt, sitemap.xml y .well-known/security.txt.
  *   5. Comprueba que no falte ningún archivo y que nada rompa la CSP estricta.
  *   6. Precomprime los archivos de texto en .gz y .br (y los modelos y el wasm de la demo).
  *   7. Genera la configuración de nginx desde deploy/nginx/.
@@ -42,8 +43,10 @@ const SITE_DIR = fileURLToPath(new URL('..', import.meta.url));
 // Lo único que se publica. Todo lo demás (scripts, deploy, brand, README) se queda fuera.
 const PUBLISH = [
     'index.html', '404.html', 'favicon.ico', 'apple-touch-icon.png', 'site.webmanifest',
-    'css', 'js', 'assets', 'fonts',
+    'privacidad', 'terminos', 'css', 'js', 'assets', 'fonts',
 ];
+// Páginas en su propia carpeta (/privacidad/ y /terminos/): sin JavaScript y con rutas «../».
+const LEGAL_PAGES = ['privacidad', 'terminos'];
 // Orden importante: primero lo que no referencia a nada, después quien lo referencia.
 const FINGERPRINT_DIRS = ['assets', 'fonts', 'css', 'js'];
 const NOT_FINGERPRINTED = /^LICENSE/i;
@@ -53,6 +56,8 @@ const MODEL_EXT = new Set(['.vrm', '.vrma', '.glb', '.wasm']);
 const DEMO_SCRIPT = fileURLToPath(new URL('./build-demo.mjs', import.meta.url));
 // El botón «Demo» de la portada: build.mjs lo quita si la demo no se compila.
 const DEMO_LINK = /\n[ \t]*<a\b[^>\n]*\bdata-demo-link\b[^\n]*<\/a>/;
+// Los avisos de la demo solo existen si la demo se compila.
+const DEMO_LICENSES = /<span data-demo-licenses>[\s\S]*?<\/span>/;
 const DANGEROUS_SINKS = /\b(innerHTML|outerHTML|insertAdjacentHTML|document\.write)\b|\beval\(|new Function\(/;
 
 class BuildError extends Error {}
@@ -133,17 +138,17 @@ function fingerprint(siteOut, renames) {
     }
 }
 
-function absolutize(html, siteUrl) {
-    const abs = (value) => new URL(value, siteUrl).href;
+function absolutize(html, pageUrl, name = 'index.html') {
+    const abs = (value) => new URL(value, pageUrl).href;
     const start = html.indexOf('<!-- seo:start');
     const end = html.indexOf('<!-- seo:end -->');
-    if (start < 0 || end < 0) throw new BuildError('index.html no tiene el bloque <!-- seo:start --> … <!-- seo:end -->.');
+    if (start < 0 || end < 0) throw new BuildError(`${name} no tiene el bloque <!-- seo:start --> … <!-- seo:end -->.`);
     let block = html.slice(start, end);
     block = block
         .replace(/(<link rel="canonical" href=")([^"]+)(")/, (_, a, v, b) => a + abs(v) + b)
         .replace(/(<meta property="og:(?:url|image)" content=")([^"]+)(")/g, (_, a, v, b) => a + abs(v) + b)
         .replace(/(<meta name="twitter:image" content=")([^"]+)(")/, (_, a, v, b) => a + abs(v) + b)
-        .replace(/("(?:url|image|logo|@id)":\s*")([^"]+)(")/g, (_, a, v, b) => a + abs(v) + b);
+        .replace(/("(?:url|image|logo|license|@id)":\s*")([^"]+)(")/g, (_, a, v, b) => a + abs(v) + b);
     return html.slice(0, start) + block + html.slice(end);
 }
 
@@ -229,6 +234,69 @@ function applySupport(html, kofi) {
         + 'Apoyar en Ko-fi <svg class="ico"><use href="#i-arrow"/></svg></a>');
 }
 
+// Servidor de Discord de site.config.json → "community". Vacío = «Proponer una idea» sigue en «Próximamente»
+// y Descargar no muestra el botón. Solo invitaciones (discord.gg/<código> o discord.com/invite/<código>), sin ? ni #.
+const DISCORD_HOST = /^(?:discord\.gg|(?:www\.)?discord\.com)$/;
+
+function communityServer(community = {}) {
+    const unknown = Object.keys(community).filter((key) => key !== 'discord');
+    if (unknown.length) throw new BuildError(`Claves desconocidas en site.config.json → community: ${unknown.join(', ')}`);
+    const value = (community.discord || '').trim();
+    if (!value) return null;
+    let url;
+    try {
+        url = new URL(value);
+    } catch {
+        throw new BuildError(`community.discord no es una URL: ${value}`);
+    }
+    const path = url.hostname === 'discord.gg' ? /^\/[A-Za-z0-9-]{2,32}$/ : /^\/invite\/[A-Za-z0-9-]{2,32}$/;
+    if (url.protocol !== 'https:' || !DISCORD_HOST.test(url.hostname) || !path.test(url.pathname)
+        || url.search || url.hash || url.username || url.password || url.port) {
+        throw new BuildError(`community.discord no es una invitación de Discord: ${value}`);
+    }
+    return url.href;
+}
+
+function applyCommunity(html, discord) {
+    const card = '<span class="soon" data-community="discord">Próximamente</span>';
+    const marker = /\n[ \t]*<!-- community:discord[^\n]*-->/;
+    if (!html.includes(card)) throw new BuildError('index.html no tiene la tarjeta «Proponer una idea» con data-community="discord".');
+    if (!marker.test(html)) throw new BuildError('index.html no tiene el marcador <!-- community:discord … -->.');
+    if (!discord) return html.replace(marker, '');
+    const link = `href="${discord}" rel="noopener" target="_blank"`;
+    const arrow = '<svg class="ico"><use href="#i-arrow"/></svg>';
+    return html
+        .replace(card, `<a class="feat-link" ${link}>Proponer en Discord ${arrow}</a>`)
+        .replace(marker, (match) => `${match.match(/\n[ \t]*/)[0]}<a class="btn" ${link}>Unirme al Discord ${arrow}</a>`);
+}
+
+// Correo público de site.config.json → "contact.email", el único sitio donde se escribe.
+// Es obligatorio: /privacidad/ y /terminos/ no se publican sin una forma de escribir al proyecto.
+const EMAIL = /^[A-Za-z0-9](?:[A-Za-z0-9._%+-]*[A-Za-z0-9])?@(?:[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?\.)+[A-Za-z]{2,}$/;
+
+function contactEmail(contact = {}) {
+    const unknown = Object.keys(contact).filter((key) => key !== 'email');
+    if (unknown.length) throw new BuildError(`Claves desconocidas en site.config.json → contact: ${unknown.join(', ')}`);
+    const value = String(contact.email ?? '').trim();
+    if (!value) {
+        throw new BuildError('Falta el correo de contacto. Ponlo en pagina-iris/site.config.json → "contact" → "email": '
+            + 'sale en las páginas de privacidad y términos.');
+    }
+    if (!EMAIL.test(value)) throw new BuildError(`contact.email no es una dirección de correo: ${value}`);
+    return value;
+}
+
+// Cada carácter como entidad HTML: el navegador, el teclado y el lector de pantalla ven un enlace
+// normal, y los robots que buscan «mailto:» o «@» en el texto del archivo no. Es una medida leve.
+const entities = (text) => [...text].map((char) => `&#${char.codePointAt(0)};`).join('');
+const decodeEntities = (text) => text.replace(/&#(\d+);/g, (_, code) => String.fromCodePoint(Number(code)));
+
+function applyContact(html, email, name) {
+    const marker = /<!-- contact:email[^\n]*?-->/;
+    if (!marker.test(html)) throw new BuildError(`${name} no tiene el marcador <!-- contact:email … -->.`);
+    return html.replace(marker, `<a class="contact-link" href="${entities(`mailto:${email}`)}">${entities(email)}</a>`);
+}
+
 function injectAfterCharset(html, tag) {
     const charset = '<meta charset="utf-8">';
     if (!html.includes(charset)) throw new BuildError('Falta <meta charset="utf-8"> para inyectar etiquetas.');
@@ -240,7 +308,7 @@ function localRefs(file, text) {
     const refs = [];
     const ext = extname(file);
     if (ext === '.html') {
-        for (const match of text.matchAll(/\s(?:src|href)="([^"]+)"/g)) refs.push(match[1]);
+        for (const match of text.matchAll(/\s(?:src|href)="([^"]+)"/g)) refs.push(decodeEntities(match[1]));
     } else if (ext === '.css') {
         for (const match of text.matchAll(/url\(\s*['"]?([^'")]+)['"]?\s*\)/g)) refs.push(match[1]);
     } else if (ext === '.webmanifest') {
@@ -281,8 +349,9 @@ function verify(siteOut, siteUrl) {
             problems.push(`${rel}: usa innerHTML/eval u otro sink que bloquea Trusted Types`);
         }
 
-        // Las referencias de HTML y JS son relativas a su página: la portada o /demo/.
-        const page = rel.startsWith('demo/') ? join(siteOut, 'demo') : siteOut;
+        // Las referencias de un HTML son relativas a su carpeta; las de JS, a la página que lo carga:
+        // la portada o /demo/.
+        const page = ext === '.html' ? dirname(file) : rel.startsWith('demo/') ? join(siteOut, 'demo') : siteOut;
         for (const ref of localRefs(file, text)) {
             const clean = ref.split(/[?#]/)[0];
             if (!clean || clean === './') continue;
@@ -383,6 +452,8 @@ export function build(options = {}) {
     const indexable = config.indexable !== false;
     const social = socialProfiles(options.social ?? config.social ?? {});  // antes de tocar build/
     const kofi = supportPage(options.support ?? config.support ?? {});
+    const discord = communityServer(options.community ?? config.community ?? {});
+    const email = contactEmail(options.contact ?? config.contact ?? {});
     const outDir = options.out || join(SITE_DIR, 'build');
     const siteOut = join(outDir, 'site');
     const withDemo = options.demo ?? true;
@@ -400,7 +471,7 @@ export function build(options = {}) {
     // 1-2) Huellas y referencias.
     const renames = new Map();
     fingerprint(siteOut, renames);
-    for (const name of ['index.html', '404.html', 'site.webmanifest']) {
+    for (const name of ['index.html', '404.html', 'site.webmanifest', ...LEGAL_PAGES.map((page) => `${page}/index.html`)]) {
         const file = join(siteOut, name);
         write(file, replaceAll(read(file), renames).replace(/\?v=\d+/g, ''));
     }
@@ -409,7 +480,7 @@ export function build(options = {}) {
     const demo = withDemo ? buildDemoInto(siteOut, warnings) : null;
 
     // 3) SEO absoluto, <base> del 404 y modo no indexable.
-    let index = applySupport(applySocial(absolutize(read(join(siteOut, 'index.html')), siteUrl), social), kofi);
+    let index = applyCommunity(applySupport(applySocial(absolutize(read(join(siteOut, 'index.html')), siteUrl), social), kofi), discord);
     if (!DEMO_LINK.test(index)) throw new BuildError('index.html no tiene el botón «Demo» (data-demo-link).');
     if (!demo) index = index.replace(DEMO_LINK, '');
     if (!indexable) index = injectAfterCharset(index, '<meta name="robots" content="noindex, nofollow">');
@@ -417,6 +488,21 @@ export function build(options = {}) {
     if (demo && !indexable) {
         const demoPage = join(siteOut, 'demo', 'index.html');
         write(demoPage, injectAfterCharset(read(demoPage), '<meta name="robots" content="noindex, nofollow">'));
+    }
+
+    // 3b) Privacidad y términos: SEO absoluto, contacto y aviso mientras sean borradores.
+    const drafts = [];
+    for (const page of LEGAL_PAGES) {
+        const name = `${page}/index.html`;
+        const file = join(siteOut, page, 'index.html');
+        let html = applyContact(absolutize(read(file), new URL(`${page}/`, siteUrl), name), email, name);
+        if (!demo) html = html.replace(DEMO_LICENSES, '');
+        if (!indexable) html = injectAfterCharset(html, '<meta name="robots" content="noindex, nofollow">');
+        if (/\sdata-draft\b/.test(html)) drafts.push(`/${page}/`);
+        write(file, html);
+    }
+    if (drafts.length) {
+        warnings.push(`Siguen marcadas como borrador: ${drafts.join(' y ')}. Al aprobar el texto, quita su párrafo data-draft.`);
     }
 
     let notFound = read(join(siteOut, '404.html'))
@@ -431,14 +517,13 @@ export function build(options = {}) {
     }
     if (indexable) {
         write(join(siteOut, 'robots.txt'), `User-agent: *\nAllow: /\n\nSitemap: ${siteUrl.href}sitemap.xml\n`);
+        const pages = ['', ...(demo ? ['demo/'] : []), ...LEGAL_PAGES.map((page) => `${page}/`)];
         write(join(siteOut, 'sitemap.xml'), [
             '<?xml version="1.0" encoding="UTF-8"?>',
             '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
-            '  <url>',
-            `    <loc>${siteUrl.href}</loc>`,
-            `    <lastmod>${today}</lastmod>`,
-            '  </url>',
-            ...(demo ? ['  <url>', `    <loc>${siteUrl.href}demo/</loc>`, `    <lastmod>${today}</lastmod>`, '  </url>'] : []),
+            ...pages.flatMap((page) => [
+                '  <url>', `    <loc>${siteUrl.href}${page}</loc>`, `    <lastmod>${today}</lastmod>`, '  </url>',
+            ]),
             '</urlset>',
             '',
         ].join('\n'));
@@ -447,21 +532,15 @@ export function build(options = {}) {
         warnings.push('indexable es false: los buscadores no indexarán la web (robots.txt Disallow + meta noindex).');
     }
 
-    if (config.securityContact) {
-        const contact = config.securityContact.includes('@') && !config.securityContact.includes(':')
-            ? `mailto:${config.securityContact}`
-            : config.securityContact;
-        const expires = new Date(Date.now() + 365 * 24 * 3600 * 1000).toISOString().replace(/\.\d{3}Z$/, 'Z');
-        write(join(siteOut, '.well-known', 'security.txt'), [
-            `Contact: ${contact}`,
-            `Expires: ${expires}`,
-            'Preferred-Languages: es, en',
-            `Canonical: ${siteUrl.href}.well-known/security.txt`,
-            '',
-        ].join('\n'));
-    } else {
-        warnings.push('Sin securityContact en site.config.json: no se genera .well-known/security.txt.');
-    }
+    // security.txt remite a la sección de contacto: el correo no aparece aquí en claro.
+    const expires = new Date(Date.now() + 365 * 24 * 3600 * 1000).toISOString().replace(/\.\d{3}Z$/, 'Z');
+    write(join(siteOut, '.well-known', 'security.txt'), [
+        `Contact: ${siteUrl.href}privacidad/#contacto`,
+        `Expires: ${expires}`,
+        'Preferred-Languages: es, en',
+        `Canonical: ${siteUrl.href}.well-known/security.txt`,
+        '',
+    ].join('\n'));
 
     // 5) Verificación antes de dar el build por bueno.
     verify(siteOut, siteUrl);
@@ -477,6 +556,7 @@ export function build(options = {}) {
         indexable,
         social: Object.fromEntries(social.map((profile) => [profile.id, profile.url])),
         support: kofi ? { kofi } : {},
+        community: discord ? { discord } : {},
         demo: demo ? { files: demo.files, bytes: demo.bytes } : null,
         builtAt: new Date().toISOString(),
         files: walk(siteOut).filter((file) => !/\.(gz|br)$/.test(file)).length,

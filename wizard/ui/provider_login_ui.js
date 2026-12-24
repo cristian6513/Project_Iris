@@ -154,7 +154,7 @@ function _renderProviderLogin(state) {
             action('Volver a comprobar', () => void _providerLoginController().recheck());
         }
         if (LLM_PROVIDERS[state.provider]?.auth === 'api+oauth') {
-            action('Usar API key', chooseApiKey);
+            action('Usar una clave', chooseApiKey);
         }
     }
     if (['starting', 'pending', 'disconnected'].includes(state.status)) {

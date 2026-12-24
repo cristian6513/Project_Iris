@@ -52,7 +52,7 @@ for (const filename of ['/absolute.vrma', 'C:/file.vrma', '../outside.vrma', '..
 
 test("IRIS' avatar is pinned like the clips and travels with its licence", async () => {
     assert.deepEqual(factoryContract.avatar, { filename: 'iris.vrm',
-        sha256: '0424e0566e7782d885e1e8c3b76ac10184dfa360b1c52bf3017eb508c4b0d445', license: 'LICENSE-IRIS-VRM.txt' });
+        sha256: 'b5fa61110e33d17fff0f5562638158e315f25c3d6428d997dd4e51ea7cecc43e', license: 'LICENSE-IRIS-VRM.txt' });
     const assets = await prepareAnimationAssets(source);
     assert.match(assets.get('LICENSE-IRIS-VRM.txt').toString('utf8'), /NO forma parte de la licencia MIT/);
     for (const avatar of [{ ...factoryContract.avatar, sha256: '0'.repeat(64) }]) {

@@ -8,6 +8,7 @@ Cross-platform: Windows (%USERPROFILE%) and Linux (~).
 from __future__ import annotations
 
 import json
+import logging
 import os
 import shutil
 import tempfile
@@ -24,11 +25,14 @@ from pydantic_settings import (
     SettingsConfigDict,
 )
 
-from core.fish_audio import IRIS_VOICE_ID, IRIS_VOICE_NAME
+from core.config_recovery import read_config
+from core.fish_audio import IRIS_VOICE_ID, IRIS_VOICE_NAME, current_model
 from core.identity_profiles import normalize_trait_ids
 from core.vision_policy import VisionPolicySettings
+from core.voice_keys import seal, unseal
 
 
+logger = logging.getLogger("IRIS.config")
 _CONFIG_THREAD_LOCK = threading.RLock()
 
 
@@ -352,6 +356,15 @@ def _replace_config_file(config_path: Path, data: dict[str, Any]) -> None:
             temp_path.unlink(missing_ok=True)
 
 
+def save_error(exc: BaseException, message: str) -> str:
+    """``message``, plus the cause when the person can fix it: a config.json marked read-only."""
+    config_path = get_iris_home() / "config.json"
+    if isinstance(exc, PermissionError) and config_path.is_file() and not os.access(config_path, os.W_OK):
+        return (f"{message} El archivo config.json de la carpeta de datos de IRIS está marcado como de "
+                "solo lectura: ábrele Propiedades y quita esa marca.")
+    return message
+
+
 # Answers recorded on their own: the rest of config.json stays byte for byte.
 _PROFILE_FLAGS = frozenset({"hermes_security_acknowledged"})
 
@@ -361,20 +374,36 @@ def set_profile_flag(name: str, value: bool) -> None:
 
     ``IRISConfig.save`` also normalises the file (for example, it drops the
     legacy LLM fields that Hermes owns); a recorded answer must not do that.
-    An unreadable config.json is reported, never replaced.
+    A config.json that cannot be read is reported, never replaced; a damaged one is kept
+    aside first (``core.config_recovery``).
     """
     if name not in _PROFILE_FLAGS:
         raise ValueError(f"Unknown profile flag: {name}")
     config_path = get_iris_home() / "config.json"
     with _config_write_lock():
-        data: dict[str, Any] = {}
-        if config_path.exists():
-            parsed = json.loads(config_path.read_text(encoding="utf-8"))
-            if not isinstance(parsed, dict):
-                raise ValueError("config.json is not an object")
-            data = parsed
+        first = not config_path.exists()
+        data = read_config(config_path) or {}
         data[name] = bool(value)
+        if first:  # the installed app asks before anything else is saved: still a new profile
+            data["home_defaults"] = IRISConfig.model_fields["home_defaults"].default
         _replace_config_file(config_path, data)
+
+
+def protect_saved_voice_keys() -> None:
+    """Protect the voice keys that an earlier version saved as plain text (``core.voice_keys``).
+
+    Never raises: the file is replaced whole or not at all, and a plain key keeps working. The
+    next start, or the next save, tries again.
+    """
+    try:
+        config_path = get_iris_home() / "config.json"
+        with _config_write_lock():
+            data = read_config(config_path)
+            if data and (sealed := seal(data)) != data:
+                _replace_config_file(config_path, sealed)
+                logger.info("The saved voice keys are now protected by Windows")
+    except Exception as exc:
+        logger.warning("The saved voice keys could not be protected yet (%s)", type(exc).__name__)
 
 
 ENGINE_CONSENT_MESSAGE = (
@@ -589,6 +618,12 @@ class IRISConfig(BaseSettings):
     @classmethod
     def _migrate_visual_theme(cls, value: Any) -> Any:
         return "iris" if str(value or "").casefold() == "alice" else value
+
+    @field_validator("fish_audio_model", mode="before")
+    @classmethod
+    def _replace_retired_fish_model(cls, value: Any) -> Any:
+        return current_model(value)
+
     # --- Hermes Agent (Nous Research) ---
     # Hermes' api-server adapter exposes an OpenAI-compatible HTTP
     # endpoint at port 8642 by default. The wizard's
@@ -624,7 +659,7 @@ class IRISConfig(BaseSettings):
     # --- Text-to-Speech ---
     tts_provider: Literal[
         "edge-tts", "coqui", "elevenlabs", "minimax", "fish-speech", "kokoro", "neutts",
-        "hf-s2s", "fish-audio",
+        "hf-s2s", "fish-audio", "windows",
     ] = "edge-tts"
     # Never switch a selected voice engine to a remote service silently.
     # Users can explicitly opt in to Edge-TTS as a runtime fallback.
@@ -640,7 +675,7 @@ class IRISConfig(BaseSettings):
     # Iris's official voice until the user picks or clones another (core/fish_audio.py).
     fish_audio_voice_id: str = IRIS_VOICE_ID
     fish_audio_voice_name: str = IRIS_VOICE_NAME   # shown in the wizard; the id is what Fish uses
-    fish_audio_model: Literal["s2.1-pro-free", "s2.1-pro", "s2-pro"] = "s2.1-pro-free"
+    fish_audio_model: Literal["s3-pro-free", "s3-pro", "s2.1-pro", "s2-pro"] = "s3-pro-free"
     # MiniMax default: official Spanish system voice. The original
     # `male-qn-qingse` is Chinese and `es-MX-CarmenNeural` belongs to
     # Edge-TTS, not MiniMax. Users can still override it in the wizard.
@@ -716,15 +751,20 @@ class IRISConfig(BaseSettings):
     companion_life: Literal["off", "calm", "active"] = "calm"
 
     # LAN-access opt-in. When True, IRIS binds to 0.0.0.0 so other
-    # devices on the same Wi-Fi can open it, and Hermes' api-server is
-    # configured with API_SERVER_HOST=0.0.0.0. Both processes require a
-    # restart after changing the value. See `/api/lan-access` in
-    # core/websocket_server.py for the runtime toggle endpoint.
+    # devices on the same Wi-Fi can open it, once paired; IRIS needs a
+    # restart after changing the value. The AI engine always stays on
+    # 127.0.0.1 (wizard.hermes_config.ensure_engine_loopback). See
+    # `/api/lan-access` in core/websocket_server.py for the toggle endpoint.
     lan_access: bool = False
     lan_pairing_token: str = ""
 
     # --- Memory ---
     memory_db_path: str = ""
+
+    # --- Home screen ---
+    # Which factory shortcuts a profile that never arranged its home sees. A new profile is
+    # born with 2; one saved before this existed reads as 1 and keeps the home it had.
+    home_defaults: int = Field(default=2, ge=1, le=2)
 
     # --- Avatar ---
     # Always a VRM: the person's own, or IRIS' when this is empty
@@ -733,6 +773,8 @@ class IRISConfig(BaseSettings):
     avatar_vrm_path: str = ""
     render_fps_limit: Literal[0, 30, 60] = 60  # 0: display refresh rate, without an Iris cap
     render_quality: Literal["saving", "balanced", "high"] = "balanced"
+    # «Tamaño del texto» of the chat, the apps, Companion and the wizard (face/js/text_size.js).
+    text_size: Literal["normal", "large", "xlarge"] = "normal"
 
     # --- Vision Assistant (local, explicit opt-in) ---
     # Legacy perception_* keys remain loadable for old config files, but Core
@@ -795,7 +837,8 @@ class IRISConfig(BaseSettings):
         """Save current config to ~/.iris/config.json.
 
         API keys ARE saved since ~/.iris/ is in the user's home directory
-        and is NOT tracked by git. The wizard needs to persist them.
+        and is NOT tracked by git. The wizard needs to persist them. The voice
+        services' keys are protected by Windows first (``core.voice_keys``).
 
         EXCEPT for the LLM credential fields (provider/model/key/oauth) —
         those live in Hermes' workspace (~/.hermes/) and the wizard
@@ -806,14 +849,9 @@ class IRISConfig(BaseSettings):
         desired = self.model_dump(exclude={"memory_db_path"} | _HERMES_OWNED_FIELDS)
         with _config_write_lock():
             data = desired
+            # A damaged file is copied aside here; one that cannot be read or copied stops the save.
+            current = read_config(config_path)
             if self._loaded_snapshot:
-                current: dict[str, Any] | None = None
-                try:
-                    parsed = json.loads(config_path.read_text(encoding="utf-8"))
-                    if isinstance(parsed, dict):
-                        current = parsed
-                except (FileNotFoundError, OSError, UnicodeError, json.JSONDecodeError):
-                    pass
                 if current is not None:
                     for key in _HERMES_OWNED_FIELDS:
                         current.pop(key, None)
@@ -824,7 +862,7 @@ class IRISConfig(BaseSettings):
                         if self._loaded_snapshot.get(key, sentinel) != value
                     }
                     data = {**current, **changes}
-            _replace_config_file(config_path, data)
+            _replace_config_file(config_path, seal(data))
             self._loaded_snapshot = desired
 
     @classmethod
@@ -837,22 +875,24 @@ class IRISConfig(BaseSettings):
         the wizard are silently discarded.
         """
         config_path = get_iris_home() / "config.json"
-        data: dict[str, Any] = {}
-        if config_path.exists():
-            try:
-                data = json.loads(config_path.read_text(encoding="utf-8"))
-                # Strip any stale Hermes-owned fields a previous wizard
-                # version might have written. Source of truth = Hermes.
-                for k in _HERMES_OWNED_FIELDS:
-                    data.pop(k, None)
-            except (json.JSONDecodeError, Exception):
-                data = {}
+        try:
+            data = read_config(config_path) or {}
+        except OSError as exc:
+            # Defaults for this read only: ``save`` never replaces a file it cannot read.
+            logger.warning("config.json could not be read (%s)", type(exc).__name__)
+            data = {}
+        if not data and config_path.exists():
+            data = {"home_defaults": 1}  # a damaged or unreadable file is not a new profile
+        # ``from_saved`` strips any stale Hermes-owned fields a previous wizard
+        # version might have written. Source of truth = Hermes.
         return cls.from_saved(data)[0]
 
     @classmethod
     def from_saved(cls, data: dict[str, Any]) -> tuple["IRISConfig", set[str]]:
         """One parsed config.json as settings, and the fields recovered with defaults."""
-        data = {key: value for key, value in data.items() if key not in _HERMES_OWNED_FIELDS}
+        data = unseal({key: value for key, value in data.items() if key not in _HERMES_OWNED_FIELDS})
+        if data:
+            data.setdefault("home_defaults", 1)
         invalid_fields: set[str] = set()
         try:
             cfg = cls(**data)

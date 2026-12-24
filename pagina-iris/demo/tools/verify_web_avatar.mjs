@@ -2,12 +2,13 @@
 /*
  * Checks the web copy of IRIS' avatar with three.js' own meshopt decoder.
  *
- *   node pagina-iris/demo/tools/verify_web_avatar.mjs [ruta/a/iris-web.vrm]
+ *   node pagina-iris/demo/tools/verify_web_avatar.mjs [ruta/a/iris-web.vrm] [ruta/al/original.vrm]
  *
  * - every EXT_meshopt_compression view decodes to exactly the bytes build_web_avatar.py
  *   expected (iris-web.json → verify);
  * - every texture is KTX2 and every image the materials use is present;
- * - the VRMC_vrm meta (name, authors, licence, credit) equals the original iris.vrm's;
+ * - the VRMC_vrm meta (name, authors, licence, credit) equals the original's (iris.vrm unless
+ *   another is given, as for scripts/compress_avatar.py);
  * - expressions, spring bones and MToon materials keep their counts and references.
  * Exit code 1 on any difference. The decoder comes from companion/node_modules (three 0.170).
  */
@@ -19,7 +20,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const webPath = resolve(process.argv[2] || join(ROOT, 'pagina-iris', 'demo', 'assets', 'iris-web.vrm'));
 const reportPath = webPath.replace(/\.vrm$/, '.json');
-const originalPath = join(ROOT, 'face', 'animations', 'iris.vrm');
+const originalPath = resolve(process.argv[3] || join(ROOT, 'face', 'animations', 'iris.vrm'));
 const decoderPath = join(ROOT, 'companion', 'node_modules', 'three', 'examples', 'jsm', 'libs', 'meshopt_decoder.module.js');
 
 function readGlb(path) {
@@ -51,9 +52,9 @@ const original = readGlb(originalPath);
 const report = JSON.parse(readFileSync(reportPath, 'utf8'));
 const sha = (bytes) => createHash('sha256').update(bytes).digest('hex');
 
-if (report.output?.sha256 !== sha(readFileSync(webPath))) fail('iris-web.json no corresponde a este iris-web.vrm');
+if (report.output?.sha256 !== sha(readFileSync(webPath))) fail(`${reportPath} no corresponde a ${webPath}`);
 if (report.source?.sha256 !== sha(readFileSync(originalPath))) {
-    fail('face/animations/iris.vrm cambió desde que se hizo la copia: vuelve a ejecutar build_web_avatar.py');
+    fail(`${originalPath} no es el original de esta copia: vuelve a hacerla`);
 }
 
 // 1) meshopt views, decoded by three.js.

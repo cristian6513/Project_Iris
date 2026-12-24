@@ -32,6 +32,7 @@ include face/web-assets.json
 include scripts/verify_distribution.py
 include scripts/release_assets.json
 include scripts/lock_extras.py
+include core/revoked_skills.json
 include core/extras_data/manifest.json
 include core/extras_data/pylock.*.toml
 include face/animations/iris_idle.vrma

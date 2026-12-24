@@ -470,10 +470,84 @@ def test_the_pinned_runtime_patches_are_valid_and_documented():
         "tui_gateway/methods_voice.py": "release-microphone-on-voice-off",
         # The google plugin is bundled in the runtime, so the left-core migration counts it (2026-12-09).
         "hermes_cli/left_core_migration/homes.py": "bundled-provider-plugin-present",
+        # Hermes 1.1.0's skill rules on 1.0.0 (2026-12-24): drop it with that version.
+        **dict.fromkeys((
+            "agent/prompt_builder.py", "agent/skill_utils.py", "hermes_cli/skills_hub.py",
+            "hermes_cli/subcommands/skills.py", "tools/connectors/catalog.py", "tools/skills_hub_github.py",
+            "tools/skills_hub_install.py", "tools/skills_hub_official.py", "tools/skills_hub_search.py",
+            "tools/skills_tool.py",
+        ), "no-skills-sh-clawhub-or-revoked-skills"),
+        # So does Hermes 1.1.0 with the markers of its Docker image (C:\etc\hermes): drop it with that version.
+        "hermes_cli/browser_runtime.py": "no-image-markers-on-windows",
+        "hermes_cli/image_provenance.py": "no-image-markers-on-windows",
     }
     for path, spec in patches.items():
-        # Every inserted block says where it comes from, so a reader of the tree can tell.
-        assert all(f"IRIS patch {spec['id']}" in new for _, new in spec["replace"])
+        # Every patched file says where the change comes from, so a reader of the tree can tell.
+        assert any(f"IRIS patch {spec['id']}" in new for _, new in spec["replace"]), path
+
+
+# ── Reviewed IRIS files added to the engine (source_additions, 2026-12-24)
+
+RULES = b"ALLOWED = True\n"
+
+
+def added_pin(tmp_path, files=None, **changes):
+    """A pin that adds core/rules.py of a small stand-in repository to the engine's tools folder."""
+    archive, pin = make_stamped(tmp_path, {**STAMPED, **(files or {})})
+    (tmp_path / "repo/core").mkdir(parents=True)
+    (tmp_path / "repo/core/rules.py").write_bytes(RULES)
+    pin["source_additions"] = [{"path": "tools/rules.py", "from": "core/rules.py", "sha256": _sha(RULES),
+                                "reason": "shared with IRIS", **changes}]
+    return archive, pin
+
+
+def test_an_added_file_is_copied_and_reported_without_touching_the_rest(tmp_path):
+    archive, pin = added_pin(tmp_path)
+    result = source.extract_hermes_source(archive, tmp_path / "hermes", pin, repository=tmp_path / "repo")
+    assert (tmp_path / "hermes/tools/rules.py").read_bytes() == RULES
+    assert (tmp_path / "hermes/pm/paths.py").read_bytes() == STAMPED["pm/paths.py"]
+    assert result["additions"] == ["tools/rules.py"] and result["patches"] == []
+    document = json.loads((tmp_path / "hermes/runtime-pin.json").read_text("utf8"))
+    assert set(document) == {"schema_version", "version", "revision"}
+
+
+@pytest.mark.parametrize("changes, message", [
+    ({"sha256": "0" * 64}, "does not match its reviewed hash"),
+    ({"from": "core/gone.py"}, "Missing file"),
+    ({"from": "../repo/core/rules.py"}, "Unexpected path"),
+    ({"from": "core\\rules.py"}, "Unexpected path"),
+    ({"from": "C:/rules.py"}, "Unexpected path"),
+    ({"path": "tools/../rules.py"}, "Unexpected path"),
+    ({"path": "/tools/rules.py"}, "Unexpected path"),
+    ({"path": "skills/x/rules.py"}, "Unexpected path"),
+    ({"path": "tools/rules.exe"}, "Unexpected path"),
+    ({"path": "tools/.env/rules.py"}, "Unexpected path"),
+    ({"reason": " "}, "needs a reason"),
+    ({"extra": 1}, "Invalid Hermes source addition"),
+])
+def test_an_invalid_addition_stops_the_build(tmp_path, changes, message):
+    archive, pin = added_pin(tmp_path, **changes)
+    with pytest.raises(source.HermesSourceError, match=message):
+        source.extract_hermes_source(archive, tmp_path / "hermes", pin, repository=tmp_path / "repo")
+    assert not (tmp_path / "hermes").exists()
+
+
+@pytest.mark.parametrize("name", ["tools/rules.py", "tools/Rules.py"])
+def test_an_added_file_never_replaces_an_upstream_one(tmp_path, name):
+    archive, pin = added_pin(tmp_path, {name: b"# upstream\n"})
+    with pytest.raises(source.HermesSourceError, match="already exists in the Hermes source"):
+        source.extract_hermes_source(archive, tmp_path / "hermes", pin, repository=tmp_path / "repo")
+    assert not (tmp_path / "hermes").exists()
+
+
+def test_the_pinned_additions_are_the_files_of_this_repository():
+    # After editing one of them, review it and write its new hash in scripts/runtime_sources.json.
+    root = Path(__file__).resolve().parents[1]
+    pin = json.loads((root / "scripts/runtime_sources.json").read_text("utf-8"))["hermes"]
+    assert source._additions(pin, root) == {
+        "tools/skill_policy.py": (root / "core/skill_policy.py").read_bytes(),
+        "tools/revoked_skills.json": (root / "core/revoked_skills.json").read_bytes(),
+    }
 
 
 # ── Bundled provider plugins (Hermes 1.0.0, 2026-12-09: Google left core for the 'google' plugin)

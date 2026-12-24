@@ -5,7 +5,7 @@ Los campos de API key siguen dentro de Iris. Para OAuth, Iris muestra el enlace
 de autorización, el código cuando corresponde, el estado y la opción de cancelar.
 La autorización de la cuenta se realiza en la página del proveedor.
 
-Revisión documental: 2026-10-22. Este OAuth corresponde a **proveedores de IA
+Este OAuth corresponde a **proveedores de IA
 de Hermes**, no al cliente JSON de Google para Calendario/Correo. Esa conexión
 se configura en [Conexiones](google-connections.md), con almacén separado.
 
@@ -23,10 +23,10 @@ La lista efectiva depende de las capacidades de la instalación de Hermes. Iris
 no abre una consola como alternativa silenciosa para proveedores que todavía
 dependen de una herramienta externa.
 
-En la fuente posterior a `qa11`, conectar un proveedor adicional guarda su
+Conectar un proveedor adicional guarda su
 credencial sin reemplazar el principal. Guardar/verificar el principal y
 agregar otro son operaciones distintas. Véanse [Configuración](configuration.md)
-y [Modelos](models.md), con disponibilidad por candidato en
+y [Modelos](models.md). La versión vigente está en
 [Estado actual](../estado-actual.md).
 
 ## Versión instalada de Iris
@@ -55,7 +55,7 @@ variables del sistema.
 4. Revisar el modelo sugerido por Hermes para esa cuenta o elegir otro. Pulsa **Guardar proveedor** para aplicar la selección. La consulta de modelos solo lee el catálogo.
 5. En los tres proveedores de inicio rápido, **Probar respuesta** envía una frase breve usando el modelo OAuth guardado. Si responde, Iris muestra **Lista para conversar**. La prueba puede consumir cuota.
 
-Este orden está en la fuente posterior a QA13; los instaladores QA13 existentes conservan el flujo anterior. Los proveedores locales y **Agregar otro proveedor** mantienen su flujo propio: una app local no necesita login, y el proveedor adicional no sustituye al principal.
+Los proveedores locales y **Agregar otro proveedor** mantienen su flujo propio: una app local no necesita login, y el proveedor adicional no sustituye al principal.
 
 La lista pertenece al proveedor, al método de acceso, a la clave y al endpoint elegidos. Cambiar cualquiera invalida la consulta anterior. API y OAuth pueden ofrecer modelos distintos, por ejemplo OpenAI API y ChatGPT/Codex. Si el modelo sugerido queda fuera de la lista o el catálogo es solo de referencia, Iris deja la elección al usuario.
 
@@ -76,14 +76,11 @@ ya había guardado antes de recibir esa petición.
 
 ### Nous conectado sin modelos en una VM
 
-En QA16 se confirmó un fallo de confianza HTTPS en Windows limpio: el inicio de
-sesión terminaba, pero Python no verificaba el certificado de la consulta de cuenta.
-La corrección posterior en fuente hace que los procesos privados usen el bundle
-de certificados ya incluido y distingue el fallo TLS del error genérico de catálogo.
-Mantiene la comprobación de certificado y nombre del servidor. Volver a iniciar
+Los procesos privados de IRIS usan el paquete de certificados incluido, porque en un Windows
+recién instalado Python no verificaba el certificado de la consulta de cuenta y el inicio de
+sesión quedaba a medias. Un fallo de certificado se distingue del error genérico de catálogo.
+IRIS mantiene la comprobación de certificado y nombre del servidor. Volver a iniciar
 sesión o elegir un plan de pago no corrige una cadena de confianza ausente.
-El [estado actual](../estado-actual.md) identifica la corrección y su validación;
-el candidato original conserva el comportamiento anterior en su arranque normal.
 
 ### Propiedad de autenticación y ejecución
 
@@ -99,9 +96,8 @@ el candidato original conserva el comportamiento anterior en su arranque normal.
   canal con el proceso también detiene los sondeos pendientes.
 - El endpoint SSE antiguo responde 410 y pide recargar la página.
 
-El adaptador se verificó contra Hermes 0.21.4, commit
-`fca3221df48d4ae1e4db9e8a1a041de21ea4d9cf`, y contra Hermes 0.21.6, commit
-`818c13be1dc4fd28987e1e881a9408224afd4535`, con el mismo resultado. Usa interfaces internas de Hermes;
+El adaptador se verifica contra la revisión de Hermes que fija
+`scripts/runtime_sources.json`. Usa interfaces internas de Hermes;
 una futura versión necesita volver a pasar la verificación de contratos antes
 de considerarse compatible.
 

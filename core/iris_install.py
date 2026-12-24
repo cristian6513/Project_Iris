@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import os
 import re
 import shutil
@@ -29,7 +30,10 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Iterator
 
+from core.safe_errors import log_failure
 from core.update_signing import SignatureError, strict_json
+
+logger = logging.getLogger("IRIS.install")
 
 STATE_NAME = "install.json"
 TRIAL_NAME = "install.trial"
@@ -594,7 +598,8 @@ def _restore_after_failed_version(install: Install, failed: str, backup: Path) -
         restore_profile(get_iris_home(), get_hermes_home(), backup)
         return " El perfil se restauró desde la copia previa."
     except Exception as exc:
-        return f" No se pudo restaurar la copia del perfil ({exc}); está en {backup}."
+        log_failure(logger, "Profile copy not restored", exc)
+        return f" No se pudo restaurar la copia del perfil; está en {backup}."
 
 
 def confirm_active(install: Install, own: str) -> bool:

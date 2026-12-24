@@ -54,10 +54,10 @@ from core.hermes_runtime import (
     hermes_subprocess_env,
     hermes_command_prefix,
     hermes_python_prefix,
-    resolve_hermes_cli,
     resolve_hermes_python,
 )
 from core.request_security import is_loopback_host, is_trusted_local_origin
+from core.safe_errors import config_error, log_failure, told
 
 
 logger = logging.getLogger("IRIS.hermes_wake")
@@ -78,6 +78,10 @@ WAKE_PRESETS: dict[str, dict[str, Any]] = {
 }
 
 
+_VOICE_FAILED = ("El motor de voz falló. Vuelve a intentarlo; si sigue igual, usa «Reparar el motor» "
+                 "en Configuración.")
+
+
 def _friendly_native_failure(detail: str) -> str:
     """Turn Hermes bootstrap tracebacks into an actionable, secret-free hint."""
     missing = re.search(r"No module named ['\"]([^'\"]+)['\"]", detail or "")
@@ -90,6 +94,18 @@ def _friendly_native_failure(detail: str) -> str:
     return (detail or "El motor de voz no devolvió un diagnóstico de la frase de activación.").strip()[-1200:]
 
 
+def _engine_failure(output: Any) -> str:
+    """What the voice engine printed or answered: a known problem gets its hint, the rest only the log."""
+    detail = str(output or "").strip()
+    hint = _friendly_native_failure(detail)
+    if not detail or hint != detail[-1200:]:
+        return hint
+    from core.background_tasks import redact
+
+    logger.warning("Voice engine: %s", " ".join(redact(detail).split())[-1200:])
+    return _VOICE_FAILED
+
+
 def _load_yaml_document() -> dict[str, Any]:
     """Read Hermes config without converting malformed data into an overwrite."""
     path = get_hermes_config_path()
@@ -100,7 +116,8 @@ def _load_yaml_document() -> dict[str, Any]:
 
         loaded = yaml.safe_load(path.read_text(encoding="utf-8"))
     except Exception as exc:
-        raise ValueError(f"No se puede leer la configuración del motor de IA (config.yaml): {exc}") from exc
+        log_failure(logger, "config.yaml could not be read", exc)
+        raise ValueError(f"No se puede leer la configuración del motor de IA. {config_error(exc)}") from None
     if loaded is None:
         return {}
     if not isinstance(loaded, dict):
@@ -438,7 +455,7 @@ def probe_hermes_wake_requirements(timeout: float = 60.0) -> dict[str, Any]:
             creationflags=NO_WINDOW,
         )
     except (OSError, subprocess.TimeoutExpired) as exc:
-        return {"installed": True, "available": False, "hint": hermes_failure_message(exc), "detail": str(exc)}
+        return {"installed": True, "available": False, "hint": hermes_failure_message(exc), "detail": ""}
 
     # Hermes 0.20 may route the probe's print through its logging bootstrap to
     # stderr, and some builds return a pre-serialized JSON string. Accept both
@@ -493,7 +510,7 @@ def probe_hermes_wake_requirements(timeout: float = 60.0) -> dict[str, Any]:
                     "el micrófono."
                 )
             return payload
-    detail = _friendly_native_failure(result.stderr or result.stdout)
+    detail = _engine_failure(result.stderr or result.stdout)
     return {
         "installed": True,
         "available": False,
@@ -654,11 +671,11 @@ class HermesWakeRuntime:
                 await asyncio.wait_for(self._ready.wait(), timeout=10.0)
             except Exception as exc:
                 raw_detail = " | ".join(self._recent_logs)
-                detail = _friendly_native_failure(raw_detail) if raw_detail else ""
+                detail = _engine_failure(raw_detail) if raw_detail else ""
                 await self.close()
-                suffix = f" Detalle: {detail}" if detail else f" Detalle: {exc}"
+                reason = told(logger, exc, "Vuelve a intentarlo en un momento.", own=(HermesGatewayError,))
                 self.state = "error"
-                self.last_error = "El motor de voz no arrancó a tiempo." + suffix
+                self.last_error = f"El motor de voz no arrancó a tiempo. {detail or reason}"
                 raise HermesGatewayError(self.last_error) from exc
 
     async def _connect_websocket(self, url: str, *, timeout: float) -> None:
@@ -675,7 +692,7 @@ class HermesWakeRuntime:
             process = self.process
             if process and process.returncode is not None:
                 raise HermesGatewayError(
-                    f"hermes serve terminó con código {process.returncode}."
+                    f"El motor de voz se cerró al arrancar (código {process.returncode})."
                 )
             try:
                 self.websocket = await websockets.connect(
@@ -692,7 +709,9 @@ class HermesWakeRuntime:
             except (OSError, TimeoutError) as exc:
                 last_error = exc
                 await asyncio.sleep(0.2)
-        raise HermesGatewayError(f"No se pudo conectar con el motor de voz: {last_error}")
+        if last_error is not None:
+            log_failure(logger, "Voice engine connection", last_error)
+        raise HermesGatewayError("No se pudo conectar con el motor de voz.")
 
     async def request(self, method: str, params: dict[str, Any] | None = None, *, timeout: float = 30.0) -> Any:
         await self.ensure_gateway()
@@ -843,7 +862,7 @@ class HermesWakeRuntime:
                     if "error" in message:
                         error = message.get("error") or {}
                         detail = error.get("message") if isinstance(error, dict) else error
-                        future.set_exception(HermesGatewayError(str(detail or "Error del motor de voz")))
+                        future.set_exception(HermesGatewayError(_engine_failure(detail)))
                     else:
                         future.set_result(message.get("result", {}))
                     continue
@@ -940,13 +959,13 @@ class HermesWakeRuntime:
             except asyncio.CancelledError:
                 raise
             except Exception as exc:
-                self.last_error = str(exc)
+                self.last_error = told(logger, exc, _VOICE_FAILED, own=(HermesGatewayError,))
                 self.state = "listening" if self.listening else "error"
-                logger.exception("Native Hermes wake event failed: %s", event_type)
+                logger.error("Native Hermes wake event failed: %s", event_type)
                 await self._emit("wake.error", {
                     "active": self.listening,
                     "state": self.state,
-                    "error": str(exc),
+                    "error": self.last_error,
                 })
             finally:
                 events.task_done()
@@ -1095,7 +1114,8 @@ class HermesWakeRuntime:
                 await self.request("voice.toggle", {"action": "off"}, timeout=15.0),
             )
         except Exception as exc:
-            errors.append(f"voice.toggle: {exc}")
+            log_failure(logger, "Wake cleanup, voice.toggle", exc, level=logging.WARNING)
+            errors.append("voice.toggle")
 
         resumed: dict[str, Any] = {}
         try:
@@ -1105,13 +1125,14 @@ class HermesWakeRuntime:
             )
             self.listening = bool(resumed.get("resumed"))
         except Exception as exc:
-            errors.append(f"wake.resume: {exc}")
+            log_failure(logger, "Wake cleanup, wake.resume", exc, level=logging.WARNING)
+            errors.append("wake.resume")
             self.listening = False
 
         self.state = "listening" if self.listening else ("error" if errors else "off")
         if errors:
-            self.last_error = "; ".join(errors)
-            logger.warning("Hermes wake cleanup incomplete: %s", self.last_error)
+            self.last_error = ("La escucha por voz no volvió a activarse. Actívala otra vez." if "wake.resume" in errors
+                               else "El motor de voz no confirmó que soltó el micrófono.")
         await self._emit("wake.resumed", self.snapshot(extra=resumed))
 
     async def _emit(self, event_type: str, payload: dict[str, Any]) -> None:
@@ -1358,9 +1379,11 @@ async def update_hermes_wake_settings(payload: HermesWakeSettingsUpdate, request
             try:
                 await runtime.start_listener(persist=False)
             except HermesGatewayError as restore_exc:
-                restore_error = f" Tampoco pude restaurar la escucha anterior: {restore_exc}"
+                restore_error = f" Tampoco pude reactivar la escucha anterior. {restore_exc}"
         return JSONResponse(
-            {"status": "error", "detail": f"{exc}{restore_error}"},
+            {"status": "error", "detail": told(
+                logger, exc, "No se pudo guardar la activación por voz. Vuelve a intentarlo.",
+                own=(ValueError,)) + restore_error},
             status_code=422,
         )
 
@@ -1482,7 +1505,8 @@ async def update_hermes_voice_runtime(payload: HermesVoiceUpdate, request: Reque
         else:
             result = await voice.cancel(payload.client_id, payload.capture_id)
     except (RuntimeError, TimeoutError) as exc:
-        return JSONResponse({**voice.snapshot(), "detail": str(exc)}, status_code=409)
+        return JSONResponse({**voice.snapshot(), "detail": told(
+            logger, exc, voice.error or _VOICE_FAILED, own=(RuntimeError,))}, status_code=409)
     return JSONResponse(result)
 
 

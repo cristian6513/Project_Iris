@@ -542,7 +542,8 @@ def test_a_failed_preview_load_closes_its_engine_and_reports_it(tmp_path: Path) 
         await asyncio.wait_for(entered.get(), 2)
         release.set()
         response = await first
-        assert "RuntimeError: sin memoria" in json.loads(response.body)["message"]
+        message = json.loads(response.body)["message"]
+        assert "No se pudo iniciar la voz" in message and "RuntimeError" not in message
         return [response.status_code]
 
     # Before C01 the half-loaded engine (and its worker) stayed open.
@@ -834,7 +835,7 @@ def test_hf_s2s_wizard_is_optional_honest_and_preserves_existing_stt() -> None:
     assert 'value="hf-s2s"' in html
     assert 'id="hf-s2s-model"' in html
     assert 'id="hf-s2s-speaker"' in html
-    assert "no se inicia un segundo asistente de voz" in html
+    assert "solo la parte que habla; el micrófono y la conversación no cambian" in html
     assert "AMD" in html and "no promete aceleración" in html
     assert "'hf-s2s': {" in script
     assert "model, text, fish_url: fishUrl" in script

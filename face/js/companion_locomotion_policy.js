@@ -38,13 +38,13 @@ export function companionLocomotionDecision({
 
 export function companionLocomotionStatus(preferences = {}) {
     if (!preferences.companion_locomotion_enabled) {
-        return { code: 'OFF', detail: 'La ventana permanece fija.' };
+        return { code: 'OFF', label: 'APAGADO', detail: 'La ventana permanece fija.' };
     }
     if (preferences.companion_reduced_motion) {
-        return { code: 'BLOCKED', detail: 'Movimiento reducido tiene prioridad.' };
+        return { code: 'BLOCKED', label: 'BLOQUEADO', detail: 'Movimiento reducido tiene prioridad.' };
     }
     if (preferences.companion_quiet_mode) {
-        return { code: 'QUIET', detail: 'Quiet mode bloquea el desplazamiento.' };
+        return { code: 'QUIET', label: 'TRANQUILO', detail: 'El modo tranquilo bloquea el desplazamiento.' };
     }
-    return { code: 'READY', detail: 'Responderá solo a animaciones compatibles.' };
+    return { code: 'READY', label: 'LISTO', detail: 'Responderá solo a animaciones compatibles.' };
 }

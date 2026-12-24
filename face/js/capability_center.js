@@ -1,3 +1,4 @@
+import { errorText } from './error_text.js?v=1';
 import { irisConfirm } from './iris_dialog.js?v=9';
 import { osIconSvg } from './os_icons.js?v=3';
 import {
@@ -5,7 +6,7 @@ import {
     PERMISSION_MODES,
     groupCapabilities,
     normalizeCapabilitySnapshot,
-} from './capability_center_state.js?v=4';
+} from './capability_center_state.js?v=5';
 
 // «Plugins del motor de IA» (core/engine_plugins.py): installed from Iris Store, allowed here.
 export const PLUGIN_API = '/api/engine-plugins';
@@ -14,6 +15,7 @@ export const PLUGIN_NOTE = 'Un plugin permitido tiene acceso completo, como el m
     + 'bloqueando el plugin.';
 export const PLUGIN_ENABLE_WAIT = 'Confirma la activación del plugin en la ventana de Windows que se abrió.';
 
+const UNKNOWN_COUNT = Object.freeze({ loading: '…', failed: '—' });
 const PRESET_LABELS = Object.freeze({
     strict: 'Privado',
     balanced: 'Equilibrado',
@@ -59,6 +61,11 @@ export class CapabilityCenterApp {
         this.root?.addEventListener('submit', (event) => this._onSubmit(event));
     }
 
+    /** Until the first answer arrives nothing is known: say that, never a count of 0 or «no instalado». */
+    _known(value, { loading = 'Cargando…', failed = 'Sin datos' } = {}) {
+        return this.loadedAt ? value : this.error ? failed : loading;
+    }
+
     async _json(response, context) {
         if (!response?.ok) {
             let detail = '';
@@ -66,7 +73,7 @@ export class CapabilityCenterApp {
                 const body = await response.json();
                 detail = body?.detail || body?.message || body?.error || '';
             } catch {}
-            throw new Error(detail || `${context}: HTTP ${response?.status || 'desconocido'}`);
+            throw new Error(detail || `${context}: no se pudo completar. Vuelve a intentarlo.`);
         }
         return response.json();
     }
@@ -84,7 +91,7 @@ export class CapabilityCenterApp {
             this.loadedAt = Date.now();
             this.onSummary?.(`${this.state.counts.ask} preguntan antes · ${this.state.toolSummary.enabled} herramientas activas`);
         } catch (error) {
-            this.error = error?.message || String(error);
+            this.error = errorText(error);
         } finally {
             await this._loadPlugins();
             this.loading = false;
@@ -116,7 +123,7 @@ export class CapabilityCenterApp {
                 const response = await fetch(`${PLUGIN_API}/jobs/${encodeURIComponent(job.id)}`, { cache: 'no-store' });
                 current = (await this._json(response, 'Plugins del motor de IA'))?.job || null;
             } catch (error) {
-                this.error = error?.message || String(error);
+                this.error = errorText(error);
             }
             if (current?.state === 'running') {
                 this.pluginJob = current;
@@ -158,7 +165,7 @@ export class CapabilityCenterApp {
         } catch (error) {
             this.busy = '';
             this.pluginStatus = '';
-            this.error = error?.message || String(error);
+            this.error = errorText(error);
         }
         this.render();
     }
@@ -189,9 +196,9 @@ export class CapabilityCenterApp {
         }).join('');
         return `
             <section class="cap-plugins-panel">
-                <header><div><span>Plugins del motor de IA</span><small>Se instalan desde Iris Store</small></div><strong>${this.plugins.filter(card => card.allowed).length}/${this.plugins.length}</strong></header>
+                <header><div><span>Plugins del motor de IA</span><small>Se instalan desde Iris Store</small></div><strong>${this._known(`${this.plugins.filter(card => card.allowed).length}/${this.plugins.length}`, UNKNOWN_COUNT)}</strong></header>
                 <p class="cap-plugin-note">${escapeHtml(PLUGIN_NOTE)}</p>
-                <div>${rows || '<p class="cap-empty">No hay plugins instalados. Están en Iris Store › Plugins del motor de IA.</p>'}</div>
+                <div>${rows || `<p class="cap-empty">${this._known('No hay plugins instalados. Están en Iris Store › Plugins del motor de IA.')}</p>`}</div>
             </section>`;
     }
 
@@ -222,7 +229,7 @@ export class CapabilityCenterApp {
             }
             return result;
         } catch (error) {
-            this.error = error?.message || String(error);
+            this.error = errorText(error);
             return null;
         } finally {
             this.busy = '';
@@ -394,7 +401,7 @@ export class CapabilityCenterApp {
                 <em>${escapeHtml(tool.source)}</em>
                 <button type="button" data-hermes-tool="${escapeHtml(tool.name)}" data-tool-enabled="${tool.enabled ? 'true' : 'false'}"
                     aria-label="${tool.enabled ? 'Deshabilitar' : 'Habilitar'} ${escapeHtml(tool.name)} en la consola del motor de IA"
-                    ${this.busy || this.loading ? 'disabled' : ''}>${tool.enabled ? 'ON' : 'OFF'}</button>
+                    ${this.busy || this.loading ? 'disabled' : ''}>${tool.enabled ? 'SÍ' : 'NO'}</button>
             </article>
         `;
     }
@@ -412,15 +419,19 @@ export class CapabilityCenterApp {
         }
         const { counts, hermes, guards, tools, toolSummary, mcp, audit } = this.state;
         const groups = groupCapabilities(this.state.capabilities);
-        const hermesState = hermes.reachable
+        const known = Boolean(this.loadedAt);
+        const count = (value) => this._known(value, UNKNOWN_COUNT);
+        const hermesState = !known
+            ? { key: 'unknown', label: this._known('', { loading: 'CARGANDO', failed: 'SIN DATOS' }), detail: this._known('', { loading: 'Comprobando el motor de IA…', failed: 'No se pudo comprobar' }) }
+            : hermes.reachable
             ? { key: 'online', label: 'EN MARCHA', detail: hermes.version }
             : hermes.installed && hermes.tools_available
                 ? { key: 'ready', label: 'LISTO', detail: `${hermes.version || 'Motor de IA instalado'} · detenido` }
                 : hermes.installed
                     ? { key: 'limited', label: 'LIMITADO', detail: hermes.version || 'Consola detectada' }
                     : { key: 'missing', label: 'NO INSTALADO', detail: 'Motor de IA no detectado' };
-        const status = this.loading
-            ? 'Sincronizando permisos...'
+        const status = this.loading || (!known && !this.error)
+            ? (known ? 'Sincronizando permisos...' : 'Cargando tus permisos…')
             : this.error || this.pluginStatus || this.notice || 'Lo marcado «Motor de IA» se aplica en todo el motor de este equipo: chat de Iris, tareas en segundo plano, automatizaciones, tareas programadas y Telegram.';
         const probe = this.probe ? `
             <div class="cap-probe-result" role="status" aria-live="polite" data-verdict="${escapeHtml(this.probe.verdict || (this.probe.success ? 'allow' : 'deny'))}">
@@ -444,12 +455,13 @@ export class CapabilityCenterApp {
                     </div>
                 </section>
                 <section class="cap-metrics" aria-label="Resumen de permisos">
-                    <article data-tone="deny"><span>Bloqueadas</span><strong>${counts.deny}</strong></article>
-                    <article data-tone="ask"><span>Preguntan</span><strong>${counts.ask}</strong></article>
-                    <article data-tone="allow"><span>Permitidas</span><strong>${counts.allow}</strong></article>
-                    <article data-tone="tools"><span>Herramientas de IA</span><strong>${toolSummary.enabled}/${toolSummary.total}</strong></article>
+                    <article data-tone="deny"><span>Bloqueadas</span><strong>${count(counts.deny)}</strong></article>
+                    <article data-tone="ask"><span>Preguntan</span><strong>${count(counts.ask)}</strong></article>
+                    <article data-tone="allow"><span>Permitidas</span><strong>${count(counts.allow)}</strong></article>
+                    <article data-tone="tools"><span>Herramientas de IA</span><strong>${count(`${toolSummary.enabled}/${toolSummary.total}`)}</strong></article>
                 </section>
                 <div class="cap-status ${this.error ? 'error' : ''}" role="status" aria-live="polite"><span></span>${escapeHtml(status)}<button type="button" data-cap-action="refresh" ${this.loading || this.busy ? 'disabled' : ''}>Sincronizar</button></div>
+                ${this.state.notice ? `<p class="cap-recovery">${osIconSvg('shield', { className: 'cap-section-icon' })}<span>${escapeHtml(this.state.notice)}</span></p>` : ''}
                 <section class="cap-presets">
                     <div><strong>Perfiles de confianza</strong><small>Reemplazan la política completa y pueden revertirse.</small></div>
                     <div>${this.state.presets.map((name) => `<button type="button" data-capability-preset="${escapeHtml(name)}" ${this.busy || this.loading ? 'disabled' : ''}>${escapeHtml(PRESET_LABELS[name] || name)}</button>`).join('')}</div>
@@ -461,25 +473,25 @@ export class CapabilityCenterApp {
                                 <header><span>${escapeHtml(group.label)}</span><small>${group.items.length} capacidades</small><button type="button" data-permit-section="${escapeHtml(group.id)}" aria-disabled="${group.items.every(row => row.mode === 'allow' || !row.modes.includes('allow'))}" ${this.busy || this.loading ? 'disabled' : ''}>${osIconSvg('shield', { className: 'cap-section-icon' })} Permitir sección</button></header>
                                 <div>${group.items.map((item) => this._permissionCard(item)).join('')}</div>
                             </section>
-                        `).join('') || '<div class="cap-empty">No se pudo cargar la política local.</div>'}
+                        `).join('') || `<div class="cap-empty">${this._known('No hay permisos que mostrar.', { loading: 'Cargando tus permisos…', failed: 'No se pudieron cargar tus permisos. Pulsa «Sincronizar» para volver a intentarlo.' })}</div>`}
                     </main>
                     <aside class="cap-enforcement-plane">
                         ${this._pluginsPanel()}
                         <section class="cap-guard-stack">
                             <header><span>Protecciones del motor de IA</span><strong>PROPIAS</strong></header>
-                            <article><i data-state="${guards.approvals?.available ? 'on' : 'off'}"></i><div><strong>Confirmaciones</strong><small>${escapeHtml(guards.approvals?.detail || 'No detectado')}</small></div></article>
-                            <article><i data-state="${guards.egress?.enabled ? 'on' : 'off'}"></i><div><strong>Cortafuegos de salida</strong><small>${guards.egress?.enabled ? 'Activo' : 'Desactivado por defecto'} · ${escapeHtml(guards.egress?.process || 'unknown')}</small></div></article>
-                            <article><i data-state="${guards.security_audit?.available ? 'standby' : 'off'}"></i><div><strong>Revisión de dependencias</strong><small>${escapeHtml(guards.security_audit?.detail || 'No disponible')}</small></div><button type="button" data-cap-action="security-audit" ${!guards.security_audit?.available || this.busy || this.loading ? 'disabled' : ''}>Ejecutar</button></article>
+                            <article><i data-state="${guards.approvals?.available ? 'on' : 'off'}"></i><div><strong>Confirmaciones</strong><small>${escapeHtml(guards.approvals?.detail || this._known('No detectado'))}</small></div></article>
+                            <article><i data-state="${guards.egress?.enabled ? 'on' : 'off'}"></i><div><strong>Cortafuegos de salida</strong><small>${this._known(`${guards.egress?.enabled ? 'Activo' : 'Desactivado por defecto'} · ${escapeHtml(guards.egress?.process || 'unknown')}`)}</small></div></article>
+                            <article><i data-state="${guards.security_audit?.available ? 'standby' : 'off'}"></i><div><strong>Revisión de dependencias</strong><small>${escapeHtml(guards.security_audit?.detail || this._known('No disponible'))}</small></div><button type="button" data-cap-action="security-audit" ${!guards.security_audit?.available || this.busy || this.loading ? 'disabled' : ''}>Ejecutar</button></article>
                         </section>
                         <section class="cap-tools-panel">
-                            <header><div><span>Herramientas · consola</span><small>Según el motor de IA, para su consola</small></div><strong>${toolSummary.enabled} activas</strong></header>
-                            <div class="cap-tool-list">${tools.map((tool) => this._toolCard(tool)).join('') || '<div class="cap-empty">El motor de IA no entregó su lista de herramientas.</div>'}</div>
+                            <header><div><span>Herramientas · consola</span><small>Según el motor de IA, para su consola</small></div><strong>${count(`${toolSummary.enabled} activas`)}</strong></header>
+                            <div class="cap-tool-list">${tools.map((tool) => this._toolCard(tool)).join('') || `<div class="cap-empty">${this._known('El motor de IA no entregó su lista de herramientas.')}</div>`}</div>
                         </section>
                         <section class="cap-mcp-panel">
-                            <header><span>MCP configurados</span><strong>${mcp.enabledCount}/${mcp.installedCount}</strong></header>
+                            <header><span>MCP configurados</span><strong>${count(`${mcp.enabledCount}/${mcp.installedCount}`)}</strong></header>
                             <div>${mcp.installed.map((item) => `
                                 <article><div><strong>${escapeHtml(item.name)}</strong><small>${escapeHtml(item.transport || 'managed')} · ${escapeHtml(item.auth || 'unknown')}</small></div><button type="button" data-mcp-test="${escapeHtml(item.name)}" aria-label="Probar conexión MCP ${escapeHtml(item.name)}" ${this.busy || this.loading ? 'disabled' : ''}>Probar</button></article>
-                            `).join('') || `<p>${mcp.available ? 'Sin servidores MCP configurados.' : 'No se pudo consultar el inventario MCP.'}</p>`}</div>
+                            `).join('') || `<p>${this._known(mcp.available ? 'Sin servidores MCP configurados.' : 'No se pudo consultar el inventario MCP.')}</p>`}</div>
                         </section>
                     </aside>
                 </div>
@@ -490,13 +502,13 @@ export class CapabilityCenterApp {
                 </section>
                 <section class="cap-audit-panel cap-remembered">
                     <header><div><span>Permisos recordados</span><small>Solo la operación y el alcance que aprobaste.</small></div></header>
-                    <div>${this.state.actionGrants.map(row => `<article><strong>${escapeHtml(row.app)}</strong><span>${escapeHtml(row.label || row.action)}</span><button type="button" data-forget-action="${escapeHtml(row.id)}" ${this.busy ? 'disabled' : ''}>Volver a preguntar</button></article>`).join('') || '<p class="cap-empty">No hay operaciones recordadas.</p>'}</div>
+                    <div>${this.state.actionGrants.map(row => `<article><strong>${escapeHtml(row.app)}</strong><span>${escapeHtml(row.label || row.action)}</span><button type="button" data-forget-action="${escapeHtml(row.id)}" ${this.busy ? 'disabled' : ''}>Volver a preguntar</button></article>`).join('') || `<p class="cap-empty">${this._known('No hay operaciones recordadas.')}</p>`}</div>
                 </section>
                 <section class="cap-audit-panel">
                     <header><div><span>Ledger local</span><small>Sin prompts, comandos ni secretos persistidos.</small></div><button type="button" data-cap-action="clear-audit" ${!audit.length || this.busy || this.loading ? 'disabled' : ''}>Limpiar</button></header>
                     <div>${audit.slice(0, 24).map((item) => `
                         <article><time>${escapeHtml(timeLabel(item.at))}</time><strong>${escapeHtml(item.kind)}</strong><span>${escapeHtml(item.capability || item.verdict)}</span><p>${escapeHtml(item.detail)}</p></article>
-                    `).join('') || '<p class="cap-empty">Aún no hay decisiones registradas.</p>'}</div>
+                    `).join('') || `<p class="cap-empty">${this._known('Aún no hay decisiones registradas.')}</p>`}</div>
                 </section>
                 <footer class="cap-invariants"><span>NO ACTIVA SENSORES</span><span>NO GUARDA SECRETOS</span><span>NO QUITA LAS CONFIRMACIONES DEL MOTOR</span><span>ADMINISTRACIÓN SOLO LOCAL</span></footer>
             </div>

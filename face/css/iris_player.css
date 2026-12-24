@@ -118,7 +118,7 @@
 
 .iris-player-brand small,
 .iris-player-runtime small {
-    color: rgba(190, 216, 230, 0.56);
+    color: rgba(190, 216, 230, 0.64);
     font-size: 11px;
 }
 
@@ -149,7 +149,7 @@
     border: 1px solid color-mix(in srgb, var(--player-cyan) 16%, rgba(255,255,255,.06));
     border-radius: 12px;
     background: rgba(0, 7, 15, 0.68);
-    color: rgba(187, 225, 238, 0.54);
+    color: rgba(187, 225, 238, 0.61);
     transition: border-color .2s ease, box-shadow .2s ease;
 }
 
@@ -282,7 +282,7 @@
 
 .iris-player-library nav b {
     font-size: 10px;
-    color: rgba(220, 241, 250, 0.42);
+    color: rgba(220, 241, 250, 0.54);
 }
 
 .iris-player-track-list,
@@ -334,7 +334,7 @@
 .iris-player-queue-list small,
 .iris-player-recommendations small {
     overflow: hidden;
-    color: rgba(180, 207, 219, .48);
+    color: rgba(180, 207, 219, .65);
     font-size: 9px;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -383,7 +383,7 @@
 }
 
 .iris-player-folder p small {
-    color: rgba(181, 207, 220, .46);
+    color: rgba(181, 207, 220, .65);
     font-size: 9px;
 }
 
@@ -412,7 +412,7 @@
 
 .iris-player-folder details {
     margin-top: 7px;
-    color: rgba(178, 207, 220, .44);
+    color: rgba(178, 207, 220, .65);
     font-size: 9px;
 }
 
@@ -446,7 +446,7 @@
     align-items: center;
     gap: 5px;
     margin-top: 8px;
-    color: rgba(181, 207, 220, .45);
+    color: rgba(181, 207, 220, .65);
     font-size: 8px;
 }
 
@@ -562,7 +562,7 @@
 
 .iris-player-now p {
     margin: 0;
-    color: rgba(189, 214, 227, .58);
+    color: rgba(189, 214, 227, .64);
     font-size: 11px;
 }
 
@@ -671,7 +671,7 @@
     align-items: center;
     gap: 9px;
     width: min(100%, 520px);
-    color: rgba(190,216,228,.55);
+    color: rgba(190,216,228,.64);
     font-size: 9px;
 }
 
@@ -731,7 +731,7 @@
     gap: 8px;
     width: min(100%, 340px);
     margin-top: 8px;
-    color: rgba(193,220,231,.58);
+    color: rgba(193,220,231,.62);
     font-size: 9px;
 }
 
@@ -789,7 +789,7 @@
 .iris-player-empty > p {
     max-width: 410px;
     margin: 10px 0 17px;
-    color: rgba(185, 211, 223, .58);
+    color: rgba(185, 211, 223, .66);
     font-size: 11px;
     line-height: 1.55;
 }
@@ -814,7 +814,7 @@
 }
 
 .iris-player-queue header strong {
-    color: rgba(189, 216, 228, .46);
+    color: rgba(189, 216, 228, .62);
     font-size: 9px;
     font-weight: 500;
 }
@@ -826,7 +826,7 @@
     place-items: center;
     border: 1px solid rgba(255,255,255,.07);
     border-radius: 8px;
-    color: rgba(202,229,239,.55);
+    color: rgba(202,229,239,.59);
     background: rgba(255,255,255,.025);
     cursor: pointer;
 }
@@ -837,7 +837,7 @@
 
 .iris-player-queue-list button > b,
 .iris-player-queue-list time {
-    color: rgba(185, 211, 222, .35);
+    color: rgba(185, 211, 222, .64);
     font-size: 8px;
     font-weight: 500;
 }
@@ -870,7 +870,7 @@
 .iris-player-recommendations > p,
 .iris-player-list-empty {
     margin: 10px 5px;
-    color: rgba(180, 207, 219, .43);
+    color: rgba(180, 207, 219, .65);
     font-size: 9px;
     line-height: 1.45;
 }
@@ -921,7 +921,7 @@
 }
 
 .iris-player-insight > strong {
-    color: rgba(198, 224, 235, .45);
+    color: rgba(198, 224, 235, .59);
     font-size: 9px;
     font-weight: 600;
 }

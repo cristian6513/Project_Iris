@@ -37,6 +37,7 @@ const WHOLE_CHANNELS = new Set(['heartEyes', 'starEyes', 'sweat', 'zzz']);
 const clamp = (v, min = 0, max = 1) => Math.min(max, Math.max(min, Number.isFinite(v) ? v : min));
 const smooth = v => v * v * (3 - 2 * v);
 const MOOD_DRIFT = 1.6;   // a mood at rest comes and goes slowly; a gesture's arrives with the gesture
+const HELD_LID_GAP = 0.6; // the next blink waits this long after a wink lets go (as MicroLife's)
 const AGENT_MOOD = ['happy', 'sad', 'angry', 'surprised', 'blush', 'heartEyes', 'starEyes', 'sweat', 'zzz', 'dubious'];
 
 /** A rest pose has no agent to give it a mood: it carries its own, which may change along the clip. */
@@ -65,10 +66,12 @@ export class NaturalBlink {
         this.value = 0;
     }
 
-    update(dt, eyes) {
+    /** `held`: a pulse holds an eyelid (a wink): no blink starts until it lets go, and a while after. */
+    update(dt, eyes, held = false) {
         dt = clamp(dt, 0, 0.1);
         if (this.elapsed < 0) {
             this.wait -= dt;
+            if (held) this.wait = Math.max(this.wait, HELD_LID_GAP);
             if (this.wait > 0) return (this.value = 0);
             this.elapsed = 0;
             this.duration = clamp(eyes?.blinkDuration ?? 0.26, 0.18, 0.5);
@@ -108,9 +111,13 @@ export class PoseFace {
         const profile = avatar.poseFacialProfile;
         const mood = moodAt(profile, avatar.poseClipTime ?? 0);
         const preset = VRM_EMOTION_PRESETS[mood?.emotion];
-        const room = profile?.moments ? restRoom(avatar) : 1;
+        // A rest pose's moods give way to the agent and drift slowly. A gesture's (`gesture: true`,
+        // 2026-12-17: the heart's surprise, affection and shy smile) are part of the gesture: they
+        // keep their strength and the gesture's pace, as a gesture's single mood always has.
+        const resting = Boolean(profile?.moments) && profile?.gesture !== true;
+        const room = resting ? restRoom(avatar) : 1;
         const strength = preset ? clamp(mood.strength ?? 0.45, 0, 0.7) * room : 0;
-        const k = 1 - Math.exp(-(profile?.moments && room > 0.9 ? MOOD_DRIFT : 6) * clamp(dt, 0, 0.1));
+        const k = 1 - Math.exp(-(resting && room > 0.9 ? MOOD_DRIFT : 6) * clamp(dt, 0, 0.1));
         this.blend += (strength - this.blend) * k;
         const set = (name, value) => em.setValue(name, clamp(value));
         for (const name of Object.keys(VRM_EMOTION_PRESETS.neutral)) {
@@ -151,8 +158,10 @@ export class PoseFace {
     }
 
     /**
-     * A pose's marks: `marks: [{ at, mark }]` in its facial profile pops an expression (the ……
-     * while she reads, a blush as she waves) when the clip reaches `at`, every loop.
+     * A pose's marks: `marks: [{ at, mark, seconds? }]` in its facial profile pops an expression
+     * (the …… while she reads, a blush as she waves, the heart's wink) when the clip reaches `at`,
+     * every loop, for `seconds` (avatar.js's default if left out). `mark` may list several names:
+     * the first the avatar has is used, as for the emotions' wink (MMD's `wink` or a VRM's eyelid).
      */
     _marks(avatar) {
         const profile = avatar.poseFacialProfile;
@@ -162,8 +171,11 @@ export class PoseFace {
             this.markTime = time - 1e-6;
         }
         if (time < this.markTime) this.markTime = -1e-6;    // the clip looped
-        for (const { at, mark } of profile?.marks ?? []) {
-            if (this.markTime < at && time >= at) avatar.pulseExpression?.(mark);
+        for (const { at, mark, seconds } of profile?.marks ?? []) {
+            if (!(this.markTime < at && time >= at)) continue;
+            const name = Array.isArray(mark)
+                ? mark.find(candidate => avatar.vrm?.expressionManager?.getExpression?.(candidate)) : mark;
+            if (name) avatar.pulseExpression?.(name, seconds);
         }
         this.markTime = time;
     }

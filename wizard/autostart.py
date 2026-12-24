@@ -30,12 +30,16 @@ own the OS integration here.
 from __future__ import annotations
 
 import asyncio
+import logging
 import os
 import platform
 import shutil
 from pathlib import Path
 from typing import Any, Literal
 from core import runtime_descriptor as runtime_policy
+from core.safe_errors import told
+
+logger = logging.getLogger("IRIS.wizard.autostart")
 
 # Filename we drop in the Startup folder. Keep stable: it is also used
 # to detect and remove the entry.
@@ -45,6 +49,11 @@ MACOS_LAUNCHAGENT_LABEL = "com.iris.hermes"
 MACOS_LAUNCHAGENT_FILENAME = f"{MACOS_LAUNCHAGENT_LABEL}.plist"
 
 OS = Literal["windows", "linux", "darwin", "unknown"]
+
+
+def _refused(exc: Exception, path: Path, action: str) -> str:
+    return told(logger, exc, f"El sistema no dejó {action} {path.name}. Comprueba los permisos de esa carpeta y "
+                             "vuelve a intentarlo.")
 
 
 def _os() -> OS:
@@ -151,7 +160,7 @@ def _enable_windows() -> dict[str, Any]:
             try:
                 path.unlink()
             except OSError as e:
-                return {"ok": False, "detail": f"Symlink hostil en {path}: {e}"}
+                return {"ok": False, "detail": _refused(e, path, "escribir")}
         fd, tmp_name = tempfile.mkstemp(
             prefix=".iris-autostart-",
             suffix=".vbs",
@@ -166,7 +175,7 @@ def _enable_windows() -> dict[str, Any]:
                 os.unlink(tmp_name)
             raise
     except (OSError, ValueError) as e:
-        return {"ok": False, "detail": f"No se pudo escribir {path}: {e}"}
+        return {"ok": False, "detail": _refused(e, path, "escribir")}
 
     return {
         "ok": True,
@@ -187,7 +196,7 @@ def _disable_windows() -> dict[str, Any]:
     try:
         path.unlink()
     except OSError as e:
-        return {"ok": False, "detail": f"No se pudo borrar {path}: {e}"}
+        return {"ok": False, "detail": _refused(e, path, "borrar")}
     return {"ok": True, "detail": "Arranque automático desactivado.", "path": str(path)}
 
 
@@ -238,7 +247,7 @@ def _enable_linux() -> dict[str, Any]:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(desktop, encoding="utf-8")
     except OSError as e:
-        return {"ok": False, "detail": f"No se pudo escribir {path}: {e}"}
+        return {"ok": False, "detail": _refused(e, path, "escribir")}
 
     return {
         "ok": True,
@@ -258,7 +267,7 @@ def _disable_linux() -> dict[str, Any]:
     try:
         path.unlink()
     except OSError as e:
-        return {"ok": False, "detail": f"No se pudo borrar {path}: {e}"}
+        return {"ok": False, "detail": _refused(e, path, "borrar")}
     return {"ok": True, "detail": "Arranque automático desactivado.", "path": str(path)}
 
 
@@ -327,7 +336,7 @@ async def _enable_macos() -> dict[str, Any]:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(plist, encoding="utf-8")
     except OSError as e:
-        return {"ok": False, "detail": f"No se pudo escribir {path}: {e}"}
+        return {"ok": False, "detail": _refused(e, path, "escribir")}
 
     rc, out = await _macos_launchctl("load", path)
     if rc != 0:
@@ -353,7 +362,7 @@ async def _disable_macos() -> dict[str, Any]:
     try:
         path.unlink()
     except OSError as e:
-        return {"ok": False, "detail": f"No se pudo borrar {path}: {e}"}
+        return {"ok": False, "detail": _refused(e, path, "borrar")}
     return {"ok": True, "detail": "Arranque automático desactivado.", "path": str(path)}
 
 

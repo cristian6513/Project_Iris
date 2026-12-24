@@ -291,6 +291,42 @@ def empty_reply_notice() -> HermesNotice:
     return _notice("empty_reply", "")
 
 
+# Hermes 1.0 words a provider failure for its own chat (``agent/turn_failure_copy.py``): English, with
+# terminal commands. IRIS said «No pude completar la respuesta» for all of them, so a person without
+# internet, with a wrong key or without credit could not tell what to do (2026-12-22).
+_PROVIDER_FAILURES: tuple[tuple[str, re.Pattern[str], tuple[str, str, bool]], ...] = (
+    ("provider_unreachable", re.compile(r".{1,120}? didn't (?:respond in time on any of|answer after) \d+ attempts"), (
+        "No pude comunicarme con tu servicio de IA. Revisa tu conexión a internet o, si tu IA funciona en este "
+        "equipo, que esté abierta. Después escríbeme otra vez.",
+        "no hubo respuesta del servicio; revisa tu conexión a internet", True)),
+    ("provider_down", re.compile(
+        r".{1,120}? (?:returned a server error|reported it was overloaded) on all \d+ attempts"), (
+        "Tu servicio de IA está fallando ahora mismo; no es culpa tuya. Prueba otra vez en unos minutos.",
+        "el servicio está fallando ahora mismo", True)),
+    ("provider_rate_limited", re.compile(
+        r".{1,120}? (?:rate-limited every one of \d+ attempts|is rate-limiting requests right now)"), (
+        "Tu servicio de IA no acepta más mensajes por ahora: llegaste a su límite. Espera un rato o elige otro modelo.",
+        "llegaste al límite de mensajes del servicio", True)),
+    ("provider_auth", re.compile(r".{1,120}? rejected your (?:API key|sign-in|saved sign-in), so the model can't be reached"), (
+        "Tu servicio de IA no aceptó la clave o la cuenta. Conéctala otra vez en Configuración, "
+        "paso «Inteligencia artificial».",
+        "el servicio no aceptó la clave o la cuenta; conéctala otra vez en Configuración", False)),
+    ("provider_credit", re.compile(r"(?:Billing or credits exhausted|Provider reported usage/credit exhaustion)"), (
+        "Tu cuenta del servicio de IA se quedó sin saldo o llegó a su límite de uso. Revísala en la página del "
+        "servicio o elige otro proveedor en Configuración.",
+        "la cuenta del servicio se quedó sin saldo o llegó a su límite de uso", False)),
+)
+
+
+def provider_failure_notice(text: str) -> HermesNotice | None:
+    """Hermes' own sentence for a provider that failed, as Iris says it; None for any other text."""
+    raw = (text or "").strip()
+    for kind, pattern, (spoken, error, retryable) in _PROVIDER_FAILURES:
+        if pattern.match(raw):
+            return HermesNotice(kind=kind, raw=raw, leading="", spoken=spoken, error=error, retryable=retryable)
+    return None
+
+
 # Hermes 1.0 (2026-12-08) moved some providers out of core into catalog plugins
 # (``hermes_cli/left_core_migration``). A turn on such a provider without its plugin
 # fails with an English hint that names a terminal command, for example::

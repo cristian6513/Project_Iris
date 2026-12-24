@@ -428,7 +428,8 @@ def test_runtime_health_reports_missing_managed_module_without_traceback(tmp_pat
         healthy, diagnostic = _hermes_runtime_health()
 
     assert healthy is False
-    assert diagnostic == "Falta el módulo missing_runtime en la instalación del motor de IA."
+    assert diagnostic == (
+        "Falta el módulo missing_runtime en la instalación del motor de IA. Repáralo para completarla.")
 
 
 def test_postinstall_verification_rejects_an_incomplete_runtime() -> None:

@@ -30,7 +30,7 @@ solicita **una foto nueva para ese turno**, no una observación continua.
 Antes de capturar muestra el destino de análisis y pide el permiso de foto a
 petición, salvo que hayas recordado expresamente ese mismo destino.
 
-En fuente posterior a QA16, la confirmación usa el diálogo común de Iris: foco
+La confirmación usa el diálogo común de Iris: foco
 de teclado dentro del diálogo, Escape para cancelar y una casilla inicialmente
 vacía para recordar el destino cuando Core lo permite. Después de confirmar
 permanece un indicador cancelable durante la preparación/captura.
@@ -51,8 +51,7 @@ cancelar antes de tomarla. La configuración y sus límites están en
 
 ## Compartir una captura de pantalla
 
-En fuente posterior a QA16 puedes pulsar **Compartir una captura de pantalla**
-en el chat o pedir «Mira mi pantalla y ayúdame con este error». No usa la cámara.
+Puedes pulsar **Compartir una captura de pantalla** en el chat o pedir «Mira mi pantalla y ayúdame con este error». No usa la cámara.
 Preguntas como «¿Cómo comparto pantalla en Zoom?» o «¿Qué monitor me recomiendas?»
 siguen directamente al chat. Mencionar una pantalla o un escritorio no solicita
 por sí solo una captura.
@@ -84,7 +83,7 @@ interfaz usan una pantalla sintética en Edge.
 ## Cuando Iris decide mirar
 
 Las palabras clave solo reconocen peticiones claras y leen el principio del
-mensaje. En fuente posterior a QA16, Iris también puede **pedir ella misma** una
+mensaje. Iris también puede **pedir ella misma** una
 foto de la cámara o una captura de pantalla cuando la necesita para responder.
 Por ejemplo: un texto largo que termina con «¿qué opinas de lo que tengo
 abierto?», o «¿se ve bien mi peinado?».

@@ -12,6 +12,7 @@ here sends an image or changes the conversation's chat model (F01).
 from __future__ import annotations
 
 import asyncio
+import logging
 import time
 from typing import Any, Callable
 
@@ -19,7 +20,10 @@ from fastapi import APIRouter, Body, HTTPException
 
 from core import model_selection, vision_model
 from core.model_selection import SelectionError
+from core.model_selection_api import NO_MODELS
+from core.safe_errors import told
 
+logger = logging.getLogger("IRIS.vision_model")
 _STATUS_TTL = 600.0
 _STALE = "El perfil cambió mientras se guardaba; vuelve a elegir el modelo de visión."
 _REMOTE = "El motor de IA que usas está en otro equipo: su modelo de visión se cambia allí."
@@ -42,7 +46,7 @@ def vision_model_router(*, agent: Callable[[], Any], broadcast: Callable[[str, d
         try:
             inventory = await bridge.model_inventory(route=route)
         except Exception as exc:
-            return [], str(exc)[:300] or "El motor de IA no entregó la lista de modelos."
+            return [], told(logger, exc, NO_MODELS, own=(RuntimeError,))[:300]
         return list(inventory.get("providers") or []), ""
 
     async def profile_status(bridge, route: dict[str, Any], *, refresh: bool) -> dict[str, Any]:

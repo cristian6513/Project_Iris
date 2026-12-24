@@ -8,10 +8,12 @@ import {
     SOFTWARE_RENDERING_CHOICE,
     SOFTWARE_RENDERING_KEY,
     isSoftwareRenderer,
+    offerSaving,
     rendererName,
     savingSuggestion,
+    slowSuggestion,
     suggestSavingOnSoftwareRendering,
-} from '../../face/js/software_rendering.js?v=2';
+} from '../../face/js/software_rendering.js?v=3';
 
 const SWIFTSHADER = 'ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)';
 const WARP = 'ANGLE (Microsoft, Microsoft Basic Render Driver (0x0000008C) Direct3D11 vs_5_0 ps_5_0, D3D11)';
@@ -137,6 +139,18 @@ test('an accepted change that Core cannot save stays for this session and is off
     assert.equal(storage.data.has(SOFTWARE_RENDERING_KEY), false);
 });
 
+test('a slow room and a PC without a card share one offer, asked once', async () => {
+    const core = fakeCore(), storage = memoryStorage(), asked = [];
+    const offer = { storage, fetchImpl: core.fetchImpl, suggestion: slowSuggestion, ask: async dialog => { asked.push(dialog); return false; }, apply() {} };
+    assert.equal(await offerSaving(offer), 'kept');
+    assert.match(asked[0].title, /va lenta/);
+    assert.match(asked[0].message, /Equilibrado a 60 FPS.*Solo te lo pregunto esta vez.*Ajustes → Rendimiento/);
+    assert.equal(await offerSaving(offer), null);
+    assert.equal(await suggestSavingOnSoftwareRendering({ ...offer, gl: fakeGl(SWIFTSHADER) }), null);
+    assert.equal(asked.length, 1);
+    assert.deepEqual(core.puts(), []);
+});
+
 test('storage that throws (private window, blocked site data) does not break the start', async () => {
     const storage = { getItem() { throw new Error('denied'); }, setItem() { throw new Error('denied'); } };
     const outcome = await suggestSavingOnSoftwareRendering({
@@ -153,6 +167,9 @@ test('Face offers it once the room shows, with its own dialog, never during setu
     const init = app.slice(app.indexOf('async init()'), app.indexOf('_setupRenderer() {'));
     const offer = init.indexOf('this._firstFrameShown.then(() => suggestSavingOnSoftwareRendering(');
     assert.ok(offer > init.indexOf('this.panel = new SidePanel();'), 'offered after the panel exists');
-    assert.match(init.slice(offer, offer + 400), /ask: \(dialog\) => irisConfirm\(/);
+    assert.match(init.slice(offer - 500, offer), /ask: \(dialog\) => irisConfirm\(/);
+    const watch = init.slice(offer, init.indexOf('software rendering check failed', offer));
+    assert.match(watch, /if \(outcome !== null\) return;\s+this\._slowRendering = new SlowRendering\(/, 'an answer given now is not asked again');
+    assert.match(watch, /offerSaving\(\{ \.\.\.saving, suggestion: slowSuggestion \}\)/);
     assert.doesNotMatch(app, /adoptSavingOnSoftwareRendering/);
 });

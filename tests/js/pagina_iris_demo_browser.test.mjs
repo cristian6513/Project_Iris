@@ -10,6 +10,10 @@
  * package, IRIS_SITE_BROWSER_CHANNEL=msedge to use Edge), the demo's build dependencies
  * (npm ci in companion/) and WebGL 2 in the headless browser. Without them the tests skip.
  *
+ * A headless browser draws without the graphics card: 1.6 frames a second on the owner's PC, too
+ * few for the touches (2026-12-22). To use the card (60 a second, a minute in all), on Windows:
+ * IRIS_SITE_BROWSER_ARGS="--use-angle=d3d11 --enable-gpu --ignore-gpu-blocklist"
+ *
  * node --test tests/js/pagina_iris_demo_browser.test.mjs
  */
 import test, { after, before } from 'node:test';
@@ -107,6 +111,7 @@ before(async () => {
     origin = `http://127.0.0.1:${server.address().port}`;
     const options = { headless: true };
     if (process.env.IRIS_SITE_BROWSER_CHANNEL) options.channel = process.env.IRIS_SITE_BROWSER_CHANNEL;
+    if (process.env.IRIS_SITE_BROWSER_ARGS) options.args = process.env.IRIS_SITE_BROWSER_ARGS.split(/\s+/).filter(Boolean);
     browser = await playwright.chromium.launch(options);
     const probe = await browser.newPage();
     webgl = await probe.evaluate(() => Boolean(document.createElement('canvas').getContext('webgl2')));

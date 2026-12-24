@@ -1,3 +1,4 @@
+import { errorText } from '../../face/js/error_text.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
@@ -12,7 +13,7 @@ for (const name of ['uploadModel', 'handleAvatarUpload']) {
             const panel = { style: {}, innerHTML: '' };
             const input = { value: 'bad.vrm' };
             const state = { avatar_vrm_path: 'previous.vrm', uploadedModel: 'previous.vrm' };
-            const context = vm.createContext({
+            const context = vm.createContext({ errorText,
                 document: { getElementById: id => id === 'model-file' ? input : panel },
                 modelFileInput: input, wizardState: state,
                 FormData: class { append() {} },

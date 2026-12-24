@@ -79,6 +79,7 @@ export function normalizeCapabilitySnapshot(payload = {}) {
         generatedAt: clean(source.generated_at),
         capabilities,
         counts: capabilityCounts(capabilities),
+        notice: clean(policy.notice),  // Core's words when the permissions file was damaged or is in use
         presets: Array.isArray(policy.presets) ? policy.presets.map(clean).filter(Boolean) : [],
         audit,
         actionGrants: (Array.isArray(policy.action_grants) ? policy.action_grants : []).map(item => ({

@@ -152,6 +152,17 @@ def test_permission_texts_never_name_the_engine():
             assert "hermes" not in str(definition.get(key, "")).lower(), (definition["id"], key)
 
 
+def test_permisos_says_that_the_terminal_can_still_change_files():
+    """Blocking the files does not block the terminal: the owner wants it said, not another lock."""
+    notes = {row["id"]: row["note"] for row in CAPABILITY_DEFINITIONS if row.get("note")}
+    terminal = next(row["label"] for row in CAPABILITY_DEFINITIONS if row["id"] == "terminal.execute")
+    for capability in ("files.read", "files.write"):
+        assert f"Si «{terminal}» sigue en Permitir, Iris todavía puede" in notes[capability], capability
+        assert "con órdenes de la consola" in notes[capability], capability
+    assert "bloquea también ese permiso" in notes["files.write"]
+    assert "cambiar archivos, aunque bloquees los permisos de archivos" in notes["terminal.execute"]
+
+
 def test_a_vision_return_is_not_presented_while_notices_are_blocked(monkeypatch):
     from core import websocket_server as server
 

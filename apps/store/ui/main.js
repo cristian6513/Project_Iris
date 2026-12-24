@@ -38,6 +38,8 @@ export const PLUGIN_WARNING = 'Un plugin activado tiene acceso completo, como el
     + 'conversaciones. Permisos puede bloquear sus herramientas, pero no sus ganchos (hooks) ni su middleware: solo '
     + 'desactivarlo los apaga. Instala solo lo que vayas a usar.';
 export const PLUGIN_WINDOWS_CONFIRM = 'Confirma la instalación del plugin en la ventana de Windows que se abrió.';
+// Uninstalling with the data asks only there, for the same reason as installing.
+export const WINDOWS_CONFIRM_ERASE = 'Confirma el borrado en la ventana de Windows que se abrió.';
 // One cycle of the moving stripes of a bar whose size is unknown (style.css uses the same time).
 const STRIPES_MS = 1200;
 export const KIND_PYTHON = Object.freeze({ title: 'Ejecuta Python con tus permisos de Windows',
@@ -219,15 +221,16 @@ export function createApp(context = {}) {
     async function uninstall(app) {
         if (state.busy) return;
         const keepData = !state.removeData.has(app.id);
-        const ok = await context.confirm?.({
+        // Erasing data asks once, in Core's Windows dialog; keeping it, here.
+        const ok = !keepData || await context.confirm?.({
             title: `Desinstalar «${app.manifest.name}»`,
             message: 'Se cerrarán sus ventanas y se quitarán la app, sus widgets y su acceso del inicio.'
                 + (app.manifest.extension ? ' También se detendrán sus funciones Python y se retirará su skill administrada, si la incluye.'
-                    + (keepData ? ' Se conservarán sus datos locales.' : ' Se eliminarán también sus datos locales.') : ''),
+                    + ' Se conservarán sus datos locales.' : ''),
             question: '¿Quieres desinstalarla?', confirmLabel: 'Desinstalar', cancelLabel: 'Cancelar',
         });
         if (!ok || disposed) return;
-        set({ busy: 'Desinstalando…', error: '', notice: '' });
+        set({ busy: keepData ? 'Desinstalando…' : WINDOWS_CONFIRM_ERASE, error: '', notice: '' });
         let data;
         try {
             const installation = /\/files\/(ins_[a-f0-9]{32})\//.exec(app.entry || '')?.[1];
@@ -368,7 +371,12 @@ export function createApp(context = {}) {
         const heading = el('div', 'plugin-heading');
         const pin = card.version ? `v${card.version} · pin ${card.short_sha}` : `pin ${card.short_sha}`;
         heading.append(el('h4', 'plugin-title', card.title), el('p', 'plugin-meta', `${card.tier_label} · ${card.category_label} · ${pin}`));
-        item.append(heading, el('p', 'plugin-description', card.description));
+        item.append(heading, el('p', 'plugin-description', card.summary || card.description));
+        if (card.summary) {  // the catalog's own words, in technical English, for who wants the detail
+            const original = el('details', 'plugin-original');
+            original.append(el('summary', 'plugin-original-summary', 'Descripción original, en inglés'), el('p', 'plugin-original-text', card.description));
+            item.append(original);
+        }
         item.append(el('p', card.compatible ? 'plugin-compatible' : 'plugin-incompatible', card.compatible
             ? `Compatible con el motor de IA${engine ? ` ${engine}` : ''}${card.requires_engine ? ` (pide ${card.requires_engine})` : ''}.`
             : `No es compatible con el motor de IA${engine ? ` ${engine}` : ''}: pide ${card.requires_engine}.`));
@@ -647,7 +655,7 @@ export function createApp(context = {}) {
             }
             return;
         }
-        wrap.append(el('p', 'intro', 'Instala apps de IRIS OS desde un archivo .zip o desde su carpeta. Iris comprueba que la app tenga el formato correcto antes de instalarla.'),
+        wrap.append(el('p', 'intro', 'Aquí se instalan apps para tu escritorio, desde un archivo .zip o desde su carpeta. Las habilidades para la IA están en «Habilidades de IA». Iris comprueba que la app tenga el formato correcto antes de instalarla.'),
             dropZone());
         const status = el('p', 'status', state.busy || state.notice);
         status.setAttribute('role', 'status');

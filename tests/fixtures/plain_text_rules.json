@@ -1,0 +1,29 @@
+{
+  "about": "Texts people read: rules shared by tests/js/plain_texts.test.mjs and tests/test_plain_texts.py. An English label counts only when it is the whole text; missing accents and voseo count as whole words (words in «-cion» are always wrong).",
+  "english_labels": [
+    "Absent", "Actions", "Add", "Allowed", "Back", "Block", "Blocked", "Cancel", "Catalog", "Check", "Checking", "Clear", "Close",
+    "Command", "Connected", "Connecting", "Copy", "Data", "Default", "Delete", "Denied", "Details", "Disabled", "Disconnected", "Docs",
+    "Done", "Draft", "Edit", "Empty", "Enabled", "Error reading", "Event", "Events", "Failed", "Health OK", "Help", "Hist", "History",
+    "Idle", "Installed", "Live", "Loading", "Local output", "Marketplace", "Miss", "Missing", "Mission", "Motion channel", "Move", "Name",
+    "Needs input", "New", "Next", "No data", "None", "Not checked", "Not installed", "Off", "Offline", "Ok, got it", "Online", "Open",
+    "Opt-in", "Package", "Pause", "Paused", "Pending", "Play", "Port only", "Preview", "Privacy lock", "Queue", "Quick actions", "Quiet",
+    "Quiet mode", "Read only", "Ready", "Recent outputs", "Refresh", "Remove", "Repair", "Reset", "Restart", "Resume", "Retry",
+    "Routines", "Run", "Running", "Running - Health OK", "Runs", "Runtime", "Save", "Scan", "Search", "Send", "Session", "Settings",
+    "Setup", "Size", "Skipped", "Source", "Sources", "Standby", "Start", "State", "Status", "Stop", "Stopped", "Submit", "Success",
+    "Sync", "Tool", "Tools", "Unknown", "Untitled", "Update", "Valid", "Version", "Wait", "Waiting", "Warning", "Work", "Yes", "You"
+  ],
+  "missing_accents": [
+    "ademas", "adios", "algun", "anade", "apareceran", "aqui", "asi", "aun no", "automatica", "automatico", "boton", "camara",
+    "catalogo", "codigo", "conexion", "contrasena", "despues", "detras", "dia", "diagnostico", "dias", "dificil", "electronico",
+    "encontro", "energia", "espanol", "estan", "estara", "facil", "graficos", "imagenes", "ingles", "limites", "linea", "manana",
+    "maquina", "mas", "maximo", "memorizo", "metodo", "microfono", "minimo", "mision", "modulo", "movil", "musica", "ningun", "numero",
+    "pagina", "paginas", "periodico", "pestana", "podras", "proxima", "proximo", "publico", "rapida", "rapidas", "rapido", "rapidos",
+    "segun", "sera", "sesion", "tamano", "tambien", "telefono", "tendras", "titulo", "todavia", "trafico", "ultima", "ultimas", "ultimo",
+    "ultimos", "unica", "unico", "util", "vacio", "valido", "validos"
+  ],
+  "voseo": [
+    "andá", "abrí", "buscá", "cerrá", "configurá", "conectá", "elegí", "empezá", "escribí", "esperá", "hacé", "instalá", "intentá",
+    "mirá", "necesitás", "pegá", "podés", "ponés", "probá", "pulsá", "querés", "reiniciá", "revisá", "sabés", "sos", "tenés", "tocá",
+    "usá", "verificá", "volvé", "vos"
+  ]
+}

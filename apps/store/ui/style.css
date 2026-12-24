@@ -92,7 +92,8 @@
 .store-root .store-plugins-list, .store-root .store-plugins-other-list {
   list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px;
 }
-.store-root .store-plugins-other summary { cursor: pointer; color: var(--os-muted, #a9b4c6); font-size: 12px; margin: 4px 0 8px; }
+.store-root .store-plugin-original p { margin: 4px 0 0; font-size: 12px; overflow-wrap: anywhere; }
+.store-root .store-plugins-other summary, .store-root .store-plugin-original summary { cursor: pointer; color: var(--os-muted, #a9b4c6); font-size: 12px; margin: 4px 0 8px; }
 .store-root .store-plugin {
   display: flex; flex-direction: column; gap: 6px; padding: 14px 16px; border-radius: 16px;
   border: 1px solid color-mix(in srgb, var(--iris-os-accent, #2ee6ff) 24%, transparent); background: rgba(0, 0, 0, .18);

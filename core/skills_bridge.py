@@ -35,6 +35,7 @@ import time
 from pathlib import Path
 from typing import Any
 
+from core import skill_policy
 from core.hermes_runtime import resolve_hermes_cli
 from core.workspace_sync import get_hermes_home
 
@@ -127,13 +128,19 @@ def _platform_eligible(platforms: Any) -> bool:
 
 
 def _load_catalogue_from_filesystem() -> dict[str, dict[str, Any]]:
-    """Read installed Hermes skills directly from ``SKILL.md`` files."""
+    """Read installed Hermes skills directly from ``SKILL.md`` files.
+
+    A revoked skill is left out: the engine does not load it, so IRIS neither offers nor names it.
+    """
     skills_root = get_hermes_home() / "skills"
     if not skills_root.exists():
         return {}
 
     by_name: dict[str, dict[str, Any]] = {}
+    revoked = skill_policy.revoked_folders(skills_root)
     for skill_md in skills_root.rglob("SKILL.md"):
+        if skill_policy.in_folders(skill_md, revoked):
+            continue
         try:
             rel = skill_md.relative_to(skills_root)
             category = rel.parts[0] if len(rel.parts) > 1 else ""

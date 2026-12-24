@@ -56,7 +56,8 @@
 .os-home-dragging { position: relative; z-index: 6; pointer-events: none; box-shadow: 0 18px 44px rgba(0,0,0,.5);
     border-color: color-mix(in srgb, var(--iris-os-accent) 60%, transparent) !important; }
 .editing-home .os-widgets-card > .os-home-item-controls { order: -1; border-top: 0; border-bottom: 1px solid color-mix(in srgb, var(--iris-os-accent) 15%, transparent); }
-.hermes-workbench .os-home-launcher { max-height: calc(100% - 108px); display: flex; flex-direction: column; gap: 10px; }
+/* As high as the room over the dock allows: taller than that, its title goes under the header (audit N10). */
+.hermes-workbench .os-home-launcher { max-height: calc(100% - var(--launcher-bottom) - 14px); display: flex; flex-direction: column; gap: 10px; }
 .hermes-workbench .os-home-launcher:not(.open) { visibility: hidden; }
 .os-drawer-search { flex: 0 0 auto; width: 100%; box-sizing: border-box; padding: 11px 13px; border-radius: 11px;
     border: 1px solid color-mix(in srgb, var(--iris-os-accent) 30%, transparent); background: rgba(0,0,0,.25); color: var(--os-text, #edf3fc);
@@ -67,6 +68,16 @@
 .hermes-workbench .os-launcher-grid .os-home-glyph { align-self: center; }
 .hermes-workbench .os-launcher-grid .os-home-launch strong { width: 100%; text-align: center; }
 .os-drawer-tile small { font: 400 11px/1.4 var(--font-main, system-ui); color: var(--os-muted, #a9b4c6); }
+.os-drawer-advanced { grid-column: 1/-1; }
+.os-drawer-advanced > summary { display: flex; align-items: baseline; gap: 10px; padding: 12px 14px; border-radius: 12px; cursor: pointer; list-style: none;
+    border: 1px solid color-mix(in srgb, var(--iris-os-accent) 20%, transparent); color: rgba(248,253,255,.94); font-family: var(--font-main, system-ui); }
+.os-drawer-advanced > summary::-webkit-details-marker { display: none; }
+.os-drawer-advanced > summary::before { content: "▸"; color: var(--iris-os-accent); }
+.os-drawer-advanced[open] > summary::before { content: "▾"; }
+.os-drawer-advanced > summary:hover { border-color: color-mix(in srgb, var(--iris-os-accent) 44%, transparent); }
+.os-drawer-advanced > summary strong { font-size: 13px; }
+.os-drawer-advanced > summary small { font-size: 11px; color: rgba(222,238,255,.72); }
+.os-drawer-advanced-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 10px; }
 .hermes-workbench .os-launcher-grid .os-drawer-manage { display: block; grid-column: 1/-1; min-height: 40px; }
 .os-home-empty { grid-column: 1/-1; color: var(--os-text, #edf3fc); }
 .os-home-context { position: absolute; z-index: 2500; width: min(300px, calc(100% - 16px)); max-height: calc(100% - 16px); overflow: auto;
@@ -110,6 +121,6 @@
 @media (max-width: 640px) {
     .hermes-workbench .personalized-home .os-home-dock { grid-template-columns: repeat(4,minmax(0,1fr)); grid-auto-flow: row; gap: 4px; }
     .hermes-workbench .personalized-home .os-home-dock button { min-width: 0; min-height: 72px; padding: 8px 4px; }
-    .hermes-workbench .os-launcher-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+    .hermes-workbench .os-launcher-grid, .os-drawer-advanced-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
     .hermes-workbench .os-home-launcher { padding: 12px; width: calc(100% - 24px); }
 }

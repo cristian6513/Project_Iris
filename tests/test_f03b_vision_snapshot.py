@@ -364,7 +364,7 @@ class Agent:
         self.memory.recalled.append((role, text))
 
     async def _think(self, text, images=None, reasoning_effort=None, *, snapshot=None, turn_context="",
-                     turn_note=""):
+                     turn_note="", asked=None):
         thought = {"text": text, "images": images, "snapshot": snapshot}
         if turn_context:  # a local turn's offers: to look, to work in the background
             thought["turn_context"] = turn_context

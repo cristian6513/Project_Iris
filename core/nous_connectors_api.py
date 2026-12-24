@@ -1,13 +1,18 @@
 """Private API of Conexiones' «Cuenta de Nous» (this PC only).
 
 Every route that reaches the engine or Nous is refused while Permisos blocks «Conectores en la
-nube». Reading the state (GET) never starts the engine. The Nous sign-in reuses IRIS' existing
-device-code flow (``wizard/provider_auth.py``): the person approves a code in the browser, the
-engine stores the session, and the chat's AI provider does not change.
+nube». Reading the state (GET) never starts the engine. «Dejar de usar en IRIS» (POST /stop, with
+``confirm``) forgets what was read and also sets that permission to Bloquear, through Core's own
+Permisos path (``block_cloud``), so the AI engine stops using the linked apps as well.
+
+The Nous sign-in reuses IRIS' existing device-code flow (``wizard/provider_auth.py``): the person
+approves a code in the browser, the engine stores the session, and the chat's AI provider does not
+change.
 """
 from __future__ import annotations
 
-from typing import Any, Callable
+import logging
+from typing import Any, Awaitable, Callable
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import JSONResponse
@@ -17,9 +22,11 @@ from core.calendar_api import _PrivateRoute
 from core.google_api import require_local_peer
 from core.nous_connectors import ERRORS, SERVICES, NousConnectorsError, NousConnectorsService, local_emails
 
+logger = logging.getLogger(__name__)
+
 _PRIVATE = {"Cache-Control": "no-store, private"}
 _STATUS = {"permission_blocked": 403, "invalid_request": 422, "not_found": 404, "busy": 409,
-           "unavailable": 503}
+           "unavailable": 503, "confirm_required": 409}
 
 
 class ServiceRequest(BaseModel):
@@ -35,6 +42,12 @@ class ServicesRequest(BaseModel):
 class SyncRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     services: list[str] | None = Field(default=None, max_length=len(SERVICES))
+
+
+class StopRequest(BaseModel):
+    """«Dejar de usar en IRIS» changes Permisos, so it is confirmed like a change made there."""
+    model_config = ConfigDict(extra="forbid", strict=True)
+    confirm: bool = False
 
 
 def _answer(payload: Any, status: int = 200) -> JSONResponse:
@@ -72,7 +85,10 @@ def _sign_in_public(raw: dict) -> dict:
 
 def create_nous_router(get_service: Callable[[], NousConnectorsService | None],
                        get_google: Callable[[], Any] = lambda: None,
-                       sign_in_factory: Callable[[], Any] | None = None) -> APIRouter:
+                       sign_in_factory: Callable[[], Any] | None = None,
+                       block_cloud: Callable[[], Awaitable[dict]] | None = None) -> APIRouter:
+    """``block_cloud``: Core's «Conectores en la nube» → Bloquear (store, caches, the engine's blocks);
+    it answers ``{"changed": bool, "engine": str | None}``. Without it, «Dejar de usar» only forgets."""
     router = APIRouter(prefix="/api/connections/nous", dependencies=[Depends(require_local_peer)],
                        route_class=_PrivateRoute)
     holder: dict[str, Any] = {}
@@ -158,11 +174,22 @@ def create_nous_router(get_service: Callable[[], NousConnectorsService | None],
         return await guarded(work)
 
     @router.post("/stop")
-    async def stop():
+    async def stop(body: StopRequest):
         async def work():
+            if body.confirm is not True:
+                return _refused("confirm_required", "Confirma «Dejar de usar en IRIS» en el diálogo de IRIS.")
             value = service()
             value.stop_using()
-            return _answer(await snapshot(value))
+            stopped: dict[str, Any] = {"blocked": False, "engine": None}
+            if block_cloud is not None:
+                try:
+                    outcome = await block_cloud()
+                    engine = outcome.get("engine") if isinstance(outcome, dict) else None
+                    stopped = {"blocked": True, "engine": engine[:300] if isinstance(engine, str) and engine else None}
+                except Exception:
+                    # Said to the person; what was read is forgotten either way.
+                    logger.warning("«Dejar de usar en IRIS» could not block cloud connectors in Permisos", exc_info=True)
+            return _answer({**await snapshot(value), "stopped": stopped})
         return await guarded(work)
 
     @router.post("/sign-in")

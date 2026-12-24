@@ -74,6 +74,15 @@ def test_every_engine_that_stays_silent_says_so(face, provider):
     assert face.await_args.args[0] == "voice_unavailable"
 
 
+@pytest.mark.parametrize("on_windows", [True, False])
+def test_only_the_silent_online_voice_offers_the_one_of_windows(face, monkeypatch, on_windows):
+    monkeypatch.setattr("core.windows_voice.supported", lambda: on_windows)
+    spoken_through(real_engine(EdgeTTSProvider()))
+    assert face.await_args.args[1].get("offer") == ("windows_voice" if on_windows else None)
+    spoken_through(real_engine(SimpleNamespace(synthesize=AsyncMock(return_value=(b"", [])), last_error="Sin saldo.")))
+    assert "offer" not in face.await_args.args[1]
+
+
 def test_a_provider_message_is_shown_and_does_not_outlive_its_failure(face):
     provider = SimpleNamespace(synthesize=AsyncMock(return_value=(b"", [])), last_error="Sin saldo.")
     engine = real_engine(provider)

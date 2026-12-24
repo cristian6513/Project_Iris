@@ -6,6 +6,7 @@
  * commands stay visible with a terminal-only badge; they are never forwarded
  * to the language model as ordinary chat.
  */
+import { errorText } from './error_text.js?v=1';
 
 const FALLBACK_COMMANDS = [
     { name: 'help', command: '/help', description: 'Explorar los comandos de Iris y del motor de IA.', category: 'Info', source: 'IRIS', execution: 'client', action: 'palette', available: true, availability: 'Disponible', aliases: [], subcommands: [] },
@@ -96,7 +97,7 @@ export class IrisCommandPalette {
             <section class="iris-command-palette" role="dialog" aria-modal="true" aria-labelledby="iris-command-title">
                 <header class="iris-command-palette-head">
                     <div>
-                        <span class="command-palette-kicker">IRIS OS // COMMAND DECK</span>
+                        <span class="command-palette-kicker">IRIS OS // COMANDOS</span>
                         <h2 id="iris-command-title">¿Qué quieres hacer?</h2>
                     </div>
                     <button type="button" class="command-palette-close" aria-label="Cerrar paleta">Esc</button>
@@ -158,7 +159,7 @@ export class IrisCommandPalette {
             } catch (error) {
                 this.commands = [...FALLBACK_COMMANDS];
                 this.catalogueSource = 'respaldo local';
-                this.onNotice?.(`No pude actualizar el catálogo de comandos: ${error?.message || error}`);
+                this.onNotice?.(`No pude actualizar la lista de comandos. ${errorText(error, 'Usa los de siempre mientras tanto.')}`);
             } finally {
                 this._loaded = true;
                 this._loadedAt = Date.now();

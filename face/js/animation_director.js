@@ -60,19 +60,27 @@ export class AnimationDirector {
 
         const idle = this.getIdle();
         const avatarManager = this.getAvatarManager();
+        const request = this._request = Symbol(name);
+        // A clip of the library that is not loaded yet comes on the way. If it cannot be loaded,
+        // the library no longer has it: asked for again, she makes the gesture another way.
+        const arrives = async result => {
+            const arrival = idle.clipArrival?.();
+            if (!arrival || await arrival || this._request !== request || this.getIdle() !== idle) return result;
+            return this.play(requestedName, { reload: false });
+        };
 
         // Named local poses include safe procedural gestures and room actions
         // in Face. Companion context resolution runs before this point, so a
         // room-only name is never executed on the transparent surface.
         if (idle?.trigger?.(name)) {
             this.onMood(name);
-            return { ...resolution, status: 'pose' };
+            return arrives({ ...resolution, status: 'pose' });
         }
 
         let played = idle?.playClipExternal?.(name);
         if (played) {
             this.onMood(name);
-            return { ...resolution, status: 'clip' };
+            return arrives({ ...resolution, status: 'clip' });
         }
 
         const quickPoseFallback = {
@@ -94,12 +102,12 @@ export class AnimationDirector {
                 this.logger.info?.(
                     `[animation] '${name}' did not play — forcing manifest reload and retrying.`,
                 );
-                await idle.reloadManifest();
+                await (idle.relist ? idle.relist() : idle.reloadManifest());
                 if (this.getIdle() !== idle) return { ...resolution, status: 'superseded' };
                 played = idle.playClipExternal?.(name);
                 if (played) {
                     this.onMood(name);
-                    return { ...resolution, status: 'clip-after-reload' };
+                    return arrives({ ...resolution, status: 'clip-after-reload' });
                 }
                 const hasPlayer = !!idle._vrmaPlayer;
                 const knows = hasPlayer

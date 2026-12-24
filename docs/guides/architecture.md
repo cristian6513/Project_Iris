@@ -39,7 +39,7 @@ flowchart LR
 | Personality | `personality/` | Plantillas y contratos de identidad. |
 | Hardware | `hardware/` | Integraciones experimentales Arduino/ESP32. |
 
-## Modo juego — fuente posterior a QA27
+## Modo juego
 
 `core/game_session.py` liga el modo juego al Companion
 local, permiso, sesión y destino de visión. `game_commentary.py` coordina análisis
@@ -55,10 +55,17 @@ Rust de Companion; no leen entradas generales ni controlan el juego. Véase el
 | --- | --- | --- |
 | `8000` | Wizard | `127.0.0.1` |
 | `8765` | IRIS Core, API, WebSocket y Face | loopback; LAN solo si se habilita |
-| `8642` | Hermes Gateway | administrado por Hermes |
+| `8642` | Hermes Gateway | siempre `127.0.0.1`; Iris lo corrige antes de iniciarlo |
 
 Un puerto cerrado no demuestra por sí solo una instalación dañada. Hermes puede
 estar instalado y configurado aunque el Gateway no se haya iniciado.
+
+Al abrir IRIS OS, Core arranca en cuanto existe el proceso del motor de IA, sin esperar a
+que conteste: la habitación aparece antes y el supervisor (`core/engine_supervisor.py`) avisa
+de que la IA se está preparando. Un mensaje escrito mientras tanto espera en
+`wait_while_starting` y se responde solo. Lo que impide arrancar (sin IA configurada, puerto
+ocupado) se sabe antes y se muestra en la bienvenida. Una actualización solo se da por buena
+cuando el motor también ha arrancado.
 
 ## Flujo de una conversación
 
@@ -70,7 +77,7 @@ estar instalado y configurado aunque el Gateway no se haya iniciado.
 6. Solo una superficie conserva la propiedad de reproducción de audio; las
    demás pueden recibir visemas o estado.
 
-En fuente posterior a QA19, `face/js/speech_presentation.js` coordina el inicio,
+`face/js/speech_presentation.js` coordina el inicio,
 fin y retorno a reposo de la voz tanto en Face como en Companion. Sus dependencias
 se consultan mediante getters para seguir usando el avatar vigente al cambiar de
 VRM. El ánimo visible se actualiza al inicio de la frase; la expresión de la boca
@@ -81,7 +88,12 @@ Este controlador no reproduce audio ni decide qué ventana lo recibe.
 `TtsAudioPlayer` conserva los visemas, la propiedad de reproducción y los recibos
 de finalización. Las superficies mantienen su chat, subtítulos y controles propios.
 
-En fuente posterior a QA19, `face/js/graphics_quality.js` aplica una política común
+`core/spoken_reply.py` reparte la voz de una respuesta larga en partes, siempre entre
+frases, y decide cuándo puede empezar cada motor. `IRISAgent._respond` manda la primera
+con `speech_start` y las demás como nuevos `tts_audio` del mismo turno; `speech_end`
+llega una sola vez, al terminar la última.
+
+`face/js/graphics_quality.js` aplica una política común
 de resolución y MSAA a las dos superficies. `render_quality` se guarda en el perfil
 con `render_fps_limit`; la API acepta cambios parciales y publica el par confirmado.
 El controlador redimensiona los buffers existentes y no recrea el contexto WebGL
@@ -112,7 +124,8 @@ puede convertirse en un gesto compacto en la ventana flotante.
 
 ## Persistencia
 
-- `~/.iris/config.json`: configuración propia de IRIS.
+- `~/.iris/config.json`: configuración propia de IRIS. Las claves de las voces en
+  la nube van protegidas con DPAPI (`core/voice_keys.py`).
 - almacenamiento local de IRIS: memoria, certificados y estado operacional.
 - workspace/configuración de Hermes: proveedor, modelo, identidad sincronizada,
   skills y sesiones.
@@ -174,8 +187,10 @@ sandbox del sistema operativo: el código conserva los permisos del usuario.
 Actualizar o desinstalar recoge el worker y sus acciones/skill administradas,
 además de las superficies. Los datos se conservan por defecto y su eliminación
 requiere la opción explícita. La interfaz actualiza el catálogo en vivo, con
-reintento visible ante error; la Store no es un catálogo remoto. El SDK está
-incluido en QA15/QA16 y su presencia no valida automáticamente una app concreta.
+reintento visible ante error. Las apps no salen de un catálogo remoto. Los plugins del
+motor de IA sí, y siguen otro camino: `core/engine_plugins.py` instala la versión exacta
+del catálogo de Hermes y la deja desactivada. Véase
+[Iris Store](iris-store.md#plugins-del-motor-de-ia).
 
 El runtime Windows incluye dos Python distintos, web local y Hermes fijado.
 Iris actualiza ese conjunto mediante su canal; no ejecuta `hermes update` dentro

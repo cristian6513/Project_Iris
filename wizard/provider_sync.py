@@ -74,6 +74,7 @@ from typing import Any
 
 import httpx
 from core import runtime_descriptor as runtime_policy
+from core.safe_errors import log_failure
 
 logger = logging.getLogger("IRIS.wizard.provider_sync")
 
@@ -470,9 +471,11 @@ async def _fetch_remote_catalog(timeout_s: float | None = None) -> dict[str, Any
             f"El manifest remoto no respondió en {effective_timeout:.0f} s."
         ) from exc
     except httpx.HTTPError as exc:
-        raise RuntimeError(f"Error HTTP al pedir el manifest: {exc}") from exc
+        log_failure(logger, "Model list download", exc)
+        raise RuntimeError("No se pudo descargar la lista de modelos. Comprueba tu conexión y vuelve a intentarlo.") from exc
     except json.JSONDecodeError as exc:
-        raise RuntimeError(f"JSON inválido en el manifest remoto: {exc}") from exc
+        log_failure(logger, "Model list format", exc)
+        raise RuntimeError("La lista de modelos llegó dañada. Vuelve a intentarlo en unos minutos.") from exc
 
     if not isinstance(data, dict) or not isinstance(data.get("providers"), dict):
         raise RuntimeError("Schema inesperado en el manifest remoto.")
@@ -668,7 +671,10 @@ try:
 except Exception:
     _PROVIDER_MODELS = {}
 try:
-    from hermes_cli.main import _DEFAULT_QWEN_PORTAL_MODELS
+    try:
+        from hermes_cli.main_provider_setup import _DEFAULT_QWEN_PORTAL_MODELS
+    except ImportError:  # engines before 1.0.0
+        from hermes_cli.main import _DEFAULT_QWEN_PORTAL_MODELS
 except Exception:
     _DEFAULT_QWEN_PORTAL_MODELS = []
 

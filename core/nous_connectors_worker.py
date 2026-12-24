@@ -8,8 +8,10 @@ Only reads, and only a fixed list of read tools of two connectors (Google Calend
 IRIS never asks the gateway to send, change or delete anything. A tool the portal marks as
 anything but «read» is refused even when its name is on the list. What leaves this process is a
 bounded projection: no credential, no connection id, no full mail body unless one message is
-asked for. Loaded by path: Core's package is not on ``sys.path`` here, so only the standard
-library and the engine are imported (``mail_body.py`` is loaded beside this file).
+asked for. «Comprobar» also lists every app linked in the Nous account (name and state only):
+the gateway's own list, which ``status`` reads anyway, named from the portal's catalog. No tool
+of those apps is run. Loaded by path: Core's package is not on ``sys.path`` here, so only the
+standard library and the engine are imported (``mail_body.py`` is loaded beside this file).
 """
 from __future__ import annotations
 
@@ -47,8 +49,12 @@ CALENDAR_PAGE_SIZE = 250
 MAIL_PAGE_SIZE = 50
 MAX_MAIL = 200
 MAX_ACCOUNTS = 5
+MAX_LINKED = 100
 _TEXT = 4000
 _ALIAS = re.compile(r"^[a-z0-9][a-z0-9-]{0,31}$")
+_CONNECTOR = re.compile(r"^[a-z0-9][a-z0-9_.-]{0,63}$")
+# The gateway's connection states (engine ``ConnectionStatus``) of a link that no longer works.
+_LAPSED = frozenset({"expired", "failed", "revoked", "inactive"})
 _SLUG = re.compile(r"^[A-Z][A-Z0-9_]{2,95}$")
 _CODES = frozenset({
     "connectors_off", "not_signed_in", "not_enabled", "not_connected", "expired", "not_allowed",
@@ -341,6 +347,57 @@ def _accounts(engine: Engine, app: str) -> list[dict]:
     return accounts[:MAX_ACCOUNTS]
 
 
+def _field(row: Any, key: str) -> Any:
+    return row.get(key) if isinstance(row, dict) else getattr(row, key, None)
+
+
+def _catalog_names(engine: Engine) -> dict[str, str]:
+    """The portal's display name of each app (read only); {} when the catalog cannot be read, and
+    Core then names the app from its slug."""
+    try:
+        rows = _field(engine.portal().catalog(), "connectors")
+    except Exception:
+        return {}
+    names: dict[str, str] = {}
+    for row in rows if isinstance(rows, list) else []:
+        slug = str(_field(row, "slug") or "").lower()
+        name = _text(_field(row, "name"), 80)
+        if _CONNECTOR.fullmatch(slug) and name and name.strip():
+            names[slug] = " ".join(name.split())
+    return names
+
+
+def linked_apps(engine: Engine, rows: Any) -> list[dict]:
+    """Every app linked in the Nous account, or once linked (a lapsed or half-done link stays
+    listed, so the person sees it): connector, name and state. An app Nous offers but nobody
+    linked is left out. Built from the gateway's list ``status`` already read; only the catalog
+    (for the names) is one more read, and only when something is linked."""
+    found: dict[str, dict] = {}
+    for row in rows if isinstance(rows, list) else []:
+        if not isinstance(row, dict):
+            continue
+        slug = str(row.get("connector") or "").lower()
+        if not _CONNECTOR.fullmatch(slug) or slug in found:
+            continue
+        status = str(row.get("connectionStatus") or row.get("connection_status") or "").lower()
+        if row.get("connected") is True:
+            state = "off" if row.get("enabled") is False else "linked"
+        elif status == "pending":
+            state = "pending"
+        elif status in _LAPSED:
+            state = "lapsed"
+        else:
+            continue
+        found[slug] = {"connector": slug, "name": None, "state": state}
+        if len(found) >= MAX_LINKED:
+            break
+    if found:
+        names = _catalog_names(engine)
+        for slug, app in found.items():
+            app["name"] = names.get(slug)
+    return list(found.values())
+
+
 def status(engine: Engine, _request: dict) -> dict:
     require_ready(engine)
     try:
@@ -355,7 +412,11 @@ def status(engine: Engine, _request: dict) -> dict:
                          "connected": bool(row and row.get("connected")),
                          "connection_status": _text((row or {}).get("connectionStatus") or (row or {}).get("connection_status"), 16),
                          "accounts": [{key: account[key] for key in ("key", "alias", "label", "status")} for account in accounts]}
-    return {"ok": True, "state": "ready", "apps": apps}
+    try:
+        linked = linked_apps(engine, rows)
+    except Exception:
+        linked = None  # Gmail and Calendar above still answer; Conexiones says the list is missing
+    return {"ok": True, "state": "ready", "apps": apps, "linked": linked}
 
 
 def connect(engine: Engine, request: dict) -> dict:

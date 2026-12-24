@@ -16,6 +16,10 @@ test('framed Face sends only a navigation request to the exact desktop origin', 
     assert.deepEqual(messages, [[{ type: 'iris.desktop.configure' }, 'http://127.0.0.1:9210']]);
     assert.equal(requestDesktopSetup(host, 'voice'), true);
     assert.deepEqual(messages.at(-1), [{ type: 'iris.desktop.configure', section: 'voice' }, 'http://127.0.0.1:9210']);
+    requestDesktopSetup(host, 'ai');
+    assert.equal(messages.at(-1)[0].section, 'ai');
+    requestDesktopSetup(host, 'otra');
+    assert.equal('section' in messages.at(-1)[0], false);
 });
 test('external, malformed and credentialed parent URLs receive no message', () => {
     for (const url of ['https://evil.test', 'http://127.0.0.1.evil.test:80', 'http://u:p@127.0.0.1:9999', 'broken', 'http://127.0.0.1:9999/path']) {

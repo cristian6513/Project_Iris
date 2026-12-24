@@ -39,13 +39,14 @@ def test_development_keeps_the_callers_timeout(monkeypatch):
     assert hermes_runtime.hermes_timeout(8) == 8
 
 
-def test_a_timeout_reads_as_a_sentence_and_keeps_the_command_as_detail(packaged, monkeypatch):
+def test_a_timeout_reads_as_a_sentence_and_keeps_the_command_in_the_log(packaged, monkeypatch, caplog):
     command = [str(packaged.hermes.python), "-E", "-c", "import json"]
     monkeypatch.setattr(hermes_runtime.subprocess, "run",
                         Mock(side_effect=subprocess.TimeoutExpired(command, 60)))
     result = hermes_runtime.run_hermes_cli(["status"])
     assert result["error"] == "El motor de IA tardó más de 60 s en responder. Vuelve a intentarlo."
-    assert "python.exe" not in result["error"] and "-E" in result["detail"]
+    assert "python.exe" not in result["error"] + result["detail"]
+    assert "python.exe" in caplog.text
 
 
 def test_the_included_engine_version_needs_no_hermes_process(packaged, monkeypatch):

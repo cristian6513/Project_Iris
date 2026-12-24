@@ -2,10 +2,14 @@
 
 [← Índice](../README.md) · [Estado actual](../estado-actual.md)
 
-Revisión documental: 2026-10-26. Inicio, cajón, widgets y arrastre directo están
-incluidos en QA16. La evidencia de desarrollo no sustituye la QA instalada ni
-las pruebas táctiles reales del candidato. Informe de Inicio (informe interno no distribuido)
+Faltan pruebas táctiles en un dispositivo real. Detalle técnico:
+informe de Inicio (informe interno no distribuido)
 y arrastre e iconos del tamaño del dock (informe interno no distribuido).
+
+Un perfil nuevo muestra en Inicio **Chat, Calendario, Correo, IRIS Player, Theme Studio e
+Iris Store**. En Aplicaciones, el grupo **Avanzado** reúne las herramientas para revisar o
+ajustar el motor de IA. Un perfil que ya usabas conserva sus accesos.
+
 Las apps instaladas desde un
 archivo con [Iris Store](iris-store.md) aparecen en el cajón como las demás.
 
@@ -143,6 +147,5 @@ No se anuncian cambios guardados antes de la confirmación del servidor.
 Las apps incluidas con Iris no se pueden desinstalar desde este administrador.
 Las que instalaste desde archivo aparecen como **Instalada desde archivo** y
 ofrecen **Desinstalar en Iris Store**, con confirmación. La
-[Store sencilla](iris-store.md), incluida en QA16, incorpora o retira apps
-y widgets sin recargar normalmente el escritorio. Consulta el alcance de QA
-en [Estado actual](../estado-actual.md). Ocultar un icono y desinstalar una app son acciones distintas.
+[Iris Store](iris-store.md) incorpora o retira apps y widgets sin recargar normalmente el
+escritorio. Ocultar un icono y desinstalar una app son acciones distintas.

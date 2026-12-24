@@ -25,16 +25,20 @@ await never files one profile's catalog or default under another.
 from __future__ import annotations
 
 import asyncio
+import logging
 import time
 from typing import Any, Callable
 
 from fastapi import APIRouter, Body, HTTPException, Request
 from fastapi.responses import JSONResponse
 
-from core import model_selection
+from core import engine_supervisor, model_selection
 from core.model_selection import SelectionError
 from core.request_security import is_loopback_host
+from core.safe_errors import told
 
+logger = logging.getLogger("IRIS.models")
+NO_MODELS = "No pude leer la lista de modelos del motor de IA. Vuelve a intentarlo en un momento."
 _INVENTORY_TTL = 60.0
 _STALE = "La conversación activa cambió mientras se guardaba; vuelve a elegir el modelo."
 _REMOTE_DEFAULT = (
@@ -114,7 +118,7 @@ def model_selection_router(
             "visible": await asyncio.to_thread(visibility.load),
         }
         if not bridge.is_available:
-            body["reason"] = "hermes_offline"
+            body["reason"] = "engine_starting" if engine_supervisor.on_its_way() else "hermes_offline"
         elif not bridge.supports_model_selection:
             body["reason"] = "hermes_without_session_models"
         default = await bridge.default_model(route)
@@ -137,7 +141,7 @@ def model_selection_router(
                 fresh = await inventory(bridge, route, refresh=refresh)
                 body["inventory"]["providers"] = fresh["providers"]
             except Exception as exc:
-                body["inventory"]["error"] = str(exc)[:300] or "El motor de IA no entregó la lista de modelos."
+                body["inventory"]["error"] = told(logger, exc, NO_MODELS, own=(RuntimeError,))[:300]
         return body
 
     async def state(*, refresh: bool = False) -> dict[str, Any]:
@@ -178,7 +182,7 @@ def model_selection_router(
         try:
             catalog = await inventory(bridge, route)
         except Exception as exc:
-            raise HTTPException(status_code=502, detail=f"El motor de IA no entregó la lista de modelos: {str(exc)[:200]}") from exc
+            raise HTTPException(status_code=502, detail=told(logger, exc, NO_MODELS, own=(RuntimeError,))[:300]) from exc
         try:
             model_selection.validate_selection(catalog, provider, model)
         except SelectionError as exc:

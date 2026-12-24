@@ -2,7 +2,7 @@
 import asyncio
 import json
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, patch
+from unittest.mock import ANY, AsyncMock, patch
 
 import pytest
 import yaml
@@ -31,7 +31,7 @@ def test_many_partials_then_one_final_create_one_turn(stop):
             await runtime._handle_native_event('voice.transcript', {'text': 'hola Iris'})
             await runtime._handle_native_event('voice.transcript', {'text': 'duplicado'})
             await runtime._handle_native_event('voice.partial', {'text': 'tardío'})
-        turn.assert_awaited_once_with(None, 'hola Iris')
+        turn.assert_awaited_once_with(None, 'hola Iris', message_id=ANY)
         partials = [c.args[1] for c in broadcast.await_args_list if c.args[0] == 'voice_partial']
         assert [p['text'] for p in partials] == ['hola', 'hola Iris', '<img src=x onerror=evil()>']
         assert [p['sequence'] for p in partials] == [1, 2, 3]

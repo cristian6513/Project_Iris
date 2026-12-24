@@ -7,6 +7,7 @@ detected machine is a roomy one unless a test passes its own.
 from __future__ import annotations
 
 import atexit
+import json
 import os
 import shutil
 import tempfile
@@ -52,9 +53,44 @@ def _roomy_machine(monkeypatch):
     yield
 
 
+@pytest.fixture(scope="session")
+def _small_animation_library(tmp_path_factory):
+    """The two smallest clips a release ships, with a manifest that names only them."""
+    from core.factory_animation_inventory import FACTORY_CLIPS
+
+    factory = Path(__file__).resolve().parents[1] / "face" / "animations"
+    clips = [(name, clip["filename"]) for name, clip in FACTORY_CLIPS.items()]
+    chosen = sorted(clips, key=lambda clip: (factory / clip[1]).stat().st_size)[:2]
+    small = tmp_path_factory.mktemp("biblioteca") / "animations"
+    small.mkdir()
+    for _name, filename in chosen:
+        shutil.copyfile(factory / filename, small / filename)
+    (small / "manifest.json").write_text(json.dumps({"clips": dict(chosen)}), encoding="utf-8")
+    return factory, small
+
+
+@pytest.fixture(autouse=True)
+def _small_first_start(monkeypatch, _small_animation_library):
+    """The first start of a profile copies and checks the whole factory library: over a hundred
+    clips, read several times. Each test that opens the wizard or Core with its own profile paid
+    for it (audit H21: 26 tests, 40 % of the whole suite). They run the same migration, on two of
+    those clips; tests/test_first_start_library.py keeps the complete one. A test with a factory of
+    its own is not touched."""
+    from core import profile_migration
+
+    factory, small = _small_animation_library
+    migrate = profile_migration.migrate_animation_profile
+    monkeypatch.setattr(
+        profile_migration, "migrate_animation_profile",
+        lambda source, user, **options: migrate(small if Path(source) == factory else source, user, **options))
+    yield
+
+
 def pytest_configure(config):
     config.addinivalue_line(
         "markers", "real_nous_guest_default: run wizard.hermes_config.ensure_nous_guest_default for real")
+    config.addinivalue_line(
+        "markers", "real_outage_wait_default: run wizard.hermes_config.ensure_outage_wait_default for real")
     config.addinivalue_line(
         "markers", "real_stt_language_default: run wizard.hermes_config.ensure_stt_language_default for real")
     config.addinivalue_line(
@@ -91,6 +127,8 @@ def _no_real_hermes_profile_write(request, monkeypatch, tmp_path_factory):
 
     if request.node.get_closest_marker("real_nous_guest_default") is None:
         monkeypatch.setattr(hermes_config, "ensure_nous_guest_default", lambda: "absent")
+    if request.node.get_closest_marker("real_outage_wait_default") is None:
+        monkeypatch.setattr(hermes_config, "ensure_outage_wait_default", lambda: "absent")
     if request.node.get_closest_marker("real_stt_language_default") is None:
         monkeypatch.setattr(hermes_config, "ensure_stt_language_default", lambda language: "absent")
     if request.node.get_closest_marker("real_app_references") is None:
@@ -135,4 +173,24 @@ def _desktop_actions_off(request, monkeypatch):
 
     if request.node.get_closest_marker("desktop_actions") is None:
         monkeypatch.setattr(desktop_control, "AVAILABLE", False)
+    yield
+
+_REAL_WINDOW_BASES = {name: os.environ.get(name) for name in ("LOCALAPPDATA", "APPDATA")}
+
+
+@pytest.fixture(autouse=True)
+def _no_real_window_data(monkeypatch):
+    """Uninstalling with «Borrar también mi perfil…» deletes the WebView data of the Iris and
+    Companion windows (core.iris_installer). Tests never see the folders of the PC running them:
+    one that needs that data sets LOCALAPPDATA and APPDATA to folders of its own."""
+    from core import iris_installer
+
+    window_data_base = iris_installer.window_data_base
+
+    def disposable(variable):
+        if os.environ.get(variable) == _REAL_WINDOW_BASES[variable]:
+            return None
+        return window_data_base(variable)
+
+    monkeypatch.setattr(iris_installer, "window_data_base", disposable)
     yield

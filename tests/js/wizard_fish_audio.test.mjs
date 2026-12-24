@@ -1,3 +1,4 @@
+import { errorText } from '../../face/js/error_text.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
@@ -16,7 +17,7 @@ function setup(fetch) {
     };
     const blobs=[], revoked=[];
     let provider = 'fish-audio';
-    const ctx = vm.createContext({fetch, AbortController, selectedVoice:'es-MX-DaliaNeural', wizardState:{}, URL:{createObjectURL(blob){blobs.push(blob);return `blob:${blobs.length}`;},revokeObjectURL(url){revoked.push(url);}},
+    const ctx = vm.createContext({ errorText, fetch, AbortController, selectedVoice:'es-MX-DaliaNeural', wizardState:{}, URL:{createObjectURL(blob){blobs.push(blob);return `blob:${blobs.length}`;},revokeObjectURL(url){revoked.push(url);}},
         document:{getElementById:node, createElement:tag=>({tag,value:'',textContent:'',style:{},paused:true,pauseCalls:0,
             play(){this.paused=false;this.events?.play?.();return Promise.resolve();},pause(){this.paused=true;this.pauseCalls++;this.events?.pause?.();},
             setAttribute(name,value){this[name]=value;},addEventListener(name,fn){(this.events ||= {})[name]=fn;},append(...children){this.children=children;},removeAttribute(name){delete this[name];},load(){this.loaded=true;}}),querySelector:()=>({value:provider})}});
@@ -262,7 +263,7 @@ for (const phase of ['response','blob']) test('switching providers during the sa
 test('voice save only submits the active provider and never the other credentials',async()=>{
     const calls=[];
     const {ctx,node}=setup(async(url,options)=>{calls.push({url,options});return {ok:true,json:async()=>({status:'saved',message:'Voz guardada'})};});
-    node('key-fish-audio').value='fish-only';node('key-fish-audio-voice').value='voice-id';node('fish-audio-model').value='s2.1-pro-free';
+    node('key-fish-audio').value='fish-only';node('key-fish-audio-voice').value='voice-id';node('fish-audio-model').value='s3-pro-free';
     node('key-elevenlabs').value='never-submit';node('key-minimax').value='never-submit';
     await ctx.saveVoiceSelection();
     assert.equal(calls[0].url,'/api/save-voice-selection');

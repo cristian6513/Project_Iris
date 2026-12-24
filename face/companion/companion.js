@@ -4,16 +4,16 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
-import { AvatarManager } from '../js/avatar.js?v=51';
+import { AvatarManager } from '../js/avatar.js?v=59';
 import { TouchReactions } from '../js/touch_reactions.js?v=3';
 import { TouchSounds } from '../js/touch_sounds.js?v=1';
-import { IRIS_AVATAR_FILE, IRIS_AVATAR_REVISION, isPmxArchive } from '../js/avatar_state.js?v=7';
+import { IRIS_AVATAR_FILE, IRIS_AVATAR_REVISION, isPmxArchive } from '../js/avatar_state.js?v=9';
 import { companionAvatarSelection, CompanionAvatarSync, disposeCompanionAvatar } from '../js/companion_avatar_sync.js?v=2';
 import {
     createCompanionBridge,
     localAnimationBase,
-} from '../js/companion_native_bridge.js?v=8';
-import { AnimationDirector } from '../js/animation_director.js?v=6';
+} from '../js/companion_native_bridge.js?v=9';
+import { AnimationDirector } from '../js/animation_director.js?v=7';
 import { loadAnimationContexts } from '../js/animation_context_resolver.js?v=2';
 import {
     buildCompanionEmotionPayload,
@@ -27,11 +27,11 @@ import {
     companionStateForStatus,
     shouldPlaySnapshotAnimation,
 } from '../js/companion_policy.js?v=2';
-import { companionLocomotionDecision } from '../js/companion_locomotion_policy.js?v=2';
+import { companionLocomotionDecision } from '../js/companion_locomotion_policy.js?v=3';
 import { CompanionBody, CompanionProps } from '../js/companion_body.js';
 import { RoomRoutines } from '../js/room_routines.js?v=7';
-import { IdleSystem } from '../js/idle_system.js?v=72';
-import { LipSyncEngine } from '../js/lipsync.js?v=4';
+import { IdleSystem } from '../js/idle_system.js?v=74';
+import { LipSyncEngine } from '../js/lipsync.js?v=5';
 import { SpeechAnimator } from '../js/speech_animator.js?v=5';
 import {
     buildSurfaceReadyPayload,
@@ -43,14 +43,21 @@ import { SpeechPresentation } from '../js/speech_presentation.js?v=4';
 import { InboxNotice } from '../js/inbox_notice.js?v=4';
 import { InboxVoicePlayer } from '../js/inbox_voice.js?v=4';
 import { WebSocketManager } from '../js/websocket.js?v=4';
-import { ManualVoiceController } from '../js/manual_voice.js?v=8';
+import { ManualVoiceController } from '../js/manual_voice.js?v=9';
 import { FrameLimiter } from '../js/frame_limiter.js?v=2';
 import { GraphicsQuality, avatarTextureLimit, graphicsQuality } from '../js/graphics_quality.js?v=3';
+import { LostGraphics } from '../js/lost_graphics.js?v=1';
 import { ScreenSnapshotRequests } from '../js/screen_snapshot.js?v=2';
 import { DesktopActionRequests, desktopActionNotice } from '../js/desktop_actions.js?v=1';
-import { mountGameMode } from '../js/game_capture.js?v=4';
-import { layoutGameBubble } from '../js/game_bubble.js?v=1';
+import { mountGameMode } from '../js/game_capture.js?v=5';
+import { layoutGameBubble } from '../js/game_bubble.js?v=2';
 import { BackgroundApprovalRequests, BackgroundTaskBar } from '../js/background_task_bar.js?v=4';
+import { SeenMessages, newMessageId } from '../js/shared_questions.js?v=1';
+import { TurnStatusBar, keepLastInView } from '../js/turn_status.js?v=2';
+import { attachmentDetail, attachmentIcon, splitAttachments } from '../js/chat_attachments.js?v=1';
+import { errorText } from '../js/error_text.js?v=1';
+import { LiveAnnouncer } from '../js/live_announcer.js?v=1';
+import { applyTextSize } from '../js/text_size.js?v=2';
 
 const THEME_STORAGE_KEY = 'irisOsTheme.v1';
 // «Mimos» on the desktop (touch_reactions.js): how far beside her head a press still counts, in
@@ -223,6 +230,8 @@ class IrisCompanionApp {
         this._lastSurfaceActivityAt = 0;
         this._animationFrame = 0;
         this._frameLimiter = new FrameLimiter();
+        this.announcer = new LiveAnnouncer({ name: () => this.assistantName });
+        this.announcer.ensureRegion();
         this.graphicsQuality = new GraphicsQuality({
             getRenderer: () => this.renderer, getComposer: () => this.composer,
             getSize: () => [this.stage.clientWidth, this.stage.clientHeight],
@@ -241,7 +250,12 @@ class IrisCompanionApp {
         });
         this.gameMode = mountGameMode({
             send: (type, payload) => this.ws?.send(type, payload) ?? false,
-            onText: text => { this._appendChat('IRIS', text); this._showSpeech(text); this._setOperationalState('idle'); },
+            onText: text => {
+                this._appendChat('IRIS', text);
+                this._showSpeech(text, { announce: false });
+                this.announcer.reply({ text });
+                this._setOperationalState('idle');
+            },
             onSilence: () => this.speechPresentation.reset(),
             onSessionEnd: () => this._hideSpeech(),
             onAskText: () => this._setChatOpen(true),
@@ -252,6 +266,14 @@ class IrisCompanionApp {
             host: this.stage, onCancel: id => this.ws?.send('background_task_cancel', { id }),
             onRelease: id => this.ws?.send('background_task_release', { id }),
         });
+        // «Pensando…» and «Detener» in its chat: that button stops the current reply only.
+        this._seenMessages = new SeenMessages();
+        keepLastInView(this.chatLog);
+        this._turnStatus = new TurnStatusBar({
+            host: this.chatPanel, before: document.getElementById('chat-form'), name: () => this.assistantName,
+            onStop: turn => this.ws?.send('barge_in', { turn }) === true,
+            onFocusLost: () => this.chatInput.focus(),
+        });
         this._rebootstrapPromise = null;
         this._appliedAvatarKey = '';
         this._avatarSyncError = '';
@@ -259,7 +281,7 @@ class IrisCompanionApp {
             readConfig: () => this._readAvatarConfig(),
             applyConfig: (config, isCurrent) => this._applyAvatarConfig(config, isCurrent),
             onError: error => {
-                const message = 'No pude actualizar el avatar de Companion: ' + (error?.message || String(error));
+                const message = `No pude actualizar el avatar del Companion. ${errorText(error, 'Vuelve a intentarlo.')}`;
                 if (message !== this._avatarSyncError) this._showError(message);
                 this._avatarSyncError = message;
             },
@@ -337,6 +359,7 @@ class IrisCompanionApp {
 
     async _fetchConfig() {
         const renderRevision = this._renderRevision || 0;
+        const textRevision = this._textRevision || 0;
         const controlsRevision = this._controlsRevision;
         try {
             const response = await this.bridge.apiFetch('/api/config', { cache: 'no-store' });
@@ -347,7 +370,9 @@ class IrisCompanionApp {
                 delete config.render_quality;
             }
             if (controlsRevision !== this._controlsRevision) delete config.companion_show_controls;
+            if (textRevision !== (this._textRevision || 0)) delete config.text_size;
             if (config && typeof config === 'object') this.config = { ...this.config, ...config };
+            this._setTextSize?.(this.config.text_size);
             this._frameLimiter.setLimit(this.config.render_fps_limit);
             this.graphicsQuality?.setQuality(this.config.render_quality);
         } catch {
@@ -555,6 +580,7 @@ class IrisCompanionApp {
         this.renderer.outputColorSpace = THREE.SRGBColorSpace;
         this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
         this.renderer.toneMappingExposure = 0.78;
+        this.lostGraphics = new LostGraphics({ canvas: this.canvas });
         const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 2 });
         this.composer = new EffectComposer(this.renderer, target);
         this.composer.addPass(new RenderPass(this.scene, this.camera));
@@ -648,7 +674,7 @@ class IrisCompanionApp {
         document.getElementById('open-iris-os').addEventListener('click', () => {
             this._markInteraction();
             this.bridge.openIrisOs().catch(() => {
-                this._showError('No pude abrir IRIS OS. Verifica que IRIS Core esté activo.');
+                this._showError('No pude abrir IRIS OS. Ábrelo desde el menú Inicio de Windows.');
             });
         });
         window.addEventListener('keydown', (event) => {
@@ -698,6 +724,8 @@ class IrisCompanionApp {
             if (!connected) { this._desktopActions?.cancel(); this._backgroundApprovals?.cancel(); }
             if (!connected) { this.gameMode?.stop('Iris se desconectó.', false); this.gameMode?.setAvailable(false); }
             if (!connected) this.routines?.connectionLost();
+            if (!connected) this._turnStatus.reset();  // `hello` says what is still open when it comes back
+            this.announcer?.connection(connected);
             if (connected) {
                 this._setOperationalState('connected');
                 void this._rehydrateAfterConnect();
@@ -706,7 +734,7 @@ class IrisCompanionApp {
                 clearTimeout(this._bubbleTimer);
                 this._hideSpeech();
                 this._setOperationalState('offline');
-                this._stopLocalCamera({ releaseLease: false, reason: 'IRIS Core se desconectó.' });
+                this._stopLocalCamera({ releaseLease: false, reason: 'IRIS se cerró o perdió la conexión.' });
                 void this._refreshNativeEndpoint();
             }
         };
@@ -868,6 +896,7 @@ class IrisCompanionApp {
             cancelAnimationFrame(this._animationFrame);
             for (const pass of this.composer?.passes || []) pass.dispose?.();
             this.composer?.dispose();
+            this.lostGraphics.dispose();
             this.renderer?.dispose();
         });
     }
@@ -902,6 +931,7 @@ class IrisCompanionApp {
             case 'hello':
                 this.gameMode?.setAvailable(payload.game_session === true);
                 this.manualVoice?.setConversationAvailable(payload.voice_conversation === true);
+                this._turnStatus.reset(payload.turns);
                 this._setOperationalState('idle');
                 this._setWakeState({
                     active: Boolean(payload.hermes_wake_active),
@@ -917,11 +947,18 @@ class IrisCompanionApp {
                 break;
 
             case 'chat_history':
-                if (this._chatHydrated) break;
-                this._chatHydrated = true;
                 for (const item of (payload.messages || []).slice(-6)) {
-                    this._appendChat(item.role, item.content);
+                    // A reconnection only adds a question that is still unanswered and new here.
+                    if (this._chatHydrated && !item.message_id) continue;
+                    if (item.message_id) this._turnStatus.asked(item.turn, item.content);
+                    if (this._seenMessages.first(item.message_id)) this._appendChat(item.role, item.content, { announce: false });
                 }
+                this._chatHydrated = true;
+                break;
+
+            case 'user_message':
+                this._turnStatus.asked(payload.turn, payload.text);
+                if (this._seenMessages.first(payload.message_id)) this._appendChat('user', payload.text, { announce: false });
                 break;
 
             case 'animation':
@@ -930,8 +967,10 @@ class IrisCompanionApp {
 
             case 'speech_start': {
                 this.speechPresentation.start(payload);
-                this._showSpeech(payload.text || '');
+                this._turnStatus.replied(payload.turn);
+                this._showSpeech(payload.text || '', { announce: false });
                 this._appendChat('IRIS', payload.text || '');
+                this.announcer?.reply(payload, this.surfaceId);
                 this._setOperationalState('speaking');
 
                 const snapshotName = payload.animacion_virtual || '';
@@ -959,11 +998,22 @@ class IrisCompanionApp {
 
             case 'turn_started':
                 this.routines?.turnStarted(payload.turn);
+                this._turnStatus.started(payload.turn);
                 break;
 
-            case 'turn_ended':
-                this.routines?.turnEnded(payload.turn);
+            case 'ai_retry':
+                // Said once for each reply, however many times the engine tries again.
+                if (this._retryTold !== payload.turn) this._appendChat('system', payload.message, { announce: true });
+                this._retryTold = payload.turn;
                 break;
+
+            case 'turn_ended': {
+                this.routines?.turnEnded(payload.turn);
+                this.announcer?.settled();
+                const stopped = this._turnStatus.ended(payload);
+                if (stopped) this._appendChat('system', stopped.text, { announce: stopped.mine });
+                break;
+            }
 
             case 'emotion':
                 this.speechPresentation.setEmotion(payload.emotion);
@@ -979,7 +1029,7 @@ class IrisCompanionApp {
                 break;
 
             case 'subtitle':
-                if (payload.text) this._showSpeech(payload.text);
+                if (payload.text) this._showSpeech(payload.text, { announce: false });
                 break;
 
             case 'status':
@@ -990,6 +1040,7 @@ class IrisCompanionApp {
                 // Tool previews can contain commands or private arguments.
                 // Keep progress in the header; the bubble is for Iris' reply.
                 this._setOperationalState('tool');
+                this._turnStatus.tool(payload);
                 this.routines?.toolRunning(payload.turn);
                 break;
 
@@ -1004,7 +1055,8 @@ class IrisCompanionApp {
             case 'hermes_wake_state':
                 this.manualVoice?.showWakeState?.(payload);
                 this._setWakeState(payload);
-                if (payload.state === 'detected') this._showSpeech('Activación detectada · te escucho');
+                // Not said: the microphone is open and would hear the screen reader.
+                if (payload.state === 'detected') this._showSpeech('Activación detectada · te escucho', { announce: false });
                 if (payload.error) this._showError(payload.error);
                 break;
 
@@ -1097,7 +1149,7 @@ class IrisCompanionApp {
                 break;
             case 'visual_request_notice':
                 // Iris looked through the camera or the screen to answer.
-                if (payload?.text) this._setOperationalState('tool', String(payload.text));
+                if (payload?.text) { this._setOperationalState('tool', String(payload.text)); this.announcer?.notice(payload.text); }
                 break;
             case 'desktop_action_request':
                 void this._desktopActions?.handle(payload || {});
@@ -1122,6 +1174,10 @@ class IrisCompanionApp {
                 break;
             case 'background_task_notice':
                 if (payload?.text) this._appendChat('system', String(payload.text));
+                break;
+            case 'text_size':
+                this._textRevision = (this._textRevision || 0) + 1;
+                this._setTextSize(payload.text_size);
                 break;
             case 'render_preferences':
                 this._renderRevision = (this._renderRevision || 0) + 1;
@@ -1258,7 +1314,14 @@ class IrisCompanionApp {
         }
     }
 
-    _showSpeech(text) {
+    _setTextSize(size) {
+        this.config.text_size = applyTextSize(size);
+        layoutGameBubble();
+    }
+
+    /** The bubble over the avatar. `announce: false` for what screen readers hear by another way. */
+    _showSpeech(text, { announce = true } = {}) {
+        if (announce) this.announcer?.notice(text);
         const clean = truncateText(text, this.gameMode?.state.active ? 1400 : 420);
         if (!clean) return;
         clearTimeout(this._bubbleTimer);
@@ -1296,8 +1359,10 @@ class IrisCompanionApp {
 
     _setChatOpen(open) {
         const next = Boolean(open);
-        this.chatPanel.hidden = !next;
         const button = document.getElementById('chat-toggle');
+        // Before hiding it: the focus inside would be lost with the panel.
+        if (!next && this.chatPanel.contains?.(document.activeElement)) button.focus?.();
+        this.chatPanel.hidden = !next;
         button.setAttribute('aria-expanded', next ? 'true' : 'false');
         if (next) {
             this._markInteraction();
@@ -1305,32 +1370,57 @@ class IrisCompanionApp {
         }
     }
 
-    _appendChat(role, text) {
-        const clean = truncateText(text, 1200);
-        if (!clean) return;
+    _fileCard(file) {
+        const make = (tag, className, text = '') => {
+            const node = document.createElement(tag);
+            node.className = className;
+            node.textContent = text;
+            return node;
+        };
+        const card = make('span', 'chat-file');
+        const facts = make('span', 'chat-file-facts');
+        facts.append(make('strong', '', file.name), make('small', '', [file.sizeText, attachmentDetail(file)].filter(Boolean).join(' · ')));
+        card.title = file.name;
+        card.append(make('span', 'chat-file-icon', attachmentIcon(file)), facts);
+        return card;
+    }
+
+    _appendChat(role, text, { announce = true } = {}) {
+        // The files of a question go inside its text for the AI; here each one is a card.
+        const { text: said, files } = role === 'user' ? splitAttachments(text) : { text, files: [] };
+        const clean = truncateText(said, 1200);
+        if (!clean && !files.length) return;
         const message = document.createElement('div');
         message.className = 'chat-message';
         message.dataset.role = role === 'user' ? 'user' : role === 'system' ? 'system' : 'IRIS';
-        message.textContent = clean;
+        const author = document.createElement('span');
+        author.className = 'sr-only';
+        author.textContent = `${role === 'user' ? 'Tú' : role === 'system' ? 'Aviso' : 'Iris'}: `;
+        message.append(author, ...files.map(file => this._fileCard(file)), clean);
         this.chatLog.appendChild(message);
         while (this.chatLog.children.length > 12) this.chatLog.firstElementChild?.remove();
         this.chatLog.scrollTop = this.chatLog.scrollHeight;
+        if (!announce) return;
+        if (role === 'user') this.announcer?.awaitReply();
+        else if (role === 'system') this.announcer?.notice(clean);
     }
 
     _sendChat() {
         const text = this.chatInput.value.trim();
         if (!text) return;
         if (!this.ws?.connected) {
-            this._showError('IRIS Core está desconectado. Abre IRIS OS para iniciar el servicio.');
+            this._showError('IRIS no está abierto. Abre IRIS OS y vuelve a escribirle.');
             return;
         }
+        const messageId = newMessageId();
         const sent = text.startsWith('/')
-            ? this.ws.send('hermes_command', { line: text })
-            : this.ws.send('user_text', { text });
+            ? this.ws.send('hermes_command', { line: text, message_id: messageId })
+            : this.ws.send('user_text', { text, message_id: messageId });
         if (!sent) {
             this._showError('No pude enviar el mensaje. Reintentando conexión…');
             return;
         }
+        this._seenMessages.first(messageId);  // Core sends it to every window, this one too
         this._appendChat('user', text);
         this.chatInput.value = '';
         this._setOperationalState('thinking');
@@ -1408,7 +1498,7 @@ class IrisCompanionApp {
     _requestCamera({ confirmed = false, visionOwned = false } = {}) {
         if (this.cameraStream || this.cameraLeasePending) return;
         if (!this.ws?.connected) {
-            if (!visionOwned) this._showError('IRIS Core debe estar conectado antes de solicitar la cámara.');
+            if (!visionOwned) this._showError('IRIS no está abierto. Abre IRIS OS antes de usar la cámara.');
             return;
         }
         this.cameraLeasePending = true;
@@ -1424,7 +1514,7 @@ class IrisCompanionApp {
             this.cameraLeasePending = false;
             this._cameraRequestVisionOwned = false;
             this._setCameraUi(false, 'error');
-            if (!visionOwned) this._showError('No pude enviar la solicitud de cámara a IRIS Core.');
+            if (!visionOwned) this._showError('No pude pedirle la cámara a IRIS. Vuelve a intentarlo.');
             return;
         }
         this._clearCameraLeaseTimer();
@@ -1438,7 +1528,7 @@ class IrisCompanionApp {
             // blocking the main IRIS surface.
             this.ws?.send('camera_lease_release', {});
             this._setCameraUi(false, quietFailure ? 'off' : 'error');
-            if (!quietFailure) this._showError('IRIS Core no respondió a tiempo a la solicitud de cámara.');
+            if (!quietFailure) this._showError('IRIS tardó demasiado en responder. Vuelve a pedir la cámara.');
         }, 5000);
     }
 
@@ -1535,7 +1625,7 @@ class IrisCompanionApp {
             this._cameraStartedByVision = false;
             this.ws?.send('camera_lease_release', {});
             this._setCameraUi(false, 'error');
-            this._showError(error?.message || 'No pude abrir la cámara local.');
+            this._showError(errorText(error, 'No pude abrir la cámara. Comprueba que no la use otro programa.'));
         }
     }
 
@@ -1581,7 +1671,7 @@ class IrisCompanionApp {
         const labels = {
             off: 'Cámara local · sin vídeo enviado',
             loading: 'Preparando análisis local · aún sin señales',
-            analysis: 'Vídeo local · señales resumidas a IRIS Core',
+            analysis: 'Vídeo local · solo un resumen llega a IRIS',
             preview: 'Vista local · análisis no disponible',
         };
         const clean = labels[state] ? state : 'preview';
@@ -1776,7 +1866,7 @@ class IrisCompanionApp {
         }
         this.touch?.update();
         this.avatarManager?.finalizeFrame(delta);
-        this.composer?.render();
+        if (!this.lostGraphics?.lost) this.composer?.render();
     }
 }
 

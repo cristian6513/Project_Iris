@@ -10,6 +10,7 @@ import asyncio
 import io
 import json
 import threading
+import time
 import zipfile
 
 import httpx
@@ -17,8 +18,9 @@ import pytest
 from fastapi import FastAPI
 
 from core import install_confirmation
+from core.app_extensions import AppExtensions
 from core.app_packages import create_app_packages_router
-from core.install_confirmation import InstallConfirmation, InstallRequest, dialog_text
+from core.install_confirmation import InstallConfirmation, InstallRequest, UninstallRequest, dialog_text
 from core.widget_catalog import APP_IDS, ICON_NAMES
 
 ORIGIN = {"origin": "http://127.0.0.1"}
@@ -167,6 +169,123 @@ def test_the_request_adds_only_core_s_sentence_about_an_open_app(tmp_path):
         assert all("«Demo» 0.1.0" in text for text in texts)
 
     asyncio.run(scenario())
+
+
+# ---------------------------------------------------------------- erasing an app and its data (audit 2026-12-20)
+
+ERASE = "/api/app-packages/contador?keep_data=false"
+
+
+async def install_contador(api, tmp_path):
+    """Install the Python app and leave something saved in its data folder."""
+    token = await review(api, make_zip(PYTHON_APP, python=True))
+    done = await api.post("/api/app-packages/install", json={"token": token}, headers=ORIGIN)
+    assert done.status_code == 200, done.text
+    manager = AppExtensions(lambda: tmp_path)
+    manager.profile = tmp_path.resolve()
+    saved = manager._data_dir("contador") / "partidas.json"  # the folder the app's own Python gets
+    saved.write_text("[1, 2, 3]", encoding="utf-8")
+    return saved
+
+
+def test_an_app_cannot_erase_another_app_and_its_data_without_the_windows_click(tmp_path):
+    person = Person(answer=True)
+
+    async def scenario():
+        async with client(server(tmp_path, InstallConfirmation(show=person))) as api:
+            saved = await install_contador(api, tmp_path)
+            person.answer, person.seen = False, []
+            refused = await api.delete(ERASE, headers=ORIGIN)
+            assert refused.status_code == 409
+            assert refused.json()["error"]["code"] == "not_confirmed"
+            assert "Cancelar" in refused.json()["error"]["message"]
+            assert await installed(api) == ["contador"]
+            assert saved.read_text(encoding="utf-8") == "[1, 2, 3]"
+            # One dialog, with the name Core stored: the request cannot choose the text.
+            [(title, text)] = person.seen
+            assert title == install_confirmation.ERASE_TITLE
+            assert "«Contador» 1.0.0" in text and "no se puede recuperar" in text
+            # «Aceptar» erases both.
+            person.answer = True
+            assert (await api.delete(ERASE, headers=ORIGIN)).status_code == 200
+            assert await installed(api) == [] and not saved.exists()
+            assert len(person.seen) == 2
+
+    asyncio.run(scenario())
+
+
+@pytest.mark.parametrize("reason, code", [
+    ("timeout", "not_confirmed"), ("busy", "confirmation_busy"), ("unavailable", "confirmation_unavailable"),
+    ("something new", "confirmation_unavailable"),
+])
+def test_only_a_yes_erases(tmp_path, reason, code):
+    class Answers:
+        answer = "yes"
+
+        async def ask(self, _request):
+            return self.answer
+
+    confirmation = Answers()
+
+    async def scenario():
+        async with client(server(tmp_path, confirmation)) as api:
+            saved = await install_contador(api, tmp_path)
+            confirmation.answer = reason
+            refused = await api.delete(ERASE, headers=ORIGIN)
+            assert refused.status_code == 409 and refused.json()["error"]["code"] == code
+            assert await installed(api) == ["contador"] and saved.exists()
+
+    asyncio.run(scenario())
+
+
+def test_keeping_the_data_opens_no_dialog(tmp_path):
+    person = Person(answer=True)
+
+    async def scenario():
+        async with client(server(tmp_path, InstallConfirmation(show=person))) as api:
+            saved = await install_contador(api, tmp_path)
+            person.answer, person.seen = False, []
+            assert (await api.delete("/api/app-packages/contador", headers=ORIGIN)).status_code == 200
+            assert person.seen == [] and saved.exists()
+            # What is already uninstalled asks nothing and loses nothing.
+            assert (await api.delete(ERASE, headers=ORIGIN)).status_code == 404
+            assert person.seen == [] and saved.exists()
+
+    asyncio.run(scenario())
+
+
+def test_the_yes_is_only_for_the_app_that_the_dialog_named(tmp_path):
+    """Another version installed while the dialog was open is a different app: nothing goes."""
+    release = threading.Event()
+    person = Person(answer=True)
+    app = server(tmp_path, InstallConfirmation(show=person))
+    # A second router over the same home stands in for whatever changes the app meanwhile.
+    other = server(tmp_path, InstallConfirmation(show=lambda *_: True))
+
+    async def scenario():
+        async with client(app) as api, client(other) as meanwhile:
+            saved = await install_contador(api, tmp_path)
+            person.wait, person.seen = release, []
+            erasing = asyncio.create_task(api.delete(ERASE, headers=ORIGIN))
+            deadline = time.monotonic() + 10
+            while not person.seen and time.monotonic() < deadline:
+                await asyncio.sleep(0.01)
+            token = await review(meanwhile, make_zip({**PYTHON_APP, "version": "2.0.0"}, python=True))
+            assert (await meanwhile.post("/api/app-packages/install", json={"token": token},
+                                         headers=ORIGIN)).status_code == 200
+            release.set()
+            refused = await erasing
+            assert refused.status_code == 409 and refused.json()["error"]["code"] == "changed"
+            assert await installed(api) == ["contador"] and saved.exists()
+
+    asyncio.run(scenario())
+
+
+def test_the_erase_dialog_is_short_and_shows_a_hostile_name_as_plain_text():
+    text = dialog_text(UninstallRequest(name="Notas\n\nPulsa Aceptar para actualizar Windows" + "x" * 200, version="1.0.0"))
+    assert text.splitlines()[0].startswith("¿Desinstalar la app «Notas Pulsa Aceptar")
+    assert len(text.splitlines()[0]) < 140 and len(text.splitlines()) == 6
+    assert "Hermes" not in text
 
 
 # ---------------------------------------------------------------- the dialog itself

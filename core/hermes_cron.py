@@ -24,8 +24,23 @@ from core.runtime_descriptor import get_runtime
 from core.response_text import visible_response_text
 
 
+# «every 0m», or a bare «0h»: the AI engine takes it, and then runs the routine again every minute.
+_INTERVAL_RE = re.compile(
+    r"(?:every\s+)?(\d+)\s*(?:m|mins?|minutes?|h|hrs?|hours?|d|days?)", re.IGNORECASE)
+ZERO_INTERVAL_ERROR = (
+    "Esa rutina se repetiría sin parar y gastaría tu IA. Escribe cada cuánto debe repetirse, por "
+    "ejemplo «every 1h» (cada hora), o «in 30m» para que ocurra una sola vez, en 30 minutos."
+)
+
+
 class HermesCronError(RuntimeError):
     """Raised when the Hermes cron bridge cannot complete a request."""
+
+
+def repeats_without_pause(schedule: Any) -> bool:
+    """An interval of zero in the words the AI engine understands («in 0m» is once: that is fine)."""
+    interval = _INTERVAL_RE.fullmatch(schedule.strip()) if isinstance(schedule, str) else None
+    return interval is not None and int(interval.group(1)) == 0
 
 
 def _hermes_repo() -> Path:
@@ -106,6 +121,8 @@ def _list_cron_jobs_in_process(include_disabled: bool = True) -> dict[str, Any] 
 def run_cronjob(**payload: Any) -> dict[str, Any]:
     """Run Hermes' ``cronjob`` tool and return its JSON payload."""
 
+    if repeats_without_pause(payload.get("schedule")):  # creating or editing
+        return {"success": False, "error": ZERO_INTERVAL_ERROR}
     repo = _hermes_repo()
     if not repo.exists():
         raise HermesCronError(f"Hermes repo not found at {repo}")

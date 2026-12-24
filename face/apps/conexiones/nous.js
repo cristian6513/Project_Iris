@@ -1,14 +1,18 @@
 // Generated from apps/conexiones/ui/nous.js by scripts/build_app_catalog.mjs: edit the original.
 /**
- * Conexiones · «Cuenta de Nous (conectores en la nube)»: the second way to give Calendario and
- * Correo a Google account, beside «Google (en este PC)», which stays the default.
+ * Conexiones · «Cuenta de Nous (conectores en la nube)»: the Nous account, where the person links
+ * Gmail, Google Calendar and many other apps (Notion, Slack, Drive…). Correo and Calendario show
+ * Gmail and Calendar beside «Google (en este PC)», the advanced way; the AI engine may use
+ * every linked app (owner's decision of 2026-12-17: no per-app switch, the person is told instead).
  *
- * The person links Google Calendar or Gmail in their Nous account; Nous keeps the Google tokens and
- * IRIS reads through the AI engine's connectors (core/nous_connectors.py). This section never holds
- * a credential. Everything is off while Permisos blocks «Conectores en la nube»: the section then
- * only explains how to allow it. Opening the window reads IRIS' state once and reaches nothing:
- * checking Nous, signing in, linking and reading only happen on a click. Pages of Nous open in the
- * system browser from real https links. Polling runs only while the window is visible.
+ * The person links apps in their Nous account; Nous keeps the tokens and IRIS reads through the AI
+ * engine's connectors (core/nous_connectors.py). This section never holds a credential. Everything
+ * is off while Permisos blocks «Conectores en la nube»: the section then only explains how to
+ * allow it. Signing in and linking say plainly what the AI engine may then do; the click on
+ * «Iniciar sesión en Nous» is the acceptance. Opening the window reads IRIS' state once and
+ * reaches nothing: checking Nous, signing in, linking and reading only happen on a click. Pages of
+ * Nous open in the system browser from real https links. Polling runs only while the window is
+ * visible.
  */
 
 const API = '/api/connections/nous';
@@ -17,9 +21,37 @@ const POLL_LINK_MS = 8000;
 const POLL_READING_MS = 3000;
 
 export const NOUS_SERVICES = Object.freeze([
-    { id: 'calendar.read', name: 'Google Calendar', unit: ['evento', 'eventos'] },
-    { id: 'gmail.read', name: 'Gmail', unit: ['correo', 'correos'] },
+    { id: 'calendar.read', name: 'Google Calendar', connector: 'googlecalendar', unit: ['evento', 'eventos'] },
+    { id: 'gmail.read', name: 'Gmail', connector: 'gmail', unit: ['correo', 'correos'] },
 ]);
+
+/** What signing in and linking apps accept, said before the click (the click is the acceptance). */
+export const NOUS_CONSENT = Object.freeze([
+    'Si inicias sesión y vinculas apps en Nous, aceptas que el motor de IA las use por ti: puede leer, y también enviar, cambiar o borrar, sin preguntarte cada vez.',
+    'Lo que lea en esas apps (un correo, una página) podría intentar engañarlo.',
+    'Puedes desvincular una app en el portal de Nous cuando quieras, o pulsar «Dejar de usar en IRIS» para que el motor de IA deje de usarlas todas.',
+]);
+export const NOUS_LINK_REMINDER = 'Recuerda: el motor de IA puede usar cada app que vincules, para leer y también para enviar, cambiar o borrar, sin preguntarte cada vez.';
+
+/** «Dejar de usar en IRIS» also sets Permisos «Conectores en la nube» to Bloquear (Core does it). */
+const STOP_MESSAGE = 'El motor de IA dejará de usar todas las apps de tu cuenta de Nous: Permisos pasará a «Bloquear» en «Conectores en la nube». Correo y Calendario dejarán de leerlas, e IRIS olvidará lo que leyó. Las apps siguen vinculadas en Nous; puedes desvincularlas en el portal de Nous.';
+
+/** What «Dejar de usar en IRIS» did, from Core's answer: never says blocked when it was not, and
+ *  repeats Permisos' own message about the AI engine (applied, another PC's engine, not confirmed). */
+function stoppedText(stopped) {
+    if (stopped?.blocked !== true) {
+        return 'Correo y Calendario ya no leen tus cuentas de Nous, pero no se pudo bloquear «Conectores en la nube». Elige «Bloquear» en Permisos para que el motor de IA deje de usar tus apps de Nous.';
+    }
+    const engine = typeof stopped.engine === 'string' && stopped.engine ? ` ${stopped.engine.slice(0, 300)}` : '';
+    return `Listo: Permisos bloquea «Conectores en la nube» y Correo y Calendario ya no leen tus cuentas de Nous.${engine}`;
+}
+
+const APP_STATES = Object.freeze({
+    linked: 'Vinculada',
+    off: 'Vinculada, pero tu cuenta de Nous no la deja usar',
+    pending: 'No vinculada: falta terminar en Nous',
+    lapsed: 'No vinculada: la vinculación venció',
+});
 
 const https = (value) => (typeof value === 'string' && value.startsWith('https://') && value.length <= 2000 ? value : '');
 
@@ -202,11 +234,10 @@ export function createNousSection(context, { fetchImpl, now, ui, redraw }) {
     const stop = () => act('stop', async () => {
         const confirmed = await context.confirm?.({
             title: 'Dejar de usar Nous en IRIS',
-            message: 'IRIS dejará de leer tus cuentas de Nous y olvidará lo que leyó. Las cuentas siguen vinculadas en Nous: puedes desvincularlas en el portal de Nous.',
-            tone: 'danger', confirmLabel: 'Dejar de usar', cancelLabel: 'Volver' });
+            message: STOP_MESSAGE, tone: 'danger', confirmLabel: 'Dejar de usar', cancelLabel: 'Volver' });
         if (confirmed !== true) return;  // without IRIS' dialog, nothing changes
-        await post('/stop');
-        state.notice = 'IRIS ya no usa tus cuentas de Nous.';
+        const answer = await post('/stop', { confirm: true });
+        state.notice = stoppedText(answer?.stopped);
     });
 
     // ── Drawing ─────────────────────────────────────────────────────────
@@ -238,9 +269,20 @@ export function createNousSection(context, { fetchImpl, now, ui, redraw }) {
         return panel;
     }
 
+    /** The plain notice above «Iniciar sesión en Nous»: what signing in and linking apps accept. */
+    function consent() {
+        const box = el('div', 'nous-consent');
+        box.append(el('strong', 'nous-consent-title', 'Antes de iniciar sesión'));
+        const list = el('ul', 'nous-consent-list');
+        list.append(...NOUS_CONSENT.map((line, index) => el('li', 'nous-consent-item', line, `nous-consent:${index}`)));
+        box.append(list);
+        return box;
+    }
+
     function signInPanel() {
         const panel = el('div', 'nous-login');
         panel.setAttribute('aria-live', 'polite');
+        panel.append(consent());
         const session = state.signIn;
         const url = https(session?.url);
         if (signingIn()) {
@@ -265,7 +307,8 @@ export function createNousSection(context, { fetchImpl, now, ui, redraw }) {
         const panel = el('div', 'nous-link');
         panel.setAttribute('aria-live', 'polite');
         panel.append(el('h4', 'nous-link-title', `Esperando la vinculación de ${service?.name || 'la app'}`),
-            el('p', 'nous-link-text', 'Abre Nous en tu navegador, elige tu cuenta de Google y acepta. Esta ventana lo comprueba sola.'));
+            el('p', 'nous-link-text', 'Abre Nous en tu navegador, elige tu cuenta de Google y acepta. Esta ventana lo comprueba sola.'),
+            el('p', 'nous-link-reminder', NOUS_LINK_REMINDER));
         const url = https(pending.url);
         if (url) panel.append(externalLink('nous-link-open', 'Abrir Nous', 'nous-link-open', url));
         const row = el('div', 'panel-actions');
@@ -307,10 +350,48 @@ export function createNousSection(context, { fetchImpl, now, ui, redraw }) {
         return row;
     }
 
+    /**
+     * «Otras apps vinculadas»: every app linked in the Nous account but Gmail and Google Calendar,
+     * which have their own rows above. Names and states only; a list that could not be read is
+     * said in one line and never hides the rest of the section.
+     */
+    function linkedApps() {
+        const listed = state.snap.linked_apps;
+        // Without a list from a ready check, the list is unavailable; before any check, «Pulsa
+        // «Comprobar»» above already says what to do.
+        const status = typeof listed?.state === 'string' ? listed.state : state.snap.state === 'ready' ? 'unavailable' : 'unchecked';
+        const box = el('div', 'nous-apps');
+        box.append(el('h4', 'nous-apps-title', 'Otras apps vinculadas en tu cuenta de Nous'));
+        const own = new Set(NOUS_SERVICES.map((service) => service.connector));
+        const apps = (Array.isArray(listed?.apps) ? listed.apps : [])
+            .filter((app) => app && typeof app.connector === 'string' && !own.has(app.connector)
+                && Object.hasOwn(APP_STATES, app.state));
+        if (status === 'ready' && apps.length) {
+            const list = el('ul', 'nous-apps-list');
+            for (const app of apps) {
+                const row = el('li', 'nous-app', '', `nous-app:${app.connector}`);
+                row.dataset.connector = app.connector;
+                row.dataset.state = app.state;
+                row.append(el('strong', 'nous-app-name', typeof app.name === 'string' && app.name ? app.name : app.connector),
+                    el('span', 'nous-app-state', APP_STATES[app.state]));
+                list.append(row);
+            }
+            box.append(list);
+        } else if (status === 'ready') {
+            box.append(el('p', 'nous-apps-empty', 'Todavía no hay otras apps vinculadas. En el portal de Nous puedes vincular Notion, Google Drive, Slack, Canva y muchas más.'));
+        } else if (status !== 'unchecked') {
+            box.append(el('p', 'nous-apps-note', 'No se pudo leer la lista de apps vinculadas. Gmail y Google Calendar se muestran arriba; pulsa «Comprobar» para intentarlo de nuevo.'));
+        }
+        box.append(el('p', 'nous-link-reminder', NOUS_LINK_REMINDER));
+        const portal = https(state.snap.portal_url);
+        if (portal) box.append(externalLink('nous-link-other', 'Vincular otra app en Nous', 'nous-link-other', portal));
+        return box;
+    }
+
     function view() {
         const section = el('section', 'nous');
-        section.append(el('h3', 'source-title', 'Cuenta de Nous (conectores en la nube)'),
-            el('p', 'source-text', 'Otra forma de conectar Google Calendar y Gmail. Vinculas tus cuentas en tu cuenta de Nous y IRIS las lee desde allí, solo para mostrarlas. Los permisos de Google los guarda Nous, no este PC, y los datos pasan por los servidores de Nous.'));
+        section.append(el('h3', 'source-title', 'Cuenta de Nous (conectores en la nube) · lo más fácil'),
+            el('p', 'source-text', 'Inicias sesión en el navegador y eliges tu cuenta de Google, sin archivos ni proyectos. Con tu cuenta de Nous puedes vincular Gmail, Google Calendar y muchas otras apps (Notion, Slack, Google Drive, Canva…). Correo y Calendario muestran Gmail y Google Calendar, y el motor de IA puede usar todas las apps que vincules. Los accesos a esas apps los guarda Nous, no este PC, y los datos pasan por los servidores de Nous.'));
         if (state.status === 'loading') {
             section.append(el('p', 'nous-status', 'Cargando…'));
             return section;
@@ -340,7 +421,7 @@ export function createNousSection(context, { fetchImpl, now, ui, redraw }) {
         }
         const list = el('ul', 'services');
         list.append(...NOUS_SERVICES.map(serviceRow));
-        section.append(list);
+        section.append(list, linkedApps());
         const actions = el('div', 'actions');
         actions.append(button('nous-check', state.busy.has('check') && !linking() ? 'Comprobando…' : 'Comprobar', 'nous-check',
             () => check(), { disabled: state.busy.has('check') }));
@@ -349,7 +430,7 @@ export function createNousSection(context, { fetchImpl, now, ui, redraw }) {
         actions.append(button('nous-stop', 'Dejar de usar en IRIS', 'nous-stop', stop,
             { tone: 'danger', disabled: state.busy.has('stop') }));
         section.append(actions,
-            el('p', 'nous-hint', 'Para desvincular una cuenta de Google, hazlo en el portal de Nous. Si una cuenta está conectada de las dos formas, IRIS usa la de este PC.'));
+            el('p', 'nous-hint', 'Para desvincular una app, hazlo en el portal de Nous. Si una cuenta de Google está conectada de las dos formas, Correo y Calendario usan la de este PC.'));
         return section;
     }
 

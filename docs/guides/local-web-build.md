@@ -1,15 +1,12 @@
 # Recursos web locales de Iris
 
-A08.3 prepara Face, el preview web de Companion y el Wizard con módulos,
+Esta exportación prepara Face, el preview web de Companion y el Wizard con módulos,
 fuentes, QR y Vision locales. Las conexiones a proveedores remotos conservan
-sus requisitos de red y autenticación. El runtime privado y el instalador
-Windows tienen entregas propias en el plan A08.
+sus requisitos de red y autenticación.
 
-Revisión documental: 2026-10-26. QA16 ya contiene una exportación verificada de
-su fuente congelada. El checkout tiene cambios posteriores, incluido este manual.
-Al retomar, usar la exportación y el contrato de la misma revisión que se vaya
+Cada beta lleva la exportación verificada de su propia fuente. Usa la exportación y el contrato de la misma revisión que se vaya
 a construir; una carpeta anterior no incorpora cambios posteriores. Una nueva
-exportación web no reconstruye el instalador entregado. Véase
+exportación web no reconstruye un instalador ya entregado. Véase
 [Estado actual](../estado-actual.md).
 
 ## Preparación desde el checkout

@@ -15,6 +15,9 @@ Plugins of the engine's catalog (``core.engine_plugins``) ask the same way befor
 installed and before they are enabled (``PluginRequest``): the text comes from the reviewed
 catalog entry and Iris' own record, never from the request. Iris shares one instance between
 apps and plugins, so there is still one box at a time.
+
+Uninstalling an app together with its data asks here too (``UninstallRequest``, audit 2026-12-20):
+otherwise one app could erase another and everything it had saved.
 """
 
 from __future__ import annotations
@@ -33,6 +36,7 @@ logger = logging.getLogger("IRIS.install_confirmation")
 TIMEOUT_S = 120.0
 TITLE = "IRIS OS: confirma la instalación"
 ENABLE_TITLE = "IRIS OS: confirma la activación"
+ERASE_TITLE = "IRIS OS: confirma el borrado"
 # Win32: OK/Cancel buttons, warning icon, «Cancelar» as the default, on top of other windows.
 MB_OKCANCEL, MB_ICONWARNING, MB_DEFBUTTON2 = 0x1, 0x30, 0x100
 MB_SETFOREGROUND, MB_TOPMOST, IDOK, WM_CLOSE = 0x10000, 0x40000, 1, 0x0010
@@ -63,6 +67,14 @@ class PluginRequest:
     tools: int = 0
     hooks: int = 0
     middleware: int = 0
+
+
+@dataclass(frozen=True, slots=True)
+class UninstallRequest:
+    """An installed app that goes away with its data."""
+
+    name: str
+    version: str
 
 
 def _plain(value: str, limit: int) -> str:
@@ -101,12 +113,20 @@ def plugin_dialog_text(request: PluginRequest) -> str:
     return "\n".join(lines)
 
 
-def dialog_title(request: InstallRequest | PluginRequest) -> str:
+def dialog_title(request: InstallRequest | PluginRequest | UninstallRequest) -> str:
+    if isinstance(request, UninstallRequest):
+        return ERASE_TITLE
     return ENABLE_TITLE if isinstance(request, PluginRequest) and request.action == "enable" else TITLE
 
 
-def dialog_text(request: InstallRequest | PluginRequest) -> str:
+def dialog_text(request: InstallRequest | PluginRequest | UninstallRequest) -> str:
     """Short sentences, from the checked package only."""
+    if isinstance(request, UninstallRequest):
+        return "\n".join([
+            f"¿Desinstalar la app «{_plain(request.name, 60)}» {_plain(request.version, 24)} y borrar sus datos?", "",
+            "Se quitarán la app, sus widgets y su acceso del inicio.",
+            "Lo que guardó en este equipo se borrará y no se puede recuperar.", "",
+            "Si no lo pediste tú en Iris Store, pulsa Cancelar."])
     if isinstance(request, PluginRequest):
         return plugin_dialog_text(request)
     name, version = _plain(request.name, 60), _plain(request.version, 24)
@@ -191,7 +211,7 @@ class InstallConfirmation:
     def pending(self) -> bool:
         return self._pending
 
-    async def ask(self, request: InstallRequest | PluginRequest) -> str:
+    async def ask(self, request: InstallRequest | PluginRequest | UninstallRequest) -> str:
         chosen = default_show() if self._show is _DEFAULT else self._show
         if chosen is None:
             return "unavailable"

@@ -767,7 +767,8 @@ def test_cancelling_while_the_post_is_in_flight_keeps_it_followed(setup, answer)
     elif answer == "accepted":  # the run became known after the cancellation: asked to stop, confirmed
         assert setup.hermes.stops and text == "Cancelada por el usuario; el motor de IA confirmó que se detuvo."
     else:
-        assert text == "HTTP 401"
+        assert text == ("El motor de IA no aceptó la tarea (HTTP 401). Vuelve a intentarlo; si sigue igual, "
+                        "abre Diagnóstico en IRIS OS.")
     setup.hermes.on_submit = None
     setup.hermes.script = ["completed"]
     assert run(setup.executor.dispatch(setup.new_episode())) == "completed"  # the place is free again

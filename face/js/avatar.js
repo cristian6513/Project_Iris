@@ -11,16 +11,17 @@ import { limitTextures } from './texture_limit.js?v=2';
 import { SeatDrape } from './seat_drape.js';
 import { LyingHips } from './lying_hips.js?v=4';
 import { ArmReach } from './arm_reach.js?v=3';
-import { useKTX2 } from './ktx2_support.js?v=2';
+import { clipFitFor } from './clip_fit.js?v=1';
+import { useKTX2 } from './ktx2_support.js?v=3';
 import { autoRegisterSpringBones } from './auto_springbones.js';
-import { AvatarBreeze } from './avatar_breeze.js?v=5';
+import { AvatarBreeze } from './avatar_breeze.js?v=6';
 import { scaleHairColliders } from './spring_collider_scale.js?v=1';
 import { closeGazeWithLids } from './lid_gaze.js?v=1';
 import { IKSolver } from './ik.js';
-import { PoseFace, NaturalBlink, VRM_EMOTION_PRESETS, EMOTION_LIDS } from './pose_face.js?v=3';
+import { PoseFace, NaturalBlink, VRM_EMOTION_PRESETS, EMOTION_LIDS } from './pose_face.js?v=4';
 import { canonicalEmotion } from './emotions.js?v=3';
-import { VRMAnimationPlayer } from './vrm_animation_loader.js?v=10';
-import { isPmxArchive } from './avatar_state.js?v=7';
+import { VRMAnimationPlayer } from './vrm_animation_loader.js?v=12';
+import { isPmxArchive } from './avatar_state.js?v=9';
 
 // A mark that floats by her head for a moment when an emotion arrives, on avatars that have one
 // (MMD's ！ and ？ symbols, built in pmx_expressions.js): it pops in, holds, then fades.
@@ -47,14 +48,16 @@ export class AvatarManager {
      * @param {THREE.Scene} scene
      * @param {string} url - the VRM to show: the person's own or IRIS'
      * @param {string} irisUrl - IRIS' VRM, shown instead when `url` cannot be loaded
-     * @param {{textureLimit?: () => number}} options - longest texture side for each model
+     * @param {{textureLimit?: () => number, onProgress?: (part: number) => void}} options - longest
+     *   texture side for each model; and how much of the file has arrived, 0 to 1
      *   it loads (render quality «Ahorro»); 0 keeps the textures as they come
      */
-    constructor(scene, url, irisUrl = url, { textureLimit = () => 0, pmxBlob = false } = {}) {
+    constructor(scene, url, irisUrl = url, { textureLimit = () => 0, pmxBlob = false, onProgress } = {}) {
         this.scene = scene;
         this.vrmUrl = url;
         this.irisUrl = irisUrl;
         this.textureLimit = textureLimit;
+        this.onProgress = onProgress;
         this.pmxBlob = pmxBlob;
         /** @type {VRMAvatar|null} */
         this.avatar = null;
@@ -72,7 +75,7 @@ export class AvatarManager {
         const candidate = new VRMAvatar(staging);
         try {
             if (!url) throw new Error('Missing VRM URL.');
-            await candidate.init(url, { pmx: isPmxArchive(url) || (this.pmxBlob && url.startsWith('blob:')) });
+            await candidate.init(url, { pmx: isPmxArchive(url) || (this.pmxBlob && url.startsWith('blob:')), onProgress: this.onProgress });
             if (!candidate.vrm) throw new Error('Invalid VRM avatar.');
             // Before WebGL sees them, so the full-size images never reach the GPU.
             await limitTextures(candidate.group, this.textureLimit());
@@ -260,7 +263,7 @@ export class VRMAvatar {
         this._headClip = null;
     }
 
-    async init(url, { pmx = false } = {}) {
+    async init(url, { pmx = false, onProgress } = {}) {
         // Dynamic import — only loaded if VRM mode is selected
         const vrmModule = await import('@pixiv/three-vrm');
         const { VRMLoaderPlugin, VRMUtils } = vrmModule;
@@ -346,6 +349,9 @@ export class VRMAvatar {
                         this.group.updateMatrixWorld(true);
                         console.log('[Avatar] eye-depth check found avatar facing AWAY — applied +180°');
                     }
+
+                    // IRIS' clips are fitted to this body as they load (null for IRIS herself).
+                    this.vrm.clipFit = clipFitFor(this.vrm);
 
                     // Retarget the authored neutral pose before capturing any
                     // idle/IK/physics baseline. Never force model-specific arm angles.
@@ -528,7 +534,7 @@ export class VRMAvatar {
                 };
                 load().catch(reject);
             } else {
-                gltfLoader.load(url, onModel, undefined, reject);
+                gltfLoader.load(url, onModel, ({ loaded, total }) => total && onProgress?.(loaded / total), reject);
             }
         });
     }
@@ -758,6 +764,12 @@ export class VRMAvatar {
         if (this._pulses.has(name)) return false;
         this._pulses.set(name, { t: 0, seconds });
         return true;
+    }
+
+    /** A pulse holds an eyelid (a wink, a mark that closes her eyes): no natural blink starts meanwhile. */
+    get eyelidsHeld() {
+        for (const name of this._pulses?.keys() ?? []) if (/^(blink|wink)/i.test(name)) return true;
+        return false;
     }
 
     /** Her hair and clothes start again from where she is now, after a jump. */
@@ -1129,7 +1141,7 @@ export class VRMAvatar {
 
     _updateBlink(dt) {
         if (this.microLifeOwnsBlink || this.animationOwnsBlink) return;
-        const value = this._naturalBlink.update(dt, this.poseFacialProfile?.eyes);
+        const value = this._naturalBlink.update(dt, this.poseFacialProfile?.eyes, this.eyelidsHeld);
         this.isBlinking = value > 0;
         const em = this.vrm?.expressionManager;
         // Combined blink is standard; rigs with only separate lids work too.

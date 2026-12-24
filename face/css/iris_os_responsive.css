@@ -258,9 +258,8 @@
     }
 
     .hermes-workbench .os-home-launcher {
-        bottom: 118px;
+        --launcher-bottom: 118px;
         width: calc(100% - 16px);
-        max-height: calc(100% - 132px);
         padding: 14px;
     }
 

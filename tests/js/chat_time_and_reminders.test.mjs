@@ -81,7 +81,7 @@ test('the history Core replays on connect passes each line\'s stored time to the
     new Function('payload', replay.replace(/\bbreak;/g, 'return;'))
         .call({ panel: { addMessage: (...args) => added.push(args) } },
             { messages: [{ role: 'IRIS', content: 'Hola', emotion: 'feliz', timestamp: SAID }] });
-    assert.deepEqual(added, [['IRIS', 'Hola', 'feliz', { time: SAID }]]);
+    assert.deepEqual(added, [['IRIS', 'Hola', 'feliz', { time: SAID, announce: false }]]);
 });
 
 test('the panel lists scheduled task results and never announces them: Core does, once', async () => {
@@ -117,9 +117,11 @@ test('no window announces scheduled task results by itself any more', () => {
 
 test('the cache keys follow every module this change touched', () => {
     const read = (file) => readFileSync(new URL(`../../face/${file}`, import.meta.url), 'utf8');
-    assert.match(read('js/app.js'), /\.\/panel\.js\?v=90'/);
-    assert.match(read('js/face_bootstrap.js'), /\.\/app\.js\?v=476'/);
-    assert.match(read('index.html'), /face_bootstrap\.js\?v=53"/);
+    // At least the versions this change gave them; later changes bump them further.
+    const version = (source, pattern) => Number(source.match(pattern)?.[1] ?? 0);
+    assert.ok(version(read('js/app.js'), /\.\/panel\.js\?v=(\d+)'/) >= 90);
+    assert.ok(version(read('js/face_bootstrap.js'), /\.\/app\.js\?v=(\d+)'/) >= 477);
+    assert.ok(version(read('index.html'), /face_bootstrap\.js\?v=(\d+)"/) >= 54);
     for (const file of ['js/app_notice.js', 'js/calendar_notice.js', 'js/inbox_app.js', 'js/inbox_notice.js', 'js/inbox_voice.js']) {
         assert.match(read(file), /\.\/inbox_state\.js\?v=9'/, file);
     }

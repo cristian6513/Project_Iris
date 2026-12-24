@@ -147,7 +147,7 @@ def test_the_credits_name_the_driver():
 def test_the_iris_os_skill_says_the_driver_ships_and_nothing_is_installed():
     skill = (ROOT / ".hermes/skills/iris-os/SKILL.md").read_text("utf-8")
     desktop = (ROOT / ".hermes/skills/iris-os/references/desktop.md").read_text("utf-8")
-    assert "\nversion: 0.8.3\n" in skill and "`computer_use`" in skill
+    assert "\nversion: 0.8.6\n" in skill and "`computer_use`" in skill
     section = desktop[desktop.index("## Ratón y teclado (`computer_use`)"):]
     assert "viene incluido con IRIS OS" in section and "`tool_search`" in section
     assert "Instalar control del equipo" not in section

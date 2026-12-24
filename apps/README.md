@@ -17,7 +17,7 @@ apps/
 
 **¿Quieres crear una app?** Copia una plantilla y sigue su README: [`_plantilla`](_plantilla/README.md) si solo necesita interfaz, o [`_plantilla-servicio`](_plantilla-servicio/README.md) si lee datos con Python. La [guía para colaboradores](../docs/guides/contributing-apps.md) explica todo el recorrido.
 
-**Apps externas instalables (SDK 2, fuente posterior a QA14):** usa el
+**Apps externas instalables (SDK 2):** usa el
 [Contador completo](../examples/apps/contador/README.md) y la
 [guía de Python/acciones/skills](../docs/guides/community-apps-python.md). Vive
 fuera de `apps/`, se valida con `scripts/app_package_tool.py` y se instala desde
@@ -103,10 +103,8 @@ La ficha solo contiene datos. No lleva código, rutas ejecutables ni URLs: el va
   - La persona elige por app en Administrar aplicaciones: «Mostrar y guardar en la Bandeja», «Solo en la Bandeja» o «Desactivados».
   - `notify` devuelve `{ status, id, at, shown }`. `at` está en milisegundos y `shown` indica el modo «Mostrar», **no un recibo de que la tarjeta ya se dibujó**. Un rechazo lanza un error; no anuncies que se avisó solo por haberlo intentado.
 
-Estas ampliaciones del 28 de octubre están incluidas en el candidato QA18, con
-pruebas del runtime aislado aprobadas y QA instalada pendiente. No están en
-QA15–QA17 aunque esos candidatos ya admitan el SDK 2 base. Consulta
-[SDK 2](../docs/guides/community-apps-python.md) para audiencias, avisos desde
+Estas funciones pueden faltar en versiones de Iris de octubre de 2026 o anteriores, aunque
+admitan el SDK 2 base. Consulta [SDK 2](../docs/guides/community-apps-python.md) para audiencias, avisos desde
 Python y ejemplos de `askIris` y `openApp`. Avisar mediante una tarjeta y enviar
 un mensaje a Iris son acciones distintas; un recordatorio no inicia una conversación.
 

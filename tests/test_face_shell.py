@@ -45,7 +45,7 @@ def test_face_shell_loads_responsive_overrides_and_resets_desktop_transform() ->
     html = (ROOT / "face" / "index.html").read_text(encoding="utf-8")
     responsive = (ROOT / "face" / "css" / "iris_os_responsive.css").read_text(encoding="utf-8")
 
-    assert 'href="css/iris_os_responsive.css?v=6"' in html
+    assert 'href="css/iris_os_responsive.css?v=7"' in html
     assert "@media (max-width: 920px)" in responsive
     assert "transform: none" in responsive
     assert ".os-right-rail" in responsive
@@ -73,12 +73,13 @@ def test_threejs_uses_one_import_map_version() -> None:
 def test_pdf_attachments_are_extracted_while_unknown_binaries_stay_explicit() -> None:
     html = (ROOT / "face" / "index.html").read_text(encoding="utf-8")
     panel_js = (ROOT / "face" / "js" / "panel.js").read_text(encoding="utf-8")
+    attachments_js = (ROOT / "face" / "js" / "chat_attachments.js").read_text(encoding="utf-8")
 
     assert "Adjuntar imagen, PDF, texto o referencia de archivo" in html
     assert "'/api/chat/attachments/pdf'" in panel_js
     assert "kind: 'document'" in panel_js
-    assert "Contenido extraído localmente por IRIS" in panel_js
-    assert "el archivo PDF bruto no fue enviado" in panel_js
+    assert "Contenido extraído localmente por IRIS" in attachments_js
+    assert "el archivo PDF bruto no fue enviado" in attachments_js
     assert "solo referencia · contenido no leído" in panel_js
     assert "IRIS no recibirá el contenido" in panel_js
     assert "_OTHER_MAX_BYTES" not in panel_js
@@ -117,7 +118,7 @@ def test_command_center_uses_real_state_and_accessible_navigation() -> None:
     app_js = (ROOT / "face" / "js" / "app.js").read_text(encoding="utf-8")
     panel_js = (ROOT / "face" / "js" / "panel.js").read_text(encoding="utf-8")
 
-    assert "gatewayViewFromProbe(d)" in panel_js
+    assert "gatewayViewFromProbe(d, { engineState: this._engineState })" in panel_js
     assert "restarting ? '/api/restart-gateway' : '/api/start-gateway'" in panel_js
     assert "this.panel?.setRuntimeConnection?.(connected);" in app_js
     assert "this._openCommandModule('camera');" in panel_js
@@ -178,8 +179,8 @@ def test_marketplace_is_a_separate_iris_os_application() -> None:
     ]
     # F09.1: registered by its manifest; the launcher shows its shorter label.
     manifest = json.loads((ROOT / "apps" / "marketplace" / "app.json").read_text(encoding="utf-8"))
-    assert (manifest["name"], manifest["presentation"]) == ("IRIS Marketplace", "window")
-    assert manifest["launcher"]["label"] == "Marketplace"
+    assert (manifest["name"], manifest["presentation"]) == ("Habilidades de IA", "window")
+    assert manifest["launcher"]["label"] == "Habilidades de IA"
     assert 'data-os-open="marketplace"' in activity_js
     assert 'data-workbench-view="marketplace"' in activity_js
     assert 'class="os-marketplace-list"' in activity_js

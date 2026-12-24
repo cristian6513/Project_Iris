@@ -11,6 +11,7 @@ This is the main entry point for running IRIS.
 from __future__ import annotations
 
 import asyncio
+import base64
 import contextlib
 import logging
 import signal
@@ -26,21 +27,28 @@ from rich.text import Text
 
 from core.animations import normalize_agent_animation
 from core.config import IRISConfig
+from core.event_loop import run as run_event_loop
 from core.fallback import FallbackEngine
 from core.hermes_bridge import HermesBridge
+from core.hermes_runtime import keep_unusable_tools_off
 from core.hermes_wake import HermesWakeRuntime, read_hermes_wake_settings
 from core.memory import IRISMemory
 from core.iris_skill_lifecycle import sync_app_builder_to_hermes
 from core.request_security import is_loopback_url
 from core.runtime_descriptor import get_runtime
 from core.personality import PersonalityManager
+from core.spoken_reply import ReplyVoice, SpokenPart
+from core.stopped_requests import StoppedRequests
 from core.workspace_sync import sync_personality_to_workspace
-from core.tts import TextToSpeech
+from core.tts import TextToSpeech, audio_seconds
+from core.turn_codes import stopped_note, with_note
 from core.version import __version__ as IRIS_VERSION
 from core.websocket_server import (
+    TtsPlayback,
     app,
     audio_clients_connected,
     broadcast_to_face,
+    confirms_tts_end,
     current_turn,
     handle_hermes_wake_event,
     local_speech_started_callback,
@@ -68,6 +76,38 @@ if sys.platform == "win32":
 console = Console()
 
 
+def _was_answered(response: Any) -> bool:
+    """Whether the AI answered this message: a failed or stopped one may not be in its history."""
+    if not isinstance(response, dict):
+        return False
+    turn = response.get("_model_turn")
+    if isinstance(turn, dict):
+        return turn.get("status") == "completed"
+    return "_provider_error" not in response
+
+
+async def _play_in_window(audio: bytes, visemes: list[dict[str, Any]], spoken_text: str,
+                          playback: TtsPlayback | None) -> bool:
+    """Send one audio to the window that speaks and wait for its end. False: no window got it."""
+    # The first bytes say the type. Edge-TTS / ElevenLabs default to MP3.
+    mime = {b"RIFF": "audio/wav", b"OggS": "audio/ogg"}.get(audio[:4], "audio/mpeg")
+    try:
+        duration = await asyncio.to_thread(audio_seconds, audio)
+    except Exception as exc:
+        # A decode failure must not block the turn: a generous guess from the
+        # byte count instead (Edge-TTS ≈ 24 kbps MP3 ≈ 3 KB/sec).
+        duration = max(0.5, len(audio) / 3000.0)
+        logger.debug("decode for duration failed: %s", exc)
+    return await send_tts_audio({
+        "audio":   base64.b64encode(audio).decode("ascii"),
+        "mime":    mime,
+        "visemes": visemes or [],
+        # What she says in it: without word timings (most voices other
+        # than Edge) the face takes its vowel shapes from it.
+        "text":    spoken_text,
+    }, wait_for_end=True, duration_s=duration, **({"playback": playback} if playback is not None else {}))
+
+
 class IRISAgent:
     """Main orchestrator for IRIS OS."""
 
@@ -86,13 +126,20 @@ class IRISAgent:
         self.bridge = HermesBridge(self.config, personality=self.personality)
         # F01: the bridge reports every turn's model outcome, cancelled ones too.
         self.bridge.on_model_turn = self._publish_model_turn
+        self.bridge.on_ai_retry = self._tell_ai_retry
         self.tts = TextToSpeech(self.config)
         self.fallback = FallbackEngine()
+        # What the person stopped and the AI has not been told yet.
+        self.stopped_requests = StoppedRequests(self.memory)
         self._running = False
         self._session_id = "default"
         self._continuity_active = False
         # Whether the saved conversation was looked up in Hermes (needs Hermes running).
         self._conversation_restored = False
+        # The first message and the preparation in the background restore it once between them.
+        self._restore_lock = asyncio.Lock()
+        self._engine_preparation: asyncio.Task | None = None
+        self._tools_check: asyncio.Task | None = None
         self.app_builder_ready = False
         # Background request that makes open Hermes conversations see an updated iris-os skill.
         self._skill_prompt_refresh: asyncio.Task | None = None
@@ -253,23 +300,75 @@ class IRISAgent:
         Continuity Center stores only the selected Hermes session pointer, never a parallel
         transcript. It is restored only when Hermes confirms the session still exists, and
         Hermes also says when that conversation last spoke, so the first turn of a new day
-        starts a new session (``core.conversation_days``). Without Hermes nothing is decided:
-        the first turn that reaches it restores (``_think``).
+        starts a new session (``core.conversation_days``). Without Hermes, or if it does not
+        answer, nothing is decided: ``prepare_engine`` or the first turn that reaches it restores.
         """
-        if not self.bridge.is_available:
-            return False
-        self._conversation_restored = True
         saved_session_id = await self.memory.get_preference("continuity.active_session_id", "")
+        if not self.bridge.is_available:
+            if saved_session_id:
+                self._session_id = saved_session_id  # the chat opens meanwhile, with what was said there
+            return False
         if saved_session_id:
-            if await self.bridge.restore_session(saved_session_id):
+            restored = await self.bridge.restore_session(saved_session_id)
+            if restored:
                 self._session_id = self.bridge.session_id
                 self._continuity_active = True
+                self._conversation_restored = True
                 return True
+            if restored is None:
+                return False
             if self.bridge.is_available:
                 await self.memory.save_preference("continuity.active_session_id", "")
                 logger.info("Saved Continuity session no longer exists in Hermes")
+            if self._session_id == saved_session_id:
+                self._session_id = "default"
         await self.bridge.learn_activity()
+        self._conversation_restored = True
         return False
+
+    async def _restore_once(self) -> None:
+        """Hermes was not up when Core started: restore now, unless Wake or Continuity already
+        chose a conversation since."""
+        async with getattr(self, "_restore_lock", None) or contextlib.nullcontext():
+            if self._conversation_restored:
+                return
+            if self.bridge.conversation_context["generation"]:
+                self._conversation_restored = True
+            else:
+                await self._restore_conversation()
+
+    def prepare_tools(self) -> None:
+        """The engine IRIS started is still opening: verify the chat's tools meanwhile, on its files.
+
+        Its answer is remembered by the content of those files, so the turn's own check finds it done.
+        """
+        async def verify() -> None:
+            await asyncio.to_thread(keep_unusable_tools_off, self.bridge.active_profile)
+
+        if self._tools_check is None:
+            self._tools_check = asyncio.create_task(verify(), name="Iris-tools-check")
+
+    def prepare_engine(self) -> None:
+        """The AI engine answers: get ready in the background so the first message does not wait."""
+        if self._engine_preparation is None or self._engine_preparation.done():
+            self._engine_preparation = asyncio.create_task(self._prepare_engine(), name="Iris-engine-preparation")
+
+    async def _prepare_engine(self) -> None:
+        try:
+            if not (self.bridge.is_available or await self.bridge.reconnect()):
+                return
+            if not self._conversation_restored:
+                await self._restore_once()
+            await self.bridge.warm_up()
+            # The windows ask for the model list again, which keeps a new engine busy for seconds: a
+            # message that was waiting goes first.
+            while self._current_turn_task is not None and not self._current_turn_task.done():
+                await asyncio.sleep(0.25)
+            await broadcast_to_face("model_selection_changed", {"session_id": self.bridge.session_id})
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:  # the first message does it itself, as before
+            logger.warning("The AI engine was not prepared in advance: %s", type(exc).__name__)
 
     async def _start_day_conversation(self) -> None:
         """A new day's first turn goes to a new Hermes session; yesterday's stays saved.
@@ -317,6 +416,7 @@ class IRISAgent:
         snapshot: dict[str, Any] | None = None,
         turn_context: str = "",
         turn_note: str = "",
+        asked: str | None = None,
     ) -> dict[str, Any]:
         """Send user input to Hermes and get IRIS's response.
 
@@ -337,7 +437,13 @@ class IRISAgent:
         ``turn_note``: this turn's one-time codes (core.turn_codes), added after
         the user's words in the message Hermes receives, and only there: never in
         the text a vision model reads, nor in IRIS' memory or chat.
+
+        ``asked``: the request itself when ``user_text`` carries more than it, or ""
+        when its words are not to be kept. If the person stops it, the next message
+        that reaches the engine says so with them (core.stopped_requests).
         """
+        if asked is None:
+            asked = user_text
 
         # Inject user-emotion context from the face layer's
         # EmotionClassifier (websocket_server.py stashes the most
@@ -376,22 +482,19 @@ class IRISAgent:
         if not available:
             return self.fallback.process(user_text)
         if not getattr(self, "_conversation_restored", True):
-            # Hermes was not up when Core started: restore now, unless Wake or Continuity
-            # already chose a conversation since.
-            if self.bridge.conversation_context["generation"]:
-                self._conversation_restored = True
-            else:
-                await self._restore_conversation()
+            await self._restore_once()
         await self._start_day_conversation()
         if images:
             prepared = await self._route_turn_images(user_text, images, snapshot=snapshot)
             if "reply" in prepared:
                 return prepared["reply"]
             user_text, images = prepared["text"], prepared["images"]
-        if turn_note:
-            from core.turn_codes import with_note
-
-            user_text = with_note(user_text, turn_note)
+        # After a new day's conversation was opened: what was stopped belongs to one conversation.
+        stopped = getattr(self, "stopped_requests", None)
+        sent = await stopped.begin(self.bridge.session_id, asked) if stopped is not None else None
+        if sent is not None:
+            turn_note = "\n\n".join(filter(None, [stopped_note(sent.earlier), turn_note]))
+        user_text = with_note(user_text, turn_note)
 
         # NO context injection here. We rely on Hermes's stable session (the
         # `user` field in claw_bridge consolidates every call into ONE Hermes
@@ -402,13 +505,20 @@ class IRISAgent:
         # would travel twice: that was the 16k+ input-token bloat the user kept
         # seeing. Memory still records every turn locally; it is just not
         # replayed at the Hermes call site, nor on reconnect.
-        response = await self.bridge.send_message(
-            user_text,
-            memory_summary=side_ctx,
-            images=images,
-            reasoning_effort=reasoning_effort,
-            progress_callback=self._on_tool_progress,
-        )
+        answered = False
+        try:
+            response = await self.bridge.send_message(
+                user_text,
+                memory_summary=side_ctx,
+                images=images,
+                reasoning_effort=reasoning_effort,
+                progress_callback=self._on_tool_progress,
+            )
+            answered = _was_answered(response)
+        finally:
+            told = stopped.finish(sent, answered=answered) if sent is not None else False
+        if told:
+            await stopped.save()
 
         # F01: the bridge already published this turn's model outcome
         # (``_publish_model_turn``); it does not belong in IRIS' reply.
@@ -560,11 +670,12 @@ class IRISAgent:
           1. emotion + animation + scene_action — visual setup that
              can land BEFORE audio (face changes, scene lighting,
              clip starts) without looking weird.
-          2. tts.speak() — blocking generation (1-3 s).
+          2. tts.speak() — blocking generation (1-3 s). A long reply only
+             waits for its first part (core/spoken_reply.py).
           3. ONLY NOW: speech_start (triggers animator), subtitle,
              lip_sync — all events that should be in lock-step with
              actual audio playback.
-          4. tts.play_audio() — blocks until done.
+          4. tts.play_audio() — blocks until done; then the other parts.
           5. speech_end.
 
         Delegation is fired AFTER the lock is released so the heavy
@@ -596,7 +707,7 @@ class IRISAgent:
         if spoken_text:
             await prepare_conversational_mic_for_speech()
             console.print(f"[gold1]IRIS ({emotion}): {spoken_text}[/]")
-            async with self._speak_lock:
+            async with self._speak_lock, ReplyVoice(self.tts, in_parts=confirms_tts_end()) as voice:
                 # Phase 1 — visual setup (can happen during TTS generation).
                 await send_emotion(emotion)
                 # Scene action paused — reactivate when the 3D walk-cycle
@@ -614,9 +725,7 @@ class IRISAgent:
                 # that emit emotion tags (Fish Speech today; future
                 # extensions tomorrow) actually receive it. Backwards-
                 # compatible: speak() still accepts the single-arg form.
-                audio_bytes, viseme_data = await self.tts.speak(
-                    spoken_text, emotion=emotion,
-                )
+                audio_bytes, viseme_data = await voice.first(spoken_text, emotion)
                 if still_relevant is not None and not still_relevant():
                     return False  # the conversation or the window changed while it was generated
 
@@ -671,45 +780,12 @@ class IRISAgent:
                 # subtitle, halts body animation, and locks the final
                 # emotion BEFORE the audio element has even started
                 # emitting samples — IRIS's mouth visibly finishes a
-                # second before her voice does. We estimate duration
-                # from the raw audio bytes (decode → samples / sample
-                # rate). Cheap (one decode, tiny overhead vs the
-                # synthesis itself).
-                playback_duration: float = 0.0
+                # second before her voice does.
                 play_on_host = bool(real_audio)
+                window = TtsPlayback() if voice.parts is not None else None
                 if has_audio_surface and real_audio:
-                    try:
-                        from core.tts import decode_audio
-                        samples, sample_rate = decode_audio(audio_bytes)
-                        if sample_rate > 0 and len(samples) > 0:
-                            playback_duration = len(samples) / float(sample_rate)
-                    except Exception as e:
-                        # Decode failure shouldn't block the turn — use
-                        # a generous heuristic from the byte count
-                        # instead (Edge-TTS ≈ 24 kbps MP3 ≈ 3 KB/sec).
-                        playback_duration = max(0.5, len(audio_bytes) / 3000.0)
-                        logger.debug("decode for duration failed: %s", e)
-
-                if has_audio_surface and real_audio:
-                    # Determine mime type from the first bytes.
-                    # Edge-TTS / OpenAI TTS / ElevenLabs default to MP3.
-                    # WAV starts with "RIFF"; OGG with "OggS".
-                    head = audio_bytes[:4]
-                    if head == b"RIFF":
-                        mime = "audio/wav"
-                    elif head == b"OggS":
-                        mime = "audio/ogg"
-                    else:
-                        mime = "audio/mpeg"
-                    import base64
-                    delivered = await send_tts_audio({
-                        "audio":   base64.b64encode(audio_bytes).decode("ascii"),
-                        "mime":    mime,
-                        "visemes": viseme_data or [],
-                        # What she says in it: without word timings (most voices
-                        # other than Edge) the face takes its vowel shapes from it.
-                        "text":    spoken_text,
-                    }, wait_for_end=True, duration_s=playback_duration)
+                    delivered = await _play_in_window(
+                        audio_bytes, viseme_data, voice.text or spoken_text, window)
                     play_on_host = not delivered
                     if play_on_host:
                         # The selected owner disconnected during send. Do not
@@ -752,6 +828,18 @@ class IRISAgent:
                     options = {"on_started": on_started} if on_started is not None else {}
                     host_audio_failed = await self.tts.play_audio(audio_bytes, **options) is False
 
+                # The rest of a long reply sounds where it began: never in another
+                # window or in the speakers because that one was closed.
+                async def play(part: SpokenPart) -> bool:
+                    nonlocal host_audio_failed
+                    if not play_on_host:
+                        return await _play_in_window(part.audio, part.visemes, part.text, window) and window.ended
+                    host_audio_failed = await self.tts.play_audio(part.audio) is False
+                    return not host_audio_failed
+
+                if real_audio and not host_audio_failed and (play_on_host or window is None or window.ended):
+                    await voice.rest(play)
+
                 # Phase 5 — close the loop.
                 await send_speech_end()
                 await send_status("idle")
@@ -760,12 +848,20 @@ class IRISAgent:
                     reason = getattr(self.tts, "last_failure", "")
                     await broadcast_to_face("voice_unavailable", {
                         "message": f"Iris no pudo hablar. {reason} Revisa la voz en Configuración.".replace("  ", " "),
+                        # The window then shows «Usar la voz de Windows»: the person decides.
+                        **({"offer": "windows_voice"} if getattr(self.tts, "offers_windows_voice", False) else {}),
                     })
                 elif host_audio_failed:
                     await broadcast_to_face("voice_unavailable", {
                         "message": "Iris generó la voz, pero no se pudo reproducir. "
                                    "Revisa la salida de audio.",
                         "code": "audio_playback_failed",
+                    })
+                elif voice.cut_short:
+                    await broadcast_to_face("voice_unavailable", {
+                        "message": f"Iris no pudo terminar de hablar. {voice.parts.failure} La respuesta "
+                                   "completa está en el chat.".replace("  ", " "),
+                        **({"offer": "windows_voice"} if getattr(self.tts, "offers_windows_voice", False) else {}),
                     })
         return True
 
@@ -780,6 +876,10 @@ class IRISAgent:
         except RuntimeError:
             return
         loop.create_task(broadcast_to_face("model_turn", dict(outcome)))
+
+    async def _tell_ai_retry(self, message: str) -> None:
+        """The AI service failed and the engine is trying again: the windows say so meanwhile."""
+        await broadcast_to_face("ai_retry", {"turn": current_turn.get(), "message": message})
 
     def _on_tool_progress(self, event: dict[str, Any]) -> None:
         """Forward Hermes' ``tool.progress`` SSE events to the face WS.
@@ -886,6 +986,9 @@ class IRISAgent:
                 await self.tts.stop()
             except Exception as exc:
                 logger.debug("tts.stop() during interrupt: %s", exc)
+            stopped = getattr(self, "stopped_requests", None) if reason == "barge_in" else None
+            if stopped is not None:
+                stopped.stop()  # before the cancellation ends the request
             if turn is not None and not turn.done():
                 turn.cancel()
             try:
@@ -897,6 +1000,8 @@ class IRISAgent:
                 await send_status("idle")
             except Exception as exc:
                 logger.debug("face cleanup during interrupt: %s", exc)
+            if stopped is not None:
+                await stopped.save()
 
         # 4. Annotate memory so Hermes's session reflects reality.
         try:
@@ -914,6 +1019,8 @@ class IRISAgent:
         self._running = False
         from core.websocket_server import _app_extensions
         await _app_extensions.close()
+        if self._engine_preparation is not None:
+            self._engine_preparation.cancel()
         await self.bridge.close()
         await self.tts.close()  # stops isolated extra workers (A08.5)
         await self.memory.close()
@@ -978,15 +1085,17 @@ def _install_proactor_noise_filter() -> None:
 
 async def _run_agent() -> None:
     """Claim a compatible profile before constructing any mutable services."""
-    from core.profile_migration import migrate_animation_profile
+    from core import animation_recovery
     from core.profile_paths import async_profile_writer, get_profile_paths
 
     paths = get_profile_paths()
     factory = get_runtime().assets_root / "animations"
     async with async_profile_writer(
         "core", paths=paths,
-        prepare=lambda: migrate_animation_profile(factory, paths.animations),
+        prepare=lambda: animation_recovery.prepare(factory, paths.animations),
     ):
+        # A damaged personal animation library that was repaired: told once in the Bandeja.
+        await asyncio.to_thread(animation_recovery.tell, paths.home)
         await _run_agent_services()
 
 
@@ -1029,8 +1138,12 @@ async def _run_agent_services() -> None:
             # earlier WebSocket hello snapshot.
             await broadcast_to_face("hermes_wake_state", restored)
         except Exception as exc:
-            logger.warning("Hermes wake word could not auto-arm: %s", exc)
-            await handle_hermes_wake_event("wake.error", {"error": str(exc)})
+            from core.hermes_wake import HermesGatewayError
+            from core.safe_errors import told
+
+            await handle_hermes_wake_event("wake.error", {"error": told(
+                logger, exc, "No pude activar la escucha por voz. Vuelve a activarla con el botón del oído.",
+                own=(HermesGatewayError,))})
 
     wake_restore_task = asyncio.create_task(
         _restore_native_wake(), name="Hermes-wake-auto-arm",
@@ -1071,6 +1184,38 @@ async def _run_agent_services() -> None:
     from core.websocket_server import run_nous_connectors
 
     nous_task = asyncio.create_task(run_nous_connectors(), name="Iris-nous-connectors")
+
+    # Settings or a chat history that were damaged and kept aside: told once in the Bandeja.
+    from core import config_recovery, memory_recovery
+    from core.config import get_iris_home
+
+    await asyncio.to_thread(config_recovery.tell, get_iris_home())
+    await asyncio.to_thread(memory_recovery.tell, get_iris_home())
+
+    # Voice keys an earlier version saved as plain text: protected by Windows once this one is confirmed.
+    from core import voice_keys
+
+    voice_keys_task = asyncio.create_task(voice_keys.protect_saved(), name="Iris-voice-keys")
+
+    # Skills installed from a site IRIS no longer uses, or revoked ones: told once in the Bandeja.
+    from core import installed_skills
+
+    installed_skills_task = asyncio.create_task(asyncio.to_thread(installed_skills.tell, get_iris_home()),
+                                                name="Iris-installed-skills")
+
+    # The AI engine IRIS started: started again if it dies by itself, never after a stop on purpose.
+    from core.engine_supervisor import run_engine_supervisor
+
+    async def _engine_changed(state: dict[str, Any]) -> None:
+        if state["state"] == "starting":
+            agent.prepare_tools()
+        elif state["state"] == "ready":  # just started, or started again: its first turn is the slow one
+            agent.prepare_engine()
+        await broadcast_to_face("engine_state", state)
+
+    engine_task = asyncio.create_task(run_engine_supervisor(_engine_changed), name="Iris-engine-supervisor")
+    if agent.bridge.is_available:  # also an engine IRIS did not start, which nobody supervises
+        agent.prepare_engine()
 
     # ── HTTPS for LAN + authenticated loopback for the native shell ─
     # Browsers gate `navigator.mediaDevices` (camera, mic, WebRTC) behind
@@ -1114,7 +1259,7 @@ async def _run_agent_services() -> None:
     if agent.config.lan_access and not tls_enabled:
         console.print(
             "[yellow]⚠ HTTPS no se pudo activar — la cámara y el micrófono "
-            "del celular no van a funcionar por LAN. Revisá los logs.[/]"
+            "del celular no van a funcionar por LAN. Revisa los registros.[/]"
         )
 
     config = uvicorn.Config(app, **config_kwargs)
@@ -1187,6 +1332,9 @@ async def _run_agent_services() -> None:
         app_references_task.cancel()  # rewritten from the installed apps at the next start
         google_task.cancel()
         nous_task.cancel()  # what it read was only in memory
+        engine_task.cancel()  # the engine outlives Core; only its supervision ends
+        voice_keys_task.cancel()  # plain keys keep working; the next start protects them
+        installed_skills_task.cancel()  # what was not told yet, the next start tells
         conversation = hermes_wake.voice_conversation
         if conversation is not None:
             cleanup = conversation.stop(restore_wake=False)
@@ -1207,7 +1355,7 @@ def main() -> None:
     )
 
     try:
-        asyncio.run(_run_agent())
+        run_event_loop(_run_agent())
     except KeyboardInterrupt:
         pass
 

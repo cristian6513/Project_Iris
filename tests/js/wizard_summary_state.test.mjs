@@ -2,6 +2,7 @@
 // static "¡IRIS está lista!" with no AI provider, and a failed OAuth save was blamed on the
 // voice settings (QA on a clean Windows 11 + Codex qa8 review). Real wizard.js functions run
 // in a VM with in-memory doubles; every request is intercepted.
+import { errorText } from '../../face/js/error_text.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
@@ -60,7 +61,7 @@ async function finalStep(saveReply, { attempts = 1, channels = null, formOwnsPro
     const saved = [];
     const timers = [];
     const warnings = [];
-    const context = vm.createContext({ ...iconStubs,
+    const context = vm.createContext({ errorText, ...iconStubs,
         wizardState: { hermes_mode: 'full' }, wizardRuntime: { packaged: true },
         _configSaveGeneration: 0, _configSaveController: null, _configSaveSession: 'test-session',
         _lastConfigSaveOk: false, _lastConfigSaveError: '', _lastAiReadiness: null,
@@ -143,7 +144,7 @@ test('summary saves the chosen voice and preserves wake configuration in new and
     for (const savedConfig of [{}, { hermes_wake_mode: 'custom', hermes_wake_phrase: 'Hey Luna' }, { hermes_wake_mode: 'off' }]) {
         const step = await finalStep({ ok: true, status: 200, body: { status: 'saved', ai: { ready: true } } },
             { edgeVoice: 'es-MX-JorgeNeural', savedConfig });
-        assert.match(step.summary, /Edge-TTS · Jorge \(México\)/);  // the name the voice step showed, not its id
+        assert.match(step.summary, /Microsoft · Jorge \(México\)/);  // the name the voice step showed, not its id
         assert.doesNotMatch(step.summary, /Dalia/);
         assert.equal(step.saved[0].edge_tts_voice, 'es-MX-JorgeNeural');
         assert.equal(step.saved[0].hermes_wake_mode, 'keep');
@@ -344,7 +345,7 @@ test('a saved API main provider stays configured while an OAuth provider is bein
 test('a saved OAuth main provider stays signed in while an API provider is being added', async () => {
     const step = await finalStep(READY, { formOwnsProvider: false, formProvider: 'deepseek', formKey: 'sk-other',
         savedConfig: SAVED_OAUTH });
-    assert.match(step.summary, /Sesión OAuth guardada/);
+    assert.match(step.summary, /Sesión iniciada/);
     assert.doesNotMatch(step.summary, /faltante|No configurada/);
     assert.equal(step.saved[0].llm_provider, '');
     assert.equal(step.saved[0].llm_api_key, '');

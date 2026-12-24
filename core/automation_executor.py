@@ -340,11 +340,15 @@ class AutomationExecutor:
             if current.state == "submitted":
                 self.store.advance(occurrence_id, "ambiguous", error="No llegó la respuesta del motor de IA al enviar.")
             return False
-        error = str(sent.get("error") or "El motor de IA no aceptó la tarea.")[:400]
+        error = str(sent.get("error") or "").strip()[:400]
         if replay:
             # Refusing the repetition does not prove the first post never arrived.
-            self._stop_sending(occurrence_id, f"No se pudo confirmar con el motor de IA: {error}")
+            self._stop_sending(occurrence_id, "No se pudo confirmar con el motor de IA si la tarea llegó a empezar"
+                               + (f" ({error.rstrip('.')})" if error else "") + ". Mira si ya hizo su trabajo antes de repetirla.")
             return False
+        if not error.endswith("."):  # a code of the engine, not a sentence that already says what to do
+            error = ("El motor de IA no aceptó la tarea" + (f" ({error})" if error else "")
+                     + ". Vuelve a intentarlo; si sigue igual, abre Diagnóstico en IRIS OS.")
         self.store.finish(occurrence_id, status="failed", text=error)
         return True
 

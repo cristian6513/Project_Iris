@@ -1,3 +1,4 @@
+import { errorText } from '../../face/js/error_text.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
@@ -24,7 +25,7 @@ async function exercise(response) {
     const newRow = { classList, querySelector: () => newMessage };
     const input = { files: [{ name: 'wave.glb' }], value: 'wave.glb', closest: () => oldRow };
     let refreshed = false;
-    const context = vm.createContext({ ...iconStubs,
+    const context = vm.createContext({ errorText, ...iconStubs,
         _ACCEPTED_ANIM_EXTS: ['glb'],
         FormData: class { append() {} },
         document: { querySelector: () => refreshed ? newRow : oldRow },
@@ -56,7 +57,7 @@ test('an uncommitted upload displays the server error without claiming it was sa
         ok: false, status: 409, json: async () => ({ detail: 'El manifest no es válido.' }),
     });
     assert.equal(result.refreshed, false);
-    assert.match(result.oldMessage.textContent, /Error: El manifest no es válido/);
+    assert.match(result.oldMessage.textContent, /^El manifest no es válido/);
     assert.doesNotMatch(result.oldMessage.textContent, /Guardado/);
     assert.equal(result.classes.has('error'), true);
     assert.equal(result.input.value, '');

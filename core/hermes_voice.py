@@ -2,12 +2,21 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 import uuid
 from collections import deque
 from collections.abc import Callable
 from typing import Any
 
+from core.safe_errors import told
+
+logger = logging.getLogger("IRIS.hermes_voice")
 MAX_PARTIAL_CHARS = 4096
+
+
+def _reason(exc: Exception) -> str:
+    """IRIS' own sentences (``RuntimeError`` here and in core.hermes_wake); anything else, a next step."""
+    return told(logger, exc, "El motor de voz falló. Espera un momento y vuelve a intentarlo.", own=(RuntimeError,))
 
 
 def partial_text(payload: dict[str, Any]) -> str:
@@ -103,7 +112,7 @@ class ManualVoiceCapture:
                         self.state = "recording"
                     self._timer = asyncio.create_task(self._expire(self.capture_id), name="IRIS-manual-voice-limit")
             except Exception as exc:
-                self.error = str(exc)
+                self.error = _reason(exc)
                 await self._release(reset_transport=True)
                 raise
             if still_allowed is not None and not still_allowed():
@@ -137,7 +146,7 @@ class ManualVoiceCapture:
                 if self.state == "stopping":
                     self.state = "transcribing"
             except Exception as exc:
-                self.error = str(exc)
+                self.error = _reason(exc)
                 await self._release(reset_transport=True)
                 raise
             await self.publish()
@@ -175,7 +184,7 @@ class ManualVoiceCapture:
             if result.get("enabled") is not False:
                 raise RuntimeError("El motor de voz no confirmó que soltó el micrófono.")
         except Exception as exc:
-            self.error = self.error or str(exc)
+            self.error = self.error or _reason(exc)
             reset_transport = True
             resume = False
         if reset_transport:
@@ -184,7 +193,8 @@ class ManualVoiceCapture:
                 await self.runtime.close()
             except Exception as exc:
                 self.state = "unknown"
-                self.error = f"No se pudo confirmar el cierre del micrófono: {exc}"
+                self.error = told(logger, exc, "No pude confirmar que el micrófono se cerró. Cierra IRIS por "
+                                               "completo si quieres estar seguro.")
                 await self.publish()
                 raise RuntimeError(self.error) from exc
         elif resume:
@@ -192,7 +202,7 @@ class ManualVoiceCapture:
                 result = await self.rpc("wake.resume", {})
                 self.runtime.listening = bool(result.get("resumed"))
             except Exception as exc:
-                self.error = str(exc)
+                self.error = _reason(exc)
                 self.runtime.listening = False
         self.runtime.state = "listening" if self.runtime.listening else "off"
         self.state = "error" if self.error else "off"
@@ -251,7 +261,7 @@ class ManualVoiceCapture:
                 if result.get("enabled") is not False:
                     raise RuntimeError("No se confirmó el cierre del micrófono.")
             except Exception as exc:
-                self.error = str(exc)
+                self.error = _reason(exc)
                 await self._release(reset_transport=True)
                 return True
             await self.publish()
@@ -263,7 +273,7 @@ class ManualVoiceCapture:
                 })
         except Exception as exc:
             if generation == self.generation:
-                self.error = f"No se pudo enviar la transcripción: {exc}"
+                self.error = told(logger, exc, "Te oí, pero no pude enviar lo que dijiste. Vuelve a intentarlo.")
         finally:
             async with self._lock:
                 # A disconnected service may have already admitted a new take

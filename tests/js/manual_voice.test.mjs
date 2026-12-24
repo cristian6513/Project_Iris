@@ -18,7 +18,7 @@ function element() {
         querySelector(key) { if (!children.has(key)) children.set(key, element()); return children.get(key); },
     };
 }
-function harness({ sendConversation = null, openPermissions = null, openVoiceSettings = null } = {}) {
+function harness({ sendConversation = null, openPermissions = null, openVoiceSettings = null, useWindowsVoice = null } = {}) {
     const document = { ...element(), hidden: false, body: { append() {} },
         createElement: element, querySelector: () => null, documentElement: element() };
     const window = element(), button = element(), calls = [], notices = [];
@@ -28,7 +28,7 @@ function harness({ sendConversation = null, openPermissions = null, openVoiceSet
     let revision = 0;
     const settings = { streaming: false, language: 'es', language_saved: false, live_text: false, language_override: '' };
     const h = { document, window, button, calls, notices, replies: [], server: { state: 'off', busy: false, revision, settings } };
-    h.ui = new Class({ button, sendConversation, openPermissions, openVoiceSettings, notice: text => notices.push(text), fetchImpl: async (url, options) => {
+    h.ui = new Class({ button, sendConversation, openPermissions, openVoiceSettings, useWindowsVoice, notice: text => notices.push(text), fetchImpl: async (url, options) => {
         calls.push({ url, options });
         if (options.method === 'POST') {
             if (h.replies.length) return h.replies.shift()();
@@ -205,7 +205,7 @@ test('Face displays successful voice input once without re-submitting it', () =>
     const handler=app.match(/case 'voice_transcript':([^]*?)break;/)[1];
     const messages=[],transcripts=[];
     const receive=new Function('payload',handler).bind({
-        panel:{addMessage:(...args)=>messages.push(args)},
+        panel:{showQuestion:({text})=>messages.push(['user',text])},
         manualVoice:{showTranscript:p=>transcripts.push(p)},
     });
     const payload={accepted:true,text:' hola ',mode:'manual'};
@@ -401,4 +401,38 @@ test('the language cannot change during a capture or a Hey Hermes take', async (
     const idle = harness(); idle.ui.setConnected(true); await flush();
     idle.ui.showWakeState({ state: 'detected', capture_id: 'wake-one' });
     assert.equal(idle.ui.panel.querySelector('[data-stt-language]').disabled, true);
+});
+
+test('a silent online voice offers the one of Windows: one click, once, and the answer is shown', async () => {
+    let finish, asked = 0;
+    const h = harness({ sendConversation: () => {}, openVoiceSettings: async () => true,
+        useWindowsVoice: () => { asked++; return new Promise((resolve, reject) => { finish = { resolve, reject }; }); } });
+    const { ui } = h;
+    ui.showNotice('Microsoft no responde.', 'online_voice_failed');
+    assert.equal(asked, 0, 'the voice never changes by itself');
+    assert.equal(ui.voiceNoticeAction.textContent, 'Usar la voz de Windows');
+    assert.equal(ui.voiceNoticeOther.hidden, false);
+    ui.voiceNoticeAction.listeners.click(); ui.voiceNoticeAction.listeners.click();
+    assert.equal(asked, 1);
+    assert.equal(ui.voiceNoticeAction.disabled, true);
+    finish.resolve('Listo.'); await flush();
+    assert.equal(ui.voiceNoticeText.textContent, 'Listo.');
+    assert.equal(ui.voiceNoticeAction.hidden, true);
+    assert.equal(ui.voiceNoticeAction.disabled, false);
+
+    ui.showNotice('Microsoft no responde.', 'online_voice_failed');
+    ui.voiceNoticeAction.listeners.click();
+    finish.reject(new Error('Windows no tiene una voz en japonés.')); await flush();
+    assert.equal(ui.voiceNoticeText.textContent, 'Windows no tiene una voz en japonés.');
+    assert.equal(ui.voiceNoticeAction.textContent, 'Abrir ajustes de voz');
+});
+
+test('«Elegir otra voz» opens the voice settings from the same notice', async () => {
+    let opened = 0;
+    const { ui } = harness({ sendConversation: () => {}, openVoiceSettings: async () => { opened++; return true; }, useWindowsVoice: async () => 'Listo.' });
+    ui.showNotice('Microsoft no responde.', 'online_voice_failed');
+    ui.voiceNoticeOther.listeners.click(); await flush();
+    assert.equal(opened, 1);
+    ui.showNotice('Sin saldo.', 'voice_unavailable');
+    assert.equal(ui.voiceNoticeOther.hidden, true);
 });

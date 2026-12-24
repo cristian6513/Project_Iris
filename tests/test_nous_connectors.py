@@ -22,8 +22,9 @@ from core import nous_connectors_worker as worker
 from core.calendar_runtime import CalendarRuntime
 from core.calendar_service import CalendarService
 from core.mail_service import MailService
-from core.nous_connectors import (ACCOUNT_PREFIX, PREFS_FILE, NousConnectorsError, NousConnectorsService,
-                                  account_id, is_nous_account, merge_calendar_caches, merge_mail_caches)
+from core.nous_connectors import (ACCOUNT_PREFIX, CAPABILITY, MAX_LINKED_APPS, PREFS_FILE, NousConnectorsError,
+                                  NousConnectorsService, account_id, app_display_name, block_cloud_connectors,
+                                  is_nous_account, merge_calendar_caches, merge_mail_caches)
 from core.nous_connectors_api import create_nous_router
 from test_calendar_service import ACCOUNT as GOOGLE_ACCOUNT, Cache as GoogleCalendarCache
 
@@ -698,12 +699,12 @@ class FakeSignIn:
         return {"session_id": session_id, "status": "cancelled", "code": "cancelled"}
 
 
-def api(tmp_path, *, allowed=True, peer="127.0.0.1"):
+def api(tmp_path, *, allowed=True, peer="127.0.0.1", block_cloud=None):
     runner = Runner(status={"ok": True, "apps": {}}, read=both)
     nous, flag = service(tmp_path, runner, allowed=allowed)
     sign_in = FakeSignIn()
     app = FastAPI()
-    app.include_router(create_nous_router(lambda: nous, sign_in_factory=lambda: sign_in))
+    app.include_router(create_nous_router(lambda: nous, sign_in_factory=lambda: sign_in, block_cloud=block_cloud))
     return TestClient(app, client=(peer, 43000), base_url="http://127.0.0.1"), runner, sign_in, flag
 
 
@@ -751,3 +752,323 @@ def test_account_ids_are_opaque_and_stable():
     first = account_id("calendar.read", "k1")
     assert first == account_id("calendar.read", "k1") and first != account_id("gmail.read", "k1")
     assert is_nous_account(first) and not is_nous_account("gacc_" + "a" * 32)
+
+
+# ── Every app linked in the Nous account (owner's decision of 2026-12-17) ────────────────────────
+
+class CatalogRow:
+    """One row of the portal's catalog, typed like the engine's (attributes, not keys)."""
+
+    def __init__(self, slug, name):
+        self.slug, self.name = slug, name
+
+
+class Catalog:
+    def __init__(self, rows):
+        self.connectors = rows
+
+
+class CatalogEngine(FakeEngine):
+    """The fake engine plus the portal's catalog, counted."""
+
+    def __init__(self, rows, catalog):
+        super().__init__()
+        self.connectors, self.catalog_answer, self.catalog_calls = rows, catalog, 0
+
+    def portal(self):
+        engine = self
+
+        class Portal(FakePortal):
+            def catalog(self):
+                engine.catalog_calls += 1
+                if isinstance(engine.catalog_answer, BaseException):
+                    raise engine.catalog_answer
+                return engine.catalog_answer
+
+        return Portal(self)
+
+
+LINKED_ROWS = [
+    {"connector": "googlecalendar", "connected": True, "enabled": True, "connectionStatus": "active"},
+    {"connector": "gmail", "connected": False, "enabled": True},
+    {"connector": "notion", "connected": True, "enabled": True, "connectionStatus": "active", "connectionId": "conn-secreto-3"},
+    {"connector": "todoist_mcp", "connected": True, "connectionStatus": "active"},
+    {"connector": "slack", "connected": False, "connectionStatus": "expired", "statusReason": "revocado por ana@example.com"},
+    {"connector": "canva_mcp", "connected": False, "connectionStatus": "pending"},
+    {"connector": "stripe_mcp", "connected": True, "enabled": False, "connectionStatus": "active"},
+    {"connector": "asana", "connected": False, "enabled": True},          # offered by Nous, never linked
+    {"connector": "../otra", "connected": True},                          # not an app slug
+    {"connector": "notion", "connected": False, "connectionStatus": "expired"},  # the same app again
+    "no es una fila",
+]
+CATALOG = Catalog([CatalogRow("googlecalendar", "Google Calendar"), CatalogRow("notion", "  Notion\n"),
+                   CatalogRow("canva_mcp", "Canva"), CatalogRow("stripe_mcp", "Stripe"), CatalogRow("slack", "Slack"),
+                   CatalogRow("../x", "Mala"), {"slug": "asana", "name": "Asana"}])
+
+
+def test_status_lists_every_linked_app_by_name_and_state_only():
+    engine = CatalogEngine(copy.deepcopy(LINKED_ROWS), CATALOG)
+    result = worker.execute({"command": "status"}, engine)
+    assert result["linked"] == [
+        {"connector": "googlecalendar", "name": "Google Calendar", "state": "linked"},
+        {"connector": "notion", "name": "Notion", "state": "linked"},
+        {"connector": "todoist_mcp", "name": None, "state": "linked"},
+        {"connector": "slack", "name": "Slack", "state": "lapsed"},
+        {"connector": "canva_mcp", "name": "Canva", "state": "pending"},
+        {"connector": "stripe_mcp", "name": "Stripe", "state": "off"},
+    ]
+    assert result["apps"]["calendar.read"]["connected"] and not result["apps"]["gmail.read"]["connected"]
+    text = json.dumps(result)
+    assert "conn-secreto" not in text and "ana@example.com" not in text
+    assert engine.catalog_calls == 1 and engine.executed == [], "names only: no tool of any app runs"
+
+
+def test_without_the_catalog_the_apps_are_listed_unnamed():
+    engine = CatalogEngine(copy.deepcopy(LINKED_ROWS), RuntimeError("portal down"))
+    result = worker.execute({"command": "status"}, engine)
+    assert [app["name"] for app in result["linked"]] == [None] * 6
+    assert result["apps"]["calendar.read"]["connected"] is True
+
+
+def test_nothing_linked_asks_no_catalog():
+    engine = CatalogEngine([{"connector": "notion", "connected": False, "enabled": True}], CATALOG)
+    assert worker.execute({"command": "status"}, engine)["linked"] == [] and engine.catalog_calls == 0
+
+
+def test_a_list_that_cannot_be_built_never_breaks_the_check(monkeypatch):
+    def broken(engine, rows):
+        raise ValueError("forma inesperada")
+
+    monkeypatch.setattr(worker, "linked_apps", broken)
+    result = worker.execute({"command": "status"}, FakeEngine())
+    assert result["ok"] is True and result["linked"] is None and result["apps"]["calendar.read"]["connected"] is True
+
+
+def test_the_list_is_bounded():
+    rows = [{"connector": f"app{index}", "connected": True} for index in range(worker.MAX_LINKED + 20)]
+    assert len(worker.execute({"command": "status"}, CatalogEngine(rows, Catalog([])))["linked"]) == worker.MAX_LINKED
+
+
+@pytest.mark.parametrize("slug,name", [("todoist_mcp", "Todoist"), ("googledrive", "Google Drive"),
+                                       ("googlecalendar", "Google Calendar"), ("gmail", "Gmail"),
+                                       ("adobe_marketing_agent_mcp", "Adobe Marketing Agent"), ("google", "Google")])
+def test_an_app_without_a_catalog_name_is_named_from_its_slug(slug, name):
+    assert app_display_name(slug) == name
+
+
+def test_check_keeps_the_linked_apps_named_sorted_and_in_memory(tmp_path):
+    linked = [
+        {"connector": "notion", "name": "Notion", "state": "linked"},
+        {"connector": "googledrive", "name": None, "state": "linked"},
+        {"connector": "todoist_mcp", "state": "lapsed"},
+        {"connector": "canva_mcp", "name": "Canva\u0007 \n Diseño", "state": "pending"},
+        {"connector": "stripe_mcp", "name": "Stripe", "state": "off"},
+        {"connector": "gmail", "name": "Gmail", "state": "linked"},
+        {"connector": "notion", "name": "Otra Notion", "state": "linked"},
+        {"connector": "Mal Nombre", "name": "x", "state": "linked"},
+        {"connector": "slack", "name": "Slack", "state": "borrada"},
+        {"connector": "box", "name": "Box", "state": "linked", "connectionId": "conn-secreto"},
+        "texto",
+    ]
+    nous, _ = service(tmp_path, Runner(status={"ok": True, "apps": {}, "linked": linked}))
+    assert nous.snapshot()["linked_apps"] == {"state": "unchecked", "apps": []}
+    asyncio.run(nous.check())
+    view = nous.snapshot()["linked_apps"]
+    assert view["state"] == "ready"
+    assert [(app["name"], app["state"], app["linked"]) for app in view["apps"]] == [
+        ("Box", "linked", True), ("Canva Diseño", "pending", False), ("Gmail", "linked", True),
+        ("Google Drive", "linked", True), ("Notion", "linked", True), ("Stripe", "off", True),
+        ("Todoist", "lapsed", False)]
+    assert all(set(app) == {"connector", "name", "state", "linked"} for app in view["apps"])
+    assert "conn-secreto" not in json.dumps(nous.snapshot())
+    assert not any(path.is_file() for path in tmp_path.rglob("*")), "the list is never saved"
+
+
+def test_core_bounds_the_list_too(tmp_path):
+    linked = [{"connector": f"app{index}", "name": f"App {index:03d}", "state": "linked"} for index in range(MAX_LINKED_APPS + 5)]
+    nous, _ = service(tmp_path, Runner(status={"ok": True, "apps": {}, "linked": linked}))
+    asyncio.run(nous.check())
+    assert len(nous.snapshot()["linked_apps"]["apps"]) == MAX_LINKED_APPS
+
+
+@pytest.mark.parametrize("linked", ["absent", None, "texto", {"notion": "linked"}])
+def test_without_a_list_the_check_still_shows_gmail_and_calendar(tmp_path, linked):
+    answer = {"ok": True, "apps": {"gmail.read": {"connected": True}}}
+    if linked != "absent":
+        answer["linked"] = linked
+    nous, _ = service(tmp_path, Runner(status=answer))
+    asyncio.run(nous.check())
+    snap = nous.snapshot()
+    assert snap["state"] == "ready" and snap["services"]["gmail.read"]["connected"] is True
+    assert snap["linked_apps"] == {"state": "unavailable", "apps": []}
+
+
+def test_a_failed_check_a_block_or_stopping_drops_the_list(tmp_path):
+    ready = {"ok": True, "apps": {}, "linked": [{"connector": "notion", "name": "Notion", "state": "linked"}]}
+    answers = iter([ready, {"ok": False, "code": "unreachable"}, ready, ready])
+    nous, flag = service(tmp_path, Runner(status=lambda request: next(answers)))
+    asyncio.run(nous.check())
+    assert [app["name"] for app in nous.snapshot()["linked_apps"]["apps"]] == ["Notion"]
+    asyncio.run(nous.check())
+    snap = nous.snapshot()
+    assert snap["error"]["code"] == "unreachable" and snap["linked_apps"] == {"state": "unavailable", "apps": []}
+    asyncio.run(nous.check())
+    flag["allowed"] = False
+    assert nous.snapshot()["linked_apps"] == {"state": "unchecked", "apps": []}
+    flag["allowed"] = True
+    asyncio.run(nous.check())
+    assert nous.stop_using()["linked_apps"] == {"state": "unchecked", "apps": []}
+
+
+def test_api_state_carries_the_linked_apps(tmp_path):
+    browser, runner, _, _ = api(tmp_path)
+    runner.answers["status"] = {"ok": True, "apps": {}, "linked": [{"connector": "notion", "name": "Notion", "state": "linked"}]}
+    assert browser.get("/api/connections/nous").json()["linked_apps"] == {"state": "unchecked", "apps": []}
+    checked = browser.post("/api/connections/nous/check").json()
+    assert checked["linked_apps"] == {"state": "ready", "apps": [
+        {"connector": "notion", "name": "Notion", "state": "linked", "linked": True}]}
+
+
+# ── «Dejar de usar en IRIS» also blocks «Conectores en la nube» (owner's decision of 2026-12-17) ──
+
+def policy_store(tmp_path, mode):
+    """A Permisos ledger of its own (never the real profile), with «Conectores en la nube» at ``mode``."""
+    from core.capability_permissions import CapabilityPermissionStore
+
+    store = CapabilityPermissionStore(tmp_path / "permisos" / "capability_permissions.json")
+    if mode != "deny":
+        store.set_mode(CAPABILITY, mode)
+    return store
+
+
+def cloud_mode(store):
+    return next(row["mode"] for row in store.snapshot()["capabilities"] if row["id"] == CAPABILITY)
+
+
+def test_block_cloud_connectors_writes_bloquear_like_permisos_once(tmp_path):
+    store = policy_store(tmp_path, "allow")
+    assert cloud_mode(store) == "allow"
+    assert block_cloud_connectors(store) is True
+    assert cloud_mode(store) == "deny"
+    entry = store.snapshot()["audit"][0]
+    assert (entry["kind"], entry["capability"], entry["verdict"], entry["detail"]) == (
+        "policy_changed", CAPABILITY, "deny", "allow -> deny")
+    audit = len(store.snapshot()["audit"])
+    assert block_cloud_connectors(store) is False, "already blocked: nothing is written"
+    assert len(store.snapshot()["audit"]) == audit
+
+
+def test_api_stop_needs_the_dialogs_confirmation(tmp_path):
+    calls = []
+
+    async def block():
+        calls.append("block")
+        return {"changed": True, "engine": "Aplicado en el motor de IA."}
+
+    browser, runner, _, _ = api(tmp_path, block_cloud=block)
+    runner.answers["status"] = {"ok": True, "apps": {}, "linked": [{"connector": "notion", "name": "Notion", "state": "linked"}]}
+    browser.post("/api/connections/nous/check")
+    for body in ({}, {"confirm": False}):
+        refused = browser.post("/api/connections/nous/stop", json=body)
+        assert refused.status_code == 409 and refused.json()["error"]["code"] == "confirm_required"
+        assert "diálogo" in refused.json()["error"]["message"]
+    assert browser.post("/api/connections/nous/stop").status_code == 422, "no body is not a confirmation"
+    assert browser.post("/api/connections/nous/stop", json={"confirm": "true"}).status_code == 422, "strict: a boolean"
+    assert calls == []
+    assert browser.get("/api/connections/nous").json()["linked_apps"]["state"] == "ready", "nothing was forgotten"
+
+
+def test_api_stop_forgets_and_blocks_cloud_connectors(tmp_path):
+    calls, flag = [], {}
+
+    async def block():
+        calls.append("block")
+        flag["allowed"] = False  # what Core's Permisos write does to the service's permission
+        return {"changed": True, "engine": "Aplicado en el motor de IA."}
+
+    browser, runner, _, flag = api(tmp_path, block_cloud=block)
+    runner.answers["status"] = {"ok": True, "apps": {}, "linked": [{"connector": "notion", "name": "Notion", "state": "linked"}]}
+    browser.post("/api/connections/nous/check")
+    stopped = browser.post("/api/connections/nous/stop", json={"confirm": True})
+    assert stopped.status_code == 200 and stopped.headers["cache-control"] == "no-store, private"
+    answer = stopped.json()
+    assert calls == ["block"]
+    assert answer["stopped"] == {"blocked": True, "engine": "Aplicado en el motor de IA."}
+    assert answer["permission"]["allowed"] is False, "the answer already shows Permisos blocked"
+    assert answer["linked_apps"] == {"state": "unchecked", "apps": []}
+    requests = len(runner.requests)
+    assert browser.post("/api/connections/nous/check").status_code == 403, "blocked: nothing reaches the engine"
+    assert len(runner.requests) == requests
+
+
+@pytest.mark.parametrize("outcome", ["raises", "no_hook"])
+def test_api_stop_says_when_permisos_could_not_be_blocked(tmp_path, outcome):
+    async def broken():
+        raise OSError("disco lleno")
+
+    browser, runner, _, _ = api(tmp_path, block_cloud=broken if outcome == "raises" else None)
+    runner.answers["status"] = {"ok": True, "apps": {}, "linked": [{"connector": "notion", "name": "Notion", "state": "linked"}]}
+    browser.post("/api/connections/nous/check")
+    answer = browser.post("/api/connections/nous/stop", json={"confirm": True})
+    assert answer.status_code == 200
+    body = answer.json()
+    assert body["stopped"] == {"blocked": False, "engine": None}
+    assert body["linked_apps"] == {"state": "unchecked", "apps": []}, "what was read is forgotten either way"
+    assert "disco lleno" not in answer.text
+
+
+def test_api_stop_keeps_the_engine_message_short(tmp_path):
+    async def block():
+        return {"changed": True, "engine": "x" * 900}
+
+    browser, _, _, _ = api(tmp_path, block_cloud=block)
+    assert len(browser.post("/api/connections/nous/stop", json={"confirm": True}).json()["stopped"]["engine"]) == 300
+
+
+def core_with_store(monkeypatch, tmp_path, mode):
+    import core.websocket_server as server
+
+    store = policy_store(tmp_path, mode)
+    applied, reconciled = [], []
+
+    async def apply():  # the real one writes the engine profile: never in tests
+        applied.append(True)
+        return "Aplicado en el motor de IA."
+
+    async def reconcile(changed=None):
+        reconciled.append(changed)
+
+    monkeypatch.setattr(server, "_capability_store", store)
+    monkeypatch.setattr(server, "_apply_engine_permissions", apply)
+    monkeypatch.setattr(server, "_reconcile_runtime_capability_policy", reconcile)
+    monkeypatch.setitem(server._api_cache, "capability:center", (0.0, {"vieja": True}))
+    return server, store, applied, reconciled
+
+
+def test_cores_stop_blocks_cloud_connectors_the_way_permisos_does(monkeypatch, tmp_path):
+    server, store, applied, reconciled = core_with_store(monkeypatch, tmp_path, "allow")
+    assert asyncio.run(server._block_cloud_connectors()) == {"changed": True, "engine": "Aplicado en el motor de IA."}
+    assert cloud_mode(store) == "deny"
+    assert "capability:center" not in server._api_cache, "Permisos shows the new choice at once"
+    assert reconciled == [CAPABILITY] and applied == [True]
+    assert asyncio.run(server._block_cloud_connectors()) == {"changed": False, "engine": None}
+    assert applied == [True], "already blocked: the engine blocks were applied when it was set"
+
+
+def test_cores_stop_route_is_wired_to_permisos(monkeypatch, tmp_path):
+    server, store, applied, _ = core_with_store(monkeypatch, tmp_path, "allow")
+    runner = Runner(status={"ok": True, "apps": {}}, read=both)
+    nous = NousConnectorsService(tmp_path, invoke=runner, allowed=lambda: cloud_mode(store) == "allow",
+                                 signed_in=lambda: True, hermes_home=tmp_path / "engine", clock=lambda: NOW)
+    monkeypatch.setattr(server, "_nous_connectors", nous)
+    monkeypatch.setattr(server, "_google_service", None)
+    local = TestClient(server.app, base_url="http://127.0.0.1:8765", client=("127.0.0.1", 50000))
+    assert local.post("/api/connections/nous/stop", json={}).status_code == 409
+    assert cloud_mode(store) == "allow" and applied == []
+    answer = local.post("/api/connections/nous/stop", json={"confirm": True})
+    assert answer.status_code == 200
+    assert answer.json()["stopped"] == {"blocked": True, "engine": "Aplicado en el motor de IA."}
+    assert answer.json()["permission"]["allowed"] is False
+    assert cloud_mode(store) == "deny" and applied == [True]
+    remote = TestClient(server.app, base_url="http://127.0.0.1:8765", client=("192.168.1.20", 50000))
+    assert remote.post("/api/connections/nous/stop", json={"confirm": True}).status_code in (403, 421)

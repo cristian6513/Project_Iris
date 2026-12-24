@@ -37,10 +37,10 @@ class IrisMessagingPanel {
         const response = await fetch(`/api/messaging${path}`, {
             ...options, cache: 'no-store', signal: AbortSignal.timeout(75000),
             headers: { 'Content-Type': 'application/json' },
-        });
-        const result = await response.json();
-        if (!response.ok) {
-            const error = new Error(typeof result.detail === 'string' ? result.detail : 'No se pudo completar la configuración.');
+        }).catch(() => { throw new Error('No pude conectar con IRIS. Espera un momento; si sigue igual, cierra la app y vuelve a abrirla.'); });
+        const result = await response.json().catch(() => null);
+        if (!response.ok || !result) {
+            const error = new Error(typeof result?.detail === 'string' ? result.detail : 'No se pudo completar la configuración.');
             error.status = response.status;
             throw error;
         }

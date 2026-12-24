@@ -2,9 +2,9 @@
   "schema": "iris.app-manifest/v1",
   "sdkVersion": 1,
   "id": "marketplace",
-  "name": "IRIS Marketplace",
+  "name": "Habilidades de IA",
   "version": "1.0.0",
-  "description": "Descubrir Skills y MCP",
+  "description": "Busca y añade habilidades y herramientas para la IA",
   "icon": "marketplace",
   "accent": "magenta",
   "presentation": "window",
@@ -15,7 +15,7 @@
   "launcher": {
     "visible": true,
     "order": 170,
-    "label": "Marketplace"
+    "label": "Habilidades de IA"
   },
   "ui": {
     "adapter": "legacy"

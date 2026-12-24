@@ -4,7 +4,20 @@ from __future__ import annotations
 import asyncio
 import math
 import uuid
+from dataclasses import dataclass
 from typing import Any
+
+
+@dataclass(slots=True)
+class TtsPlayback:
+    """Where a reply in parts sounds (core/spoken_reply.py), and how its latest part ended."""
+
+    owner: Any = None
+    outcome: str = ""
+
+    @property
+    def ended(self) -> bool:
+        return self.outcome == "ended"
 
 
 class TtsPlaybackReceipts:

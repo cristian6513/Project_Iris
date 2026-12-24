@@ -780,7 +780,7 @@ export class IrisPlayerApp {
                     </div>
                     <label class="iris-player-search">
                         ${playerIcon('search')}
-                        <input type="search" data-player-search value="${escapeAttr(this.query)}" placeholder="Buscar música, artistas o álbumes" autocomplete="off">
+                        <input type="search" aria-label="Buscar en tu música" data-player-search value="${escapeAttr(this.query)}" placeholder="Buscar música, artistas o álbumes" autocomplete="off">
                     </label>
                     <div class="iris-player-runtime">
                         <span>${playerIcon('lock')} Modo local</span>

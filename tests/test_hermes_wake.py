@@ -342,7 +342,6 @@ def test_native_server_spawn_error_is_a_controlled_gateway_failure() -> None:
     try:
         runtime = HermesWakeRuntime()
         with (
-            patch("core.hermes_wake.resolve_hermes_cli", return_value="hermes"),
             # ensure_gateway asks hermes_command_prefix (core.hermes_runtime), which would look for a
             # real Hermes on this PC: the test names one, so it never depends on the machine.
             patch("core.hermes_wake.hermes_command_prefix", return_value=["hermes"]),

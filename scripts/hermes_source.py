@@ -7,7 +7,9 @@ runtime file is written; callers supply a new Hermes source destination.
 The exported bytes are upstream's, except for the reviewed IRIS patches listed in
 the pin (``source_patches``). Each one names the exact upstream file hash it was
 written against and the hash of the result, so an upstream change to that file
-stops the build until the patch is reviewed again or dropped.
+stops the build until the patch is reviewed again or dropped. A patch that needs a
+file of its own lists it in ``source_additions``: a file of this repository, pinned by
+hash, that upstream must not have.
 
 Hermes 1.0 moved some model providers out of core into official catalog plugins.
 The pin can bundle such a plugin (``bundled_plugins``) from its own hashed Git
@@ -67,6 +69,7 @@ WINDOWS_RESERVED_NAMES = frozenset({
 
 _PATCH_ID = re.compile(r"[a-z0-9][a-z0-9-]{2,63}")
 _HASH = re.compile(r"[0-9a-f]{64}")
+REPOSITORY = Path(__file__).resolve().parents[1]
 _REVISION = re.compile(r"[0-9a-f]{40}")
 # A bundled plugin is a model provider: Hermes imports those from plugins/model-providers/
 # (providers/__init__.py), without plugins.enabled, like the providers core still ships.
@@ -236,6 +239,37 @@ def _patch_entries(patches: list, label: str, path_ok) -> dict[str, dict[str, An
             by_file[path] = {"id": patch_id, "sha256": digests[0], "patched_sha256": digests[1],
                              "replace": [(step["old"], step["new"]) for step in steps]}
     return by_file
+
+
+def _additions(pin: Mapping[str, Any], repository: Path) -> dict[str, bytes]:
+    """The reviewed IRIS files the pin adds to the engine: ``{engine path: bytes}``.
+
+    Each entry is ``{"path", "from", "sha256", "reason"}``; ``from`` is relative to this repository.
+    """
+    entries = pin.get("source_additions", [])
+    if not isinstance(entries, list):
+        raise HermesSourceError("Hermes source_additions must be a list.")
+    payloads: dict[str, bytes] = {}
+    for item in entries:
+        if not isinstance(item, Mapping) or set(item) != {"path", "from", "sha256", "reason"}:
+            raise HermesSourceError("Invalid Hermes source addition.")
+        for key in ("path", "from"):
+            parts = PurePosixPath(item[key]).parts if isinstance(item[key], str) else ()
+            if (not parts or str(PurePosixPath(*parts)) != item[key] or not item[key].endswith((".py", ".json"))
+                    or any(part in {".", "..", "/"} or ":" in part or "\\" in part for part in parts)):
+                raise HermesSourceError(f"Unexpected path in a Hermes source addition: {item[key]!r}.")
+        path, origin = item["path"], repository.joinpath(*PurePosixPath(item["from"]).parts)
+        if PurePosixPath(path).parts[0] not in CODE_DIRECTORIES or not _allowed(path) or path in payloads:
+            raise HermesSourceError(f"Unexpected path in a Hermes source addition: {path!r}.")
+        if not isinstance(item["reason"], str) or not item["reason"].strip():
+            raise HermesSourceError(f"The Hermes source addition {path} needs a reason.")
+        if origin.is_symlink() or not origin.is_file():
+            raise HermesSourceError(f"Missing file for a Hermes source addition: {item['from']}.")
+        payload = origin.read_bytes()
+        if hashlib.sha256(payload).hexdigest() != item["sha256"]:
+            raise HermesSourceError(f"{item['from']} does not match its reviewed hash: review it and update the pin.")
+        payloads[path] = payload
+    return payloads
 
 
 def _plugin_file(path: object) -> bool:
@@ -421,7 +455,7 @@ def _source_version(payload: bytes) -> str | None:
 
 def extract_hermes_source(
     archive: str | Path, destination: str | Path, pin: Mapping[str, Any],
-    plugin_archives: Mapping[str, str | Path] | None = None,
+    plugin_archives: Mapping[str, str | Path] | None = None, *, repository: Path = REPOSITORY,
 ) -> dict[str, Any]:
     """Atomically create *destination* (the Hermes root) from reviewed Git bytes.
 
@@ -433,6 +467,7 @@ def extract_hermes_source(
     Files named in the pin's ``source_patches`` are written with their reviewed IRIS
     patch applied (``apply_source_patch``); the result lists the patch ids, and the version's full
     runtime pin (``source_patches``) records them. ``runtime-pin.json`` here keeps its three fields.
+    ``source_additions`` are read from *repository* and never replace an upstream file.
 
     Each of the pin's ``bundled_plugins`` needs its archive in *plugin_archives* (by id). Its
     reviewed files are read, checked and patched before anything is written, and land in the same
@@ -441,6 +476,7 @@ def extract_hermes_source(
     version, revision, expected_archive_hash, source_hashes = _validate_pin(pin)
     prefix, stamp_policy = _archive_prefix(pin), _stamp_policy(pin)
     patches = _validate_patches(pin)
+    additions = _additions(pin, repository)
     bundled = _validate_bundled_plugins(pin)
     plugin_archives = dict(plugin_archives or {})
     if set(plugin_archives) != {plugin["id"] for plugin in bundled}:
@@ -501,6 +537,9 @@ def extract_hermes_source(
                     other.casefold().startswith(f"{PurePosixPath(name).parent.as_posix().casefold()}/")
                     for other in selected):
                 raise HermesSourceError(f"Bundled plugin path collides with the Hermes source: {name}.")
+        for name in additions:
+            if name.casefold() in taken or name in plugin_files:
+                raise HermesSourceError(f"An added IRIS file already exists in the Hermes source: {name}.")
         patch_ids = sorted({spec["id"] for spec in patches.values()})
         destination_path.parent.mkdir(parents=True, exist_ok=True)
         _reject_linked_destination(destination_path)
@@ -516,7 +555,7 @@ def extract_hermes_source(
                 # Do not apply archive ownership, modes, links or metadata.
                 with source.extractfile(member) as handle, target.open("xb") as output:
                     shutil.copyfileobj(handle, output)
-            for name, payload in plugin_files.items():
+            for name, payload in {**plugin_files, **additions}.items():
                 target = temporary.joinpath(*PurePosixPath(name).parts)
                 target.parent.mkdir(parents=True, exist_ok=True)
                 with target.open("xb") as output:
@@ -545,6 +584,7 @@ def extract_hermes_source(
         "source_files": len(selected),
         "source_bytes": sum(len(patched[name]) if name in patched else item.size for name, item in selected.items()),
         "version": version, "revision": revision, "patches": patch_ids,
+        "additions": sorted(additions),
         "bundled_plugins": sorted(plugin["id"] for plugin in bundled),
         "bundled_patches": sorted({spec["id"] for plugin in bundled for spec in plugin["patch_specs"].values()}),
     }

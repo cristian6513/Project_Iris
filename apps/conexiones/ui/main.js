@@ -1,7 +1,8 @@
 /**
  * Conexiones (F10.4): the window over Iris' Google connections, which Core owns (F10.1–F10.3).
- * Two ways to connect Google: «Google (en este PC)», the default, and «Cuenta de Nous
- * (conectores en la nube)» (nous.js), which works only while Permisos allows it.
+ * Two ways to connect Google: «Cuenta de Nous (conectores en la nube)» (nous.js), the easy one,
+ * which works only while Permisos allows it, and «Google (en este PC)», which needs a Google Cloud
+ * project. The easy one is drawn first until a Google account is connected on this PC.
  *
  * It never holds a credential. It reads GET /api/connections/google (this PC only) and shows the
  * accounts, the permissions Google really granted, and how far each service was read: states and
@@ -11,7 +12,7 @@
  * says otherwise: opening the browser is not authorizing. Polling runs only while it is visible.
  */
 
-import { createNousSection } from './nous.js?v=1';
+import { createNousSection } from './nous.js?v=2';
 
 const CSS = 'conexiones';
 const API = '/api/connections/google';
@@ -20,7 +21,7 @@ const POLL_READING_MS = 3000;
 const GOOGLE_CONSENT = 'https://accounts.google.com/';
 const ACTIVE = new Set(['starting', 'awaiting_user', 'validating']);
 const MAX_CLIENT_BYTES = 64 * 1024;
-const CLIENT_HELP = 'Usa el JSON de un cliente OAuth de tipo Aplicación de escritorio. No una API key ni un archivo de cuenta de servicio.';
+const CLIENT_HELP = 'Usa el JSON de un cliente OAuth de tipo Aplicación de escritorio. No sirve una clave (API key) ni un archivo de cuenta de servicio.';
 
 export const SERVICES = Object.freeze([
     { id: 'calendar.read', name: 'Calendario', unit: ['evento', 'eventos'],
@@ -552,7 +553,7 @@ export function createApp(context = {}, { fetchImpl = (...args) => globalThis.fe
         panel.append(el('h3', 'client-title', config.configured ? 'Cliente de Google configurado' : 'Configura el acceso a Google'));
         panel.append(el('p', 'client-description', config.configured
             ? 'La configuración está lista. El acceso a tu cuenta se concede después en Google.'
-            : 'Importa las credenciales de tu proyecto para conectar Calendario o Correo. Se guardan protegidas en tu perfil de Iris.'));
+            : 'Importa el archivo de tu proyecto para conectar Calendario o Correo. Se guarda protegido en tu perfil de Iris. Si no tienes un proyecto en Google Cloud, usa «Cuenta de Nous».'));
         if (!config.can_change) panel.append(el('p', 'client-blocked', 'Para cambiar el cliente, desconecta las cuentas activas y termina las autorizaciones o lecturas pendientes.'));
         if (config.error) panel.append(el('p', 'client-error', 'No se pudo abrir la configuración guardada. Puedes volver a importar el cliente.'));
         const editing = !config.configured || state.clientEditing;
@@ -601,12 +602,11 @@ export function createApp(context = {}, { fetchImpl = (...args) => globalThis.fe
         const app = el('section');
         const header = el('header', 'header');
         header.append(el('h2', 'title', 'Conexiones'),
-            el('p', 'intro', 'Cuentas de Google que Calendario y Correo pueden leer. Conectar no lee nada hasta que lo pidas; nada se envía a la IA.'));
+            el('p', 'intro', 'Cuentas de Google para Calendario y Correo, y las apps que vincules en tu cuenta de Nous. Cada sección dice qué lee IRIS y qué puede usar el motor de IA.'));
         app.append(header);
         const google = el('section', 'google');
-        google.append(el('h3', 'source-title', 'Google (en este PC)'),
-            el('p', 'source-text', 'La forma predeterminada. IRIS se conecta a Google desde este equipo y guarda aquí lo que lee.'));
-        app.append(google);
+        google.append(el('h3', 'source-title', 'Google (en este PC) · avanzado'),
+            el('p', 'source-text', 'IRIS se conecta a Google desde este equipo, sin pasar por Nous, y guarda aquí lo que lee. Necesitas crear un proyecto en Google Cloud y traer su archivo: toma varios pasos.'));
         const status = el('p', 'status', state.status === 'loading' ? 'Cargando…'
             : state.status === 'error' ? `${state.error} Pulsa «Reintentar».` : state.notice);
         status.setAttribute('role', 'status');
@@ -624,7 +624,8 @@ export function createApp(context = {}, { fetchImpl = (...args) => globalThis.fe
             }
             if (state.available && !sessionActive() && !state.clientEditing && !state.busy.has('client')) google.append(newConnection());
         }
-        app.append(nous.view());
+        // The easiest way first; whoever already connected Google on this PC keeps that one on top.
+        app.append(...(state.accounts.length ? [google, nous.view()] : [nous.view(), google]));
         root.replaceChildren(app);
         if (focused) {
             const again = (function find(node) {

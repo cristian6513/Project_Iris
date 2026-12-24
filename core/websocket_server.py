@@ -43,6 +43,7 @@ from fastapi import (
     WebSocket,
     WebSocketDisconnect,
 )
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
@@ -63,6 +64,7 @@ from core.capability_permissions import (
 from core.capability_permissions import (
     capability_center_snapshot as build_capability_center_snapshot,
 )
+from core.permission_recovery import PermissionsUnavailable
 from core.companion_auth import (
     COMPANION_TOKEN_HEADER,
     COMPANION_WS_PROTOCOL,
@@ -86,7 +88,7 @@ from core.asset_uploads import (
     validate_asset,
 )
 from core.upload_routes import asset_upload_route
-from core.config import IRISConfig, get_iris_home
+from core.config import IRISConfig, get_iris_home, save_error
 from core.async_agents import ManualRunStore, result_text
 from core.async_agents_api import router as async_agents_router
 from core.document_attachments import (
@@ -110,8 +112,10 @@ from core.google_api import create_google_router, require_local_peer
 from core.desktop_widgets import create_desktop_widgets_router, forget_app
 from core.app_packages import create_app_packages_router, installed_catalog
 from core.engine_plugins import EnginePlugins, create_engine_plugins_router
-from core import computer_use
+from core import computer_use, engine_supervisor
+from core.safe_errors import invalid_request, log_failure, told
 from core.hermes_bridge import APPROVAL_ASKER
+from core.open_turns import OpenTurn, OpenTurns
 from core.hermes_mcp import _engine_version as hermes_engine_version
 from core.install_confirmation import InstallConfirmation
 from core.workspace_sync import get_hermes_home
@@ -147,9 +151,10 @@ from core.request_security import (
     is_public_bootstrap_path,
     is_trusted_http_host,
     is_trusted_local_origin,
+    refuse_foreign_frames,
 )
 from core.surface_registry import SurfaceRegistry
-from core.tts_playback import TtsPlaybackReceipts
+from core.tts_playback import TtsPlayback, TtsPlaybackReceipts
 from core.version import __version__ as IRIS_VERSION
 from core.vision_assistant import (
     VisionAssistantRuntime,
@@ -212,7 +217,8 @@ _app_action_registry = AppActionRegistry()
 _app_extensions = AppExtensions(get_iris_home, registry=_app_action_registry,
                                 notices=lambda: _app_notices, notices_changed=lambda: _app_notices_changed())
 register_player_actions(_app_action_registry, track_label=lambda track_id: _player_library().track_label(track_id))
-register_google_actions(_app_action_registry, lambda: _google_service)
+# The chat reads what Correo and Calendario show: Google on this PC and the Nous account's links.
+register_google_actions(_app_action_registry, lambda: _google_service, lambda: _nous_connectors)
 _app_actions = AppActionBridge(
     _app_action_registry,
     surfaces=lambda: _surface_registry,
@@ -264,6 +270,7 @@ _cron_deliveries: cron_deliveries.CronDeliveryStore | None = None
 _background_deliveries: set[asyncio.Task] = set()
 _background_turns: set[asyncio.Task] = set()
 _turn_epoch = 0  # +1 per turn that arrives: a photo is only asked for the latest one
+_open_turns = OpenTurns()  # the turns not ended yet, for windows that open halfway and for «Detener»
 # The turn this task is running, so that what it reports says which turn it belongs to.
 current_turn: ContextVar[int | None] = ContextVar("iris_current_turn", default=None)
 # +1 each time Core applies a permission change: a photo or capture still preparing
@@ -346,6 +353,9 @@ app = FastAPI(
     description="API local de IRIS OS",
     version=IRIS_VERSION,
 )
+
+
+app.add_exception_handler(RequestValidationError, invalid_request)
 
 
 @app.exception_handler(runtime_policy.RuntimePolicyError)
@@ -527,6 +537,7 @@ async def enforce_mutation_origin(request: Request, call_next):
                 headers={"Cache-Control": "no-store"},
             )
     response = await call_next(request)
+    refuse_foreign_frames(response, desktop=True)
     if not public_bootstrap or "pair" in request.query_params:
         response.headers["Cache-Control"] = "no-store"
     if "pair" in request.query_params:
@@ -561,10 +572,12 @@ app.include_router(create_google_router(lambda: _google_service))
 app.include_router(create_calendar_preferences_router(lambda: _calendar_runtime))
 app.include_router(create_calendar_router(lambda: _calendar_runtime))
 app.include_router(create_mail_router(lambda: _google_service, lambda: _nous_connectors))
-app.include_router(create_nous_router(lambda: _nous_connectors, lambda: _google_service))
+app.include_router(create_nous_router(lambda: _nous_connectors, lambda: _google_service,
+                                     block_cloud=lambda: _block_cloud_connectors()))
 app.include_router(create_classification_router(lambda: _mail_classification))
 app.include_router(create_meeting_router(lambda: _meeting_preparation))
-app.include_router(create_desktop_widgets_router(get_iris_home, installed=lambda: installed_catalog(get_iris_home())))
+app.include_router(create_desktop_widgets_router(get_iris_home, installed=lambda: installed_catalog(get_iris_home()),
+                                                 home_defaults=lambda: IRISConfig.load().home_defaults))
 def _store_app_name(app_id: str) -> str | None:
     """The name of an app installed from Iris Store, or None: only those may post notices."""
     from core.app_packages import open_store
@@ -619,6 +632,7 @@ app.include_router(app_notices.app_notices_router(
     installed=lambda app_id, installation, work: _app_extensions.for_installation(app_id, installation, work),
     changed=lambda: _app_notices_changed(), require_local=require_local_peer))
 app.include_router(create_theme_fonts_router(get_iris_home))
+app.include_router(engine_supervisor.router)
 # F09.3/F09.4: Python services and operations of reviewed apps (none ships yet).
 include_app_services(app, operations=_app_action_registry)
 
@@ -695,6 +709,8 @@ async def websocket_endpoint(websocket: WebSocket) -> None:
                 "hermes_wake_active": bool(
                     getattr(getattr(app.state, "hermes_wake", None), "listening", False)
                 ),
+                "engine": engine_supervisor.public_state(),
+                "turns": _open_turns.snapshot(),
             },
         })
 
@@ -707,10 +723,13 @@ async def websocket_endpoint(websocket: WebSocket) -> None:
         agent = getattr(app.state, "agent", None)
         if agent is not None:
             try:
+                unanswered = {turn.number: turn for turn in _open_turns.open()}
                 history = await agent.memory.recall(
                     session_id=agent._session_id,
                     limit=30,
                 )
+                # Read twice: a turn may start, store its question or end while the memory answers.
+                unanswered.update((turn.number, turn) for turn in _open_turns.open())
                 # Filter out anything that would feel like clutter on
                 # reload — system prompts, empty messages, debug entries.
                 clean = [
@@ -723,6 +742,7 @@ async def websocket_endpoint(websocket: WebSocket) -> None:
                     for h in history
                     if h.get("content") and h.get("role") in ("user", "IRIS")
                 ]
+                clean = _open_turns.with_questions(clean, unanswered.values())
                 if clean:
                     await websocket.send_json({
                         "type": "chat_history",
@@ -1062,14 +1082,14 @@ async def _handle_face_message(websocket: WebSocket, message: Any) -> None:
         _apply_identity_to_running_agent(getattr(app.state, "agent", None), cfg)
     elif msg_type == "launch_wizard":
         _surface_registry.mark_interaction(websocket)
-        voice_settings = payload.get("section") == "voice"
-        if await _open_setup_wizard(voice_settings) == "failed":
+        section = payload.get("section") if payload.get("section") in _SETUP_WIZARD_SECTIONS else ""
+        if await _open_setup_wizard(section) == "failed":
             await websocket.send_json({"type": "wizard_launch_failed", "payload": {
                 "message": "No pude abrir Configuración. Ábrela desde IRIS OS.",
-                "section": "voice" if voice_settings else "",
+                "section": section,
             }})
             return
-        if not voice_settings:
+        if not section:
             await websocket.send_json({"type": "wizard_launched", "url": _SETUP_WIZARD_URL})
     elif msg_type == "user_text":
         # Typed message from the side-panel chat. Without this handler
@@ -1091,6 +1111,9 @@ async def _handle_face_message(websocket: WebSocket, message: Any) -> None:
                 },
             })
             return
+        # Half an emoji (a text cut by another program) is not valid UTF-8: the engine's request, the
+        # memory and the log all failed on it, and Iris said she had no connection (2026-12-22).
+        raw_text = raw_text.encode("utf-8", "ignore").decode("utf-8")
         _surface_registry.mark_interaction(websocket)
         _note_iris_interaction(websocket)
         await _stop_inbox_voice()
@@ -1108,6 +1131,7 @@ async def _handle_face_message(websocket: WebSocket, message: Any) -> None:
                 else None
             ),
             camera_question=payload.get("camera_question") is True,
+            message_id=payload.get("message_id"),
         ))
     elif msg_type == "app_message":
         # «Avisar a Iris» from an installed app, after the person's click in this PC's window.
@@ -1130,7 +1154,7 @@ async def _handle_face_message(websocket: WebSocket, message: Any) -> None:
         _note_iris_interaction(websocket)
         await _stop_inbox_voice()
         _spawn_turn(_handle_user_text(websocket, app_messages.turn_text(name, text, data),
-                                      memory_text=app_messages.memory_text(name, text)))
+                                      memory_text=app_messages.memory_text(name, text), message_id=request_id))
     elif msg_type == "hermes_command":
         # Slash commands have their own dispatcher. Never let an unsupported
         # command fall through to the LLM as ordinary prose: the catalogue
@@ -1145,6 +1169,7 @@ async def _handle_face_message(websocket: WebSocket, message: Any) -> None:
                 if isinstance(payload.get("reasoning_effort"), str)
                 else None
             ),
+            message_id=payload.get("message_id"),
         )
     elif msg_type == "vision_snapshot_result":
         if not isinstance(payload, dict) or not _snapshot_broker.answer(websocket, payload):
@@ -1194,14 +1219,12 @@ async def _handle_face_message(websocket: WebSocket, message: Any) -> None:
         if isinstance(payload, dict):
             _app_actions.answer(websocket, msg_type, payload)
     elif msg_type == "barge_in":
-        # A connected client can still interrupt an in-flight reply explicitly.
+        # «Detener»: the current reply only, never a background task.
         _surface_registry.mark_interaction(websocket)
-        agent = getattr(app.state, "agent", None)
-        if agent is not None:
-            try:
-                await agent.interrupt(reason="barge_in")
-            except Exception:
-                logger.exception("barge_in handler failed")
+        try:
+            await _stop_reply(payload.get("turn"))
+        except Exception:
+            logger.exception("barge_in handler failed")
     elif msg_type == "user_emotion":
         # Camera-derived emotion snapshot from the face layer's
         # EmotionClassifier. Stored on app.state so `agent._think()`
@@ -1391,8 +1414,7 @@ async def network_info(request: Request) -> JSONResponse:
          the QR code instead of advertising a useless URL.
 
     Bind status is best-effort: we look at the configured
-    `websocket_host` plus a probe of Hermes' .env for
-    `API_SERVER_HOST`. We do NOT inspect the actual socket — that would
+    `websocket_host`. We do NOT inspect the actual socket — that would
     require platform-specific code (Windows vs POSIX) for marginal
     benefit. The configured value is what the user sees in the wizard
     and what survives restarts.
@@ -1421,16 +1443,6 @@ async def network_info(request: Request) -> JSONResponse:
     # ip won't work for other devices. Surface that in the response.
     bound_for_lan = ws_host in ("0.0.0.0", "::") or ws_host == lan_ip
 
-    # Read Hermes' api-server bind from its env file — needed for
-    # full multi-device LLM access. Best-effort; on missing file we
-    # just say "unknown" instead of guessing.
-    hermes_bind = "unknown"
-    try:
-        from wizard.hermes_config import read_api_server_host
-        hermes_bind = read_api_server_host() or "127.0.0.1"
-    except Exception:
-        pass
-
     # core/agent.py sets ``app.state.tls_enabled = True`` when uvicorn
     # was launched with auto-generated cert paths (see core/tls.py). The
     # face/avatar UI URL we hand to the QR code must match the scheme
@@ -1454,7 +1466,6 @@ async def network_info(request: Request) -> JSONResponse:
         "websocket_host":   ws_host,
         "lan_access":       bool(cfg.lan_access),
         "bound_for_lan":    bound_for_lan,
-        "hermes_bind":      hermes_bind,
         "tls_enabled":      tls_enabled,
         # Fully-qualified URLs for the UI to display + QR-encode.
         "avatar_url":       f"{scheme}://{lan_ip}:{ws_port}/face/{pair_query}",
@@ -1466,11 +1477,12 @@ async def network_info(request: Request) -> JSONResponse:
 
 @app.post("/api/lan-access")
 async def update_lan_access(enabled: bool = Body(..., embed=True)) -> JSONResponse:
-    """Persist IRIS and Hermes LAN binds without pretending to hot-rebind.
+    """Persist IRIS' LAN bind without pretending to hot-rebind.
 
-    Uvicorn and Hermes already own listening sockets at this point, so a
-    restart is required whenever their persisted bind changes. If Hermes is
-    not installed yet we save only the IRIS preference and report that fact.
+    Uvicorn already owns its listening socket at this point, so a restart is
+    required whenever the persisted bind changes. The AI engine is not part of
+    this: other devices talk to IRIS, and the engine always stays on 127.0.0.1
+    (``wizard.hermes_config.ensure_engine_loopback``, audit 2026-12-20).
     """
     target_host = "0.0.0.0" if enabled else "127.0.0.1"
     cfg = IRISConfig.load()
@@ -1483,33 +1495,6 @@ async def update_lan_access(enabled: bool = Body(..., embed=True)) -> JSONRespon
         or token_changed
     )
 
-    hermes_changed = False
-    hermes_available = False
-    hermes_detail = "El motor de IA no está instalado; solo se guardó el acceso de IRIS."
-    previous_hermes_host = ""
-    try:
-        from wizard.hermes_config import (
-            has_hermes_workspace,
-            read_api_server_host,
-            write_api_server_host,
-        )
-
-        hermes_available = has_hermes_workspace()
-        if hermes_available:
-            previous_hermes_host = read_api_server_host()
-            hermes_changed = write_api_server_host(target_host)
-            hermes_detail = (
-                "El motor de IA quedará disponible en tu red local cuando lo reinicies."
-                if enabled else
-                "El motor de IA volverá a aceptar conexiones solo desde este equipo cuando lo reinicies."
-            )
-    except Exception as exc:
-        logger.warning("Could not update Hermes LAN bind: %s", exc)
-        return JSONResponse(
-            {"status": "error", "detail": "No se pudo cambiar el acceso del motor de IA a tu red local."},
-            status_code=500,
-        )
-
     if runtime_changed:
         cfg.lan_access = enabled
         cfg.websocket_host = target_host
@@ -1518,16 +1503,9 @@ async def update_lan_access(enabled: bool = Body(..., embed=True)) -> JSONRespon
         try:
             cfg.save()
         except Exception as exc:
-            # Keep the two persisted configurations aligned if IRIS fails to
-            # save after Hermes was already updated.
-            if hermes_available and hermes_changed:
-                try:
-                    write_api_server_host(previous_hermes_host or "127.0.0.1")
-                except Exception:
-                    logger.exception("Could not roll back Hermes LAN bind")
             logger.warning("Could not save IRIS LAN preference: %s", exc)
             return JSONResponse(
-                {"status": "error", "detail": "No se pudo guardar la configuración de IRIS."},
+                {"status": "error", "detail": save_error(exc, "No se pudo guardar la configuración de IRIS.")},
                 status_code=500,
             )
 
@@ -1535,10 +1513,7 @@ async def update_lan_access(enabled: bool = Body(..., embed=True)) -> JSONRespon
         "status": "ok",
         "enabled": enabled,
         "websocket_host": target_host,
-        "hermes_bind": target_host if hermes_available else "unavailable",
-        "hermes_detail": hermes_detail,
         "needs_runtime_restart": runtime_changed,
-        "needs_gateway_restart": hermes_changed,
     })
 
 
@@ -1563,6 +1538,7 @@ async def _handle_hermes_command(
     line: str,
     *,
     reasoning_effort: str | None = None,
+    message_id: Any = None,
 ) -> None:
     """Dispatch an IRIS-safe slash command without blocking the event loop."""
     clean_line = str(line or "").strip()
@@ -1577,8 +1553,8 @@ async def _handle_hermes_command(
 
         result = await asyncio.to_thread(execute_hermes_command, clean_line)
     except Exception as exc:
-        logger.exception("Hermes slash-command dispatcher failed")
-        result = {"ok": False, "kind": "message", "text": f"No pude ejecutar el comando: {exc}"}
+        result = {"ok": False, "kind": "message", "text": told(
+            logger, exc, "No pude ejecutar ese comando. Espera un momento y vuelve a intentarlo.")}
 
     if result.get("kind") == "agent_prompt" and result.get("ok"):
         await _handle_user_text(
@@ -1586,6 +1562,7 @@ async def _handle_hermes_command(
             str(result.get("prompt") or ""),
             reasoning_effort=reasoning_effort,
             memory_text=str(result.get("memory_text") or clean_line),
+            message_id=message_id,
         )
         return
     await websocket.send_json({
@@ -1610,6 +1587,81 @@ async def _running_turn_superseded(agent: Any) -> bool:
         return False
 
 
+def _person_text(text: str, images: list[str] | None = None) -> str:
+    """What the person said, as the turn uses it and the chat keeps it; empty for an empty message."""
+    text = (text or "").strip()
+    if not text:
+        # An image-only turn (the user drops an image without typing) asks something concrete.
+        return "¿Qué ves en esta imagen?" if images else ""
+    # Hard cap on text length — the chat composer can inline whole
+    # text files as fenced blocks (~256 KB each, up to several at a
+    # time), and an unbounded prose payload here would blow the LLM
+    # context window and burn tokens. 512 KB ≈ 130k tokens, already
+    # past most context windows; anything larger is almost certainly
+    # accidental. Truncate with a visible marker so the LLM (and the
+    # user) knows content was dropped instead of silently corrupting.
+    _MAX_TEXT_BYTES = 512 * 1024
+    encoded = text.encode("utf-8", errors="ignore")
+    if len(encoded) > _MAX_TEXT_BYTES:
+        truncated = encoded[:_MAX_TEXT_BYTES].decode("utf-8", errors="ignore")
+        text = (
+            truncated
+            + f"\n\n…[truncado en servidor: mensaje original ~{len(encoded)//1024} KB, "
+            f"límite {_MAX_TEXT_BYTES//1024} KB]"
+        )
+    return text
+
+
+async def _share_question(turn: OpenTurn, said: str) -> None:
+    """Show what the person said in every window: with two open, each one had only its own questions."""
+    said = said.strip()
+    if said:
+        turn.text, turn.said_at = said, time.time()
+        await broadcast_to_face("user_message", turn.question())
+
+
+async def _keep_question(turn_epoch: int | None, said: str) -> None:
+    """Store a question that will get no answer, once: stopped or failed, it stays in the chat."""
+    agent = getattr(app.state, "agent", None)
+    turn = _open_turns.get(turn_epoch)
+    if turn is not None:
+        if turn.kept:
+            return
+        turn.kept = True
+    if agent is None or not said.strip():
+        return
+    try:
+        await agent.memory.remember("user", said.strip(), session_id=agent._session_id)
+    except Exception as exc:
+        logger.warning("Could not keep the unanswered message (%s)", type(exc).__name__)
+
+
+async def _stop_reply(number: Any = None) -> None:
+    """«Detener» in the chat: stop what Iris is doing now, and nothing else.
+
+    ``number`` is the turn the window showed. If it ended meanwhile the click came late, and must
+    not stop the next one. Messages waiting behind it are kept: the next one starts.
+    """
+    agent = getattr(app.state, "agent", None)
+    shown = _open_turns.get(number)
+    if agent is None or (number is not None and shown is None):
+        return
+    running = getattr(agent, "_current_turn_task", None)
+    if running is not None and running.done():
+        running = None
+    turn = _open_turns.of(running)
+    if shown is not None and shown is not turn:
+        # Still waiting for its place: it has no engine run yet, so its own task is all there is.
+        shown.stopped = True
+        if shown.task is not None:
+            shown.task.cancel()
+        if running is None or turn is not None:
+            return  # another message being answered goes on; a result being told aloud does not
+    elif turn is not None:
+        turn.stopped = True
+    await agent.interrupt(reason="barge_in", **({"expected_turn": running} if running is not None else {}))
+
+
 async def _handle_user_text(
     websocket: WebSocket | None,
     text: str,
@@ -1620,6 +1672,7 @@ async def _handle_user_text(
     camera_question: bool = False,
     voice_guard: Callable[[], bool] | None = None,
     voice_transcript: dict[str, Any] | None = None,
+    message_id: Any = None,
 ) -> None:
     # A new turn ends a photo an earlier turn is still waiting for, so that
     # turn answers at once and releases the conversation, and an earlier turn
@@ -1636,9 +1689,14 @@ async def _handle_user_text(
     # Surfaces go by this number and not by the clock: the end of a stopped turn, its late tool
     # events and the next message can cross on the way. It ends however the turn ends.
     turn = current_turn.set(epoch)
+    opened = _open_turns.begin(epoch, message_id=message_id, task=asyncio.current_task())
+    said = memory_text or _person_text(text, images)
+    cancelled = False
     try:
         await _game_sessions.commentary.begin_human(asyncio.current_task())
         await broadcast_to_face("turn_started", {"turn": epoch})
+        if voice_guard is None:
+            await _share_question(opened, said)
         _visual_gates.close(reason="superseded")  # the earlier turn's code no longer serves
         _desktop_gates.close(reason="superseded")  # for its desktop actions either
         await _cancel_desktop_confirmations("superseded")
@@ -1652,6 +1710,8 @@ async def _handle_user_text(
                     return
                 _note_iris_interaction(websocket)
                 await broadcast_to_face("voice_transcript", voice_transcript or {})
+                await _share_question(opened, said)
+            _open_turns.running(opened)
             await _handle_user_text_unlocked(
                 websocket, text, images=images,
                 reasoning_effort=reasoning_effort, memory_text=memory_text,
@@ -1669,11 +1729,20 @@ async def _handle_user_text(
             await agent.interrupt(reason="provider_changed", expected_turn=running_turn)
         async with conversation_lock:
             await run()
+    except asyncio.CancelledError:
+        cancelled = True
+        if opened.text:  # stopped while it still waited for its place
+            await _keep_question(epoch, said)
+        raise
     finally:
         _game_sessions.commentary.end_human(asyncio.current_task())
         _game_sessions.release_turn(asyncio.current_task())
         current_turn.reset(turn)
-        await asyncio.shield(broadcast_to_face("turn_ended", {"turn": epoch}))
+        _open_turns.end(opened)
+        ended: dict[str, Any] = {"turn": epoch}
+        if cancelled and opened.stopped:  # what the chat says about it
+            ended.update(stopped=True, replied=opened.replied, acted=opened.acted)
+        await asyncio.shield(broadcast_to_face("turn_ended", ended))
 
 
 def _is_local_client(client: Any) -> bool:
@@ -1681,13 +1750,15 @@ def _is_local_client(client: Any) -> bool:
 
 
 _SETUP_WIZARD_URL = "http://127.0.0.1:8000/ui/"
+_SETUP_WIZARD_SECTIONS = ("voice", "ai")
 _SETUP_WIZARD_STARTING_S = 10.0  # the new process opens its own page once it is listening
 _setup_wizard: subprocess.Popen | None = None  # the Configuración process Core started
 _setup_wizard_started_at = float("-inf")
 
 
-async def _open_setup_wizard(voice_settings: bool) -> str:
+async def _open_setup_wizard(section: str = "") -> str:
     """Open Configuración for a window on this PC: «started», «open» or «failed».
+    ``section`` is one of ``_SETUP_WIZARD_SECTIONS``, or nothing for the start.
 
     One process at a time (audit H13): while the one Core started is still running, a new
     request opens its page in the browser again instead of starting another server. Right
@@ -1700,7 +1771,7 @@ async def _open_setup_wizard(voice_settings: bool) -> str:
         if time.monotonic() - _setup_wizard_started_at >= _SETUP_WIZARD_STARTING_S:
             import webbrowser
 
-            url = _SETUP_WIZARD_URL + ("?section=voice" if voice_settings else "")
+            url = _SETUP_WIZARD_URL + (f"?section={section}" if section else "")
             try:
                 await asyncio.to_thread(webbrowser.open, url)
             except Exception:
@@ -1709,8 +1780,8 @@ async def _open_setup_wizard(voice_settings: bool) -> str:
     logger.info("Lanzando Setup Wizard a petición del panel...")
     args = [sys.executable, "-m", "wizard.app"]
     options: dict[str, Any] = {"start_new_session": True}
-    if voice_settings:
-        args.append("--voice")
+    if section:
+        args.append(f"--{section}")
         if sys.platform == "win32":
             options["creationflags"] = subprocess.CREATE_NO_WINDOW
     try:
@@ -2426,12 +2497,24 @@ async def _close_visual_gate(gate: visual_requests.TurnGate) -> None:
         await _cancel_pending_snapshots("cancelled")
 
 
+async def _source_blocked(source: str) -> bool:
+    """True while Permisos blocks the camera or the screen for what Iris asks."""
+    for capability in visual_requests.PERMISSIONS[source]:
+        decision = await asyncio.to_thread(_capability_store.evaluate, capability, trigger="manual", confirmed=False)
+        if decision["verdict"] == "deny":
+            return True
+    return False
+
+
 async def _run_visual_request(token: str, source: str) -> dict[str, Any]:
     """One photo or capture Iris asked for, analysed for the turn that offered it."""
     gate, problem = _visual_gates.claim(token, source)
     if gate is None:
+        if problem in {"invalid_turn", "not_offered"} and await _source_blocked(source):
+            # No code was offered because of Permisos: asking again with another one never helps.
+            problem = "blocked"
         logger.info("Iris asked to look (%s) and was refused: %s", source, problem)  # never the code
-        return visual_requests.result(problem)
+        return visual_requests.blocked(source) if problem == "blocked" else visual_requests.result(problem)
     agent = getattr(app.state, "agent", None)
     if agent is None:
         return visual_requests.result("unavailable")
@@ -2655,6 +2738,12 @@ def _perform_desktop_action(request: desktop_actions.DesktopRequest,
     return {"done": bool(act(window))}
 
 
+async def _desktop_denied(capability: str) -> dict[str, Any]:
+    """Which permission blocks it: its own, or «Control del equipo» for all of them."""
+    base = (await asyncio.to_thread(_capability_store.evaluate, desktop_actions.BASE_PERMISSION))["verdict"]
+    return desktop_actions.denied(capability, base=base == "deny")
+
+
 async def _run_desktop_action(token: str, payload: dict[str, Any]) -> dict[str, Any]:
     """One desktop action Iris asked for, checked against the turn that offered it."""
     try:
@@ -2664,6 +2753,8 @@ async def _run_desktop_action(token: str, payload: dict[str, Any]) -> dict[str, 
     gate, problem = _desktop_gates.claim(token)
     if gate is None:
         logger.info("Iris asked for a desktop action (%s) and was refused: %s", request.action, problem)
+        if problem == "invalid_turn" and (await _desktop_verdicts())[request.capability] == "deny":
+            return await _desktop_denied(request.capability)  # the reason no code was offered
         return desktop_actions.result(problem)
     agent = getattr(app.state, "agent", None)
     if agent is None or not desktop_control.AVAILABLE:
@@ -2678,9 +2769,8 @@ async def _run_desktop_action(token: str, payload: dict[str, Any]) -> dict[str, 
         return desktop_actions.result("stale")
     verdicts = await _desktop_verdicts()
     if verdicts[request.capability] == "deny":
-        base = (await asyncio.to_thread(_capability_store.evaluate, desktop_actions.BASE_PERMISSION))["verdict"]
         await _desktop_audit(request, "deny", f"{request.action}: bloqueada por Permisos")
-        return desktop_actions.denied(request.capability, base=base == "deny")
+        return await _desktop_denied(request.capability)
     titles_allowed = verdicts["desktop.windows_list"] == "allow"
     window = None
     if request.targets_window:
@@ -2924,6 +3014,71 @@ async def _background_approval_audit(task: dict[str, Any], verdict: str, detail:
         logger.warning("Could not record a background task approval", exc_info=True)
     else:
         _invalidate_capability_center_cache()
+
+
+async def _ask_engine_approval(origin: Any, question: str, request: dict[str, Any]) -> str:
+    """What the engine asks in the middle of a chat turn: a computer-use step or a dangerous command."""
+    if request.get("action"):
+        return await _ask_computer_use(origin, question, request)
+    return await _ask_chat_command(question, request)
+
+
+async def _chat_command_audit(verdict: str, detail: str) -> None:
+    """Permisos' activity log: the answer, never the command."""
+    try:
+        await asyncio.to_thread(_capability_store.record_event, "terminal_approval", capability="terminal.execute",
+                                verdict=verdict, detail=f"Orden delicada en el chat: {detail}")
+    except Exception:
+        logger.warning("Could not record a chat command approval", exc_info=True)
+    else:
+        _invalidate_capability_center_cache()
+
+
+async def _ask_chat_command(question: str, request: dict[str, Any]) -> str:
+    """A dangerous command of the conversation: the dialog of background tasks, «Permitir una vez» or «No».
+
+    Local surfaces only: the command can hold private text. No window, no answer in time or a
+    command too long to show whole: no.
+    """
+    surface = _background_approval_surface()
+    if surface is None or len(request["command"]) > background_tasks.COMMAND_CHARS:
+        await _chat_command_audit("deny", "sin ventana de Iris para preguntar" if surface is None
+                                  else "demasiado larga para mostrarla entera")
+        return "deny"
+    timeout = background_tasks.approval_timeout(request)
+    pending = _background_approvals.open(surface, {"chat": request["run_id"]}, timeout=timeout)
+
+    async def close(reason: str) -> None:
+        _background_approvals.close(pending.request_id, reason)
+        try:
+            await surface.send_json({"type": "background_approval_cancel",
+                                     "payload": {"request_id": pending.request_id}})
+        except Exception:
+            pass  # a closed surface has no dialog left to close
+
+    try:
+        await surface.send_json({"type": "background_approval_request", "payload": {
+            "request_id": pending.request_id, **background_tasks.chat_approval_dialog(request, question),
+            "timeout_s": int(timeout)}})
+        answer = await asyncio.wait_for(pending.future, timeout)
+    except asyncio.TimeoutError:
+        await close("timeout")
+        await _chat_command_audit("deny", "nadie respondió a tiempo")
+        return "deny"
+    except asyncio.CancelledError:
+        if asyncio.current_task().cancelling():  # the turn ended or was stopped
+            await asyncio.shield(close("cancelled"))
+            raise
+        await _chat_command_audit("deny", "se cerró la pregunta")
+        return "deny"
+    except Exception:
+        await close("error")
+        await _chat_command_audit("deny", "no se pudo preguntar")
+        return "deny"
+    allowed = (answer.get("confirmed") is True
+               and (await asyncio.to_thread(_capability_store.evaluate, "terminal.execute"))["verdict"] != "deny")
+    await _chat_command_audit("allow" if allowed else "deny", "permitida una vez" if allowed else "no permitida")
+    return "once" if allowed else "deny"
 
 
 async def _ask_background_approval(task: dict[str, Any], request: dict[str, Any]) -> str:
@@ -3416,33 +3571,9 @@ async def _handle_user_text_unlocked(
     on us to record both sides. Without this, reloading the page
     forgets the conversation entirely.
     """
-    text = (text or "").strip()
-    # Allow image-only turns (e.g. user drops an image without typing
-    # — "what is this?" implied). Drop only when BOTH text and images
-    # are empty, which means the message is purely accidental noise.
-    if not text and not images:
-        return
-    if not text and images:
-        # Sensible default — gives the LLM something concrete to react
-        # to without the user having to type anything.
-        text = "¿Qué ves en esta imagen?"
-
-    # Hard cap on text length — the chat composer can inline whole
-    # text files as fenced blocks (~256 KB each, up to several at a
-    # time), and an unbounded prose payload here would blow the LLM
-    # context window and burn tokens. 512 KB ≈ 130k tokens, already
-    # past most context windows; anything larger is almost certainly
-    # accidental. Truncate with a visible marker so the LLM (and the
-    # user) knows content was dropped instead of silently corrupting.
-    _MAX_TEXT_BYTES = 512 * 1024
-    encoded = text.encode("utf-8", errors="ignore")
-    if len(encoded) > _MAX_TEXT_BYTES:
-        truncated = encoded[:_MAX_TEXT_BYTES].decode("utf-8", errors="ignore")
-        text = (
-            truncated
-            + f"\n\n…[truncado en servidor: mensaje original ~{len(encoded)//1024} KB, "
-            f"límite {_MAX_TEXT_BYTES//1024} KB]"
-        )
+    text = _person_text(text, images)
+    if not text:
+        return  # an empty message without images: accidental noise
 
     agent = getattr(app.state, "agent", None)
     if agent is None:
@@ -3489,6 +3620,10 @@ async def _handle_user_text_unlocked(
         # Reuse the agent's `_think()` pipeline — same code path as voice
         # input — so personality, memory, and JSON-parsing all behave
         # identically whether the user typed or spoke.
+        # Written while the AI is still getting ready: it waits here, before anything is offered or
+        # photographed for it, and is answered by itself. «Detener» ends the wait like any other.
+        if await engine_supervisor.wait_while_starting():
+            await agent.bridge.reconnect()
         response = None
         snapshot = None
         local_origin = websocket is None or _is_local_client(websocket)  # None: local voice
@@ -3585,11 +3720,14 @@ async def _handle_user_text_unlocked(
             note, noted = await _background_history_note(agent)
             cron_note, cron_noted = await _cron_history_note(agent)
             note = "\n".join(filter(None, [note, cron_note]))
+            # What to quote if the person stops this: their words alone, and a game question's never.
+            if note or game_scope:
+                extra["asked"] = "" if game_scope else text
             # The engine asks before each click, key or text (core.computer_use): in a local turn Iris'
             # window asks the person; an app's words are never quoted in that question.
             question = text if memory_text is None else ""
             asker = APPROVAL_ASKER.set(
-                (lambda request: _ask_computer_use(websocket, question, request)) if local_origin else None)
+                (lambda request: _ask_engine_approval(websocket, question, request)) if local_origin else None)
             try:
                 response = await agent._think(
                     f"{note}\n{text}" if note else text,
@@ -3614,13 +3752,16 @@ async def _handle_user_text_unlocked(
         # asyncio knows the cancellation took effect.
         async with agent._turn_lock:
             agent._current_turn_task = None
+        # What the person wrote stays in the chat: a stopped message was gone after reloading.
+        await _keep_question(turn_epoch, "" if game_scope else memory_text or text)
         raise
     except Exception as e:
         async with agent._turn_lock:
             agent._current_turn_task = None
-        logger.exception("user_text handler failed")
+        await _keep_question(turn_epoch, "" if game_scope else memory_text or text)
         await broadcast_to_face("speech_start", {
-            "text": f"Hubo un error procesando tu mensaje: {e}",
+            "text": told(logger, e, "Tuve un problema y no pude terminar de responderte. Si me pediste hacer "
+                                    "algo, comprueba si llegó a hacerse antes de repetirlo."),
             "emotion": "sad",
         })
         await broadcast_to_face("speech_end", {})
@@ -3639,6 +3780,8 @@ async def _handle_user_text_unlocked(
     # next `_think` call will see this turn as part of its context
     # window (canonical chat format).
     try:
+        if (asked := _open_turns.get(turn_epoch)) is not None:
+            asked.kept = True
         persisted_user_text = (memory_text or text).strip()
         await agent.memory.remember(
             "user", persisted_user_text, session_id=agent._session_id,
@@ -3714,6 +3857,22 @@ async def _handle_user_text_unlocked(
             agent._current_turn_task = None
 
 
+async def _spoken_turn(text: str, message_id: str) -> None:
+    """A turn said by voice, in a task of its own, waited for here.
+
+    «Detener» cancels the turn's task. That used to be the worker that hands out every voice event,
+    and with it dead the microphone and the wake phrase stayed deaf until IRIS restarted.
+    """
+    turn = _spawn_turn(_handle_user_text(None, text, message_id=message_id))
+    try:
+        await asyncio.wait({turn})
+    except asyncio.CancelledError:  # the worker itself is closing
+        turn.cancel()
+        raise
+    if not turn.cancelled():
+        turn.result()
+
+
 async def handle_hermes_wake_event(event_type: str, payload: dict[str, Any]) -> None:
     """Translate native Hermes wake/voice events into one normal IRIS turn."""
     if event_type in {"manual_voice.partial", "voice.partial"}:
@@ -3734,6 +3893,7 @@ async def handle_hermes_wake_event(event_type: str, payload: dict[str, Any]) -> 
             transcript = {
                 "accepted": True, "text": text, "native_hermes": True, "mode": "manual",
                 "client_id": payload.get("client_id", ""), "capture_id": payload.get("capture_id", ""),
+                "message_id": uuid.uuid4().hex,
             }
             conversation = _voice_conversation()
             session = conversation.session if conversation else None
@@ -3741,7 +3901,7 @@ async def handle_hermes_wake_event(event_type: str, payload: dict[str, Any]) -> 
                 async def reply(session, text):
                     await _handle_user_text(
                         session.owner, text, voice_guard=lambda: conversation.valid(session),
-                        voice_transcript=transcript,
+                        voice_transcript=transcript, message_id=transcript["message_id"],
                     )
 
                 # The native event queue remains independent of turn cancellation and duration.
@@ -3750,7 +3910,7 @@ async def handle_hermes_wake_event(event_type: str, payload: dict[str, Any]) -> 
             await broadcast_to_face("voice_transcript", transcript)
             # Manual voice is input to the current conversation, not Wake's
             # profile/new-session routing or its last routing error.
-            await _handle_user_text(None, text)
+            await _spoken_turn(text, transcript["message_id"])
         return
     runtime = getattr(app.state, "hermes_wake", None)
     base = {
@@ -3811,17 +3971,19 @@ async def handle_hermes_wake_event(event_type: str, payload: dict[str, Any]) -> 
                 "notice": route_warning,
             })
             return
+        message_id = uuid.uuid4().hex
         await broadcast_to_face("voice_transcript", {
             "accepted": True,
             "text": text,
             "native_hermes": True,
+            "message_id": message_id,
         })
         await broadcast_to_face("hermes_wake_state", {
             **base,
             "active": True,
             "state": "processing",
         })
-        await _handle_user_text(None, text)
+        await _spoken_turn(text, message_id)
         return
 
     if event_type == "voice.stopped":
@@ -3857,6 +4019,16 @@ async def handle_hermes_wake_event(event_type: str, payload: dict[str, Any]) -> 
 
 async def broadcast_to_face(event_type: str, payload: dict[str, Any]) -> None:
     """Broadcast an event to all connected face layer clients."""
+    number = current_turn.get()
+    _open_turns.observe(event_type, payload, number)
+    if event_type == "speech_start":
+        # Every open window shows the reply; one says it to the screen reader (live_announcer.js).
+        payload = {**payload, "announce_surface_id": _surface_registry.announcer_surface_id(
+            local_clients=[
+                ws for ws in tuple(_connected_clients)
+                if is_loopback_host(getattr(getattr(ws, "client", None), "host", None) or "")
+            ],
+        ), **({"turn": number} if number is not None else {})}  # none: a notice, not a reply to a turn
     message = json.dumps({"type": event_type, "payload": payload})
     disconnected: set[WebSocket] = set()
 
@@ -3875,7 +4047,8 @@ async def broadcast_to_face(event_type: str, payload: dict[str, Any]) -> None:
         _disconnect_surface(ws)
 
 
-async def send_tts_audio(payload: dict[str, Any], *, wait_for_end: bool = False, duration_s: float = 0.0) -> bool:
+async def send_tts_audio(payload: dict[str, Any], *, wait_for_end: bool = False, duration_s: float = 0.0,
+                         playback: TtsPlayback | None = None) -> bool:
     """Send TTS bytes to exactly one audio owner.
 
     All other avatar-rendering surfaces receive only ``lip_sync`` so their
@@ -3883,7 +4056,12 @@ async def send_tts_audio(payload: dict[str, Any], *, wait_for_end: bool = False,
     is removed and selection is retried with the next eligible surface.  The
     return value tells ``core.agent`` whether browser/WebView delivery really
     succeeded; ``False`` activates the existing server-speaker fallback.
+
+    ``playback`` goes with every part of one reply: the window that got the
+    first part gets the others, and it says how each one ended.
     """
+    if playback is not None:
+        playback.outcome = ""
     attempted: set[WebSocket] = set()
     owner: WebSocket | None = None
     playback_id = ""
@@ -3894,6 +4072,8 @@ async def send_tts_audio(payload: dict[str, Any], *, wait_for_end: bool = False,
 
     while True:
         candidate = _surface_registry.audio_owner()
+        if playback is not None and playback.owner is not None:
+            candidate = playback.owner if _surface_registry.get(playback.owner) is not None else None
         if candidate is None or candidate in attempted:
             owner = None
             break
@@ -3918,6 +4098,8 @@ async def send_tts_audio(payload: dict[str, Any], *, wait_for_end: bool = False,
 
     if owner is None:
         return False
+    if playback is not None:
+        playback.owner = owner
 
     try:
         visemes = payload.get("visemes")
@@ -3936,6 +4118,8 @@ async def send_tts_audio(payload: dict[str, Any], *, wait_for_end: bool = False,
                 _disconnect_surface(ws)
         if playback_id:
             outcome = await _tts_playback.wait(playback_id, duration_s)
+            if playback is not None:
+                playback.outcome = outcome
             if outcome != "ended":
                 logger.warning("TTS surface playback finished: %s", outcome)
                 if outcome in {"timeout", "disconnected"}:
@@ -3954,6 +4138,8 @@ async def send_tts_audio(payload: dict[str, Any], *, wait_for_end: bool = False,
                 conversation.stop("La ventana de audio no confirma cuándo termina. Actualiza Iris.",
                                   restore_wake=False)
             await asyncio.sleep(max(0.5, duration_s) + 2.0)
+            if playback is not None:
+                playback.outcome = "ended"
     finally:
         _tts_playback.discard(playback_id)
         if session is not None:
@@ -3965,6 +4151,13 @@ async def send_tts_audio(payload: dict[str, Any], *, wait_for_end: bool = False,
 def audio_clients_connected() -> int:
     """How many live surfaces explicitly support TTS playback?"""
     return _surface_registry.audio_capable_count()
+
+
+def confirms_tts_end() -> bool:
+    """Whether whoever speaks now says when an audio ends: a reply in parts needs it. This PC's speakers do."""
+    owner = _surface_registry.audio_owner()
+    record = _surface_registry.get(owner) if owner is not None else None
+    return record is None or record.supports("reports_tts_playback")
 
 
 async def _relay_to_others(sender: WebSocket, event_type: str, payload: dict[str, Any]) -> None:
@@ -4255,6 +4448,7 @@ async def get_config() -> JSONResponse:
         "avatar_vrm_path",
         "render_fps_limit",
         "render_quality",
+        "text_size",
         "room_enabled",
         "room_theme",
         "visual_theme",
@@ -4303,9 +4497,26 @@ async def save_render_settings(payload: dict[str, Any] = Body(default={})) -> JS
         try:
             await asyncio.to_thread(updated.save)
         except OSError as exc:
-            raise HTTPException(status_code=500, detail="No pude guardar el rendimiento.") from exc
+            raise HTTPException(status_code=500, detail=save_error(exc, "No pude guardar el rendimiento.")) from exc
         preferences = {"render_fps_limit": updated.render_fps_limit, "render_quality": updated.render_quality}
         await broadcast_to_face("render_preferences", preferences)
+        return JSONResponse(preferences)
+
+
+@app.put("/api/text-size")
+async def save_text_size(payload: dict[str, Any] = Body(default={})) -> JSONResponse:
+    """«Tamaño del texto»: saved in the profile and shown at once in every open window."""
+    if set(payload) != {"text_size"} or payload["text_size"] not in ("normal", "large", "xlarge"):
+        raise HTTPException(status_code=422, detail="Elige Normal, Grande o Muy grande.")
+    async with _render_settings_lock:
+        current = await asyncio.to_thread(IRISConfig.load)
+        updated = IRISConfig(**{**current.model_dump(), **payload}).inherit_loaded_snapshot(current)
+        try:
+            await asyncio.to_thread(updated.save)
+        except OSError as exc:
+            raise HTTPException(status_code=500, detail=save_error(exc, "No pude guardar el tamaño del texto.")) from exc
+        preferences = {"text_size": updated.text_size}
+        await broadcast_to_face("text_size", preferences)
         return JSONResponse(preferences)
 
 
@@ -4398,7 +4609,7 @@ async def save_companion_settings(payload: dict[str, Any] = Body(default={})) ->
             await asyncio.to_thread(updated.save)
     except OSError as exc:
         logger.exception("Could not persist Desktop Companion preferences")
-        raise HTTPException(status_code=500, detail="No pude guardar la configuración de IRIS") from exc
+        raise HTTPException(status_code=500, detail=save_error(exc, "No pude guardar la configuración de IRIS.")) from exc
 
     preferences = _companion_preferences(updated)
     await broadcast_to_face("companion_preferences", preferences)
@@ -4659,7 +4870,7 @@ async def save_vision_assistant_settings(
         await asyncio.to_thread(updated.save)
     except OSError as exc:
         logger.exception("Could not persist Vision Assistant settings")
-        raise HTTPException(status_code=500, detail="No pude guardar Vision Assistant") from exc
+        raise HTTPException(status_code=500, detail=save_error(exc, "No pude guardar Vision Assistant.")) from exc
 
     running_agent = getattr(app.state, "agent", None)
     if running_agent is not None:
@@ -4862,7 +5073,10 @@ async def upload_os_avatar(file: UploadFile = File(...)) -> JSONResponse:
 
     cfg = IRISConfig.load()
     cfg.avatar_vrm_path = str(destination)
-    await asyncio.to_thread(cfg.save)
+    try:
+        await asyncio.to_thread(cfg.save)
+    except OSError as exc:
+        raise HTTPException(503, save_error(exc, "No se pudo guardar el avatar.")) from exc
 
     avatar_url = f"/avatars/{urllib.parse.quote(destination_name)}"
     await broadcast_to_face("avatar_config_changed", {})
@@ -5409,6 +5623,58 @@ def animation_catalog() -> JSONResponse:
     })
 
 
+@app.get("/api/ai-readiness")
+async def ai_readiness() -> JSONResponse:
+    """Whether the chosen AI can talk: what «Configura tu IA» on the home and in the chat asks.
+
+    ``ready`` is None when IRIS cannot tell, and then nothing is shown: a remote engine keeps
+    its own AI, and an engine that answers without IRIS' provider or key was set up elsewhere.
+    Only this PC reads it (not in ``_LAN_READ_PATHS``): the setup opens only here.
+    """
+    import importlib
+
+    from wizard.health_check import check_gateway_health
+
+    state: dict[str, Any] = {"ready": None, "code": "unknown", "message": ""}
+    url = (await asyncio.to_thread(IRISConfig.load)).hermes_url or "http://127.0.0.1:8642"
+    if is_loopback_url(url):
+        wizard = await asyncio.to_thread(importlib.import_module, "wizard.app")
+        found = await wizard._ai_readiness()
+        if (found["code"] not in {"missing_provider", "missing_api_key"}
+                or not (await check_gateway_health(url)).get("ok")):
+            state = found
+    return JSONResponse(state, headers={"Cache-Control": "no-store, private"})
+
+
+@app.post("/api/voice/windows")
+async def use_windows_voice() -> JSONResponse:
+    """«Usar la voz de Windows», when the online voice cannot speak: check it, then save it.
+
+    Only this PC calls it, and only from that click. Core speaks with the saved voice from the
+    next reply (core/tts.py ``_follow_saved_voice``). The remote fallback goes off with it.
+    """
+    from core import windows_voice
+
+    def switch() -> None:
+        windows_voice.speak("Hola.", IRISConfig.load().language)
+        with companion_operation_lock():
+            current = IRISConfig.load()
+            changes = {"tts_provider": "windows", "tts_allow_remote_fallback": False}
+            IRISConfig(**{**current.model_dump(), **changes}).inherit_loaded_snapshot(current).save()
+
+    headers = {"Cache-Control": "no-store, private"}
+    try:
+        await asyncio.to_thread(switch)
+    except windows_voice.WindowsVoiceError as exc:
+        return JSONResponse({"status": "error", "message": str(exc)}, status_code=409, headers=headers)
+    except (OSError, ValueError):
+        logger.exception("Could not save the Windows voice")
+        return JSONResponse({"status": "error", "message": "No pude guardar la voz. Vuelve a intentarlo."},
+                            status_code=500, headers=headers)
+    return JSONResponse({"status": "saved", "message": "Listo: Iris hablará con la voz de Windows desde su próxima "
+                         "respuesta. Funciona en este equipo, sin internet."}, headers=headers)
+
+
 @app.get("/api/gateway-status")
 async def gateway_status() -> JSONResponse:
     """Cheap liveness probe of Hermes' api-server."""
@@ -5486,15 +5752,16 @@ async def gateway_status() -> JSONResponse:
                 "health_url": url,
                 "health_status": int(exc.code),
                 "health_body": "",
-                "health_error": str(exc),
+                "health_error": f"El motor de IA respondió con un error (código {int(exc.code)}).",
             }
         except Exception as exc:
+            log_failure(logger, "AI engine health probe", exc, level=logging.INFO)
             return {
                 "healthy": False,
                 "health_url": url,
                 "health_status": None,
                 "health_body": "",
-                "health_error": str(exc),
+                "health_error": "El motor de IA no respondió a la comprobación.",
             }
 
     running = await asyncio.to_thread(_probe_tcp)
@@ -5639,7 +5906,7 @@ async def gateway_logs(limit: int = 120) -> JSONResponse:
                 "sources": sources,
                 "lines": [],
                 "text": "",
-                "message": "Aun no existe log del gateway.",
+                "message": "Aún no hay registro del servicio de IA.",
             })
         return JSONResponse({
             "success": True,
@@ -5758,8 +6025,7 @@ def _write_reasoning_effort(value: str) -> tuple[bool, str]:
                     temporary.unlink(missing_ok=True)
         return True, "guardado"
     except Exception as e:
-        logger.exception("Failed to patch reasoning_effort")
-        return False, f"error escribiendo config: {e}"
+        return False, told(logger, e, "No pude guardar el nivel de razonamiento. Vuelve a intentarlo.")
 
 
 @app.get("/api/hermes-reasoning")
@@ -5790,7 +6056,7 @@ async def set_hermes_reasoning(payload: dict = Body(...)) -> JSONResponse:
     edit, and ``agent.reasoning_effort`` is read fresh per request
     via ``_resolve_runtime_agent_kwargs`` → ``parse_reasoning_effort``.
     """
-    effort = (payload.get("effort") or "").strip().lower()
+    effort = str(payload.get("effort") or "").strip().lower()
     if effort not in _VALID_REASONING_EFFORTS:
         return JSONResponse({
             "status": "error",
@@ -5928,8 +6194,8 @@ async def memory_recall(payload: dict) -> JSONResponse:
     try:
         response = await agent._think(priming)
     except Exception as e:
-        logger.exception("memory_recall: _think failed")
-        raise HTTPException(status_code=500, detail=f"Recall failed: {e}")
+        raise HTTPException(status_code=500, detail=told(
+            logger, e, "No pude pasarle ese recuerdo a Iris. Vuelve a intentarlo en un momento.")) from None
 
     # Speak the acknowledgement (TTS + animation + lipsync).
     try:
@@ -5942,6 +6208,13 @@ async def memory_recall(payload: dict) -> JSONResponse:
         "turns_count":  len(turns),
         "ack":          response.get("texto_hablado", ""),
     })
+
+
+async def _forget_stopped_words(agent: Any) -> None:
+    """Deleting chat history also drops the words kept of a stopped request (core.stopped_requests)."""
+    stopped = getattr(agent, "stopped_requests", None)
+    if stopped is not None:
+        await stopped.forget_words()
 
 
 @app.post("/api/memory/delete-selected")
@@ -5957,6 +6230,7 @@ async def memory_delete_selected(payload: dict) -> JSONResponse:
     except (TypeError, ValueError):
         raise HTTPException(status_code=400, detail="turn_ids must be integers")
     deleted = await agent.memory.delete_turns_by_ids(ids)
+    await _forget_stopped_words(agent)
     return JSONResponse({"ok": True, "deleted": deleted})
 
 
@@ -5972,6 +6246,7 @@ async def memory_clear(scope: str = "session", confirm: bool = False) -> JSONRes
     agent = _agent_or_503()
     sid = agent._session_id if scope == "session" else None
     deleted = await agent.memory.clear_history(session_id=sid)
+    await _forget_stopped_words(agent)
     return JSONResponse({"ok": True, "deleted": deleted, "scope": scope})
 
 
@@ -6260,9 +6535,12 @@ def _hermes_api_request(
             detail = parsed.get("detail") or parsed.get("error") or raw
         except ValueError:
             pass
-        return {"ok": False, "status": int(exc.code), "error": detail or str(exc), "url": url}
+        return {"ok": False, "status": int(exc.code), "url": url,
+                "error": detail or f"El motor de IA respondió con un error (código {int(exc.code)})."}
     except Exception as exc:
-        return {"ok": False, "status": None, "error": str(exc), "url": url}
+        log_failure(logger, "AI engine request", exc, level=logging.INFO)
+        return {"ok": False, "status": None, "url": url,
+                "error": "El motor de IA no respondió. Espera un momento y vuelve a intentarlo."}
 
 
 def _unwrap_hermes_list(data: Any, *keys: str) -> list[Any]:
@@ -6409,13 +6687,13 @@ def _git_update_snapshot(path: Path, label: str, *, version: str | None = None) 
         "detail": "No se pudo verificar el repositorio.",
     }
     if not path.exists():
-        item.update(status="missing", detail="No se encontro la instalacion local.")
+        item.update(status="missing", detail="No se encontró la instalación local.")
         return item
     if not (path / ".git").exists():
-        item.update(detail="Instalacion local sin repositorio Git detectable.")
+        item.update(detail="Instalación local sin repositorio Git detectable.")
         return item
     if not shutil.which("git"):
-        item.update(detail="Git no esta disponible en PATH.")
+        item.update(detail="Git no está disponible en este equipo.")
         return item
 
     current = _run_local_command(["git", "rev-parse", "HEAD"], cwd=path, timeout=8)
@@ -6453,19 +6731,19 @@ def _git_update_snapshot(path: Path, label: str, *, version: str | None = None) 
     if current_ref == latest_ref:
         status = "current_with_local_changes" if has_local_changes else "current"
         detail = (
-            "Todo esta actualizado; los cambios locales se conservaran."
+            "Todo está actualizado; los cambios locales se conservarán."
             if has_local_changes else
-            "Todo esta actualizado."
+            "Todo está actualizado."
         )
     elif has_local_changes:
         status = "blocked_local_changes"
         detail = (
-            "Hay una actualizacion, pero se bloqueo para no sobrescribir cambios locales. "
+            "Hay una actualización, pero se bloqueó para no sobrescribir cambios locales. "
             "Guarda o confirma esos cambios antes de actualizar."
         )
     else:
         status = "update_available"
-        detail = "Hay una actualizacion disponible."
+        detail = "Hay una actualización disponible."
     item.update(
         current_ref=_short_ref(current_ref),
         latest_ref=_short_ref(latest_ref),
@@ -6549,7 +6827,7 @@ def _apply_git_update(path: Path, label: str) -> dict[str, Any]:
         return {
             "label": label,
             "ok": False,
-            "detail": "Actualizacion cancelada para preservar cambios locales sin guardar.",
+            "detail": "Actualización cancelada para preservar cambios locales sin guardar.",
         }
     out = _run_local_command(["git", "pull", "--ff-only"], cwd=path, timeout=90)
     return {
@@ -6611,7 +6889,8 @@ async def _perform_system_update(components: set[str] | None) -> None:
         if "iris-os" in targets:
             results.append(await asyncio.to_thread(_apply_git_update, _project_root(), "IRIS OS"))
         if "hermes-agent" in targets:
-            results.append(await asyncio.to_thread(apply_hermes_update))
+            with engine_supervisor.hold_engine():  # the updater stops and starts the engine itself
+                results.append(await asyncio.to_thread(apply_hermes_update))
         _system_update_job.update(phase="verifying", message="Verificando el resultado de la actualización…", results=results)
         _api_cache.pop("system:updates", None)
         after = await asyncio.to_thread(_system_update_snapshot)
@@ -6626,9 +6905,8 @@ async def _perform_system_update(components: set[str] | None) -> None:
             message=message, results=results, snapshot=after,
         )
     except Exception as exc:
-        logger.exception("System update failed")
-        _system_update_job.update(active=False, phase="failed", ok=False,
-                                  message=str(exc), results=results)
+        _system_update_job.update(active=False, phase="failed", ok=False, results=results, message=told(
+            logger, exc, "La actualización no se completó. Vuelve a intentarlo; si sigue igual, abre Diagnóstico."))
 
 
 @app.get("/api/system-updates/status")
@@ -6885,6 +7163,19 @@ async def _apply_engine_permissions() -> str:
             "tareas ni automatizaciones. Revisa Diagnóstico si sigue así.")
 
 
+async def _block_cloud_connectors() -> dict[str, Any]:
+    """Conexiones' «Dejar de usar en IRIS»: Permisos «Conectores en la nube» goes to Bloquear the way
+    Permisos itself does it (audit entry, cache, runtime and the engine's blocks now), so the AI
+    engine stops using the apps linked in the Nous account too."""
+    from core.nous_connectors import CAPABILITY, block_cloud_connectors
+
+    if not await asyncio.to_thread(block_cloud_connectors, _capability_store):
+        return {"changed": False, "engine": None}  # already blocked: applied when it was set
+    _invalidate_capability_center_cache()
+    await _reconcile_runtime_capability_policy(CAPABILITY)
+    return {"changed": True, "engine": await _apply_engine_permissions()}
+
+
 def _invalidate_capability_center_cache() -> None:
     _api_cache.pop("capability:center", None)
     _api_cache.pop("hermes:capabilities", None)
@@ -6949,6 +7240,12 @@ async def _reconcile_runtime_capability_policy(
     except Exception:
         _disconnect_surface(owner)
     await broadcast_to_face("camera_lease_state", _surface_registry.camera_snapshot())
+
+
+@app.exception_handler(PermissionsUnavailable)
+async def permissions_unavailable(_request: Request, exc: PermissionsUnavailable) -> JSONResponse:
+    """The permissions file is held by another program: nothing was saved, and the person can try again."""
+    return JSONResponse({"detail": str(exc)}, status_code=503)
 
 
 @app.get("/api/capability-center")
@@ -7699,6 +7996,9 @@ async def hermes_continuity_fork_session(
         )
     session = _continuity_session_from_response(result.get("data"))
     fork_id = str(session.get("id") or session.get("session_id") or "").strip()
+    stopped = getattr(getattr(app.state, "agent", None), "stopped_requests", None)
+    if stopped is not None and fork_id:
+        await stopped.copy(clean_id, fork_id)  # the copy holds what was stopped in the original
     resumed = await _continuity_resume_existing_session(fork_id, confirm=True)
     resumed["forked"] = True
     resumed["parent_session_id"] = clean_id
@@ -7931,12 +8231,15 @@ async def skills_list(force: bool = False) -> JSONResponse:
     if cached is not None:
         return JSONResponse(cached)
     try:
+        from core import installed_skills
         from core.skills_bridge import list_installed_skills
         out = await asyncio.to_thread(list_installed_skills, refresh=force)
+        notices = await asyncio.to_thread(installed_skills.notices)
     except Exception as exc:
         raise _logged_http_error(500, "No se pudo leer la lista de skills.", "Could not read Hermes skills catalogue", exc) from exc
     enabled_count = sum(1 for s in out if s.get("enabled"))
-    return JSONResponse(_cache_set(cache_key, {"skills": out, "enabled_count": enabled_count}))
+    return JSONResponse(_cache_set(cache_key, {
+        "skills": out, "enabled_count": enabled_count, "installed_notices": notices}))
 
 
 @app.post("/api/chat/attachments/pdf")

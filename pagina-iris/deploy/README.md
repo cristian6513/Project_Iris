@@ -137,8 +137,9 @@ dominio.
   hacia el nuevo durante al menos un año.
 - **Entorno de pruebas:** con `"indexable": false` el build bloquea a los buscadores
   (`robots.txt` y `noindex`).
-- **security.txt:** si rellenas `securityContact` (por ejemplo, un correo de
-  `@iris-os.cloud`), el build publica `/.well-known/security.txt`. Será público.
+- **Correo de contacto:** está solo en `site.config.json` → `contact.email` y es público. Para
+  cambiarlo por uno de `@iris-os.cloud`, edita ese valor y vuelve a hacer `build` y `deploy`.
+  `/.well-known/security.txt` remite a `/privacidad/#contacto`, así que no hay que tocarlo.
 - **Brotli:** el build ya genera los `.br`. Si tu Ubuntu tiene el paquete
   `libnginx-mod-http-brotli-static`, instálalo y descomenta `brotli_static on;`.
   Sin él, nginx sirve los `.gz`.

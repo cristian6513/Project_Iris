@@ -3,6 +3,9 @@
 Hermes owns skill execution. IRIS only presents the catalogue, shows
 which skills are already installed, and gives the user a clean control
 surface for the next installation phase.
+
+Nothing from skills.sh, ClawHub or a revoked repository (``core.skill_policy``) gets here, wherever
+the engine took it from: no card, no command to copy, not counted.
 """
 
 from __future__ import annotations
@@ -12,12 +15,18 @@ import re
 from pathlib import Path
 from typing import Any
 
+from core import installed_skills, skill_policy
 from core.hermes_runtime import get_hermes_repo, run_hermes_cli
 from core.skills_bridge import (
     _parse_frontmatter,
     _platform_eligible,
     list_installed_skills,
 )
+
+_HUB_SOURCES = frozenset({
+    "all", "official", "well-known", "github", "lobehub", "browse-sh", "nvidia", "openai", "anthropic",
+    "huggingface", "voltagent", "gstack", "minimax",
+})
 
 
 def _slug(value: str) -> str:
@@ -103,9 +112,11 @@ def _safe_skill_identifier(value: str) -> str:
 
 
 def _entry_from_hermes_browse_row(
-    row: dict[str, str],
+    row: dict[str, Any],
     installed_names: set[str],
 ) -> dict[str, Any] | None:
+    if skill_policy.refused_row(row):
+        return None
     name = _clean_cli_text(row.get("name", ""))
     identifier = _safe_skill_identifier(row.get("identifier", ""))
     if not name and identifier:
@@ -158,6 +169,8 @@ def _entry_from_hermes_search_row(
             "source": str(row.get("source") or ""),
             "trust": str(row.get("trust_level") or row.get("trust") or ""),
             "description": str(row.get("description") or ""),
+            "repo": row.get("repo"),
+            "resolved_github_id": row.get("resolved_github_id"),
         },
         installed_names,
     )
@@ -179,8 +192,9 @@ def _parse_hermes_browse(output: str, installed_names: set[str]) -> dict[str, An
 
     sources_match = re.search(r"^\s*Sources:\s*(.+)$", output, flags=re.M)
     if sources_match:
-        for name, count in re.findall(r"([\w-]+):\s*(\d+)", sources_match.group(1)):
+        for name, count in re.findall(r"([\w.-]+):\s*(\d+)", sources_match.group(1)):
             sources[name] = int(count)
+    refused = sum(sources.pop(name) for name in list(sources) if skill_policy.excluded_registry(source=name))
 
     for raw_line in output.splitlines():
         line = raw_line.strip()
@@ -219,9 +233,11 @@ def _parse_hermes_browse(output: str, installed_names: set[str]) -> dict[str, An
         entry for row in rows
         if (entry := _entry_from_hermes_browse_row(row, installed_names))
     ]
+    # The engine's total, without what an engine that still reads both registries counted.
+    refused = max(refused, sum(skill_policy.refused_row(row) for row in rows))
     return {
         "catalog": catalog,
-        "hub_count": total or len(catalog),
+        "hub_count": max(total - refused, len(catalog)),
         "hub_page": page,
         "hub_pages": pages,
         "hub_sources": sources,
@@ -229,24 +245,7 @@ def _parse_hermes_browse(output: str, installed_names: set[str]) -> dict[str, An
 
 
 def _list_hermes_hub_page(page: int = 1, size: int = 60, source: str = "all") -> dict[str, Any]:
-    safe_sources = {
-        "all",
-        "official",
-        "skills-sh",
-        "well-known",
-        "github",
-        "clawhub",
-        "lobehub",
-        "browse-sh",
-        "nvidia",
-        "openai",
-        "anthropic",
-        "huggingface",
-        "voltagent",
-        "gstack",
-        "minimax",
-    }
-    source = source if source in safe_sources else "all"
+    source = source if source in _HUB_SOURCES else "all"
     page = max(1, min(int(page or 1), 100_000))
     size = max(1, min(int(size or 60), 100))
     installed_names = _installed_index()
@@ -271,8 +270,8 @@ def _list_hermes_hub_page(page: int = 1, size: int = 60, source: str = "all") ->
     return parsed
 
 
-def _parse_hermes_search(output: str, installed_names: set[str]) -> list[dict[str, Any]]:
-    """Parse the stable ``skills search --json`` projection tolerantly."""
+def _hermes_search_rows(output: str) -> list[dict[str, Any]]:
+    """Read the stable ``skills search --json`` projection tolerantly."""
     clean_output = re.sub(r"\x1b\[[0-9;]*[A-Za-z]", "", output or "").strip()
     start = clean_output.find("[")
     if start < 0:
@@ -283,21 +282,19 @@ def _parse_hermes_search(output: str, installed_names: set[str]) -> list[dict[st
         return []
     if not isinstance(rows, list):
         return []
+    return [row for row in rows if isinstance(row, dict)]
+
+
+def _parse_hermes_search(output: str, installed_names: set[str]) -> list[dict[str, Any]]:
     return [
         entry
-        for row in rows
-        if isinstance(row, dict)
-        and (entry := _entry_from_hermes_search_row(row, installed_names))
+        for row in _hermes_search_rows(output)
+        if (entry := _entry_from_hermes_search_row(row, installed_names))
     ]
 
 
 def _search_hermes_hub(query: str, size: int = 60, source: str = "all") -> dict[str, Any]:
-    safe_sources = {
-        "all", "official", "skills-sh", "well-known", "github", "clawhub",
-        "lobehub", "browse-sh", "nvidia", "openai", "anthropic", "huggingface",
-        "voltagent", "gstack", "minimax",
-    }
-    source = source if source in safe_sources else "all"
+    source = source if source in _HUB_SOURCES else "all"
     limit = max(1, min(int(size or 60), 100))
     normalized_query = " ".join(str(query or "").split())[:120]
     if not normalized_query:
@@ -315,7 +312,8 @@ def _search_hermes_hub(query: str, size: int = 60, source: str = "all") -> dict[
             "source": "hermes-cli",
             "query": normalized_query,
         }
-    catalog = _parse_hermes_search(str(result.get("output") or ""), installed_names)
+    output = str(result.get("output") or "")
+    catalog = _parse_hermes_search(output, installed_names)
     return {
         "success": True,
         "catalog": catalog,
@@ -326,7 +324,7 @@ def _search_hermes_hub(query: str, size: int = 60, source: str = "all") -> dict[
         "source": "hermes-cli",
         "source_filter": source,
         "query": normalized_query,
-        "search_limited": len(catalog) >= limit,
+        "search_limited": len(_hermes_search_rows(output)) >= limit,
     }
 
 
@@ -385,6 +383,7 @@ def list_skills_marketplace(
     repo = _hermes_repo_root()
     installed_names = _installed_index()
     installed_count = len(list_installed_skills(refresh=False))
+    notices = installed_skills.notices()
     normalized_query = " ".join(str(query or "").split())[:120]
     hub = (
         _search_hermes_hub(normalized_query, size=size, source=source)
@@ -396,6 +395,7 @@ def list_skills_marketplace(
             "success": bool(hub.get("success")),
             "catalog": hub.get("catalog", []),
             "installed_count": installed_count,
+            "installed_notices": notices,
             "available_count": hub.get("hub_count", len(hub.get("catalog", []))),
             "ready_count": sum(1 for entry in hub.get("catalog", []) if entry.get("eligible")),
             "setup_count": 0,
@@ -451,6 +451,7 @@ def list_skills_marketplace(
         "available_count": available_count,
         "visible_count": len(combined),
         "installed_count": installed_count,
+        "installed_notices": notices,
         "optional_installed_count": optional_installed,
         "ready_count": sum(1 for entry in combined if entry.get("eligible")),
         "setup_count": sum(1 for entry in combined if not entry.get("eligible")),

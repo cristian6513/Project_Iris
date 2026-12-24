@@ -25,6 +25,7 @@ What lives here:
 from __future__ import annotations
 
 import json
+import logging
 import re
 from typing import Any
 from uuid import uuid4
@@ -34,7 +35,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
-from core.config import IRISConfig, get_iris_home
+from core.config import IRISConfig, get_iris_home, save_error
 from core.file_lock import interprocess_file_lock
 from core.identity_profiles import (
     MAX_PERSONALITY_TRAITS,
@@ -54,9 +55,13 @@ from core.personality import (
     SUPPORTED_PERSONALITY_TEMPLATES,
     normalize_personality_template,
 )
+from core.safe_errors import told
 from core.workspace_sync import sync_personality_to_workspace
 
 
+logger = logging.getLogger("IRIS.identity")
+_NOT_PASSED = "Se guardó, pero no pude avisar al motor de IA. Reinicia IRIS para que use el cambio."
+_BAD_PROFILE = "Ese archivo de identidad no es válido o es de otra versión. Expórtalo otra vez desde IRIS."
 router = APIRouter(tags=["identity"])
 
 
@@ -313,13 +318,17 @@ async def _update_identity_locked(patch: IdentityUpdate, request: Request) -> JS
         source="quick-settings",
         if_different_from=cfg,
     )
-    cfg.save()
+    try:
+        cfg.save()
+    except OSError as exc:
+        message = told(logger, exc, save_error(exc, "No se pudo guardar. Vuelve a intentarlo."))
+        return JSONResponse({"status": "error", "message": message}, status_code=500)
     await _notify_avatar_change(request)
 
     try:
         sync_hermes_identity_from_config(cfg)
     except Exception as e:
-        warnings.append(f"No se pudo pasar la identidad al motor de IA: {e}")
+        warnings.append(told(logger, e, _NOT_PASSED))
 
     live_applied = _apply_identity_to_running_agent(
         getattr(request.app.state, "agent", None),
@@ -490,7 +499,7 @@ async def sample_identity_with_hermes(payload: IdentityPreviewRequest) -> JSONRe
             {
                 "status": "unavailable",
                 "message": "El motor de IA no está disponible para generar la muestra.",
-                "detail": str(exc),
+                "detail": told(logger, exc, "Comprueba que el motor de IA esté iniciado y vuelve a intentarlo."),
             },
             status_code=503,
         )
@@ -545,7 +554,7 @@ async def _import_identity_profile_locked(
         candidate, warnings = apply_profile_to_config(current, payload.document)
     except (ValueError, ValidationError) as exc:
         return JSONResponse(
-            {"status": "error", "message": str(exc)},
+            {"status": "error", "message": told(logger, exc, _BAD_PROFILE, own=(ValueError,))},
             status_code=400,
         )
     candidate.assistant_name = " ".join(candidate.assistant_name.split())
@@ -567,7 +576,7 @@ async def _import_identity_profile_locked(
     try:
         sync_hermes_identity_from_config(candidate)
     except Exception as exc:
-        warnings.append(f"No se pudo pasar la identidad al motor de IA: {exc}")
+        warnings.append(told(logger, exc, _NOT_PASSED))
     live_applied = _apply_identity_to_running_agent(
         getattr(request.app.state, "agent", None), candidate
     )
@@ -601,7 +610,8 @@ async def _restore_identity_history_locked(entry_id: str, request: Request) -> J
     try:
         candidate, warnings = apply_profile_to_config(current, profile)
     except (ValueError, ValidationError) as exc:
-        return JSONResponse({"status": "error", "message": str(exc)}, status_code=400)
+        return JSONResponse({"status": "error", "message": told(logger, exc, _BAD_PROFILE, own=(ValueError,))},
+                            status_code=400)
     candidate.assistant_name = " ".join(candidate.assistant_name.split())
     candidate.personality_template = normalize_personality_template(
         candidate.personality_template
@@ -620,7 +630,7 @@ async def _restore_identity_history_locked(entry_id: str, request: Request) -> J
     try:
         sync_hermes_identity_from_config(candidate)
     except Exception as exc:
-        warnings.append(f"No se pudo pasar la identidad al motor de IA: {exc}")
+        warnings.append(told(logger, exc, _NOT_PASSED))
     live_applied = _apply_identity_to_running_agent(
         getattr(request.app.state, "agent", None), candidate
     )
@@ -653,7 +663,9 @@ async def _import_legacy_personality_locked(request: Request) -> JSONResponse:
         if not isinstance(data, dict):
             raise ValueError("personality.json no contiene un objeto válido.")
     except (OSError, json.JSONDecodeError, ValueError) as exc:
-        return JSONResponse({"status": "error", "message": str(exc)}, status_code=400)
+        return JSONResponse({"status": "error", "message": told(
+            logger, exc, "No se pudo leer personality.json. El archivo está dañado o abierto en otro programa.",
+            own=(ValueError,))}, status_code=400)
 
     current = IRISConfig.load()
     candidate = current.model_copy(deep=True)
@@ -688,7 +700,7 @@ async def _import_legacy_personality_locked(request: Request) -> JSONResponse:
     try:
         sync_hermes_identity_from_config(candidate)
     except Exception as exc:
-        warnings.append(f"No se pudo pasar la identidad al motor de IA: {exc}")
+        warnings.append(told(logger, exc, _NOT_PASSED))
     live_applied = _apply_identity_to_running_agent(
         getattr(request.app.state, "agent", None), candidate
     )

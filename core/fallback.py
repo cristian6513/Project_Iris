@@ -12,7 +12,32 @@ import logging
 import re
 from typing import Any
 
+from core.engine_supervisor import spoken_state
+
 logger = logging.getLogger("iris.fallback")
+
+
+_HOURS = ("doce", "una", "dos", "tres", "cuatro", "cinco", "seis", "siete", "ocho", "nueve", "diez", "once")
+_UNITS = (
+    "", "uno", "dos", "tres", "cuatro", "cinco", "seis", "siete", "ocho", "nueve", "diez", "once", "doce",
+    "trece", "catorce", "quince", "dieciséis", "diecisiete", "dieciocho", "diecinueve", "veinte", "veintiuno",
+    "veintidós", "veintitrés", "veinticuatro", "veinticinco", "veintiséis", "veintisiete", "veintiocho",
+    "veintinueve",
+)
+_TENS = {3: "treinta", 4: "cuarenta", 5: "cincuenta"}
+
+
+def spoken_time(now: datetime.datetime) -> str:
+    """The time as a person says it, in words so every voice reads it well."""
+    hour, minute = now.hour, now.minute
+    if minute < 30:
+        words = {1: "un minuto", 15: "cuarto"}.get(minute, _UNITS[minute])
+    else:
+        words = "media" if minute == 30 else " y ".join(filter(None, (_TENS[minute // 10], _UNITS[minute % 10])))
+    part = ("de la noche" if hour == 0 or hour >= 20 else "de la madrugada" if hour < 6
+            else "de la mañana" if hour < 12 else "del mediodía" if hour == 12 else "de la tarde")
+    name = _HOURS[hour % 12]
+    return f"{'Es la' if name == 'una' else 'Son las'} {name}{f' y {words}' if words else ''} {part}."
 
 
 class FallbackEngine:
@@ -49,9 +74,9 @@ class FallbackEngine:
             if re.search(r"(?<!\w)" + re.escape(trigger) + r"(?!\w)", normalized):
                 return handler()
 
-        # Default fallback
+        # Default fallback; when the engine died, what IRIS is doing about it.
         return {
-            "texto_hablado": (
+            "texto_hablado": spoken_state() or (
                 "Lo siento, ahora no puedo conectarme con el motor de IA. "
                 "Mientras tanto puedo decirte la hora o la fecha. "
                 "Si sigue así, abre Diagnóstico en IRIS OS."
@@ -61,10 +86,8 @@ class FallbackEngine:
         }
 
     def _get_time(self) -> dict[str, Any]:
-        now = datetime.datetime.now()
-        time_str = now.strftime("%I:%M %p")
         return {
-            "texto_hablado": f"Son las {time_str}.",
+            "texto_hablado": spoken_time(datetime.datetime.now()),
             "emocion": "neutral",
             "animacion_virtual": "asentir",
         }

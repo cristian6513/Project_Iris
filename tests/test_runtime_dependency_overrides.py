@@ -32,6 +32,7 @@ def qa26_pin():
     pin = real_pin()
     pin["hermes"].update(copy.deepcopy(_UPSTREAM))
     pin["hermes"].pop("source_patches", None)
+    pin["hermes"].pop("source_additions", None)
     pin["locks"]["hermes"]["sha256"] = REVIEWED_EDGE_OVERRIDE["lock_sha256"]
     pin["dependency_overrides"] = [copy.deepcopy(REVIEWED_EDGE_OVERRIDE)]
     return pin

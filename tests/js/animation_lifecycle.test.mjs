@@ -76,6 +76,9 @@ function idleHarness() {
     class Player {
         constructor() { players.push(this); this.mixer = new THREE.EventDispatcher(); this.clips = new Map(); this._revisions = new Map(); this._formats = new Map(); }
         load() { return clips.promise.then(() => true); }
+        expect(name, load) { return load(); }
+        expected() { return []; }
+        hurry() { return null; }
         dispose() { this.disposals = (this.disposals || 0) + 1; }
     }
     const code = source('idle_system.js').replace(/^import .*;\r?$/gm, '').replace('export class', 'class');

@@ -76,7 +76,10 @@ _BUNDLED_NOTES: dict[str, dict[str, Any]] = {
     'conexiones': {
         'see': 'references/google.md',
         'data': (('Cuentas de Google conectadas, su credencial protegida por Windows y la copia sincronizada de Correo y Calendario',
-                  'connections/google/google.sqlite3'),),
+                  'connections/google/google.sqlite3'),
+                 # Nous hosted connectors (core/nous_connectors.py) keep what they read in memory only.
+                 ('Cuenta de Nous: solo «Actualizar automáticamente» y si se usa; su correo y sus eventos viven en memoria',
+                  'nous_connectors.json')),
     },
     'camera': {'see': 'references/vision.md'},
     'automations': {

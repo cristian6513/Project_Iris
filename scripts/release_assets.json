@@ -309,7 +309,7 @@
     },
     "heart": {
       "filename": "iris_heart.vrma",
-      "sha256": "4949b75bd393c4d3b75013b14cfca1a47a3c17d7533f541fb914072cdefd2f28"
+      "sha256": "e7b63a60d069f04e78bfa7705ecc1ba6b3e932e2681e2baf5c3a2274cf92e99f"
     },
     "apologize": {
       "filename": "iris_apologize.vrma",
@@ -386,7 +386,7 @@
   },
   "avatar": {
     "filename": "iris.vrm",
-    "sha256": "0424e0566e7782d885e1e8c3b76ac10184dfa360b1c52bf3017eb508c4b0d445",
+    "sha256": "b5fa61110e33d17fff0f5562638158e315f25c3d6428d997dd4e51ea7cecc43e",
     "license": "LICENSE-IRIS-VRM.txt"
   },
   "procedural_actions": [

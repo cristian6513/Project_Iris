@@ -40,7 +40,6 @@ from core.websocket_server import (
 from core import __version__ as CORE_VERSION
 from core.version import __version__ as IRIS_VERSION
 from wizard.app import ConfigUpdate, app as wizard_app, save_config
-from wizard.hermes_config import write_api_server_host
 
 
 def _json_body(response) -> dict:
@@ -190,8 +189,8 @@ def test_iris_os_frontend_distinguishes_offline_from_incompatible_hermes() -> No
 def test_lan_panel_distinguishes_network_bind_and_offline_qr() -> None:
     source = (Path(__file__).resolve().parents[1] / "face" / "js" / "panel.js").read_text(encoding="utf-8")
 
-    assert "Acceso LAN desactivado" in source
-    assert "Acceso LAN pendiente de reinicio" in source
+    assert "el acceso está desactivado" in source
+    assert "Falta reiniciar IRIS" in source
     assert "QR local no disponible · copia la URL" in source
 
 
@@ -325,7 +324,7 @@ def test_os_wake_settings_hide_html_and_invalid_json_errors() -> None:
 
     assert "this._responseJson(response, 'Activación por voz')" in wake_loader
     assert "this._responseJson(response, 'Guardar activación por voz')" in wake_saver
-    assert "respuesta inválida del backend" in source
+    assert "IRIS respondió algo inesperado" in source
     assert "<!doctype" in source
 
 
@@ -791,79 +790,30 @@ def test_container_proxy_mode_keeps_internal_open_bind_without_enabling_lan(tmp_
     assert loaded.lan_access is False
 
 
-def test_hermes_bind_writer_accepts_only_safe_supported_values() -> None:
-    written: list[dict[str, str]] = []
-    with (
-        patch("wizard.hermes_config._read_env_file", return_value={"KEEP": "yes"}),
-        patch("wizard.hermes_config._write_env_file", side_effect=written.append),
-        patch("wizard.hermes_config.secrets.token_urlsafe", return_value="lan-api-secret"),
-    ):
-        assert write_api_server_host("0.0.0.0") is True
-    assert written == [{
-        "KEEP": "yes",
-        "API_SERVER_HOST": "0.0.0.0",
-        "API_SERVER_KEY": "lan-api-secret",
-    }]
-
-    repaired: list[dict[str, str]] = []
-    with (
-        patch(
-            "wizard.hermes_config._read_env_file",
-            return_value={"API_SERVER_HOST": "0.0.0.0"},
-        ),
-        patch("wizard.hermes_config._write_env_file", side_effect=repaired.append),
-        patch("wizard.hermes_config.secrets.token_urlsafe", return_value="repaired-secret"),
-    ):
-        assert write_api_server_host("0.0.0.0") is True
-    assert repaired == [{
-        "API_SERVER_HOST": "0.0.0.0",
-        "API_SERVER_KEY": "repaired-secret",
-    }]
-
-    with pytest.raises(ValueError):
-        write_api_server_host("8.8.8.8")
-
-
-def test_lan_toggle_updates_both_runtimes_and_reports_restarts() -> None:
+@pytest.mark.parametrize("enabled", [True, False])
+def test_lan_toggle_changes_only_iris_and_never_the_engine(tmp_path: Path, monkeypatch, enabled) -> None:
+    profile = tmp_path / "hermes"
+    profile.mkdir()
+    (profile / "config.yaml").write_text("model: {}\n", encoding="utf-8")
+    (profile / ".env").write_text("API_SERVER_KEY=synthetic\n", encoding="utf-8")
+    monkeypatch.setenv("HERMES_HOME", str(profile))
+    before, opened = "127.0.0.1", "0.0.0.0"
     cfg = SimpleNamespace(
-        lan_access=False,
-        websocket_host="127.0.0.1",
+        lan_access=not enabled,
+        websocket_host=before if enabled else opened,
+        lan_pairing_token="paired",
         save=Mock(),
     )
-    with (
-        patch("core.websocket_server.IRISConfig.load", return_value=cfg),
-        patch("wizard.hermes_config.has_hermes_workspace", return_value=True),
-        patch("wizard.hermes_config.read_api_server_host", return_value="127.0.0.1"),
-        patch("wizard.hermes_config.write_api_server_host", return_value=True) as write_host,
-    ):
-        payload = _json_body(asyncio.run(update_lan_access(True)))
+    with patch("core.websocket_server.IRISConfig.load", return_value=cfg):
+        payload = _json_body(asyncio.run(update_lan_access(enabled)))
 
-    assert cfg.lan_access is True
-    assert cfg.websocket_host == "0.0.0.0"
-    assert len(cfg.lan_pairing_token) >= 32
+    assert cfg.lan_access is enabled
+    assert cfg.websocket_host == (opened if enabled else before)
+    assert (len(cfg.lan_pairing_token) >= 32) is enabled  # each new opt-in gets a new code
     cfg.save.assert_called_once_with()
-    write_host.assert_called_once_with("0.0.0.0")
     assert payload["needs_runtime_restart"] is True
-    assert payload["needs_gateway_restart"] is True
-
-
-def test_lan_toggle_does_not_create_a_fake_hermes_install() -> None:
-    cfg = SimpleNamespace(
-        lan_access=False,
-        websocket_host="127.0.0.1",
-        save=Mock(),
-    )
-    with (
-        patch("core.websocket_server.IRISConfig.load", return_value=cfg),
-        patch("wizard.hermes_config.has_hermes_workspace", return_value=False),
-        patch("wizard.hermes_config.write_api_server_host") as write_host,
-    ):
-        payload = _json_body(asyncio.run(update_lan_access(True)))
-
-    write_host.assert_not_called()
-    assert len(cfg.lan_pairing_token) >= 32
-    assert payload["hermes_bind"] == "unavailable"
-    assert payload["needs_gateway_restart"] is False
+    assert not {"hermes_bind", "hermes_detail", "needs_gateway_restart"} & payload.keys()
+    assert (profile / ".env").read_text("utf-8") == "API_SERVER_KEY=synthetic\n"
 
 
 def test_network_info_reveals_pairing_url_only_to_the_local_owner() -> None:

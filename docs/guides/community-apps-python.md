@@ -1,15 +1,12 @@
 # Apps de la comunidad con Python y skills (SDK 2)
 
-Revisión documental: **2026-10-28**. **SDK 2 base incluido en QA15, QA16 y QA17.** QA14 admite
-solo interfaz y widgets. La presencia del SDK no valida automáticamente una app:
-comprueba su paquete y sus operaciones con el worker real de Iris.
+Que IRIS OS incluya el SDK 2 no valida automáticamente una app: comprueba su paquete y sus
+operaciones con el worker real de Iris. La versión vigente está en
+[Estado actual](../estado-actual.md).
 
-La ampliación del 28 de octubre está aprobada en fuente **posterior a QA17**:
-`audience`, avisos de apps, «Avisar a Iris» y datos en `openApp` desde ventanas.
-Está incluida en el candidato QA18, con pruebas del runtime aislado aprobadas;
-la QA instalada con WebView2 y modelo real sigue pendiente. No está en esos
-instaladores anteriores. El número `sdkVersion: 2` se
-conserva; prueba estas funciones en una versión de Iris que contenga la ampliación.
+`audience`, los avisos de apps, «Avisar a Iris» y los datos en `openApp` desde ventanas se
+añadieron después de la primera versión del SDK, con el mismo número `sdkVersion: 2`. Una
+versión de Iris de octubre de 2026 o anterior puede no tenerlos: prueba tu app en la beta vigente.
 
 Una app instalable puede tener interfaz, widgets, lógica Python y una skill
 opcional para Hermes. Todo se distribuye en el mismo ZIP o carpeta. Parte del
@@ -286,7 +283,7 @@ al backend ni devuelve el controlador de esa ventana; el destino valida los dato
 
 Las llamadas manuales de la interfaz son controles propios de la app; confirma
 acciones destructivas o externas con el diálogo de Iris antes de pedirlas. Las
-órdenes de Hermes pasan por el registro, Capability Center y sus confirmaciones.
+órdenes de Hermes pasan por el registro, Permisos y sus confirmaciones.
 Una etiqueta `effect` o una skill no transforma código de terceros en código aislado.
 
 Comparte el estado en el backend y actualiza las vistas al recibir el resultado.
@@ -361,9 +358,10 @@ la base de datos, y se restaura o completa la copia correspondiente.
 
 Desinstalar retira la app, sus acciones, worker y skill administrada. Conserva
 los datos por defecto; puedes marcar **Eliminar también sus datos al desinstalar**.
+Entonces Core pide «Aceptar» en una ventana de Windows
+(`DELETE /api/app-packages/<id>?keep_data=false` responde 409 si no lo recibe).
 Una carpeta modificada o con enlaces se conserva con aviso. Reinstalar recupera
 los datos conservados. Los componentes Python nunca se sirven como archivos web.
 
-El almacén de paquetes pasa a formato 2 para proteger su ciclo de vida: una
-versión anterior de Iris, como QA14, lo rechaza sin modificarlo. Prueba esta
-ampliación en un perfil nuevo mientras validas la actualización y reversión.
+El almacén de paquetes usa el formato 2 para proteger su ciclo de vida: una versión de
+Iris anterior al SDK 2 lo rechaza sin modificarlo.

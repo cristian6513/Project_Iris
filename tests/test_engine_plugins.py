@@ -144,7 +144,12 @@ def test_the_runtime_build_writes_the_index_only_when_the_engine_has_a_catalog(t
     ("`hermes import-agent`: imports a setup.", "A terminal command: imports a setup."),
     ("A fix is proposed (NousResearch/hermes-agent#138994).", "A fix is proposed (#138994)."),
     ("Tagged with a hermes-plugin source; in hermes model too.", "Tagged with a plugin source; in the AI engine model too."),
-    ("Supports Hermes-managed OAuth.", "Supports the AI engine-managed OAuth."),
+    ("Supports Hermes-managed OAuth.", "Supports AI engine-managed OAuth."),
+    ("Runs a subagent as one of your Hermes profiles.", "Runs a subagent as one of your AI engine profiles."),
+    ("Problems in your Hermes sessions; your Hermes gateway too.",
+     "Problems in your AI engine sessions; your AI engine gateway too."),
+    ("Keeps this hermes home and another Hermes Desktop.", "Keeps this AI engine home and another AI engine's desktop app."),
+    ("A Hermes-managed sign-in for each Hermes profile.", "An AI engine-managed sign-in for each AI engine profile."),
 ])
 def test_catalog_text_never_shows_the_engine_name(text, expected):
     assert without_engine_name(text) == expected
@@ -215,6 +220,22 @@ def test_cards_say_what_a_plugin_brings_and_what_is_installed(tmp_path, monkeypa
     other = data["plugins"][1]
     assert other["available"] and not other["installed"]
     assert "needs_git" not in other
+
+
+def test_a_known_plugin_says_what_it_is_for_in_spanish_and_keeps_the_original(tmp_path):
+    repo = _repo(tmp_path, [_entry("spotify", description="Spotify for Hermes."), _entry("brand-new")])
+    cards = {card["name"]: card for card in catalog_cards(repo, tmp_path / "home", "1.0.0")["plugins"]}
+    assert cards["spotify"]["summary"].startswith("Maneja Spotify")
+    assert cards["spotify"]["description"] == "Spotify for the AI engine."
+    assert cards["brand-new"]["summary"] == ""  # nobody wrote it yet: the card shows the original
+
+
+def test_the_spanish_summaries_are_short_and_never_name_the_engine():
+    from core.engine_plugin_summaries import SUMMARIES
+
+    for name, text in SUMMARIES.items():
+        assert 20 < len(text) <= 260 and text.endswith("."), name
+        assert "hermes" not in text.lower() and "the AI engine" not in text, name
 
 
 def test_a_record_without_its_folder_is_not_installed_and_no_git_is_needed(tmp_path, monkeypatch):

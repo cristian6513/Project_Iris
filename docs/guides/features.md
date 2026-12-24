@@ -5,9 +5,8 @@
 IRIS OS no reemplaza a Hermes Agent. Organiza sus capacidades dentro de una
 experiencia visual con identidad, voz, memoria y varias superficies.
 
-Revisión documental del 22 de noviembre de 2026. Consulta [Estado actual](../estado-actual.md)
-para distinguir beta publicada, candidato, fuente posterior y comprobaciones
-pendientes; una función en la fuente no implica que esté en el EXE instalado.
+Consulta [Estado actual](../estado-actual.md) para saber qué está en la beta publicada, qué
+está solo en el código y qué falta por comprobar.
 
 ## Wizard y Hermes Doctor
 
@@ -34,29 +33,29 @@ La interfaz principal incluye:
 - memoria e identidad;
 - configuración rápida;
 - Gateway Manager;
-- Marketplace independiente para descubrir Skills y MCP;
+- **Habilidades de IA** (antes Marketplace), para descubrir skills y servidores MCP;
 - IRIS Player local por carpeta autorizada;
-- Continuity Center para perfiles y sesiones nativos de Hermes;
-- Capability & Permission Center para política local, toolsets, MCP y approvals;
+- **Perfiles y sesiones** (antes Continuity Center), para los perfiles y sesiones nativos de Hermes;
+- **Permisos**, para decidir qué puede usar Iris y el motor de IA;
+- **Iris Store**, para instalar apps y plugins del motor de IA;
 - administración separada de Skills y MCP ya instalados;
 - paleta de comandos;
 - comandos slash compatibles con Hermes.
 
 El registro F09 agrupa las apps propias y sus ciclos de carga/visibilidad;
 `apps/` contiene los manifiestos y las plantillas. La [Iris Store](iris-store.md)
-instala apps de interfaz y widgets. El [SDK 2](community-apps-python.md), incluido
-en QA22, añade Python en proceso propio, acciones y una skill opcional
-para Hermes. La QA instalada se registra para cada candidato. No hay catálogo remoto ni sandbox
-de Windows para ese código. Los modales integrados y las apps
-siguen el tema; el Command Center conserva su presentación sencilla por decisión
-de producto. La barra de ventanas muestra la activa y un botón **+N** para las
+instala apps de interfaz y widgets. El [SDK 2](community-apps-python.md) añade Python en
+proceso propio, acciones y una skill opcional para Hermes. No hay catálogo remoto de apps ni
+sandbox de Windows para ese código. La Store también instala
+[plugins del motor de IA](iris-store.md#plugins-del-motor-de-ia) desde su catálogo oficial. Los modales integrados y las apps
+siguen el tema, y desde el 22 de diciembre de 2026 también el
+[Centro de control](room.md) de la habitación. La barra de ventanas muestra la activa y un botón **+N** para las
 demás, reservando espacio junto al dock o encima según el ancho.
 
 La [personalización del inicio](desktop-home.md) incluye el cajón con
 búsqueda, accesos removibles y ordenados junto a widgets, y la app Aplicaciones
 para recuperar iconos ocultos. Ocultar conserva funciones; no hay desactivación
-ni restablecimiento de la organización. Está incluida en QA16; eso no acredita
-por sí solo la experiencia instalada ni las pruebas táctiles reales.
+ni restablecimiento de la organización. Faltan pruebas táctiles reales.
 
 ## Modelos, automatizaciones y Google
 
@@ -65,14 +64,12 @@ por sí solo la experiencia instalada ni las pruebas táctiles reales.
 - [Automatizaciones y Bandeja](automations.md): reglas guardadas en pausa,
   ejecución por inactividad de Iris, permiso independiente, historial y entrega
   visual al volver. F08 añade la observación opcional de tu sesión de
-  Windows y resúmenes de resultados por voz con consentimiento global y por tarea;
-  están incluidos en QA16 y requieren sus comprobaciones de hardware/QA instalada.
-- [Conexiones](google-connections.md): varias cuentas Google, lectura de
-  Calendario/Gmail y JSON de cliente personal protegido por perfil. No envía datos
-  a la IA por conectar. La clasificación requiere su propia autorización F14.
+  Windows y resúmenes de resultados por voz con consentimiento global y por tarea.
+- [Conexiones](google-connections.md): Gmail y Google Calendar con tu cuenta de Nous, lo más
+  fácil, o directamente en tu PC con un cliente propio de Google. La clasificación del correo
+  requiere su propia autorización.
 - [Calendario](calendar.md): Día/Semana/Mes/Agenda y recordatorios visuales
-  opcionales. Comparte sus datos con el [widget F12](widgets.md), añadido en
-  fuente junto con la personalización del escritorio. F15 añade preparación manual
+  opcionales. Comparte sus datos con su [widget](widgets.md). Permite la preparación manual
   de reuniones, con preview y autorización independiente para cada petición.
   Guarda resumen, puntos, preguntas y fuentes; no crea eventos ni lee correo relacionado.
 
@@ -80,12 +77,10 @@ por sí solo la experiencia instalada ni las pruebas táctiles reales.
   como texto sin marcar leído. F14 añade clasificación opcional de mensajes
   nuevos, con consentimiento, modelo/criterios, límites y corrección local.
 
-Conexiones, Calendario, Correo y F14–F16 están incluidos en QA16. La validación de
-cuentas, voz y hardware conserva el alcance del candidato y de cada informe.
 La clasificación está apagada por defecto; no procesa historial ni concede
 herramientas al modelo.
 
-## Tareas largas en segundo plano — desde QA33
+## Tareas largas en segundo plano
 
 Todo lo que probablemente tarde más de un minuto o necesite varios pasos Iris
 lo deja a un agente de apoyo en segundo plano y sigue conversando contigo:
@@ -108,18 +103,21 @@ hace ella en el turno.
 - Se detiene si pasa 10 minutos sin avanzar, y a las 2 horas como máximo.
 
 Detalles en [Async Agents](async-agents.md#tareas-en-segundo-plano-desde-la-conversación)
-y en [Privacidad y seguridad](privacy-security.md#tareas-en-segundo-plano--fuente-posterior-a-qa32).
+y en [Privacidad y seguridad](privacy-security.md#tareas-en-segundo-plano).
 
 ## Apps existentes y capacidades de Hermes
 
 La disponibilidad de skills, MCP, delegación o rutinas se negocia con Hermes.
 La UI debe ocultar o degradar lo que el backend no anuncie.
 
-Desde QA32, Iris puede usar unas pocas acciones fijas en Windows: las teclas
+Iris puede usar unas pocas acciones fijas en Windows: las teclas
 multimedia (pausar o seguir la música, volumen), ver tus ventanas abiertas y
 minimizar, traer al frente o cerrar una ventana. Cada una tiene su permiso en
 Permisos, en «Preguntar» de fábrica. Detalle en
-[Privacidad y seguridad](privacy-security.md#acciones-de-escritorio-que-iris-decide-hacer--desde-qa32).
+[Privacidad y seguridad](privacy-security.md#acciones-de-escritorio-que-iris-decide-hacer).
+
+Con **Control del equipo**, Iris puede además usar el ratón y el teclado en otros programas.
+Pregunta antes de cada acción. Véase [Permisos](capability-permission-center.md#control-del-equipo).
 
 Mission Board y Async Agents sondean periódicamente su estado solo mientras su
 superficie es visible; minimizar, ocultar la página o cerrar el OS lo detiene.
@@ -127,10 +125,10 @@ Routines y Gateway Doctor cargan historial y logs tanto en pestañas como en
 ventanas. Consulta la [verificación de aplicaciones](os-app-verification.md)
 para las correcciones, pruebas y límites de esta revisión.
 
-Capability & Permission Center combina política `Bloquear / Preguntar /
+La app **Permisos** combina la política `Bloquear / Preguntar /
 Permitir` con el estado oficial de toolsets, MCP, egress y approvals de Hermes.
 Permitir una capacidad nunca activa sensores ni evita guards nativos. Consulta
-la [guía del Capability & Permission Center](capability-permission-center.md).
+la [guía de Permisos](capability-permission-center.md).
 
 El chat acepta imágenes, texto y PDF. Los PDF con texto seleccionable se
 procesan en el Core local con límites de tamaño, páginas y caracteres; el
@@ -138,19 +136,28 @@ archivo bruto no se conserva ni se envía al proveedor. Un PDF escaneado sin
 texto muestra que necesita capturas/OCR. Office, ZIP y otros binarios siguen
 marcados como referencias no leídas para evitar promesas falsas.
 
-Marketplace consulta el Skills Hub real de Hermes por páginas y usa su búsqueda
+**Habilidades de IA** consulta el Skills Hub real de Hermes por páginas y usa su búsqueda
 remota para no limitar los resultados a la primera carga. Permite buscar y
 filtrar por tipo, categoría y estado, y distingue con claridad lo disponible de
 lo instalado. Los comandos usan el `identifier` exacto publicado por Hermes,
 incluso cuando el nombre visible está truncado o se repite entre fuentes.
 IRIS solo muestra una acción ejecutable cuando el catálogo aporta un comando
-seguro y verificable; copiar un comando no equivale a haber instalado ni
-configurado la capacidad. Skills Hub y MCP Tools se reservan para administrar
+seguro y verificable; copiarla no equivale a haber instalado ni configurado la
+capacidad. En una habilidad, **Copiar para el chat** copia un mensaje que le pide a la
+IA leerla sin instalarla, contar qué hace y si ve algo raro, y esperar tu respuesta.
+Es una ayuda, no una garantía: una habilidad puede llevar texto para engañar a la IA. Skills Hub y MCP Tools se reservan para administrar
 lo que Hermes ya conoce.
 
-## Continuity Center
+IRIS no usa **skills.sh** ni **ClawHub**, porque no revisan lo que publican, y rechaza las skills de
+una lista de repositorios revocados. Ni la pantalla ni el motor las buscan, muestran, instalan o
+actualizan, tampoco con `--force`. Una skill revocada que ya estuviera instalada deja de cargarse; no
+se borra nada, y la Bandeja y la pantalla explican cómo quitarla. Las que solo vienen de esos dos
+sitios siguen funcionando, sin actualizaciones. Es un filtro por origen, no un antivirus: no conoce
+las skills copiadas a mano ni los repositorios peligrosos que nadie ha señalado todavía.
 
-Continuity Center lista, crea y activa perfiles mediante `hermes profile`, y
+## Perfiles y sesiones
+
+La app **Perfiles y sesiones** lista, crea y activa perfiles mediante `hermes profile`, y
 consulta sesiones únicamente cuando el Gateway anuncia la Session API. Permite
 buscar, renombrar y fijar según las capacidades declaradas por la versión
 instalada. Cuando Hermes anuncia historial y continuidad autenticada, también
@@ -158,7 +165,7 @@ puede crear, reanudar y ramificar conversaciones sustituyendo el transcript
 visual completo. Distingue el perfil persistente del perfil servido por el
 Gateway y oculta el CLI local ante un Gateway remoto. IRIS no abre `state.db`,
 no copia memoria por su cuenta y no mezcla instalaciones con credenciales
-distintas. Consulta la [guía de Continuity Center](continuity-center.md).
+distintas. Consulta la [guía de Perfiles y sesiones](continuity-center.md).
 
 ## IRIS Player
 
@@ -200,7 +207,7 @@ siguiente respuesta sin reiniciar Core; no activa el micrófono.
 - animaciones procedurales y [95 clips de fábrica](iris-animations.md);
 - lectura/tablet con objetos, visitas a muebles y ventana;
 - [Vida propia y teletransporte](room.md#vida-propia), con prioridades de conversación y movimiento reducido;
-- [mimos](room.md#mimos): acariciar su cabeza y picar o estirar sus cachetes, con reacciones y sonidos suaves (QA31);
+- [mimos](room.md#mimos): acariciar su cabeza y picar o estirar sus cachetes, con reacciones y sonidos suaves;
 - FPS y calidad gráfica configurables en Ajustes → Rendimiento;
 - acciones de escena;
 - cámara y percepción local opcionales;
@@ -245,7 +252,7 @@ audio, sensores ni cambios por horario.
 - [Aplaybox](https://www.aplaybox.com/) reúne modelos para MMD. El sitio está en
   chino (el navegador puede traducirlo) y a veces tarda en cargar. Busca un
   `.pmx` humanoide con sus texturas. Cárgalo tal como se descargó (ZIP, RAR o
-  7z, desde QA32) en **Configuración rápida → Usar mi propio avatar**. Si trae
+  7z) en **Configuración rápida → Usar mi propio avatar**. Si trae
   varias variantes, elige cuál quieres importar.
   - El archivo puede pesar hasta 128 MiB.
   - Iris guarda solo el modelo elegido y las texturas que usa, y eso puede pesar
@@ -276,19 +283,17 @@ puede ser local o remota según el STT de Hermes. Consulta
 [Micrófono manual y Wake](manual-voice.md) para permisos, límites y actualización
 del Companion instalado.
 
-F16 añade en fuente **Transcribir mientras hablo**, una opción del perfil STT
+**Transcribir mientras hablo** es una opción del perfil STT
 de Hermes. Los parciales son provisionales y solo se muestra/envía al chat un
 resultado final. Si el proveedor no admite directo, se conserva la transcripción
-final habitual. Está incluida en QA16 y requiere su QA real con micrófono/proveedor.
+final habitual.
 Con el transcriptor local de Hermes no hay texto en vivo (solo con OpenAI, xAI o
 ElevenLabs), y el panel lo avisa.
 
-Desde QA31, **Idioma al hablar** (Ajustes y panel de voz, español por defecto)
-indica a Hermes en qué idioma transcribir; antes, lo dicho en español podía salir
-en inglés o vacío. En el panel de voz, el idioma y la casilla van plegados en
+**Idioma al hablar** (Ajustes y panel de voz, español por defecto)
+indica a Hermes en qué idioma transcribir. En el panel de voz, el idioma y la casilla van plegados en
 **Opciones avanzadas**. Al terminar cada captura, IRIS cierra el micrófono:
-Windows deja de mostrarlo en uso (antes quedaba abierto, sin grabar, hasta
-cerrar Iris). Detalle en [Micrófono manual y Wake](manual-voice.md).
+Windows deja de mostrarlo en uso. Detalle en [Micrófono manual y Wake](manual-voice.md).
 
 Antes de sintetizar una respuesta, IRIS omite emojis y marcas de formato visual,
 sustituye las barras invertidas por espacios y lee el texto de los enlaces.
@@ -303,7 +308,7 @@ La memoria local conserva contexto útil sin convertir cada conversación en una
 biografía fija. Hermes mantiene sus propios contratos de sesión y workspace;
 IRIS añade la capa de identidad, preferencias y presentación.
 
-Desde QA32, el chat de IRIS empieza una conversación nueva cada día (el primer
+El chat de IRIS empieza una conversación nueva cada día (el primer
 mensaje después de las 4:00). Las de días anteriores se conservan y Iris puede
 buscarlas cuando le preguntas por algo que hablaron antes; si no las busca,
 puede parecer que lo olvidó. Reiniciar el mismo día continúa la de ese día.
@@ -317,18 +322,14 @@ La aplicación opcional para Windows muestra a IRIS en una ventana flotante:
 - movimiento opcional por el escritorio;
 - controles visibles de micrófono y cámara;
 - adaptación contextual de las animaciones recibidas;
-- mimos: tocar sus cachetes y acariciarla; doble clic sobre su cabeza para acercarse (QA31).
-
-Desde QA31, el panel de voz del Companion funciona: antes, Core rechazaba sus
-peticiones de voz por venir de otra ventana y la casilla quedaba bloqueada.
+- mimos: tocar sus cachetes y acariciarla; doble clic sobre su cabeza para acercarse.
 
 Consulta [Desktop Companion](desktop-companion.md).
 
-En fuente posterior a QA27, Modo juego permite una sesión con una ventana
-autorizada, ayuda a petición y comentarios opcionales con límites/aviso de cuota.
-La fase 3 añade atajos Windows, globo desplazable y objetivo/notas/contexto temporal
-de la partida. No controla el juego. Faltan nuevo instalador y pruebas reales;
-véase el [plan](../iris_plan_modo_juego_2026-11-21.md). La
+El [modo juego](desktop-companion.md#modo-juego-experimental) permite una sesión con una ventana
+autorizada, ayuda a petición y comentarios opcionales con límites y aviso de cuota. Añade
+atajos de Windows, globo desplazable y objetivo, notas y contexto temporal de la partida. No
+controla el juego. Faltan pruebas reales. La
 [guía general de pruebas](../qa/iris_pruebas_funcionales_2026-11-22.html) reúne
 preguntas y recorridos de interfaz con resultados esperados; empieza pendiente.
 
@@ -343,7 +344,7 @@ Vision Assistant permanece apagado y bloqueado por defecto. El vídeo se procesa
 en la superficie local que posee la cámara; Core recibe únicamente señales
 resumidas de presencia y movimiento. El contexto emocional derivado tiene un
 permiso independiente (`vision.context`): solo puede incorporarse al contexto
-del proveedor si el usuario lo habilita expresamente en Capability Center.
+del proveedor si el usuario lo habilita expresamente en Permisos.
 Permitir la cámara no autoriza capturas remotas ni envío automático de imágenes.
 
 Los pasos 1 a 6 de V2 añaden contabilidad de presencia, política determinista y
@@ -361,9 +362,7 @@ del ruido con una cámara ya activa. La calibración solo dura esa captura y no 
 biométrica ni médica. El diagnóstico reciente tiene filtros, exportación manual
 y borrado; no transmite medios ni crea herramientas de Hermes. Más detalles y
 limitaciones en [los contratos del paso 6](../vision_v2_contracts.md#paso-6--ajustes-locales-calibración-y-diagnóstico).
-La beta QA25 incluye Companion 0.1.10, con la vista Solo avatar y la
-conversación por voz. El registro del 6 de septiembre sobre 0.1.1 → 0.1.2 es
-histórico. [Guía de Desktop Companion](desktop-companion.md).
+Véase la [guía de Desktop Companion](desktop-companion.md).
 
 La entrega requiere Vision autorizado, señales fiables y disponibilidad declarada
 por 15 minutos desde la bandeja, además de presupuesto y retención. Sin esa declaración,

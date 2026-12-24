@@ -254,7 +254,6 @@ def test_wake_applies_the_default_before_hermes_serve(hermes_home, monkeypatch, 
         raise PermissionError("blocked")
 
     with (
-        patch("core.hermes_wake.resolve_hermes_cli", return_value="hermes"),
         patch("core.hermes_wake.hermes_command_prefix", return_value=["hermes"]),
         patch("core.hermes_wake.get_hermes_repo", return_value=tmp_path),
         patch("core.hermes_wake.asyncio.create_subprocess_exec", new=AsyncMock(side_effect=spawn)),

@@ -218,7 +218,8 @@ def _validate_gltf(content: bytes, extension: str, avatar: bool) -> dict:
             _require(isinstance(extensions, dict))
             if unsupported.intersection(extensions):
                 raise AssetUploadError(
-                    "Subida con compresión no soportada; exporta sin Draco, meshopt o BasisU.", 415
+                    "Este archivo 3D está guardado con una compresión que IRIS no puede abrir. Vuelve a exportarlo sin "
+                    "comprimir desde el programa donde lo hiciste, como VRoid Studio o Blender, y súbelo otra vez.", 415
                 )
             # Includes extension resource URIs, not only core buffers/images.
             if "uri" in value:

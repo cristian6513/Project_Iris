@@ -150,7 +150,7 @@ def test_one_game_question_uses_authorized_vision_then_the_same_chat_and_memory(
         original = turn._think
 
         async def think(
-            text, images=None, reasoning_effort=None, *, snapshot=None, turn_context=""
+            text, images=None, reasoning_effort=None, *, snapshot=None, turn_context="", asked=None
         ):
             routed = await IRISAgent._route_turn_images(turn, text, images, snapshot=snapshot)
             assert routed["images"] is None and "menú de habilidades" in routed["text"]

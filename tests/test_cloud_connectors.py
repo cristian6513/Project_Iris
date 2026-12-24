@@ -198,7 +198,6 @@ def test_wake_applies_the_connectors_policy_before_hermes_serve(hermes_home, mon
         raise PermissionError("blocked")
 
     with (
-        patch("core.hermes_wake.resolve_hermes_cli", return_value="hermes"),
         patch("core.hermes_wake.hermes_command_prefix", return_value=["hermes"]),
         patch("core.hermes_wake.get_hermes_repo", return_value=tmp_path),
         patch("core.hermes_wake.asyncio.create_subprocess_exec", new=AsyncMock(side_effect=spawn)),
@@ -224,6 +223,20 @@ def test_the_capability_says_where_the_data_goes_without_naming_the_engine():
         text = definition[key]
         assert "Nous" in text and "hermes" not in text.lower(), key
     assert "pasan por" in definition["allow_notice"]
+
+
+def test_the_capability_says_it_can_also_write_without_asking():
+    """«Permitir» opens every tool of every linked app, writes included, and the engine asks nothing
+    before a connector call: the person reads that before choosing (no confirmation exists yet)."""
+    definition = _definition()
+    for key in ("description", "note", "allow_notice"):
+        text = definition[key]
+        assert all(word in text for word in ("leer", "enviar", "cambiar", "borrar")), key
+    for key in ("note", "allow_notice"):
+        assert "sin preguntarte" in definition[key], key
+    assert "engañarlo" in definition["allow_notice"]  # what it reads may carry instructions
+    # Gmail linked at Nous is reachable here whatever «Correo y Calendario en el chat» says.
+    assert "Gmail" in definition["note"] and "Correo y Calendario en el chat" in definition["note"]
 
 
 def test_permisos_receives_the_allow_notice(tmp_path):

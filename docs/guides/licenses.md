@@ -4,8 +4,7 @@
 > Los resultados fechados de esta guía corresponden a aquella comprobación,
 > no a una validación nueva de todos los ejecutables.
 
-El código propio de IRIS OS tiene licencia MIT. Eso no anuncia una release
-pública nueva. Los candidatos Windows incluyen además
+El código propio de IRIS OS tiene licencia MIT. La versión para Windows incluye además
 Hermes Agent (Nous Research, MIT), dos runtimes privados de Python con sus
 paquetes, bibliotecas nativas de audio y aceleración, y las bibliotecas y fuentes
 de la interfaz. Cada componente conserva su propia licencia.
@@ -45,8 +44,8 @@ acceso «Sign in with Google (AI Ultra)» y sus módulos (`account*.py`, `dpop.p
 no se copian y el plugin no lo registra (parche `gemini-api-key-only`). La
 licencia aparece en el Manual dentro de **Hermes Agent**.
 
-Revisión documental: 2026-10-16. Inventarios y cantidades dependen del candidato;
-no reutilices los conteos de A08.6 como inventario del paquete actual.
+Los inventarios y sus cantidades cambian con cada versión: consulta los de la que
+tengas instalada.
 
 ## Dónde verlas
 
@@ -86,11 +85,13 @@ paquete. Las de las dependencias de desarrollo se consultan en sus paquetes.
 
 - Los extras opcionales de voz (A08.5) se descargan después de instalar y viven
   en el perfil. Sus licencias están en los `dist-info` de su entorno aislado.
-- El avatar de IRIS (`face/animations/iris.vrm`), de Cristian Betancourt, **no**
-  está bajo la licencia MIT: se incluye solo como avatar predeterminado de IRIS OS,
-  sin permiso para redistribuirlo ni modificarlo
+- El avatar de IRIS (`face/animations/iris.vrm`) **no** está bajo la licencia MIT:
+  se incluye solo como avatar predeterminado de IRIS OS, sin permiso para
+  redistribuirlo ni modificarlo
   ([LICENSE-IRIS-VRM.txt](../../face/animations/LICENSE-IRIS-VRM.txt) y sus
   metadatos VRM).
+- La silla gamer, los gestos hechos con Tripo AI y los demás recursos artísticos de
+  terceros están en [Recursos artísticos](art-credits.md).
 - Avatares, voces, música y animaciones que añada el usuario no adquieren la
   licencia de Iris por importarlos. Revisar permisos antes de redistribuirlos.
 - El pin actual excluye `fetch-use==0.4.0` por falta de texto verificable de

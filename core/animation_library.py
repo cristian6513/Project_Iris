@@ -6,6 +6,10 @@ import copy
 import hashlib
 import io
 import json
+import os
+import threading
+import time
+import zlib
 from dataclasses import replace
 from pathlib import Path
 from urllib.parse import quote
@@ -35,6 +39,18 @@ _MAP_FIELDS = frozenset(
     }
 )
 
+# Every open window asks for the library each few seconds, and each answer read and hashed all of
+# it (audit 2026-12-20). A clip's digest is kept with the size, times and identity of the file it
+# was read from: path -> (stamp, digest, when to read it again).
+_DIGESTS: dict[str, tuple[tuple[int, ...], str, float]] = {}
+_DIGESTS_LOCK = threading.Lock()
+_DIGESTS_LIMIT = 4096
+# Someone can edit a file and put its old time back: each clip is read again after one to two of
+# these, at a moment of its own, so a poll reads a few of them and never the whole library.
+_REREAD_SECONDS = 120.0
+# A second write right after this one could leave the same time: too fresh to be kept.
+_FRESH_NS = 2_000_000_000
+
 
 def validate_library_roots(factory: Path, user: Path) -> None:
     """Reject aliases/overlap before any profile directory or lock is created."""
@@ -56,13 +72,52 @@ def checked_bytes(root: Path, filename: str) -> bytes:
     """Bound reads and reject links, including a linked directory ancestor."""
     path = _plain_file(root.absolute(), filename)
     with path.open("rb") as handle:
-        content = handle.read(MAX_UPLOAD_BYTES + 1)
+        # Asking for the limit itself reserves all of it for each small clip.
+        size = os.fstat(handle.fileno()).st_size
+        content = handle.read(min(size, MAX_UPLOAD_BYTES) + 1)
     if not content or len(content) > MAX_UPLOAD_BYTES:
         raise AnimationStoreError("Animación vacía o demasiado grande.", 409)
     return content
 
 
-def read_library_manifest(root: Path, *, user: bool = False, timeout=None) -> dict:
+def _stamp(path: Path) -> tuple[int, ...]:
+    # lstat: a link put in the clip's place is another file, with another stamp.
+    info = os.lstat(path)
+    return (
+        info.st_mode, info.st_size, info.st_mtime_ns, info.st_ctime_ns, info.st_ino, info.st_dev,
+        info.st_nlink, getattr(info, "st_file_attributes", 0),
+    )
+
+
+def clip_digest(root: Path, filename: str) -> str:
+    """SHA-256 of a clip in an already validated root, read again only if its file changed.
+
+    For the catalog. A person's clip is still read and compared in full before it is served.
+    """
+    path = root.absolute() / _basename(filename)
+    key = os.fspath(path)
+    stamp = _stamp(path)
+    with _DIGESTS_LOCK:
+        known = _DIGESTS.get(key)
+    if known and known[0] == stamp and time.monotonic() < known[2]:
+        return known[1]
+    digest = hashlib.sha256(checked_bytes(root, filename)).hexdigest()
+    settled = _stamp(path) == stamp and time.time_ns() - stamp[2] > _FRESH_NS
+    with _DIGESTS_LOCK:
+        if settled:
+            if len(_DIGESTS) >= _DIGESTS_LIMIT:
+                _DIGESTS.clear()
+            turn = zlib.crc32(key.encode("utf-8", "surrogatepass")) / 2**32
+            _DIGESTS[key] = (stamp, digest, time.monotonic() + _REREAD_SECONDS * (1 + turn))
+        else:
+            _DIGESTS.pop(key, None)
+    return digest
+
+
+def read_library_manifest(
+    root: Path, *, user: bool = False, timeout=None, digest_of=None
+) -> dict:
+    """`digest_of` (clip_digest) checks the clips by their stamp instead of reading them all."""
     root = root.absolute()
     try:
         raw = read_animation_manifest(root / "manifest.json", timeout=timeout)
@@ -83,17 +138,20 @@ def read_library_manifest(root: Path, *, user: bool = False, timeout=None) -> di
             extension = filename.rsplit(".", 1)[-1].lower()
             if extension not in ANIMATION_EXTENSIONS:
                 raise ValueError("Unsupported clip format")
-            path = _plain_file(root, filename)
-            if not path.is_file() or path.stat().st_size == 0:
-                raise ValueError("Missing registered clip")
-            if user:
-                if not MANAGED_FILENAME.fullmatch(filename):
-                    raise ValueError("Overlay files must be immutable versions")
-                if (
-                    hashlib.sha256(checked_bytes(root, filename)).hexdigest()
-                    != filename.rsplit(".", 2)[1]
-                ):
-                    raise ValueError("Overlay digest mismatch")
+            if user and not MANAGED_FILENAME.fullmatch(filename):
+                raise ValueError("Overlay files must be immutable versions")
+            if digest_of is not None:
+                try:
+                    digest = digest_of(root, filename)
+                except FileNotFoundError as exc:
+                    raise ValueError("Missing registered clip") from exc
+            else:
+                path = _plain_file(root, filename)
+                if not path.is_file() or path.stat().st_size == 0:
+                    raise ValueError("Missing registered clip")
+                digest = hashlib.sha256(checked_bytes(root, filename)).hexdigest() if user else None
+            if user and digest != filename.rsplit(".", 2)[1]:
+                raise ValueError("Overlay digest mismatch")
         return data
     except (ValueError, TypeError, RecursionError, AnimationStoreError) as exc:
         raise AnimationStoreError(
@@ -108,10 +166,10 @@ class AnimationLibrary:
         if self.factory == self.user:
             raise AnimationStoreError("La fábrica y el perfil deben estar separados.", 409)
 
-    def _documents(self, *, timeout=None):
+    def _documents(self, *, timeout=None, digest_of=clip_digest):
         validate_library_roots(self.factory, self.user)
-        factory = read_library_manifest(self.factory, timeout=timeout)
-        user = read_library_manifest(self.user, user=True, timeout=timeout)
+        factory = read_library_manifest(self.factory, timeout=timeout, digest_of=digest_of)
+        user = read_library_manifest(self.user, user=True, timeout=timeout, digest_of=digest_of)
         # Once migration published a manifest, its disappearance is an outage,
         # not permission to conceal the user's overrides behind factory clips.
         if not (self.user / "manifest.json").exists():
@@ -152,7 +210,8 @@ class AnimationLibrary:
         """A factory gesture the person replaced plays their clip, and only theirs.
 
         Otherwise the factory's other variants kept playing it just now and then, and the
-        factory clip's timed facial ``moments`` fired out of step with the new clip (QA23).
+        factory clip's timed facial ``moments`` fired out of step with the new clip (QA23), as
+        would a gesture profile's timed ``marks``.
         Variants or a facial profile the person set for that name themselves still win.
         """
         own_variants = user.get("variants") if isinstance(user.get("variants"), dict) else {}
@@ -165,26 +224,36 @@ class AnimationLibrary:
             if name in variants and name not in own_variants:
                 del variants[name]
             profile = faces.get(name)
-            if isinstance(profile, dict) and "moments" in profile and name not in own_faces:
-                faces[name] = {key: value for key, value in profile.items() if key != "moments"}
+            if isinstance(profile, dict) and name not in own_faces:
+                # A gesture's marks are timed to its clip too (the heart's wink, 2026-12-17).
+                timed = {"moments", "marks"} if profile.get("gesture") is True else {"moments"}
+                if timed & profile.keys():
+                    faces[name] = {key: value for key, value in profile.items() if key not in timed}
 
     def merged_manifest(self, *, timeout=None) -> dict:
         return self._merge(*self._documents(timeout=timeout))
 
     def snapshot(self) -> dict:
-        factory, user = self._documents()
+        looked = {}
+
+        def digest_of(root, filename):  # one look per clip and answer
+            key = (root, filename)
+            if key not in looked:
+                looked[key] = clip_digest(root, filename)
+            return looked[key]
+
+        factory, user = self._documents(digest_of=digest_of)
         manifest = self._merge(factory, user)
         resources = {}
         for name, filename in manifest["clips"].items():
             origin = "user" if name in user["clips"] else "factory"
             root = self.user if origin == "user" else self.factory
-            payload = checked_bytes(root, filename)
+            digest = digest_of(root, filename)
             if MANAGED_FILENAME.fullmatch(filename):
                 other = self.factory if origin == "user" else self.user
                 candidate = _plain_file(other, filename)
-                if candidate.exists() and checked_bytes(other, filename) != payload:
+                if candidate.exists() and digest_of(other, filename) != digest:
                     raise AnimationStoreError("Colisión de versiones de animación.", 409)
-            digest = hashlib.sha256(payload).hexdigest()
             resources[name] = {
                 "filename": filename,
                 "format": filename.rsplit(".", 1)[-1].lower(),
@@ -210,7 +279,7 @@ class AnimationLibrary:
                 if factory_candidate.exists() and checked_bytes(self.factory, filename) != payload:
                     raise AnimationStoreError("Colisión de versiones de animación.", 409)
                 return candidate
-        factory = read_library_manifest(self.factory)
+        factory = read_library_manifest(self.factory, digest_of=clip_digest)
         if filename in factory["clips"].values():
             return _plain_file(self.factory, filename)
         # Pre-A08.2 published versions can still be referenced by live clients.

@@ -251,8 +251,8 @@ en el ejecutable. Se usa el mecanismo oficial de
 
 Hechos:
 
-- runtime privado de Iris (Python 3.11) y Hermes 0.21.6
-  (`818c13be1dc4fd28987e1e881a9408224afd4535`, Python 3.14) con sus licencias (A08.4, A08.4b);
+- runtime privado de Iris (Python 3.11) y Hermes 1.0.0
+  (`2e0157dd930767521e3f9ed1a7f61a7b59a0576d`, Python 3.14) con sus licencias (A08.4, A08.4b);
 - recursos web locales (A08.3);
 - extras opcionales en el perfil (A08.5);
 - asistente de la versión instalada (A08.6);
@@ -278,8 +278,12 @@ envuelve una versión verificada en un instalador NSIS por usuario
 - volver a ejecutarlo repara la versión instalada; uno de una versión más nueva
   la actualiza con el ayudante de A08.8 (prueba y vuelta atrás automática);
 - el desinstalador quita todas las versiones y el Companion instalado por Iris y
-  conserva el perfil; borrarlo es una casilla aparte, desmarcada y confirmada. Los
-  datos de Hermes (`%LOCALAPPDATA%\hermes`) nunca se borran;
+  conserva el perfil y los datos de las ventanas; borrarlos es una casilla aparte,
+  desmarcada y confirmada. Los datos de las ventanas son la caché, las preferencias,
+  el registro y la posición que Windows guarda en `os.iris.desktop` y
+  `os.iris.desktop-companion`, dentro de `%LOCALAPPDATA%` y `%APPDATA%`: solo se
+  borran los nombres conocidos (`WINDOW_DATA` en `core/iris_installer.py`), nunca a
+  través de un enlace. Los datos de Hermes (`%LOCALAPPDATA%\hermes`) nunca se borran;
 - las decisiones con reglas de Iris las toma `core/iris_installer.py` con el Python
   de la propia versión, sin consola.
 

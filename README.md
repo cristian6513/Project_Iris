@@ -4,102 +4,85 @@
 
 <h1 align="center">IRIS OS</h1>
 
-<p align="center"><strong>Una presencia visual, configurable y habitable para Hermes Agent.</strong></p>
+<p align="center"><strong>Una asistente de IA con presencia propia: habla, recuerda y vive en tu escritorio.</strong></p>
 
 <p align="center">
-  <a href="core/version.py"><img alt="Versión 0.9.13 beta" src="https://img.shields.io/badge/version-0.9.13-ff78cb?style=flat-square"></a>
-  <a href="#estado"><img alt="Estado beta" src="https://img.shields.io/badge/estado-beta-f4c95d?style=flat-square"></a>
+  <a href="https://github.com/cristian6513/Project_Iris/releases/tag/v0.9.15-beta.qa36"><img alt="Beta publicada 0.9.15" src="https://img.shields.io/badge/beta-0.9.15-ff78cb?style=flat-square"></a>
+  <a href="#instalar-en-windows"><img alt="Windows 10 y 11 de 64 bits" src="https://img.shields.io/badge/Windows-10%20%7C%2011%20x64-48cae4?style=flat-square"></a>
   <a href="pyproject.toml"><img alt="Python 3.11+" src="https://img.shields.io/badge/Python-3.11%2B-48cae4?style=flat-square&amp;logo=python&amp;logoColor=white"></a>
   <a href="scripts/runtime_sources.json"><img alt="Hermes fijado 1.0.0" src="https://img.shields.io/badge/Hermes-1.0.0-9b5de5?style=flat-square"></a>
   <a href="LICENSE"><img alt="Licencia MIT" src="https://img.shields.io/badge/licencia-MIT-5dd39e?style=flat-square"></a>
 </p>
 
-IRIS OS es una experiencia de asistente de IA local primero, impulsada por
-[Hermes Agent](https://github.com/NousResearch/hermes-agent). Combina
-instalación guiada, escritorio web, identidad, memoria, voz, avatar VRM y una
-presencia flotante opcional.
+IRIS OS es una asistente de IA para Windows con un avatar 3D, una habitación, voz,
+memoria y sus propias aplicaciones. La configuración es guiada y puedes elegir el
+proveedor de IA. Su motor es [Hermes Agent](https://github.com/NousResearch/hermes-agent),
+de Nous Research, y viene incluido.
 
-**Iris OS 0.9.13 beta (QA34).** Consulta el [estado actual](docs/estado-actual.md)
-antes de probar una función o preparar un candidato. Con proveedores remotos,
-el contenido autorizado sale del equipo; «local primero» no significa offline.
+**Beta publicada: [0.9.15](https://github.com/cristian6513/Project_Iris/releases/tag/v0.9.15-beta.qa36)**,
+del 24 de diciembre de 2026. El [estado actual](docs/estado-actual.md) separa lo que trae esa
+versión, lo que está solo en este código y lo que falta.
 
-> IRIS no es una distribución Linux ni un fork de Hermes. Hermes ejecuta el
-> trabajo del agente; IRIS aporta la interfaz, el contexto visual y la forma de
-> convivir con él.
+Tus ajustes, tu memoria y tus conversaciones se guardan en tu PC. Si usas un
+proveedor de IA por internet, lo que le envías sale de tu equipo.
 
-## IRIS en 30 segundos
-
-- **Hermes** conecta modelos, tools, skills, sesiones y proveedores.
-- **IRIS Core** coordina identidad, memoria, voz y superficies.
-- **IRIS OS** convierte el agente en un escritorio visual con avatar.
-- El **wizard** detecta el equipo y configura una ruta viable sin asumir que
-  todos los usuarios tienen la misma GPU, proveedor o instalación.
-
-La idea central es sencilla: **¿qué ocurre cuando un agente también tiene un
-espacio, apariencia, voz, memoria e identidad?**
-
-## Funcionalidades
+## Qué puedes hacer
 
 | Área | Qué ofrece |
 | --- | --- |
-| [Instalación fácil](docs/guides/getting-started.md) | Detecta SO, CPU, RAM, GPU y el estado de Hermes; distingue instalación nueva, existente o dañada. |
-| [Configuración](docs/guides/configuration.md) | Proveedores, catálogo de modelos, API keys, OAuth, Ollama/LM Studio, voz, tema e identidad. |
-| Hermes Doctor | Diagnóstico separado de launcher, runtime, configuración, Gateway, credenciales e IRIS Core. |
-| IRIS OS | Escritorio temático, chat, centro de comandos, memoria, estado, apps y comandos slash de Hermes. |
-| [Continuity Center](docs/guides/continuity-center.md) | Perfiles y sesiones administrados mediante la CLI y API oficiales de Hermes, sin duplicar memoria ni leer su base de datos. |
-| [IRIS Player](docs/guides/iris-player.md) | Reproductor local por carpeta autorizada, favoritos e historial; funciona sin Hermes y admite control estructurado mediante la skill `iris-os`. |
-| Personalidad | Nombre, perfil, plantillas, rasgos combinables, instrucciones y backstory opcional. |
-| [Voz y privacidad](docs/guides/privacy-security.md) | STT/TTS intercambiables y wake word nativo de Hermes, apagado por defecto. |
-| Avatar | VRM, emociones, visemas, animaciones, cámara/mocap opcional y acciones de escena. |
-| [Desktop Companion](docs/guides/desktop-companion.md) | Presencia flotante opcional para Windows con instalación recuperable, estados y animaciones adaptadas. |
-| Capacidades Hermes | Skills, MCP, herramientas, rutinas y delegación negociadas en tiempo de ejecución. |
-| [Modelos](docs/guides/models.md) | Selección por conversación, predeterminado separado y modelo auxiliar de visión. |
-| [Automatizaciones](docs/guides/automations.md) | Reglas por inactividad de Iris, historial y Bandeja; observación opcional de la sesión de Windows y resúmenes por voz con consentimientos separados, incluidos en QA16. |
-| [Conexiones Google](docs/guides/google-connections.md) | Varias cuentas, permisos de lectura y cliente OAuth propio importado/pegado, protegido por perfil. |
-| [Calendario](docs/guides/calendar.md) | Día, Semana, Mes y Agenda, caché compartida y recordatorios visuales opcionales. |
-| [Correo](docs/guides/mail.md) | Bandeja y cuerpo en texto, sin imágenes remotas; clasificación opcional con consentimiento separado. |
-| [Iris Store y SDK 2](docs/guides/community-apps-python.md) | Instalar paquetes locales con interfaz, widgets, Python estándar y skill opcional; no hay catálogo remoto ni sandbox de Windows. |
+| [Conversar](docs/guides/features.md) | Por texto o por voz, con memoria a largo plazo y una personalidad que tú eliges. |
+| [Avatar y habitación](docs/guides/room.md) | Iris se mueve, reacciona y descansa. También puedes usar tu propio avatar VRM o MMD (`.vrm`, `.glb`, `.zip`, `.rar` o `.7z`). |
+| [Voz](docs/guides/configuration.md) | Voz de Microsoft (Edge TTS) sin clave, y otros motores locales o por internet. La activación por voz empieza apagada. |
+| [Aplicaciones](docs/guides/desktop-home.md) | Calendario, Correo, IRIS Player, Theme Studio, Cámara, Notificaciones y más. |
+| [Iris Store](docs/guides/iris-store.md) | Instala apps desde un archivo o una carpeta, y plugins oficiales o verificados del motor de IA. |
+| [Conexiones](docs/guides/google-connections.md) | Google y otras cuentas con Nous, o Google directamente en tu PC con solo lectura. |
+| [Automatizaciones](docs/guides/automations.md) | Reglas que se ejecutan cuando no estás hablando con Iris, con resultados en la Bandeja. |
+| [Permisos](docs/guides/capability-permission-center.md) | Decides qué puede usar Iris: cámara, archivos, internet, ratón y teclado, y más. |
+| [Desktop Companion](docs/guides/desktop-companion.md) | Iris en una ventana flotante sobre tu escritorio. Es opcional. |
+| [Crear apps](docs/guides/community-apps-python.md) | Un kit para añadir apps con interfaz, widgets, Python y una skill opcional. |
 
-Conexiones, Calendario, Correo y el SDK 2 están incluidos en QA16. La QA de ese
-candidato no acredita automáticamente los cambios posteriores de esta fuente.
-El [kit de apps](docs/guides/contributing-apps.md) distingue las apps externas
-instaladas por la persona de los servicios integrados mediante revisión.
+Algunas funciones dependen de tu equipo, de una cuenta o de un servicio externo. Iris
+no descarga modelos locales ni instala Ollama o LM Studio sin que lo pidas.
 
-Las funciones que dependen de hardware, cuentas o servicios externos se
-muestran como opcionales. IRIS no instala Ollama o LM Studio ni descarga
-modelos locales sin indicarlo.
+## Instalar en Windows
 
-## Inicio rápido
+Necesitas Windows 10 u 11 de 64 bits, internet y una cuenta o clave de un proveedor de
+IA (o un modelo local que ya tengas funcionando).
 
-Este inicio rápido es **desde el código fuente**. Requiere Python 3.11+ y
-[`uv`](https://docs.astral.sh/uv/). El paquete Windows incluye sus propios Python
-y Hermes; no requiere instalarlos globalmente.
+1. Abre la [página de la beta](https://github.com/cristian6513/Project_Iris/releases/tag/v0.9.15-beta.qa36)
+   y descarga el archivo que termina en `setup.exe`.
+2. Ejecútalo. Todavía no lleva firma digital, así que Windows puede mostrar «Windows
+   protegió su PC». Comprueba que lo descargaste de esa página y pulsa **Más información ›
+   Ejecutar de todas formas**.
+3. Abre Iris y sigue el asistente: apariencia, nombre, inteligencia artificial, voz y avatar.
+
+No hace falta instalar Python, Git ni Hermes. Consulta los
+[requisitos y la guía completa](docs/guides/getting-started.md); dentro de Iris, el
+[Manual](wizard/ui/help.html) explica cada parte.
+
+> IRIS OS es una aplicación de Windows, no un sistema operativo ni una distribución Linux.
+
+## Ejecutar desde el código
+
+Requiere Python 3.11 o superior y [`uv`](https://docs.astral.sh/uv/):
 
 ```bash
 uv sync
 uv run python -m wizard.app
 ```
 
-El wizard se abre en `http://127.0.0.1:8000/ui/`. Desde allí puedes instalar o
-reparar Hermes mediante su instalador oficial, elegir proveedor/modelo y
-configurar la experiencia.
-
-Después del wizard:
+El asistente se abre en `http://127.0.0.1:8000/ui/`. Desde allí puedes instalar o
+reparar Hermes con su instalador oficial y configurar IRIS. Después:
 
 ```bash
 uv run python -m core.agent
 ```
 
-IRIS OS queda disponible en `http://127.0.0.1:8765/face/`.
+IRIS OS queda en `http://127.0.0.1:8765/face/`. La
+[guía de instalación](docs/guides/getting-started.md) explica la alternativa con `venv` y `pip`.
 
-¿Ya tienes Hermes o necesitas reparar una instalación parcial? Consulta la
-[guía completa de instalación](docs/guides/getting-started.md). También existe
-una [alternativa con `venv` y `pip`](docs/guides/getting-started.md#instalar-dependencias-de-iris).
-
-Para revisar las fuentes y generar tu propio instalador Windows x64, usa
-**[COMPILAR.cmd](COMPILAR.cmd)**. La [guía de compilación](docs/guides/build-from-source.md)
-explica requisitos, comprobación previa, registros y hashes. La receta construye
-desde una copia separada del código; no necesita descargar el instalador de Iris.
+Para generar tu propio instalador Windows x64 usa **[COMPILAR.cmd](COMPILAR.cmd)**. La
+[guía de compilación](docs/guides/build-from-source.md) detalla los requisitos y sus límites.
 
 ## Arquitectura
 
@@ -133,10 +116,10 @@ persistencia, flujos de conversación y límites de confianza.
 | Componente | Política actual |
 | --- | --- |
 | Python | 3.11 o superior; declarado para 3.11–3.13. |
-| Hermes del paquete Windows | `1.0.0` fijado por revisión, con Python privado `3.14.8`; Iris usa Python privado `3.11.16`. |
+| Hermes del paquete Windows | `1.0.0` fijado por revisión, con cuatro parches revisados, el plugin oficial `google` (Gemini con clave de API) y Python privado `3.14.8`; Iris usa Python privado `3.11.16`. |
 | Hermes externo en desarrollo | Compatibilidad base mínima `0.19.0`, con capacidades negociadas; no garantiza los contratos avanzados de cualquier versión. |
-| Instalador de Iris | Windows 10/11 **x64**, en QA. No se acredita ARM64 por la matriz de Hermes. |
-| Linux/WSL2 y macOS | Desarrollo sujeto a dependencias y pruebas; el instalador integral de esas plataformas queda pendiente. |
+| Instalador de Iris | Windows 10/11 **x64**, en beta y sin firma digital. No hay versión ARM64. |
+| Linux/WSL2 y macOS | Solo desarrollo desde el código. No hay instalador. |
 | GPU | Opcional; sin aceleración se recomienda proveedor remoto o un modelo acorde al equipo. |
 | Companion | Paquete actual para Windows x64. |
 
@@ -148,12 +131,15 @@ antes de preparar una distribución.
 
 | Tema | Guía |
 | --- | --- |
+| Consultar la ayuda de Iris | [Manual integrado](wizard/ui/help.html) |
 | Instalar, reparar o arrancar | [Instalación y primeros pasos](docs/guides/getting-started.md) |
 | Proveedores, modelos, voz e identidad | [Configuración](docs/guides/configuration.md) |
 | Inventario de capacidades | [Funcionalidades](docs/guides/features.md) |
-| Código, candidato y QA pendiente | [Estado actual](docs/estado-actual.md) |
-| Modelos, reglas y cuentas conectadas | [Modelos](docs/guides/models.md), [Automatizaciones](docs/guides/automations.md), [Google](docs/guides/google-connections.md) y [Calendario](docs/guides/calendar.md) |
-| Perfiles, sesiones y límites de continuidad | [Continuity Center](docs/guides/continuity-center.md) |
+| Qué versión hay y qué falta | [Estado actual](docs/estado-actual.md) |
+| Modelos, reglas y cuentas conectadas | [Modelos](docs/guides/models.md), [Automatizaciones](docs/guides/automations.md), [Conexiones](docs/guides/google-connections.md) y [Calendario](docs/guides/calendar.md) |
+| Perfiles y sesiones | [Perfiles y sesiones](docs/guides/continuity-center.md) |
+| Qué puede usar Iris | [Permisos](docs/guides/capability-permission-center.md) |
+| Instalar apps y plugins | [Iris Store](docs/guides/iris-store.md) |
 | Componentes y flujos | [Arquitectura](docs/guides/architecture.md) |
 | Micrófono, cámara, claves y LAN | [Privacidad y seguridad](docs/guides/privacy-security.md) |
 | Ventana flotante | [Desktop Companion](docs/guides/desktop-companion.md) |
@@ -162,20 +148,15 @@ antes de preparar una distribución.
 | Crear un instalador personal desde el código | [Compilar Iris](docs/guides/build-from-source.md) |
 | Copias del producto, kit de apps y kit de transiciones | [Repositorios de publicación](docs/guides/publication-repositories.md) |
 | Alice, IRIS e influencias | [Historia e inspiración](docs/guides/project-history.md) |
+| Arte de terceros y sus licencias | [Recursos artísticos](docs/guides/art-credits.md) |
 
 El [índice de documentación](docs/README.md) también enlaza el documento
 maestro, auditorías, investigación y planes técnicos.
 
-## Estado
+## Pruebas
 
-IRIS OS está en **desarrollo y QA de beta**. A08.9 sigue abierto: las pruebas de
-un checkout, las de un instalador y la aprobación de publicación son hechos
-distintos. Hay QA real documentada de candidatos y de Google; no cubre por sí
-sola cada cambio posterior, dispositivo o proveedor.
-
-QA34 es Iris 0.9.13 beta con Companion 0.1.19 y Hermes 1.0.0.
-Incluye Hermes 1.0.0 con dos parches revisados y su plugin oficial de Gemini, control del equipo con cua-driver 0.52.0 y permiso por paso, plugins del motor de IA en la Iris Store sin Git, recordatorios por voz o en la Bandeja, Permisos aplicados al motor de IA y 7-Zip 26.06.
-Consulta la [matriz vigente](docs/estado-actual.md) antes de usar un informe anterior.
+IRIS OS está en beta. El [estado actual](docs/estado-actual.md) dice qué se comprobó en la
+versión publicada y qué falta por probar con cuentas, micrófonos y equipos reales.
 
 Para ejecutar las pruebas:
 
@@ -197,9 +178,9 @@ no como identidad vigente.
 
 La IA/NPC **I.R.I.S.** de Lahai-Roi en *Wuthering Waves* fue una referencia
 creativa posterior para la idea de una inteligencia visible dentro de un
-entorno. IRIS OS desarrolló diseño, historia y propósito propios y no está
-afiliado con Kuro Games. La [historia completa y sus atribuciones](docs/guides/project-history.md)
-explican esa transición.
+entorno. IRIS OS tiene su propio nombre, historia, personalidad e interfaz, y no está
+afiliado con Kuro Games. Más detalles en la
+[historia completa](docs/guides/project-history.md).
 
 El nombre también tiene un significado propio: el iris como visión y
 percepción, y la Iris mitológica como puente entre mundos.
@@ -218,7 +199,9 @@ centrales.
 
 El código propio de IRIS OS se distribuye bajo la [licencia MIT](LICENSE).
 El avatar de IRIS (`face/animations/iris.vrm`) tiene su propia licencia y no es
-MIT: [LICENSE-IRIS-VRM.txt](face/animations/LICENSE-IRIS-VRM.txt).
+MIT: [LICENSE-IRIS-VRM.txt](face/animations/LICENSE-IRIS-VRM.txt). Los recursos artísticos
+que vienen de terceros, como la silla gamer, están en
+[Recursos artísticos](docs/guides/art-credits.md).
 Dependencias, fuentes, modelos, avatares y animaciones de terceros conservan sus
 licencias respectivas. Las referencias a otros proyectos describen inspiración
 o dependencias y no implican afiliación ni aprobación.

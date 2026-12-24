@@ -59,7 +59,7 @@ REVIEWED = {
     ("GET", "/api/messaging/whatsapp/pairing/{pairing_id}"),
     ("DELETE", "/api/messaging/whatsapp/pairing/{pairing_id}"),
     ("POST", "/api/messaging/whatsapp/pairing/{pairing_id}/apply"),
-    ("POST", "/api/save-visual-theme"), ("POST", "/api/hermes-security-ack"),
+    ("POST", "/api/save-visual-theme"), ("POST", "/api/save-text-size"), ("POST", "/api/hermes-security-ack"),
     ("GET", "/api/detect-hardware"), ("GET", "/api/detect-dependencies"),
     ("POST", "/api/start-gateway"), ("POST", "/api/restart-gateway"), ("GET", "/api/autostart-status"),
     ("GET", "/api/providers"), ("POST", "/api/providers/refresh"), ("GET", "/api/auth-provider-stream"),
@@ -518,7 +518,7 @@ def test_wizard_ui_hides_external_installer_controls_unless_the_runtime_grants_t
     for selector in ("#oc-step-daemon", ".autostart-row", "#autostart-detail"):
         assert f'body:not([data-hermes-autostart="on"]) {selector}' in css
     assert "body.dataset.hermesInstall = wizardRuntime.canInstallHermes ? 'on' : 'off';" in js
-    assert '<script src="/ui/wizard_runtime.js?v=8"></script>' in html
+    assert '<script src="/ui/wizard_runtime.js?v=9"></script>' in html
     scripts = [html.index(f'<script src="/ui/{name}') for name in ("wizard_runtime.js", "llm_setup.js", "messaging.js", "wizard.js")]
     assert scripts == sorted(scripts)
     assert 'id="licenses-link"' in html and 'href="help.html#licenses"' in html
@@ -559,7 +559,7 @@ def test_security_consent_is_saved_alone_in_the_profile(packaged):
     assert stored == original
 
 
-def test_security_consent_never_replaces_an_unreadable_config(packaged):
+def test_security_consent_keeps_a_damaged_config_aside_before_it_writes(packaged):
     iris_home = packaged.root / "perfil"
     iris_home.mkdir(parents=True, exist_ok=True)
     config = iris_home / "config.json"
@@ -567,8 +567,11 @@ def test_security_consent_never_replaces_an_unreadable_config(packaged):
     with TestClient(wizard.app, **LOCAL) as client:
         response = client.post("/api/hermes-security-ack", json={"accepted": True},
                                headers={"Origin": LOCAL["base_url"]})
-    assert response.status_code == 500
-    assert config.read_text(encoding="utf-8") == "{ not json"
+    # The answer is saved, so the engine can start again; the damaged file is kept byte for byte.
+    assert response.status_code == 200
+    assert json.loads(config.read_text(encoding="utf-8")) == {"hermes_security_acknowledged": True}
+    [kept] = iris_home.glob("config-danado-*.json")
+    assert kept.read_text(encoding="utf-8") == "{ not json"
 
 
 def test_security_consent_refuses_foreign_origins_and_unknown_fields(packaged):

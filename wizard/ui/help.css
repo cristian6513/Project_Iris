@@ -12,7 +12,7 @@
     --manual-red: #ff7892;
     --manual-text: #f2f8ff;
     --manual-dim: rgba(226, 241, 255, 0.58);
-    --manual-faint: rgba(226, 241, 255, 0.34);
+    --manual-faint: rgba(226, 241, 255, 0.58);
     --manual-line: rgba(115, 247, 255, 0.15);
     --manual-line-hot: rgba(255, 116, 212, 0.32);
     --manual-wallpaper: url('/theme-assets/iris-os-bg-v1.png');
@@ -241,7 +241,7 @@ body.help-page::after {
     text-decoration: none;
     transition: color 150ms ease, border-color 150ms ease, background 150ms ease;
 }
-.manual-nav a b { font: 600 8px/1 'JetBrains Mono', monospace; color: color-mix(in srgb, var(--manual-cyan) 38%, transparent); }
+.manual-nav a b { font: 600 8px/1 'JetBrains Mono', monospace; color: color-mix(in srgb, var(--manual-cyan) 70%, transparent); }
 .manual-nav a span { font-size: 11px; }
 .manual-nav a:hover { color: var(--manual-text); background: color-mix(in srgb, var(--manual-cyan) 3.5%, transparent); }
 .manual-nav a.active {
@@ -453,6 +453,7 @@ body.help-page::after {
 .manual-callout strong { display: block; margin-top: 13px; font-size: 15px; }
 .manual-callout p { margin: 7px 0 0; color: var(--manual-dim); font-size: 11px; line-height: 1.5; }
 
+.manual-note + .compat-layout { margin-top: 14px; }
 .compat-layout { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(270px, .7fr); gap: 12px; }
 .compat-matrix { border: 1px solid var(--manual-line); border-radius: 9px; overflow: hidden; }
 .compat-row { min-height: 50px; display: grid; grid-template-columns: 1.7fr .55fr .72fr; align-items: center; gap: 12px; padding: 0 14px; border-bottom: 1px solid rgba(255,255,255,.055); background: rgba(4,12,20,.56); font-size: 10px; }

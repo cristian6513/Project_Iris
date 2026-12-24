@@ -118,7 +118,7 @@ version = {attr = "core.version.__version__"}
 
 [tool.setuptools.package-data]
 # Approved optional-extra locks (A08.5); installed only into profile environments.
-core = ["extras_data/manifest.json", "extras_data/pylock.*.toml"]
+core = ["revoked_skills.json", "extras_data/manifest.json", "extras_data/pylock.*.toml"]
 wizard = [
     "ui/*.html", "ui/*.css", "ui/*.js",
     "ui/vendor/*", "ui/vendor/fonts/*", "ui/vendor/fonts/files/*",

@@ -102,6 +102,8 @@ def main() -> None:
             "iris_dialog.js": ("js", "text/javascript"),
             "iris_dialog.css": ("css", "text/css"),
             "os_icons.js": ("js", "text/javascript"),
+            "text_size.js": ("js", "text/javascript"),
+            "text_size.css": ("css", "text/css"),
         }
         entry = shared.get(name)
         target = assets / "face" / entry[0] / name if entry else None

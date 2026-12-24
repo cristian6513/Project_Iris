@@ -1,7 +1,7 @@
 """Fish Audio hosted API. Separate from the user's local Fish Speech server.
 
 Native REST contract checked 2026-10-21 against docs.fish.audio and the
-official fishaudio SDK. No extra dependencies, automatic retries or downloads.
+official fishaudio SDK; models checked again 2026-12-24. No extra dependencies, automatic retries or downloads.
 """
 from __future__ import annotations
 
@@ -11,8 +11,11 @@ from urllib.parse import urlsplit
 
 import httpx
 
-FISH_AUDIO_MODELS = frozenset({'s2.1-pro-free', 's2.1-pro', 's2-pro'})
-FISH_AUDIO_DEFAULT_MODEL = 's2.1-pro-free'
+FISH_AUDIO_MODELS = frozenset({'s3-pro-free', 's3-pro', 's2.1-pro', 's2-pro'})
+FISH_AUDIO_DEFAULT_MODEL = 's3-pro-free'
+# Free models Fish replaced, and the free model that took their place (its changelog, 2026-12-02).
+# Fish does not move the requests itself, and it bills a model id it does not know as s3-pro.
+_REPLACED_FREE_MODELS = {'s2.1-pro-free': 's3-pro-free'}
 # Iris's own voice: designed for her on Fish Audio (Voice Design, 2026-11-18) and published,
 # so any user's key can speak with it. It is also the voice of her videos. wizard/ui/wizard.js
 # keeps the same id in IRIS_FISH_VOICE.
@@ -48,7 +51,13 @@ def validate_voice_id(value: str) -> str:
     return value
 
 
+def current_model(model: Any) -> Any:
+    """A saved model, or the free one that replaced it. Paid models are the user's choice and stay."""
+    return _REPLACED_FREE_MODELS.get(model, model) if isinstance(model, str) else model
+
+
 def validate_model(model: str) -> str:
+    model = current_model(model)
     if model not in FISH_AUDIO_MODELS:
         # An unknown/missing header on Fish falls back to a billed model.
         raise FishAudioError('Selecciona un modelo de Fish Audio admitido por Iris.')

@@ -1,13 +1,8 @@
 /**
  * The web demo's stand-in for face/js/ktx2_support.js (the demo build swaps it in, see
- * pagina-iris/scripts/build-demo.mjs). Same three exports, two differences, for this page only:
- *
- * - the Basis transcoder lives in the demo's own versioned folder, next to its scripts, not at
- *   /face/vendor/basis/;
- * - every glTF loader also gets three's meshopt decoder: the web copy of IRIS' avatar keeps its
- *   geometry in EXT_meshopt_compression (pagina-iris/demo/tools/build_web_avatar.py).
- *
- * The app's own module is not changed.
+ * pagina-iris/scripts/build-demo.mjs). Same three exports and one difference, for this page only:
+ * the Basis transcoder lives in the demo's own versioned folder, next to its scripts, not at
+ * /face/vendor/basis/. The app's own module is not changed.
  */
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';

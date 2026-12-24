@@ -12,11 +12,11 @@
     "license": "Python-2.0"
   },
   "iris": {
-    "version": "0.9.13",
-    "pyproject_sha256": "f4d0dec5548fb21ee0d337b9c4dc2e791505c82e46e7614631caa7e8f5b92bd3",
+    "version": "0.9.15",
+    "pyproject_sha256": "8dff5052beb29571498fdfb9f6453b2c7aff3a5925651d71efba05e834b419b1",
     "uv_lock_sha256": "e6bab5e7c5ee9fd4ad2d30c3643deec27cc07e4a2e71d6dd20eeaa33da4b4725",
-    "wheel_sha256": "effdb192ef66697648bc50de3f9bee252577e21224a2a0bd0553fa1f8df2b2ea",
-    "wheel_filename": "iris_os-0.9.13-py3-none-any.whl"
+    "wheel_sha256": "4e21a9cbff19a4cf0395d2907d1e37e28d987eba4495209a977f1a798de065eb",
+    "wheel_filename": "iris_os-0.9.15-py3-none-any.whl"
   },
   "hermes": {
     "version": "1.0.0",
@@ -97,6 +97,284 @@
             ]
           }
         ]
+      },
+      {
+        "id": "no-skills-sh-clawhub-or-revoked-skills",
+        "reason": "Hermes 1.0.0 searches skills.sh and ClawHub, which review nothing they list; in December 2026 a campaign filled skills.sh with password stealers. Upstream dropped both registries and added a revoked list in 1.1.0 (NousResearch/hermes-agent#175162, #175226, #175314). This is the part IRIS needs on 1.0.0, without network or Desktop changes: search, browse, preview, install, import, update and the agent's catalog refuse both registries and every revoked repository, a revoked skill already installed never loads, and owner/repo/skill (which only the skills.sh adapter resolved) still finds a GitHub skill. The rules are in tools/skill_policy.py (source_additions). Drop it, and the additions, with Hermes 1.1.0 or later.",
+        "files": [
+          {
+            "path": "agent/prompt_builder.py",
+            "sha256": "0640e45296e2e3b5500ddba57c81e5cc604a99500dc97983cbbdadd021d2cfb3",
+            "patched_sha256": "4990d3a7986fe46bd272ea0623422591e3d552092ba26846bcde551353030e03",
+            "replace": [
+              {
+                "old": "    prefix_len = len(os.path.join(skills_dir_str, \"\"))\n    for root, dirs, files in os.walk(skills_dir_str, followlinks=True):\n        has_skill_md = \"SKILL.md\" in files\n        dirs[:] = [d for d in dirs if d not in EXCLUDED_SKILL_DIRS and not (has_skill_md and d in SKILL_SUPPORT_DIRS)]\n",
+                "new": "    prefix_len = len(os.path.join(skills_dir_str, \"\"))\n    from tools.skill_policy import in_folders, revoked_folders  # IRIS patch no-skills-sh-clawhub-or-revoked-skills\n    revoked = revoked_folders(skills_dir)  # IRIS: left out here too, so a snapshot saved with one is rebuilt\n    if in_folders(skills_dir, revoked):\n        return manifest\n    for root, dirs, files in os.walk(skills_dir_str, followlinks=True):\n        has_skill_md = \"SKILL.md\" in files\n        dirs[:] = [d for d in dirs if d not in EXCLUDED_SKILL_DIRS and not (has_skill_md and d in SKILL_SUPPORT_DIRS)\n                   and not in_folders(os.path.join(root, d), revoked)]\n"
+              }
+            ]
+          },
+          {
+            "path": "agent/skill_utils.py",
+            "sha256": "8c32d5754b28bef0dc059d495079bb190f61805cb5a064b4193d7c75f81bfcd5",
+            "patched_sha256": "cf99ff715c56401c1b425b95649cf2be0a541000479566c3b5d852bb0b87faf0",
+            "replace": [
+              {
+                "old": "    \"\"\"Walk skills_dir yielding sorted paths matching *filename*; prunes\n    EXCLUDED_SKILL_DIRS and support dirs of skill roots.\"\"\"\n    matches: list[str] = []\n",
+                "new": "    \"\"\"Walk skills_dir yielding sorted paths matching *filename*; prunes\n    EXCLUDED_SKILL_DIRS, support dirs of skill roots and revoked skills.\"\"\"\n    from tools.skill_policy import in_folders, revoked_folders  # IRIS patch no-skills-sh-clawhub-or-revoked-skills\n    revoked = revoked_folders(skills_dir)\n    if in_folders(skills_dir, revoked):\n        return\n    matches: list[str] = []\n"
+              },
+              {
+                "old": "        dirs[:] = [d for d in dirs if d not in EXCLUDED_SKILL_DIRS and not (has_skill_md and d in SKILL_SUPPORT_DIRS)]\n        if filename in files:\n",
+                "new": "        dirs[:] = [d for d in dirs if d not in EXCLUDED_SKILL_DIRS and not (has_skill_md and d in SKILL_SUPPORT_DIRS)\n                   and not in_folders(os.path.join(root, d), revoked)]\n        if filename in files:\n"
+              }
+            ]
+          },
+          {
+            "path": "hermes_cli/skills_hub.py",
+            "sha256": "8aa608a6f8610da5097ba49bf2412e534eb1a06543f16168c0a1552d12ac9059",
+            "patched_sha256": "c272efd14dd6ea68b8b2d0a5687dcd561321ca9b6e9d59208c4a2a96e4278266",
+            "replace": [
+              {
+                "old": "# tools.skills_hub / tools.skills_guard are imported inside functions (cycles + startup cost).\nfrom hermes_constants import display_hermes_home\n",
+                "new": "# tools.skills_hub / tools.skills_guard are imported inside functions (cycles + startup cost).\nfrom hermes_constants import display_hermes_home\nfrom tools.skill_policy import blocked_installs, installed_refusal, refusal  # IRIS patch no-skills-sh-clawhub-or-revoked-skills\n"
+              },
+              {
+                "old": "    from tools.skills_hub_search import unified_search\n    c = console or _console\n    sources = _sources()\n    if as_json:\n",
+                "new": "    from tools.skills_hub_search import unified_search\n    c = console or _console\n    if notice := refusal(source=source):\n        if as_json:\n            print(\"[]\")\n            print(notice, file=sys.stderr)\n        else:\n            _print_error(c, notice)\n        return\n    sources = _sources()\n    if as_json:\n"
+              },
+              {
+                "old": "    c = console or _console\n    all_results, source_counts, timed_out = _fetch_browse_results(c, source)\n",
+                "new": "    c = console or _console\n    if notice := refusal(source=source):\n        _print_error(c, notice)\n        return\n    all_results, source_counts, timed_out = _fetch_browse_results(c, source)\n"
+              },
+              {
+                "old": "    c = console or _console\n    identifier, meta, bundle, _src = _resolve_identifier(identifier, _sources(), c)\n",
+                "new": "    c = console or _console\n    if notice := refusal(identifier):\n        _print_error(c, notice)\n        return\n    identifier, meta, bundle, _src = _resolve_identifier(identifier, _sources(), c)\n"
+              },
+              {
+                "old": "    ident, meta, bundle, _ = _resolve_identifier(identifier, _sources(), Console(quiet=True))\n",
+                "new": "    if notice := refusal(identifier):\n        return {\"name\": identifier, \"description\": notice, \"source\": \"\", \"identifier\": identifier, \"tags\": []}\n    ident, meta, bundle, _ = _resolve_identifier(identifier, _sources(), Console(quiet=True))\n"
+              },
+              {
+                "old": "    from contextlib import ExitStack\n\n    from tools.skills_hub import HubLockFile\n    from tools.skills_hub_install import hub_install_lock\n\n",
+                "new": "    from contextlib import ExitStack\n\n    from tools.skills_hub import HubLockFile, append_audit_log\n    from tools.skills_hub_install import hub_install_lock\n\n    if notice := refusal(identifier, source_id or \"\"):  # IRIS: before any download, and no flag skips it\n        (console or _console).print(f\"[bold red]Not installed:[/] {notice}\\n\", soft_wrap=True)\n        append_audit_log(\"BLOCKED\", identifier, source_id or \"hub\", \"community\", \"refused\")\n        return False\n"
+              },
+              {
+                "old": "            f\"{counts['local']} local \u2014 {tail}[/]\\n\")\n",
+                "new": "            f\"{counts['local']} local \u2014 {tail}[/]\\n\")\n    from tools.skills_hub import _skills_dir\n    for install in blocked_installs(_skills_dir()):\n        if install.repository:  # not in the table: it never loads\n            c.print(installed_refusal(install) + \"\\n\", style=\"red\", markup=False, soft_wrap=True)\n\n\ndef _print_refused(c: Console, results: list[dict]) -> bool:\n    \"\"\"IRIS: say why the update check left a skill out; whether any of them is revoked.\"\"\"\n    refused = [entry for entry in results if entry.get(\"status\") in (\"revoked\", \"source_unsearched\")]\n    for entry in refused:\n        c.print(f\"[yellow]Not updated:[/] {entry.get('name', '')} \u2014 {entry['reason']}\\n\", soft_wrap=True)\n    return any(entry[\"status\"] == \"revoked\" for entry in refused)\n"
+              },
+              {
+                "old": "    c.print(f\"[dim]{update_count} update(s) available across {len(results)} checked skill(s)[/]\\n\")\n",
+                "new": "    c.print(f\"[dim]{update_count} update(s) available across {len(results)} checked skill(s)[/]\\n\")\n    _print_refused(c, results)\n"
+              },
+              {
+                "old": "    updates = [entry for entry in check_for_skill_updates(name=name) if entry.get(\"status\") == \"update_available\"]\n    if not updates:\n        c.print(\"[dim]No updates available.[/]\\n\")\n        return\n",
+                "new": "    checked = check_for_skill_updates(name=name)\n    updates = [entry for entry in checked if entry.get(\"status\") == \"update_available\"]\n    revoked = _print_refused(c, checked)\n    if not updates:\n        c.print(\"[dim]No updates available.[/]\\n\")\n        return False if revoked else None\n"
+              },
+              {
+                "old": "        c.print(f\"[bold red]Not updated:[/] {', '.join(sorted(failed))} (see the messages above).\\n\")\n        return False\n    return None\n",
+                "new": "        c.print(f\"[bold red]Not updated:[/] {', '.join(sorted(failed))} (see the messages above).\\n\")\n        return False\n    return False if revoked else None\n"
+              },
+              {
+                "old": "        c.print(f\"[bold]--- {entry.get('name', identifier)} ---[/]\")\n",
+                "new": "        c.print(f\"[bold]--- {entry.get('name', identifier)} ---[/]\")\n        if notice := refusal(identifier, entry.get(\"source\")):  # a bare ClawHub slug only shows in its source\n            c.print(f\"[bold red]Not installed:[/] {notice}\\n\", soft_wrap=True)\n            failed.append(entry.get(\"name\", identifier))\n            continue\n"
+              },
+              {
+                "old": "[--source skills-sh|github|official",
+                "new": "[--source github|official"
+              }
+            ]
+          },
+          {
+            "path": "hermes_cli/subcommands/skills.py",
+            "sha256": "40ba69b7ecf79f75b4e68619567ea639bc16182cc7f7421558206feef9fa54d1",
+            "patched_sha256": "9e726e200271aeb444dc3b0a5830e53b9e71fea617a7349e63d36e815b33b5b5",
+            "replace": [
+              {
+                "old": "    \"all\", \"official\", \"skills-sh\", \"well-known\", \"github\", \"clawhub\", \"lobehub\", \"browse-sh\",\n    \"nvidia\", \"openai\", \"anthropic\", \"huggingface\", \"voltagent\", \"gstack\", \"minimax\"]\n",
+                "new": "    \"all\", \"official\", \"well-known\", \"github\", \"lobehub\", \"browse-sh\",\n    \"nvidia\", \"openai\", \"anthropic\", \"huggingface\", \"voltagent\", \"gstack\", \"minimax\"]\n# IRIS patch no-skills-sh-clawhub-or-revoked-skills: not offered, but accepted so that whoever names one reads why it is not used.\n_SOURCE_ARG = {\"default\": \"all\", \"metavar\": \"{\" + \",\".join(_SOURCE_CHOICES) + \"}\",\n               \"choices\": [*_SOURCE_CHOICES, \"skills-sh\", \"skills.sh\", \"clawhub\"]}\n"
+              },
+              {
+                "old": "manage skills from skills.sh, well-known agent skill endpoints, GitHub, ClawHub, and other registries.",
+                "new": "manage skills from the official catalog, GitHub, well-known agent skill endpoints, and other registries."
+              },
+              {
+                "old": "    skills_browse.add_argument(\"--source\", default=\"all\", choices=_SOURCE_CHOICES,\n",
+                "new": "    skills_browse.add_argument(\"--source\", **_SOURCE_ARG,\n"
+              },
+              {
+                "old": "    skills_search.add_argument(\"--source\", default=\"all\", choices=_SOURCE_CHOICES,\n",
+                "new": "    skills_search.add_argument(\"--source\", **_SOURCE_ARG,\n"
+              }
+            ]
+          },
+          {
+            "path": "tools/connectors/catalog.py",
+            "sha256": "840094815935b88c82d8ecaba43020293c5d97512d662793af687fd3e8eea2fb",
+            "patched_sha256": "1859f072b485e48c3955992b3b1578a71a4afca58dcf3813848d5bec9c7f8c21",
+            "replace": [
+              {
+                "old": "        from hermes_cli.skills_hub import _sources\n        from tools.skills_hub import skills_hub_http_session\n\n",
+                "new": "        from hermes_cli.skills_hub import _sources\n        from tools.skill_policy import refusal  # IRIS patch no-skills-sh-clawhub-or-revoked-skills\n        from tools.skills_hub import skills_hub_http_session\n\n        if notice := refusal(identifier):  # IRIS: the card says why, not \"not found\"\n            raise LookupError(notice)\n"
+              }
+            ]
+          },
+          {
+            "path": "tools/skills_hub_github.py",
+            "sha256": "311d6e815ddee09f7d50a97c4f0bb15962f4627d1ae8d072a49bf2ca44029a0a",
+            "patched_sha256": "cab3db777e412552110742213216b209d73696377be99de5c13cf7f61aba4c83",
+            "replace": [
+              {
+                "old": "from tools.skills_guard import TRUSTED_REPOS\n",
+                "new": "from tools.skill_policy import refusal  # IRIS patch no-skills-sh-clawhub-or-revoked-skills\nfrom tools.skills_guard import TRUSTED_REPOS\n"
+              },
+              {
+                "old": "        repo, skill_path = split\n        skill_dir = skill_path.rstrip(\"/\")\n",
+                "new": "        repo, skill_path = split\n        if notice := refusal(identifier, \"github\"):  # IRIS: whichever registry's id resolved to this repository\n            logger.warning(notice)\n            return None\n        skill_dir = skill_path.rstrip(\"/\")\n"
+              },
+              {
+                "old": "        skill_md = self._fetch_file_content(repo, _skill_file_path(skill_dir), ref=pinned_ref)\n        if skill_md is None:\n",
+                "new": "        skill_md = self._fetch_file_content(repo, _skill_file_path(skill_dir), ref=pinned_ref)\n        if skill_md is None and (found := self._find_shorthand(repo, skill_dir)) is not None:\n            skill_path = skill_dir = found\n            skill_md = self._fetch_file_content(repo, _skill_file_path(skill_dir), ref=pinned_ref)\n        if skill_md is None:\n"
+              },
+              {
+                "old": "    def inspect(self, identifier: str) -> Optional[SkillMeta]:\n        \"\"\"Fetch just the SKILL.md metadata for preview.\"\"\"\n",
+                "new": "    def _find_shorthand(self, repo: str, path: str) -> Optional[str]:\n        \"\"\"IRIS: the folder ``owner/repo/<skill>`` stands for when it is not a path (\"\" is the repo root),\n        or None. Only the skills.sh adapter resolved that short form.\"\"\"\n        if not path:\n            return None\n        tree = self._get_repo_tree(repo)\n        files = None if tree is None else {\n            e.get(\"path\") for e in tree[1] if e.get(\"type\") == \"blob\" and e.get(\"mode\") != \"120000\"}\n        for base in (\"skills/\", \".agents/skills/\", \".claude/skills/\"):\n            skill_md = _skill_file_path(base + path)\n            if skill_md in files if files is not None else self._fetch_file_content(repo, skill_md):\n                return base + path\n        if \"/\" in path:  # a full path that is gone stays gone\n            return None\n        found = self._find_skill_in_repo_tree(repo, path) or self._find_repo_root_skill(repo)\n        return found[len(repo):].strip(\"/\") if found else None\n\n    def inspect(self, identifier: str, *, exact: bool = False) -> Optional[SkillMeta]:\n        \"\"\"Fetch just the SKILL.md metadata for preview. ``exact`` never tries the short form.\"\"\"\n"
+              },
+              {
+                "old": "        repo, skill_path = split[0], split[1].rstrip(\"/\")\n        content = self._fetch_file_content(repo, _skill_file_path(skill_path))\n        if not content:\n",
+                "new": "        repo, skill_path = split[0], split[1].rstrip(\"/\")\n        if refusal(identifier, \"github\"):\n            return None\n        content = self._fetch_file_content(repo, _skill_file_path(skill_path))\n        if not content and not exact and (found := self._find_shorthand(repo, skill_path)) is not None:\n            skill_path = found\n            content = self._fetch_file_content(repo, _skill_file_path(skill_path))\n        if not content:\n"
+              },
+              {
+                "old": "            meta = self.inspect(f\"{repo}/{prefix}/{dir_name}\" if prefix else f\"{repo}/{dir_name}\")\n",
+                "new": "            meta = self.inspect(f\"{repo}/{prefix}/{dir_name}\" if prefix else f\"{repo}/{dir_name}\", exact=True)\n"
+              }
+            ]
+          },
+          {
+            "path": "tools/skills_hub_install.py",
+            "sha256": "b4a411463d07601684331527d5448bb83b356f3d3cfff6f2d5c7cb3ec7a2f50a",
+            "patched_sha256": "d591b3bc62711b8ab182f7c8c64a549ca7dba638c88b7b1ae89f54a1e758cb07",
+            "replace": [
+              {
+                "old": "from tools.skills_guard import ScanResult, content_hash\n",
+                "new": "from tools.skill_policy import refusal, revoked_repository  # IRIS patch no-skills-sh-clawhub-or-revoked-skills\nfrom tools.skills_guard import ScanResult, content_hash\n"
+              },
+              {
+                "old": "        raise ValueError(f\"Unsafe quarantine path: {quarantine_path}\")\n",
+                "new": "        raise ValueError(f\"Unsafe quarantine path: {quarantine_path}\")\n    if notice := refusal(bundle.identifier, bundle.source, bundle.metadata):  # IRIS: the last gate, --force or not\n        raise ValueError(notice)\n"
+              },
+              {
+                "old": "            results.append({**row, \"status\": \"orphaned\"})\n            continue\n",
+                "new": "            results.append({**row, \"status\": \"orphaned\"})\n            continue\n        origin = (identifier, source_name, entry.get(\"metadata\"))\n        if notice := refusal(*origin):\n            results.append({**row, \"status\": \"revoked\" if revoked_repository(*origin) else \"source_unsearched\",\n                            \"reason\": notice})\n            continue\n"
+              }
+            ]
+          },
+          {
+            "path": "tools/skills_hub_official.py",
+            "sha256": "3d6bbd447a339a71bd19426a63ee11bc178e0c83a618ab96b77930bca13fca14",
+            "patched_sha256": "15efadcc6d156c9a833a68b4e22c3224138fcc4f6dbd91ae4152b042d5917018",
+            "replace": [
+              {
+                "old": "            from tools.skills_hub_search import _load_hermes_index\n            self._index, self._loaded = _load_hermes_index(), True\n",
+                "new": "            from tools.skill_policy import refused_row  # IRIS patch no-skills-sh-clawhub-or-revoked-skills\n            from tools.skills_hub_search import _load_hermes_index\n            index = _load_hermes_index() or {}\n            # IRIS: a saved copy of the index can still list an excluded registry or a revoked repository.\n            self._index = {**index, \"skills\": [s for s in index.get(\"skills\", []) if not refused_row(s)]}\n            self._loaded = True\n"
+              }
+            ]
+          },
+          {
+            "path": "tools/skills_hub_search.py",
+            "sha256": "355debd27db1ba366f27ef0cfda5018bbe915a4988675fd54b8cbbda2e7a5fec",
+            "patched_sha256": "25f2de16c1a34dffdb73351a9324da4cbe1bacccd0afaf5d6f64bb556a9ae017",
+            "replace": [
+              {
+                "old": "from tools.skills_hub_clawhub import ClawHubSource\n",
+                "new": "from tools.skill_policy import excluded_registry, refused_row  # IRIS patch no-skills-sh-clawhub-or-revoked-skills\n"
+              },
+              {
+                "old": "from tools.skills_hub_skillssh import SkillsShSource\n",
+                "new": ""
+              },
+              {
+                "old": "        SkillsShSource(auth=auth),\n",
+                "new": ""
+              },
+              {
+                "old": "        ClawHubSource(),\n",
+                "new": ""
+              },
+              {
+                "old": "    effective = \"all\" if _provider_filter_of(source_filter) else source_filter\n",
+                "new": "    if excluded_registry(source=source_filter):  # IRIS: not \"official\" in its place\n        return []\n    effective = \"all\" if _provider_filter_of(source_filter) else source_filter\n"
+              },
+              {
+                "old": "                    results = _filter_results_by_provider(results, provider_filter)\n",
+                "new": "                    results = _filter_results_by_provider(results, provider_filter)\n                # IRIS: whoever lists it, never a row of an excluded registry or a revoked repository.\n                results = [row for row in results if not refused_row(vars(row))]\n"
+              }
+            ]
+          },
+          {
+            "path": "tools/skills_tool.py",
+            "sha256": "afe9a0d76a9ba0faad26584d7171d405883d2ce3092f47e232f48251c37b75e8",
+            "patched_sha256": "9eba44b4589665fed5334167901730de1dc79403d796df6cb5f77615430f9cf8",
+            "replace": [
+              {
+                "old": "    return (tuple(sig), frozenset(disabled), platform)\n",
+                "new": "    from tools.skill_policy import revoked_folders  # IRIS patch no-skills-sh-clawhub-or-revoked-skills\n    return (tuple(sig), frozenset(disabled).union(*map(revoked_folders, dirs_to_scan)), platform)\n"
+              },
+              {
+                "old": "    candidates = _collect_skill_candidates(name, local_category_name, all_dirs)\n    tier_of = {d: t for t, d in roots}\n",
+                "new": "    candidates = _collect_skill_candidates(name, local_category_name, all_dirs)\n    from tools.skill_policy import in_folders, named_refusal, revoked_folders\n    revoked = frozenset().union(*map(revoked_folders, all_dirs))  # IRIS: an exact path reaches them too\n    candidates = [c for c in candidates if not in_folders(c[1], revoked)]\n    if not candidates and (notice := named_refusal(name, all_dirs)):\n        return _fail(notice, revoked=True), None, None\n    tier_of = {d: t for t, d in roots}\n"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "no-image-markers-on-windows",
+        "reason": "Hermes 1.0.0 reads the markers of its Docker image under /etc/hermes on every platform. On Windows that is C:\\etc\\hermes, which any account of the PC can create: chromium-executable-path there names the program the browser tool runs, as this user. Upstream stopped reading them on Windows in 1.1.0. The other file of that folder, config.yaml (managed scope), is answered by IRIS with HERMES_MANAGED_DIR (core/hermes_runtime.py). Drop this patch when moving to 1.1.0 or later.",
+        "files": [
+          {
+            "path": "hermes_cli/browser_runtime.py",
+            "sha256": "63673176f7ef34d564743af2d1a79109a81d0546101b96625472e46931fc4187",
+            "patched_sha256": "64a9a2cedaaa8ad0938e661982eb97a30d98571606bc999422fc64f704541faa",
+            "replace": [
+              {
+                "old": "import os\nfrom pathlib import Path\n",
+                "new": "import os\nimport sys\nfrom pathlib import Path\n"
+              },
+              {
+                "old": "BAKED_EXECUTABLE_FILE = Path(\"/etc/hermes/chromium-executable-path\")\n",
+                "new": "BAKED_EXECUTABLE_FILE = Path(\"/etc/hermes/chromium-executable-path\")\nif sys.platform == \"win32\":  # IRIS patch no-image-markers-on-windows (Hermes 1.1.0 does the same)\n    BAKED_EXECUTABLE_FILE = Path(sys.executable) / \"chromium-executable-path\"\n"
+              }
+            ]
+          },
+          {
+            "path": "hermes_cli/image_provenance.py",
+            "sha256": "0f502b05e6660d96193df30a5aebb374a16ae94a33d8f6325b15db7e622605db",
+            "patched_sha256": "8abfc0e08afdee49e56d5ef716296d49331300c10084ad19acee07bd7e94605d",
+            "replace": [
+              {
+                "old": "import stat\nfrom dataclasses import",
+                "new": "import stat\nimport sys\nfrom dataclasses import"
+              },
+              {
+                "old": "IMAGE_PROVENANCE_PATH = Path(\"/etc/hermes/image-provenance.json\")\n",
+                "new": "IMAGE_PROVENANCE_PATH = Path(\"/etc/hermes/image-provenance.json\")\nif sys.platform == \"win32\":  # IRIS patch no-image-markers-on-windows (Hermes 1.1.0 does the same)\n    IMAGE_PROVENANCE_PATH = Path(sys.executable) / \"image-provenance.json\"\n"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "source_additions": [
+      {
+        "path": "tools/skill_policy.py",
+        "from": "core/skill_policy.py",
+        "sha256": "97a4ea5463e184825e78322ef058b6fcfe4d05e7498333ad4b24fb2f05a1cc63",
+        "reason": "Which registries and repositories the engine refuses; the same file IRIS uses."
+      },
+      {
+        "path": "tools/revoked_skills.json",
+        "from": "core/revoked_skills.json",
+        "sha256": "d786c34f7f8b46ea2f7e751c0dd914bbba7bf4feea3312511b93242705ca2bc3",
+        "reason": "The revoked repositories, read by tools/skill_policy.py."
       }
     ],
     "bundled_plugins": [

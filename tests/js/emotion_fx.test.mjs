@@ -382,7 +382,7 @@ test('the room wires it: mood, speaking, its frame after her final pose, and its
     assert.match(app, /this\.emotionFx\?\.setMood\(emotion\);/);
     assert.match(app, /_setSpeakingVisuals\(speaking\) \{\s+this\.emotionFx\?\.setSpeaking\(speaking\);/);
     assert.match(app, /this\.avatarManager\.finalizeFrame\(dt\);\s+this\.emotionFx\?\.update\(dt\);/);
-    assert.match(app, /this\.emotionFx\?\.prepare\(this\.renderer, this\.camera\);/);
+    assert.match(app, /this\.emotionFx\?\.prepare\(renderer, camera\);/);
     assert.match(app, /getRug: \(\) => this\.room\?\.objects\?\.center_circular_rug/);
     assert.match(app, /if \(this\.sceneActions\?\.teleportEffect\?\.active\) return 'hidden';/);
 });

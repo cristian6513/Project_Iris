@@ -10,6 +10,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from core import engine_supervisor
 from core import model_selection as ms
 from core.model_selection_api import model_selection_router
 
@@ -223,6 +224,15 @@ def test_offline_hermes_is_reported(env):
     env.bridge.is_available = False
     env.bridge.supports_model_selection = False
     assert env.client.get("/api/models/selector").json()["reason"] == "hermes_offline"
+
+
+@pytest.mark.parametrize(("state", "reason"), [("starting", "engine_starting"), ("restarting", "engine_starting"),
+                                               ("failed", "hermes_offline")])
+def test_an_engine_that_is_starting_is_not_called_stopped(env, monkeypatch, state, reason):
+    env.bridge.is_available = False
+    env.bridge.supports_model_selection = False
+    monkeypatch.setattr(engine_supervisor, "supervisor", SimpleNamespace(state=state))
+    assert env.client.get("/api/models/selector").json()["reason"] == reason
 
 
 def test_inventory_failure_is_part_of_the_state(env):

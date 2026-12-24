@@ -12,6 +12,7 @@
  * Keyboard focus survives re-renders: controls carry a stable focus key.
  */
 
+import { errorText } from './error_text.js?v=1';
 import {
     defaultAction,
     isLostTurn,
@@ -22,7 +23,7 @@ import {
     requestErrorText,
     statusView,
     turnNotice,
-} from './model_selector_state.js?v=5';
+} from './model_selector_state.js?v=6';
 
 const FILTER_THRESHOLD = 12;
 
@@ -157,7 +158,7 @@ export class ModelSelector {
         const pill = this.pill.getBoundingClientRect();
         const anchor = (this.host.closest('.chat-composer') || this.host).getBoundingClientRect();
         const margin = 8;
-        const width = Math.min(380, Math.max(260, anchor.width), window.innerWidth - margin * 2);
+        const width = Math.min(520, Math.max(260, anchor.width), window.innerWidth - margin * 2);
         const left = Math.min(Math.max(anchor.left, margin), window.innerWidth - width - margin);
         const above = pill.top - margin * 2;
         const below = window.innerHeight - pill.bottom - margin * 2;
@@ -285,7 +286,7 @@ export class ModelSelector {
                 if (!keepError) this.requestError = '';
             } catch (error) {
                 if (seq !== this._seq || keepError) return;
-                this.requestError = `No pude leer el modelo: ${error.message || error}`;
+                this.requestError = `No pude leer el modelo. ${errorText(error, 'Vuelve a intentarlo.')}`;
             } finally {
                 // The newest read ends `loading` even when a write replaced its view.
                 if (read === this._readSeq) {
@@ -328,7 +329,7 @@ export class ModelSelector {
             }
         } catch (error) {
             result = { ok: false, stale: seq !== this._seq, body: null };
-            this.requestError = error.message || 'No pude cambiar el modelo.';
+            this.requestError = errorText(error, 'No pude cambiar el modelo.');
         } finally {
             this.writing = false;
             this.render();

@@ -12,23 +12,26 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Syne:wght@600;700;800&family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 
-    <link rel="stylesheet" href="css/styles.css?v=95">
+    <link rel="stylesheet" href="css/styles.css?v=101">
+    <link rel="stylesheet" href="css/command_center.css?v=2">
     <link rel="stylesheet" href="css/notifications.css?v=3">
     <link rel="stylesheet" href="css/automations.css?v=6">
     <link rel="stylesheet" href="css/inbox.css?v=3">
     <link rel="stylesheet" href="css/os_widgets.css?v=3">
-    <link rel="stylesheet" href="css/os_desktop_home.css?v=8">
+    <link rel="stylesheet" href="css/os_desktop_home.css?v=10">
     <link rel="stylesheet" href="css/os_theme_preview.css?v=1">
     <link rel="stylesheet" href="css/os_transitions.css?v=2">
     <link rel="stylesheet" href="css/iris_dialog.css?v=7">
-    <link rel="stylesheet" href="css/iris_os_responsive.css?v=6">
-    <link rel="stylesheet" href="css/command_palette.css?v=2">
-    <link rel="stylesheet" href="css/iris_player.css?v=3">
+    <link rel="stylesheet" href="css/iris_os_responsive.css?v=7">
+    <link rel="stylesheet" href="css/command_palette.css?v=4">
+    <link rel="stylesheet" href="css/iris_player.css?v=4">
     <link rel="stylesheet" href="css/room_atmosphere.css?v=1">
-    <link rel="stylesheet" href="css/manual_voice.css?v=6">
+    <link rel="stylesheet" href="css/manual_voice.css?v=7">
     <link rel="stylesheet" href="css/async_agents.css?v=1">
     <link rel="stylesheet" href="css/iris_cursor.css?v=1">
     <link rel="stylesheet" href="css/touch_reactions.css?v=2">
+    <link rel="stylesheet" href="css/engine_status.css?v=2">
+    <link rel="stylesheet" href="css/lost_graphics.css?v=1">
 
     <script type="importmap">
     {
@@ -53,7 +56,8 @@
         <!-- Loading Screen -->
         <div id="loading-screen">
             <div class="loader-ring"></div>
-            <p class="loader-text">Iniciando IRIS…</p>
+            <p class="loader-text" id="loading-text" role="status">Iniciando IRIS…</p>
+            <div class="loader-bar" id="loading-bar" role="progressbar" aria-label="Carga de la habitación" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
         </div>
 
         <!-- Status Bar -->
@@ -64,8 +68,8 @@
             </div>
             <div id="vision-privacy-indicator" class="vision-privacy-indicator" data-state="off" hidden>
                 <span class="vision-privacy-dot"></span>
-                <strong>VISION LOCAL</strong>
-                <span class="vision-privacy-state">OFF</span>
+                <strong>VISIÓN LOCAL</strong>
+                <span class="vision-privacy-state">APAGADA</span>
             </div>
             <div class="IRIS-identity">
                 <span class="IRIS-name">IRIS</span>
@@ -103,7 +107,7 @@
                 <span class="quick-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="12" rx="2"/><path d="M8 20h8M12 16.5V20M7.5 8.5h9M7.5 12h5"/></svg></span>
                 <span class="btn-label">Inicio</span>
             </button>
-            <button id="btn-inspector" class="action-btn" title="Explorar la habitación - órbita libre" aria-label="Activar modo inspector de cámara libre">
+            <button id="btn-inspector" class="action-btn" title="Explorar la habitación con la cámara libre" aria-label="Habitación: explorarla con la cámara libre">
                 <span class="quick-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 7.5 12 3l8 4.5v9L12 21l-8-4.5v-9Z"/><path d="M12 12 4.5 7.8M12 12l7.5-4.2M12 12v8.5"/></svg></span>
                 <span class="btn-label">Habitación</span>
             </button>
@@ -124,15 +128,15 @@
              past turns back to Hermes as a priming reminder, clear
              local history, or reset Hermes' server-side session
              memory. All wiring lives in face/js/memory_panel.js. ─── -->
-        <div id="memory-modal" class="memory-modal hidden" role="dialog" aria-hidden="true">
+        <div id="memory-modal" class="memory-modal hidden" role="dialog" aria-modal="true" aria-labelledby="memory-title" aria-hidden="true">
             <div class="memory-backdrop"></div>
             <div class="memory-panel">
                 <header class="memory-header">
                     <div class="memory-title">
-                        <span class="memory-icon">ME</span>
-                        <h2>Memoria de IRIS</h2>
+                        <span class="memory-icon" aria-hidden="true">ME</span>
+                        <h2 id="memory-title">Memoria de IRIS</h2>
                     </div>
-                    <button class="memory-close" id="memory-close" aria-label="Cerrar">x</button>
+                    <button class="memory-close" id="memory-close" aria-label="Cerrar Memoria">x</button>
                 </header>
 
                 <div class="memory-stats" id="memory-stats">
@@ -140,13 +144,13 @@
                 </div>
 
                 <div class="memory-filters">
-                    <select id="memory-range" class="memory-input">
+                    <select id="memory-range" class="memory-input" aria-label="Periodo">
                         <option value="0">Todo el historial</option>
-                        <option value="1">Ultimas 24 h</option>
-                        <option value="7" selected>Ultimos 7 dias</option>
-                        <option value="30">Ultimos 30 dias</option>
+                        <option value="1">Últimas 24 h</option>
+                        <option value="7" selected>Últimos 7 días</option>
+                        <option value="30">Últimos 30 días</option>
                     </select>
-                    <input id="memory-search" type="text" class="memory-input"
+                    <input id="memory-search" type="text" class="memory-input" aria-label="Buscar en tus conversaciones"
                            placeholder="Buscar palabra..." />
                     <label class="memory-checkbox">
                         <input type="checkbox" id="memory-allsessions" />
@@ -162,7 +166,7 @@
                     <span id="memory-selection-count">0 turnos seleccionados</span>
                     <span id="memory-token-estimate" class="memory-tokens">~0 tokens</span>
                     <button class="memory-btn-link" id="memory-select-all">Seleccionar todo</button>
-                    <button class="memory-btn-link" id="memory-select-none">Limpiar seleccion</button>
+                    <button class="memory-btn-link" id="memory-select-none">Limpiar selección</button>
                 </div>
 
                 <footer class="memory-footer">
@@ -190,15 +194,15 @@
              ones IRIS should be aware of; enabled skills are appended
              to the system prompt at every turn via
              core/skills_bridge.py. ─────────────────────────────────── -->
-        <div id="skills-modal" class="memory-modal hidden" role="dialog" aria-hidden="true">
+        <div id="skills-modal" class="memory-modal hidden" role="dialog" aria-modal="true" aria-labelledby="skills-title" aria-hidden="true">
             <div class="memory-backdrop"></div>
             <div class="memory-panel">
                 <header class="memory-header">
                     <div class="memory-title">
-                        <span class="memory-icon">SK</span>
-                        <h2>Skills disponibles</h2>
+                        <span class="memory-icon" aria-hidden="true">SK</span>
+                        <h2 id="skills-title">Skills disponibles</h2>
                     </div>
-                    <button class="memory-close" id="skills-close" aria-label="Cerrar">x</button>
+                    <button class="memory-close" id="skills-close" aria-label="Cerrar habilidades">x</button>
                 </header>
 
                 <div class="memory-stats" id="skills-stats">
@@ -206,7 +210,7 @@
                 </div>
 
                 <div class="memory-filters">
-                    <input id="skills-search" type="text" class="memory-input"
+                    <input id="skills-search" type="text" class="memory-input" aria-label="Buscar habilidad"
                            placeholder="Buscar skill..." />
                     <label class="memory-checkbox">
                         <input type="checkbox" id="skills-only-eligible" />
@@ -339,7 +343,7 @@
         </div>
 
         <button id="inspect-top-toggle" class="pose-toggle inspect-top-toggle" type="button"
-                title="Explorar la habitación" aria-label="Abrir modo inspector de habitación">
+                title="Explorar la habitación con la cámara libre">
             Explorar
         </button>
         <button id="touch-top-toggle" class="pose-toggle touch-top-toggle" type="button" aria-pressed="false"
@@ -352,7 +356,9 @@
              and the server saves it into face/animations/ and updates
              manifest.json. Fresh animations appear in the pose menu
              after a quick idle-system refresh. -->
-        <div id="vrma-uploader" title="Subir animación (VRMA / FBX / GLB / BVH)">
+        <!-- `hidden`: it was laid out behind the room, so only the keyboard reached it, without seeing it.
+             Animations are added in Configuración › Animaciones. -->
+        <div id="vrma-uploader" hidden title="Subir animación (VRMA / FBX / GLB / BVH)">
             <button id="vrma-uploader-toggle" class="pose-toggle">Subir animación</button>
             <div id="vrma-uploader-panel" class="pose-items hidden" style="min-width:260px;">
                 <label style="display:block; font-size:0.8em; opacity:0.8; margin:4px 0 2px;">
@@ -522,6 +528,19 @@
                     const open = !items.classList.toggle('hidden');
                     toggle.setAttribute('aria-expanded', String(open));
                 });
+                // Escape closes the menu. With the focus in the chat, a dialog or a field the key belongs
+                // there; here it closes only this, not the panel too.
+                document.addEventListener('keydown', (event) => {
+                    if (event.key !== 'Escape' || items.classList.contains('hidden')
+                        || toggle.closest('[inert]')) return;
+                    const focused = document.activeElement;
+                    if (focused?.closest('.side-panel, [role="dialog"], [role="alertdialog"], dialog, input, textarea, select')) return;
+                    const inside = items.contains(focused);
+                    event.stopPropagation();
+                    items.classList.add('hidden');
+                    toggle.setAttribute('aria-expanded', 'false');
+                    if (inside) toggle.focus();
+                }, true);
 
                 // Keep the Poses · Explorar · Mimos row (and the Explorar panel) just under the room
                 // bar, however many lines it wraps to. Layout sizes, so the bar's entrance slide is ignored.
@@ -597,23 +616,20 @@
              handle is clipped by overflow-y:auto and can look present while
              remaining impossible to click at the viewport edge. -->
         <button id="panel-toggle" class="panel-toggle-btn" title="Mostrar u ocultar centro de control"
-                aria-label="Mostrar u ocultar centro de control" aria-controls="side-panel" aria-expanded="false">&lt;</button>
+                aria-label="Mostrar u ocultar centro de control" aria-controls="side-panel" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m9 6 6 6-6 6"/></svg></button>
 
         <!-- Side Panel -->
         <div id="side-panel" class="side-panel" role="region" aria-label="Centro de control de IRIS OS">
             <!-- Mobile-only close button rendered inside the panel so
                  it's reachable when the panel covers the whole screen.
                  Hidden on desktop via CSS. -->
-            <button id="panel-close-mobile" class="panel-close-mobile" title="Cerrar panel" aria-label="Cerrar panel">x</button>
+            <button id="panel-close-mobile" class="panel-close-mobile" title="Cerrar panel" aria-label="Cerrar panel"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
 
             <!-- Quick access: what testers could not find (2026-11-18). Updates live in IRIS OS →
                  Ajustes; a dot shows when a new version is out (update_notice.js, never spoken).
                  Permissions shape what Iris may use. -->
             <div id="panel-shortcuts" class="panel-section">
-                <div class="panel-section-header">
-                    <span>Accesos rápidos</span>
-                    <span class="collapse-arrow" aria-hidden="true">v</span>
-                </div>
+                <div class="panel-section-header"><span>Accesos rápidos</span></div>
                 <div class="panel-section-body">
                     <div class="panel-shortcuts-row">
                         <button id="panel-open-updates" type="button" class="panel-shortcut"
@@ -626,28 +642,21 @@
 
             <!-- Camera Section -->
             <div id="panel-camera" class="panel-section">
-                <div class="panel-section-header">
-                    <span>Visión</span>
-                    <span class="panel-section-header-right">
-                        <span id="cam-status" class="cam-dot"></span>
-                        <span class="collapse-arrow" aria-hidden="true">v</span>
-                    </span>
-                </div>
+                <div class="panel-section-header"><span>Visión</span></div>
                 <div class="panel-section-body">
                     <video id="cam-preview" class="cam-video" autoplay muted playsinline></video>
                     <p class="cam-hint">Vista local de la cámara</p>
-                    <button id="cam-toggle" type="button" class="btn">Activar cámara</button>
+                    <button id="cam-toggle" type="button" class="setting-btn is-primary">Activar cámara</button>
                 </div>
             </div>
 
             <!-- Chat Section -->
             <div id="panel-chat" class="panel-section">
-                <div class="panel-section-header">
-                    <span>Chat</span>
-                    <span class="collapse-arrow" aria-hidden="true">v</span>
-                </div>
+                <div class="panel-section-header"><span>Chat</span></div>
                 <div class="panel-section-body">
-                    <div id="chat-messages" class="chat-messages"></div>
+                    <!-- Not a live region: face/js/live_announcer.js says each reply once. -->
+                    <div id="chat-messages" class="chat-messages" role="log" aria-live="off"
+                         aria-label="Conversación con Iris" tabindex="0"></div>
                     <div id="chat-composer" class="chat-composer">
                         <!-- Attachment chips (images + files) appear here -->
                         <div id="chat-attachments" class="chat-attachments" hidden></div>
@@ -658,28 +667,24 @@
                                       rows="1"
                                       autocomplete="off"
                                       spellcheck="true"></textarea>
-                            <div class="chat-input-actions">
-                                <button id="chat-attach" class="chat-icon-btn" type="button"
-                                        title="Adjuntar imagen, PDF, texto o referencia de archivo"
-                                        aria-label="Adjuntar imagen, PDF, texto o referencia de archivo">+</button>
-                                <button id="chat-camera-ask" class="chat-icon-btn chat-camera-ask" type="button"
-                                        title="Preguntar con una foto: Iris toma una foto de la cámara y la mira"
-                                        aria-label="Preguntar con una foto de la cámara"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 8h4l1.5-2h5L16 8h4v10H4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="12" cy="13" r="3" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></button>
-                                <button id="chat-screen-ask" class="chat-icon-btn chat-camera-ask" type="button"
-                                        title="Compartir una captura de pantalla para esta pregunta"
-                                        aria-label="Compartir una captura de pantalla"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="13" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 21h8m-4-4v4" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></button>
-                                <input id="chat-file-input" type="file" multiple hidden
-                                       accept="image/png,image/jpeg,image/webp,image/gif,image/bmp,image/svg+xml,.txt,.md,.markdown,.json,.yaml,.yml,.toml,.ini,.cfg,.csv,.tsv,.log,.rtf,.py,.js,.mjs,.ts,.tsx,.jsx,.html,.htm,.css,.scss,.xml,.svg,.sh,.bat,.ps1,.c,.cpp,.h,.hpp,.cs,.java,.go,.rs,.rb,.php,.sql,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.zip">
-                                <button id="chat-send" class="chat-send-btn" type="button"
-                                        title="Enviar" aria-label="Enviar mensaje">&gt;</button>
-                            </div>
+                            <button id="chat-send" class="chat-send-btn" type="button"
+                                    title="Enviar" aria-label="Enviar mensaje"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 19V5"/><path d="m6 11 6-6 6 6"/></svg></button>
                         </div>
-                        <!-- Composer footer: reasoning-effort selector.
-                             Lets the user pick how much "extended thinking"
-                             the model does per turn, like ChatGPT/Claude. -->
-                        <div class="composer-footer">
-                            <div class="reasoning-pill" id="reasoning-pill" title="Cuanto piensa IRIS antes de responder. Mas esfuerzo = mejores respuestas pero mas lentas. El cambio se aplica al instante.">
-                                <span class="reasoning-pill-icon" aria-hidden="true">Medio</span>
+                        <div class="chat-input-actions">
+                            <button id="chat-attach" class="chat-icon-btn" type="button"
+                                    title="Adjuntar imagen, PDF, texto o referencia de archivo"
+                                    aria-label="Adjuntar imagen, PDF, texto o referencia de archivo"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14"/></svg></button>
+                            <button id="chat-camera-ask" class="chat-icon-btn chat-camera-ask" type="button"
+                                    title="Preguntar con una foto: Iris toma una foto de la cámara y la mira"
+                                    aria-label="Preguntar con una foto de la cámara"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 8h4l1.5-2h5L16 8h4v10H4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="12" cy="13" r="3" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></button>
+                            <button id="chat-screen-ask" class="chat-icon-btn chat-camera-ask" type="button"
+                                    title="Compartir una captura de pantalla para esta pregunta"
+                                    aria-label="Compartir una captura de pantalla"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="13" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 21h8m-4-4v4" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></button>
+                            <input id="chat-file-input" type="file" multiple hidden
+                                   accept="image/png,image/jpeg,image/webp,image/gif,image/bmp,image/svg+xml,.txt,.md,.markdown,.json,.yaml,.yml,.toml,.ini,.cfg,.csv,.tsv,.log,.rtf,.py,.js,.mjs,.ts,.tsx,.jsx,.html,.htm,.css,.scss,.xml,.svg,.sh,.bat,.ps1,.c,.cpp,.h,.hpp,.cs,.java,.go,.rs,.rb,.php,.sql,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.zip">
+                            <!-- Reasoning-effort selector: how much "extended thinking" the model
+                                 does per turn, like ChatGPT/Claude. -->
+                            <div class="reasoning-pill" id="reasoning-pill" title="Cuánto piensa IRIS antes de responder. Más esfuerzo = mejores respuestas pero más lentas. El cambio se aplica al instante.">
                                 <label class="reasoning-pill-label" for="reasoning-select">Razonamiento</label>
                                 <select id="reasoning-select" class="reasoning-pill-select" aria-label="Nivel de razonamiento">
                                     <option value="none">Ninguno</option>
@@ -689,24 +694,24 @@
                                 </select>
                             </div>
                         </div>
+                        <!-- The model of this conversation (model_selector.js) and what a change of these said. -->
+                        <div class="composer-footer"></div>
                     </div>
                 </div>
             </div>
 
             <!-- Brain Section -->
             <div id="panel-brain" class="panel-section">
-                <div class="panel-section-header">
-                    <span>Estado de Iris</span>
-                    <span class="collapse-arrow" aria-hidden="true">v</span>
-                </div>
+                <div class="panel-section-header"><span>Estado de Iris</span></div>
                 <div class="panel-section-body">
-                    <pre id="brain-json" class="brain-json">{ "status": "waiting..." }</pre>
+                    <div id="brain-state"><p class="brain-hint">Todavía no has hablado con IRIS. Cuando IRIS te responda, aquí verás qué dijo y con qué ánimo.</p></div>
                 </div>
             </div>
         </div>
 
         <!-- Subtitle Overlay -->
-        <div id="subtitle-container">
+        <!-- A copy, for the eyes, of what the chat holds and live_announcer.js says. -->
+        <div id="subtitle-container" aria-hidden="true">
             <div id="subtitle-text"></div>
         </div>
 
@@ -724,8 +729,9 @@
          absolute ones where they are, so here they stay last in the installed build too. -->
     <link rel="stylesheet" href="/face/css/os_shell.css?v=3">
     <link rel="stylesheet" href="/face/css/os_fonts.css?v=2">
-    <script type="module" src="js/face_bootstrap.js?v=53"></script>
-    <script type="module" src="js/memory_panel.js?v=5"></script>
-    <script type="module" src="js/skills_panel.js?v=5"></script>
+    <link rel="stylesheet" href="/face/css/text_size.css?v=2">
+    <script type="module" src="js/face_bootstrap.js?v=67"></script>
+    <script type="module" src="js/memory_panel.js?v=7"></script>
+    <script type="module" src="js/skills_panel.js?v=7"></script>
 </body>
 </html>

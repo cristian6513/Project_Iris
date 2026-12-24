@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="es" class="no-js" data-theme="iris">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>Privacidad · IRIS OS</title>
+    <meta name="description" content="Qué guarda IRIS OS en tu PC, qué envía a tu proveedor de IA y a otros servicios, qué registra esta web y cómo borrarlo todo.">
+    <meta name="theme-color" content="#020711">
+    <meta name="color-scheme" content="dark">
+
+    <!-- seo:start · build.mjs convierte estas rutas relativas en URLs absolutas con siteUrl -->
+    <link rel="canonical" href="./">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="IRIS OS">
+    <meta property="og:locale" content="es_LA">
+    <meta property="og:title" content="Privacidad en IRIS OS">
+    <meta property="og:description" content="Qué se queda en tu PC, qué sale de él y cómo borrarlo.">
+    <meta property="og:url" content="./">
+    <meta property="og:image" content="../assets/og-image.jpg">
+    <!-- seo:end -->
+
+    <link rel="icon" href="../favicon.ico" sizes="32x32">
+    <link rel="icon" href="../assets/icon-192.png" type="image/png" sizes="192x192">
+    <link rel="apple-touch-icon" href="../apple-touch-icon.png">
+    <link rel="stylesheet" href="../css/iris-site.css">
+</head>
+<body class="legal-page">
+    <a class="skip-link" href="#contenido">Saltar al contenido</a>
+
+    <div class="desktop">
+        <div class="wall-host" aria-hidden="true"><div class="wallpaper"></div></div>
+        <div class="shade" aria-hidden="true"></div>
+        <div class="grain" aria-hidden="true"></div>
+
+        <header class="topbar">
+            <a class="brand" href="../" aria-label="IRIS OS, inicio">
+                <span class="os-mark"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 4v10l-7 4-7-4V7l7-4z"/><path d="M12 8l3.5 2v4L12 16l-3.5-2v-4L12 8z"/><path d="M12 3v5m0 8v5"/></svg></span>
+                <strong>IRIS OS</strong>
+            </a>
+            <nav class="legal-links" aria-label="Páginas legales">
+                <a href="./" aria-current="page">Privacidad</a>
+                <a href="../terminos/">Términos</a>
+            </nav>
+        </header>
+
+        <main class="home" id="contenido" tabindex="-1">
+            <article class="legal" aria-labelledby="titulo">
+                <div class="os-window-titlebar" aria-hidden="true">
+                    <div>
+                        <span class="os-icon"><svg viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 4.8-2.8 8.2-7 10-4.2-1.8-7-5.2-7-10V6l7-3z"/><path d="M9 12l2 2 4-5"/></svg></span>
+                        <strong>Privacidad</strong>
+                        <em>iris://privacidad</em>
+                    </div>
+                </div>
+                <div class="app" data-accent="cyan">
+                    <p class="kicker">IRIS OS / Privacidad</p>
+                    <h1 class="app-title" id="titulo">Qué se queda en tu PC y qué sale de él.</h1>
+
+                    <p class="legal-date"><strong>Vigente desde el <time datetime="2026-12-21">21 de diciembre de 2026</time>.</strong> Describe la beta actual.</p>
+
+                    <p class="lede">IRIS OS funciona en tu equipo y guarda ahí tus datos. El proyecto no tiene servidores que los reciban. Pero varias funciones usan servicios de otras empresas, y esas empresas reciben lo que necesitan para trabajar.</p>
+
+                    <div class="in-short">
+                        <h2 class="kicker">En pocas palabras</h2>
+                        <ul class="check-list">
+                            <li><span>Tus conversaciones, la memoria, los ajustes y las claves se guardan en tu PC.</span></li>
+                            <li><span>El proveedor de IA que elijas recibe lo que escribes y el contexto necesario para responder.</span></li>
+                            <li><span>La voz de fábrica es de Microsoft y recibe el texto que IRIS lee en voz alta.</span></li>
+                            <li><span>El micrófono y la cámara vienen apagados. La terminal, los archivos, la web y otras herramientas vienen encendidas, y puedes apagarlas.</span></li>
+                            <li><span>IRIS no envía estadísticas de uso y no necesita una cuenta propia.</span></li>
+                        </ul>
+                    </div>
+
+                    <nav class="legal-toc" aria-labelledby="indice">
+                        <h2 id="indice">En esta página</h2>
+                        <ol>
+                            <li><a href="#en-tu-pc">Qué se guarda en tu PC</a></li>
+                            <li><a href="#fuera">Qué sale de tu equipo</a></li>
+                            <li><a href="#permisos">Permisos de fábrica</a></li>
+                            <li><a href="#esta-web">Esta página web</a></li>
+                            <li><a href="#borrar">Cómo borrarlo todo</a></li>
+                            <li><a href="#cambios">Cambios</a></li>
+                            <li><a href="#contacto">Contacto</a></li>
+                        </ol>
+                    </nav>
+
+                    <section aria-labelledby="en-tu-pc">
+                        <h2 id="en-tu-pc">Qué se guarda en tu PC</h2>
+                        <p>Todo está en carpetas de tu usuario de Windows. <code>%LOCALAPPDATA%</code> es <code>C:\Users\tu-usuario\AppData\Local</code>; puedes pegar cualquiera de estas rutas en el Explorador de archivos.</p>
+                        <table class="table legal-paths">
+                            <thead><tr><th scope="col">Carpeta</th><th scope="col">Qué hay</th></tr></thead>
+                            <tbody>
+                                <tr><th scope="row"><code>%USERPROFILE%\.iris</code></th><td>Tu perfil de IRIS: conversaciones, ajustes, permisos, claves de voz, avatares, voces, animaciones, apps, registros y, si conectas Google, la copia de tus eventos y correos.</td></tr>
+                                <tr><th scope="row"><code>%LOCALAPPDATA%\hermes</code></th><td>El perfil del motor de IA: sus conversaciones, las notas de memoria sobre ti, la personalidad, las claves y sesiones de tus proveedores, y sus registros.</td></tr>
+                                <tr><th scope="row"><code>%LOCALAPPDATA%\Programs\Iris OS</code></th><td>El programa.</td></tr>
+                                <tr><th scope="row"><code>%LOCALAPPDATA%\os.iris.desktop</code><br><code>%LOCALAPPDATA%\os.iris.desktop-companion</code></th><td>Datos de las ventanas de IRIS OS y del Companion, como los que guarda un navegador.</td></tr>
+                            </tbody>
+                        </table>
+                        <p><strong>Qué está cifrado y qué no.</strong> El acceso a tu cuenta de Google se guarda cifrado para tu usuario de Windows. Las conversaciones, la memoria y las claves de los proveedores de IA y de voz se guardan sin cifrar: quien entre en tu sesión de Windows, o un programa malicioso, puede leerlas.</p>
+                    </section>
+
+                    <section aria-labelledby="fuera">
+                        <h2 id="fuera">Qué sale de tu equipo</h2>
+                        <p>Cada empresa trata lo que recibe según su propia política, no según esta. Léela antes de conectar un servicio, sobre todo si usa los datos para entrenar modelos.</p>
+
+                        <h3>Tu proveedor de IA</h3>
+                        <p>Si eliges un proveedor remoto, recibe tus mensajes, la parte de la conversación y de la memoria que hace falta, y lo que lean las herramientas para responderte: por ejemplo, el contenido de un archivo o de una página. También recibe las fotos, las capturas, los correos y los títulos de ventana que permitas usar, y el trabajo de las tareas en segundo plano y de las automatizaciones que habilites.</p>
+                        <p>Con un modelo que funcione en tu propio equipo, por ejemplo con Ollama o LM Studio, esa parte no sale de tu PC.</p>
+
+                        <h3>La voz de IRIS</h3>
+                        <p><strong>De fábrica, el texto de cada respuesta que IRIS lee en voz alta va a un servicio de voz en línea de Microsoft</strong>, el de Edge. No necesita cuenta ni clave.</p>
+                        <p>Si eliges Fish Audio, ElevenLabs o MiniMax, el texto va a esa empresa con tu clave. Si clonas una voz con uno de esos servicios, también recibe la grabación que uses de muestra.</p>
+                        <p>Hay voces que funcionan en tu equipo. Descargan su modelo la primera vez y después el texto no sale de tu PC. Si una falla, IRIS no cambia sola a una voz en línea.</p>
+
+                        <h3>Tu micrófono</h3>
+                        <p>Viene apagado. Cuando lo usas, tu voz se pasa a texto en tu equipo, con un modelo que se descarga de Hugging Face la primera vez (unos 150 MB). Si configuras un servicio de transcripción en línea, ese servicio recibe el audio. La palabra de activación también viene apagada y se reconoce en tu equipo.</p>
+
+                        <h3>La cámara y la pantalla</h3>
+                        <p>El vídeo de la cámara se analiza en tu equipo y no se envía. Una foto o una captura sí llega al proveedor de IA que uses para ver imágenes, cuando hace falta para responderte. De fábrica, IRIS te pregunta antes. Si cambias esos permisos a Permitir, puede enviar fotos y capturas sin esa pregunta, y te avisa cada vez.</p>
+
+                        <h3>Google</h3>
+                        <p>Solo si conectas tu cuenta. IRIS pide permisos de <strong>solo lectura</strong> para Calendar y Gmail, con tu propio cliente de Google Cloud. Guarda en tu PC una copia de tus eventos y de la lista de correos. Conectar la cuenta no envía nada a la IA. Si consultas tu correo o tu calendario en el chat, o activas una función de IA para ellos, lo consultado sí llega a tu proveedor de IA.</p>
+
+                        <h3>Conectores de Nous</h3>
+                        <p>Vienen bloqueados. Si los permites y vinculas apps como Gmail, Drive, Notion o Slack en tu cuenta de Nous, tus datos y los accesos a esas cuentas pasan por los servidores de Nous. El motor de IA puede leer, enviar, cambiar o borrar en ellas <strong>sin preguntarte antes</strong>.</p>
+
+                        <h3>La web, los MCP y otros canales</h3>
+                        <p>Cuando el motor de IA busca o abre una página, el buscador y ese sitio reciben la consulta y tu dirección IP, como con cualquier navegador. Los servidores MCP y los plugins que añadas reciben lo que necesiten para funcionar. Si conectas Telegram, Discord u otro canal, los mensajes pasan por ese servicio.</p>
+
+                        <h3>Actualizaciones y otras consultas automáticas</h3>
+                        <p>Con IRIS abierta, el programa consulta en GitHub si hay una versión nueva: al poco de arrancar y, después, cada 12 horas como máximo. No envía datos de tu perfil, pero GitHub ve tu dirección IP. La descarga y la instalación solo empiezan si tú lo pides.</p>
+                        <p>El motor de IA también consulta listas públicas de modelos, de Nous Research y de models.dev, y si hay novedades de sus plugins. Las voces, los modelos y los plugins que elijas se descargan de los sitios que los publican, como Hugging Face o GitHub.</p>
+
+                        <h3>Estadísticas</h3>
+                        <p>IRIS no envía estadísticas de uso. El motor de IA tiene una opción para compartir las suyas: viene apagada e IRIS no la enciende.</p>
+
+                        <h3>Tu red local</h3>
+                        <p>IRIS escucha solo en tu equipo. Si activas el acceso desde la red local, otros dispositivos de esa red pueden llegar a ella, y la conexión no va cifrada. Actívalo solo en una red de confianza.</p>
+                    </section>
+
+                    <section aria-labelledby="permisos">
+                        <h2 id="permisos">Permisos de fábrica</h2>
+                        <p>Estas herramientas <strong>vienen encendidas</strong>. IRIS las usa sin preguntarte, salvo en algunas órdenes peligrosas:</p>
+                        <ul class="check-list" data-default-mode="allow">
+                            <li data-capability="terminal.execute"><span><strong>Terminal y código.</strong> Ejecuta órdenes en tu equipo. El motor de IA revisa las peligrosas: puede bloquearlas, preguntarte o dejarlas pasar si le parecen seguras, incluso si borran carpetas.</span></li>
+                            <li data-capability="files.read"><span><strong>Leer archivos.</strong></span></li>
+                            <li data-capability="files.write"><span><strong>Modificar archivos.</strong> También crearlos y borrarlos.</span></li>
+                            <li data-capability="browser.control"><span><strong>Navegador del motor de IA.</strong> Es uno aparte, no el tuyo.</span></li>
+                            <li data-capability="network.remote"><span><strong>Búsqueda web y servicios en línea.</strong></span></li>
+                            <li data-capability="mcp.execute"><span><strong>Herramientas MCP.</strong> Las de los servidores que añadas.</span></li>
+                            <li data-capability="memory.persist"><span><strong>Memoria a largo plazo.</strong> Notas sobre ti para otras conversaciones.</span></li>
+                            <li data-capability="agents.delegate"><span><strong>Tareas en segundo plano.</strong></span></li>
+                            <li data-capability="notifications.proactive"><span><strong>Avisos que Iris muestra por su cuenta.</strong></span></li>
+                        </ul>
+                        <p>Para apagarlas, abre <strong>Aplicaciones → Permisos</strong> en IRIS OS y elige Bloquear. El perfil «Privado» lo bloquea todo de una vez. Ningún permiso corta tu proveedor de IA: lo que escribes en el chat le sigue llegando.</p>
+                        <p>Lo demás viene apagado o te pregunta antes. La <a href="../#privacidad">lista completa</a> está en la página principal.</p>
+                    </section>
+
+                    <section aria-labelledby="esta-web">
+                        <h2 id="esta-web">Esta página web</h2>
+                        <p>No usa cookies, analítica, publicidad ni recursos de terceros.</p>
+                        <ul class="check-list">
+                            <li><span><strong>En tu navegador</strong> guarda el tema, las secciones que ya viste, si terminaste el tutorial y el tema de la habitación de la demo. Mientras la pestaña sigue abierta, recuerda que ya viste el arranque. Nada de eso se envía al servidor.</span></li>
+                            <li><span><strong>El servidor</strong> anota cada página visitada en su registro técnico: dirección IP, fecha y hora, página, navegador y web de origen.</span></li>
+                            <li><span><strong>En la demo</strong>, un avatar tuyo se abre en tu navegador y no se sube.</span></li>
+                            <li><span><strong>Los enlaces</strong> a YouTube, TikTok, X, Discord o Ko-fi llevan a sitios con sus propias políticas.</span></li>
+                        </ul>
+                        <p>Si nos escribes, recibimos tu dirección de correo y lo que cuentes en el mensaje.</p>
+                    </section>
+
+                    <section aria-labelledby="borrar">
+                        <h2 id="borrar">Cómo borrarlo todo</h2>
+                        <p>Para borrar solo conversaciones, abre el panel de memoria de IRIS. «Limpiar todo», con «Todas las sesiones» marcado, borra las que guarda IRIS. «Borrar sesiones del motor de IA» borra las del motor. No se puede deshacer. Las notas de memoria sobre ti son archivos aparte, en <code>%LOCALAPPDATA%\hermes\memories</code>.</p>
+                        <p>Para quitar IRIS OS y sus datos:</p>
+                        <ol class="legal-steps">
+                            <li><span><strong>Retira los accesos.</strong> En la app Conexiones, desconecta Google y marca «Revocar también el acceso en Google» y «Borrar los datos que Iris guardó de esta cuenta». Si usaste conectores de Nous, desvincúlalos en el portal de Nous.</span></li>
+                            <li><span><strong>Desinstala IRIS OS</strong> desde la configuración de Windows y marca «Borrar también mi perfil de Iris». Si no lo marcas, la carpeta <code>.iris</code> se queda para una reinstalación.</span></li>
+                            <li><span><strong>Borra a mano lo que el desinstalador conserva:</strong> <code>%LOCALAPPDATA%\os.iris.desktop</code>, <code>%LOCALAPPDATA%\os.iris.desktop-companion</code> y <code>%LOCALAPPDATA%\hermes</code>. Esta última es del motor de IA y otro programa podría usarla: no la borres si es tu caso. El modelo de voz a texto puede quedar en <code>%USERPROFILE%\.cache\huggingface</code>; no contiene datos tuyos.</span></li>
+                            <li><span><strong>Borra lo que tengan otras empresas</strong> desde tu cuenta en cada una: proveedor de IA, voz, Google, Nous, Telegram. Anula también las claves que creaste para IRIS.</span></li>
+                        </ol>
+                        <p>Para esta web, borra los datos del sitio en tu navegador.</p>
+                    </section>
+
+                    <section aria-labelledby="cambios">
+                        <h2 id="cambios">Cambios</h2>
+                        <p>Si IRIS cambia lo que guarda o envía, esta página se actualizará. La fecha de arriba dice de cuándo es el texto.</p>
+                    </section>
+
+                    <section aria-labelledby="contacto">
+                        <h2 id="contacto">Contacto</h2>
+                        <p>Para dudas sobre privacidad o para avisar de un problema de seguridad: <!-- contact:email · build.mjs pone aquí el correo de site.config.json → contact.email --></p>
+                        <p class="note"><strong>No envíes contraseñas, claves ni conversaciones privadas.</strong> No hacen falta para responderte.</p>
+                    </section>
+
+                    <div class="window-actions">
+                        <a class="btn primary" href="../">Volver al escritorio</a>
+                        <a class="btn" href="../terminos/">Leer los términos</a>
+                    </div>
+                </div>
+            </article>
+        </main>
+
+        <footer class="site-foot">
+            <nav class="legal-links" aria-label="Pie de página">
+                <a href="../">Inicio</a>
+                <a href="./" aria-current="page">Privacidad</a>
+                <a href="../terminos/">Términos</a>
+                <a href="#contacto">Contacto</a>
+            </nav>
+        </footer>
+    </div>
+</body>
+</html>

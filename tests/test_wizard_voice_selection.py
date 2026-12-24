@@ -24,6 +24,7 @@ def test_save_only_the_voice_card_and_keep_blank_secret(profile):
     assert r.status_code==200,r.text
     cfg=wizard.IRISConfig.load()
     assert cfg.tts_provider=='fish-audio' and cfg.fish_audio_voice_id=='b'*32
+    assert cfg.fish_audio_model=='s3-pro-free'  # a page opened before the update still sends the replaced one
     assert cfg.fish_audio_api_key=='synthetic-saved-key' and cfg.assistant_name=='Conservar' and cfg.visual_theme=='rose'
     assert 'synthetic-saved-key' not in r.text and 'no-store' in r.headers['cache-control']
     assert 'próxima respuesta' in r.json()['message'] and 'reiniciar' not in r.json()['message']
@@ -34,6 +35,12 @@ def test_invalid_voice_never_saves_or_echoes_credentials(profile,body):
     r=profile.post('/api/save-voice-selection',headers=H,json=body)
     assert r.status_code in (400,422) and wizard.IRISConfig.load().model_dump()==before
     assert 'invalid-secret' not in r.text
+
+def test_the_windows_voice_is_saved_like_any_other_and_takes_no_extra_fields(profile):
+    r=profile.post('/api/save-voice-selection',headers=H,json={'tts_provider':'windows','tts_allow_remote_fallback':False})
+    assert r.status_code==200,r.text
+    assert wizard.IRISConfig.load().tts_provider=='windows'
+    assert profile.post('/api/save-voice-selection',headers=H,json={'tts_provider':'windows','edge_tts_voice':'x'}).status_code==422
 
 def test_cross_site_or_unintentional_saves_refused(profile):
     for h in ({},{**H,'Sec-Fetch-Site':'cross-site'},{**H,'Origin':'https://external.example'}):

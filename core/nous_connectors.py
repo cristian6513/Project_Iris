@@ -16,6 +16,9 @@ the worker checks again.
 Calendar and Mail get this cache in the shape of the Google owner's cache
 (``merge_calendar_caches`` / ``merge_mail_caches``). Both sources may be connected; an account
 that is connected both ways (same address) is shown once, from this PC.
+
+«Comprobar» also lists every app linked in the Nous account (Notion, Drive, Slack…), by name and
+state only, so Conexiones can show what the AI engine may use there. That list lives in memory too.
 """
 from __future__ import annotations
 
@@ -24,6 +27,7 @@ import hashlib
 import json
 import logging
 import os
+import re
 import tempfile
 import time
 from datetime import datetime, timedelta, timezone
@@ -41,6 +45,11 @@ APPS = {"calendar.read": "googlecalendar", "gmail.read": "gmail"}
 APP_NAMES = {"calendar.read": "Google Calendar", "gmail.read": "Gmail"}
 ACCOUNT_PREFIX = "nacc_"
 PORTAL_URL = "https://portal.nousresearch.com/connectors"
+# Each app linked in the Nous account: linked, linked but turned off by the account's policy, a
+# link not finished yet, or one that no longer works (expired, revoked…).
+LINKED_STATES = ("linked", "off", "pending", "lapsed")
+MAX_LINKED_APPS = 100
+_CONNECTOR = re.compile(r"^[a-z0-9][a-z0-9_.-]{0,63}$")
 PERIOD_SECONDS = 15 * 60
 RATE_LIMIT_SECONDS = 30 * 60
 CHECK_MIN_SECONDS = 4.0
@@ -98,6 +107,19 @@ def cloud_connectors_allowed() -> bool:
     return False
 
 
+def block_cloud_connectors(store: Any = None) -> bool:
+    """Permisos «Conectores en la nube» to Bloquear, written as Permisos writes it (with its audit
+    entry): Conexiones' «Dejar de usar en IRIS» stops the AI engine too, not only Correo and
+    Calendario. False when it was already blocked (nothing is written then)."""
+    from core.capability_permissions import CapabilityPermissionStore
+
+    store = store if store is not None else CapabilityPermissionStore()
+    if any(row["id"] == CAPABILITY and row["mode"] == "deny" for row in store.snapshot()["capabilities"]):
+        return False
+    store.set_mode(CAPABILITY, "deny")
+    return True
+
+
 def nous_signed_in() -> bool:
     """A Nous sign-in is stored in the engine profile (a yes/no; no credential is read here)."""
     try:
@@ -106,6 +128,15 @@ def nous_signed_in() -> bool:
         return has_hermes_auth_profile("nous", auth_type="oauth")
     except Exception:
         return False
+
+
+def app_display_name(connector: str) -> str:
+    """A readable name from an app's slug, for when Nous' catalog gave none
+    (``todoist_mcp`` → «Todoist», ``googledrive`` → «Google Drive»)."""
+    words = [part for part in re.split(r"[_.-]+", connector.removesuffix("_mcp")) if part]
+    if words and words[0].startswith("google") and len(words[0]) > len("google"):
+        words[0:1] = ["google", words[0][len("google"):]]
+    return " ".join(word[:1].upper() + word[1:] for word in words) or connector
 
 
 def account_id(service: str, key: str) -> str:
@@ -275,7 +306,7 @@ class NousConnectorsService:
             "state": "ready" if self._status else (self._status_error or "unchecked"),
             "error": ({"code": self._status_error, "message": ERRORS.get(self._status_error, ERRORS["provider_error"])}
                       if self._status_error else None),
-            "services": services, "portal_url": PORTAL_URL,
+            "services": services, "linked_apps": self._linked_view(), "portal_url": PORTAL_URL,
             "pending": ({"service": pending["service"], "url": pending["url"], "expires_at": _iso(pending["expires_at"])}
                         if pending else None),
             "reading": bool(self._read_task and not self._read_task.done()),
@@ -293,7 +324,8 @@ class NousConnectorsService:
             self._notify()
             return
         apps = answer.get("apps") if isinstance(answer.get("apps"), dict) else {}
-        self._status = {"apps": {service: self._clean_app(apps.get(service)) for service in SERVICES}}
+        self._status = {"apps": {service: self._clean_app(apps.get(service)) for service in SERVICES},
+                        "linked": self._clean_linked(answer.get("linked"))}
         self._status_error, self._status_at = None, self.clock()
         if self._pending and self._status["apps"].get(self._pending["service"], {}).get("connected"):
             self._pending = None
@@ -308,6 +340,36 @@ class NousConnectorsService:
                 accounts.append({key: (str(row[key])[:200] if isinstance(row.get(key), str) else None)
                                  for key in ("alias", "label", "status")})
         return {"connected": raw.get("connected") is True, "accounts": accounts[:5]}
+
+    @staticmethod
+    def _clean_linked(raw: Any) -> list[dict] | None:
+        """The apps linked in the Nous account, bounded and named; None when the worker gave no
+        list (an older worker, or a list it could not build)."""
+        if not isinstance(raw, list):
+            return None
+        apps, seen = [], set()
+        for row in raw[:MAX_LINKED_APPS]:
+            if not isinstance(row, dict) or row.get("state") not in LINKED_STATES:
+                continue
+            connector = row.get("connector")
+            if not isinstance(connector, str) or not _CONNECTOR.fullmatch(connector) or connector in seen:
+                continue
+            seen.add(connector)
+            name = row.get("name") if isinstance(row.get("name"), str) else ""
+            name = " ".join("".join(c for c in name[:80] if ord(c) >= 32).split()) or app_display_name(connector)
+            apps.append({"connector": connector, "name": name, "state": row["state"],
+                         "linked": row["state"] in ("linked", "off")})
+        return sorted(apps, key=lambda app: (app["name"].casefold(), app["connector"]))
+
+    def _linked_view(self) -> dict:
+        """«ready» with the list; «unchecked» before «Comprobar»; «unavailable» when the last check or
+        its list failed (Conexiones then shows Gmail and Calendar alone, with a note)."""
+        if not self._status:
+            return {"state": "unavailable" if self._status_error else "unchecked", "apps": []}
+        apps = self._status.get("linked")
+        if apps is None:
+            return {"state": "unavailable", "apps": []}
+        return {"state": "ready", "apps": [dict(app) for app in apps]}
 
     async def connect(self, service: str) -> dict:
         """Ask Nous for the link that connects one app; the person opens it in the browser."""
@@ -341,7 +403,8 @@ class NousConnectorsService:
         return self.snapshot()
 
     def stop_using(self) -> dict:
-        """IRIS stops reading Nous and forgets what it read. Accounts stay linked at Nous."""
+        """IRIS stops reading Nous and forgets what it read. Accounts stay linked at Nous. The API's
+        «Dejar de usar en IRIS» also blocks the permission (``block_cloud_connectors``)."""
         self._save_preferences({}, in_use={})
         self._forget_data()
         self._notify()

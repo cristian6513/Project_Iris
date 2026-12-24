@@ -47,7 +47,7 @@
 .iris-calendar-mini-cell { position: relative; display: grid; place-items: center; padding-bottom: 4px; }
 .iris-calendar-mini-weekday { text-align: center; color: var(--cal-muted); font-size: 9px; padding: 3px 0; }
 .iris-calendar .iris-calendar-mini-date { min-height: 21px; width: 21px; padding: 1px; border: 0; border-radius: 50%; font-size: 10px; }
-.iris-calendar-mini-cell[data-outside="true"] { opacity: .4; }
+.iris-calendar-mini-cell[data-outside="true"] { opacity: .62; }
 .iris-calendar-mini-cell[data-chosen="true"] .iris-calendar-mini-date { background: var(--cal-second); color: #09101a; font-weight: 800; }
 .iris-calendar-mini-cell[data-today="true"] .iris-calendar-mini-date { outline: 1px solid var(--cal-accent); }
 .iris-calendar-mini-dot { position: absolute; height: 2px; width: 2px; border-radius: 50%; background: var(--cal-second); bottom: 2px; }
@@ -88,7 +88,7 @@
 .iris-calendar-month-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); grid-template-rows: 32px repeat(6, minmax(74px, 1fr)); border: 1px solid var(--cal-line); border-radius: 12px; overflow: hidden; min-height: 100%; }
 .iris-calendar-weekday { padding: 8px 2px; text-align: center; color: var(--cal-muted); border-right: 1px solid var(--cal-line); font-size: 10px; }
 .iris-calendar-day-cell { display: flex; flex-direction: column; align-items: stretch; gap: 3px; min-width: 0; padding: 5px 4px; border-top: 1px solid var(--cal-line); border-right: 1px solid var(--cal-line); position: relative; }
-.iris-calendar-day-cell[data-outside="true"] .iris-calendar-date { opacity: .4; }
+.iris-calendar-day-cell[data-outside="true"] .iris-calendar-date { opacity: .62; }
 .iris-calendar-day-cell[data-chosen="true"] { z-index: 1; background: color-mix(in srgb, var(--cal-second) 6%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cal-second) 65%, transparent); }
 .iris-calendar .iris-calendar-date { padding: 1px; width: 24px; min-height: 24px; border: 0; border-radius: 50%; font-size: 11px; text-align: center; align-self: flex-start; }
 .iris-calendar-day-cell[data-chosen="true"] .iris-calendar-date { background: var(--cal-second); color: #09101a; font-weight: 800; }

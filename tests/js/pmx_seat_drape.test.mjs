@@ -45,7 +45,9 @@ test('the avatar hands its thighs and the lean to the worker, and each step how 
     const avatar = read('../../face/js/avatar.js');
     const seatDrape = avatar.slice(avatar.indexOf('    setSeatDrape(weight) {'));
     assert.ok(seatDrape.indexOf('this.vrm.pmxPhysics.setDrape?.(weight);') < seatDrape.indexOf('new SeatDrape('));
-    assert.match(read('../../face/js/idle_system.js'), /this\.avatar\?\.avatar\?\.setSeatDrape\?\.\(this\._seatDrapeWeight\(\)\);/);
+    const idle = read('../../face/js/idle_system.js');
+    assert.match(idle, /drape: this\._seatDrapeWeight\(\),/);
+    assert.match(idle, /this\.avatar\?\.avatar\?\.setSeatDrape\?\.\(body\.drape\);/);
 });
 
 // The worker's own code, run on a stand-in for Ammo and MMDPhysics.

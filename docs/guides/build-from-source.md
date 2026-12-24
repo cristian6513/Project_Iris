@@ -8,7 +8,7 @@ un instalador personal completo con sus Python privados, Hermes y Companion.
 **Entrada nueva:** están comprobados el plan, los requisitos, la copia de
 fuentes y las pruebas automatizadas de la receta. La primera ejecución completa
 de esta entrada, desde una máquina de desarrollo preparada hasta el EXE final,
-sigue pendiente; no se presenta como una reconstrucción ya verificada de QA16.
+sigue pendiente. Las betas publicadas se compilaron paso a paso, no con esta entrada.
 
 Las dependencias externas siguen formando parte de la confianza del build:
 compiladores, bibliotecas, paquetes Python/npm y fuentes fijadas por revisión y

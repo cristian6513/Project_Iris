@@ -3,13 +3,13 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="Manual de IRIS OS: configuración, escritorio, voz, cámara, cuentas, Calendario, Correo, automatizaciones y aplicaciones.">
+    <meta name="description" content="Manual de IRIS OS: requisitos, configuración, escritorio, voz, cámara, control del equipo, cuentas, Calendario, Correo, automatizaciones, aplicaciones y desinstalación.">
     <title>IRIS OS — Manual de uso</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=JetBrains+Mono:wght@300;400;500;600&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="wizard.css?v=46">
-    <link rel="stylesheet" href="help.css?v=10">
+    <link rel="stylesheet" href="wizard.css?v=57">
+    <link rel="stylesheet" href="help.css?v=12">
 </head>
 <body class="help-page">
     <div class="manual-noise" aria-hidden="true"></div>
@@ -17,7 +17,7 @@
     <header class="manual-topbar">
         <a class="manual-brand" href="index.html" aria-label="Volver a Configuración">
             <span class="manual-brand-mark">I/O</span>
-            <span><strong>IRIS OS</strong><small>MANUAL DE USO · 06 NOV 2026</small></span>
+            <span><strong>IRIS OS</strong><small>MANUAL DE USO · 22 DIC 2026</small></span>
         </a>
         <div class="manual-top-status">
             <span><i></i><b id="manual-edition-label">CYBER EDITION · DOCUMENTACIÓN LOCAL</b></span>
@@ -31,17 +31,17 @@
                 <label for="manual-search">Buscar en el manual</label>
                 <div class="manual-search-field">
                     <span>⌕</span>
-                    <input id="manual-search" type="search" placeholder="Widgets, Google, voz, Store…" autocomplete="off">
+                    <input id="manual-search" type="search" placeholder="Widgets, voz, permisos, Store…" autocomplete="off">
                     <kbd>/</kbd>
                 </div>
-                <small id="manual-search-state" aria-live="polite">20 secciones disponibles</small>
+                <small id="manual-search-state" aria-live="polite">22 secciones disponibles</small>
             </div>
 
             <nav class="manual-nav">
                 <a href="#start" class="active"><b>00</b><span>Inicio rápido</span></a>
                 <a href="#install"><b>01</b><span>Configurar IRIS</span></a>
                 <a href="#themes"><b>02</b><span>Ediciones visuales</span></a>
-                <a href="#hardware"><b>03</b><span>Compatibilidad</span></a>
+                <a href="#hardware"><b>03</b><span>Requisitos</span></a>
                 <a href="#hermes"><b>04</b><span>Proveedores y modelos</span></a>
                 <a href="#local-ai"><b>05</b><span>IA local</span></a>
                 <a href="#voice"><b>06</b><span>Voz y audio</span></a>
@@ -50,14 +50,16 @@
                 <a href="#desktop"><b>09</b><span>Inicio y widgets</span></a>
                 <a href="#chat"><b>10</b><span>Chat y modelos</span></a>
                 <a href="#vision"><b>11</b><span>Cámara y fotos</span></a>
-                <a href="#connections"><b>12</b><span>Conectar Google</span></a>
-                <a href="#calendar"><b>13</b><span>Calendario</span></a>
-                <a href="#mail"><b>14</b><span>Correo</span></a>
-                <a href="#automations"><b>15</b><span>Tareas y Bandeja</span></a>
-                <a href="#player"><b>16</b><span>IRIS Player</span></a>
-                <a href="#store"><b>17</b><span>Iris Store</span></a>
-                <a href="#diagnostics"><b>18</b><span>Diagnóstico</span></a>
-                <a href="#licenses"><b>19</b><span>Licencias</span></a>
+                <a href="#computer"><b>12</b><span>Control del equipo</span></a>
+                <a href="#connections"><b>13</b><span>Conectar cuentas</span></a>
+                <a href="#calendar"><b>14</b><span>Calendario</span></a>
+                <a href="#mail"><b>15</b><span>Correo</span></a>
+                <a href="#automations"><b>16</b><span>Tareas y Bandeja</span></a>
+                <a href="#player"><b>17</b><span>IRIS Player</span></a>
+                <a href="#store"><b>18</b><span>Iris Store</span></a>
+                <a href="#diagnostics"><b>19</b><span>Diagnóstico</span></a>
+                <a href="#uninstall"><b>20</b><span>Desinstalar</span></a>
+                <a href="#licenses"><b>21</b><span>Licencias</span></a>
             </nav>
 
             <div class="rail-readout">
@@ -94,7 +96,7 @@
                     <div><b>06</b><span>pasos de configuración</span></div>
                     <div><b>04</b><span>ediciones visuales</span></div>
                     <div><b>03</b><span>rutas de inferencia</span></div>
-                    <div><b>20</b><span>secciones de ayuda</span></div>
+                    <div><b>22</b><span>secciones de ayuda</span></div>
                 </div>
             </section>
 
@@ -113,7 +115,7 @@
                     <i>→</i>
                     <div><b>03</b><strong>Voz</strong><span>Motor y voz; escuchar es opcional</span></div>
                     <i>→</i>
-                    <div><b>04</b><strong>Avatar</strong><span>Incluido o tu propio archivo VRM</span></div>
+                    <div><b>04</b><strong>Avatar</strong><span>Incluido o tu propio avatar</span></div>
                     <i>→</i>
                     <div><b>05</b><strong>Resumen y abrir</strong><span>Comprueba el guardado y abre IRIS OS</span></div>
                 </div>
@@ -145,7 +147,7 @@
                 </div>
             </section>
 
-            <section id="themes" class="manual-section manual-module" data-search="tema edición cyber sakura hacker classic theme studio apariencia wallpaper visual cursor del sistema puntero">
+            <section id="themes" class="manual-section manual-module" data-search="tema edición cyber sakura hacker classic theme studio apariencia wallpaper visual cursor del sistema puntero tamaño del texto letra grande muy grande accesibilidad leer mejor">
                 <header class="module-heading">
                     <span>02 / APARIENCIA</span>
                     <div><h2>El computador de IRIS, desde el primer arranque</h2><p>Las ediciones usan los mismos presets y fondos que Theme Studio; no son maquetas separadas.</p></div>
@@ -163,6 +165,7 @@
                     <div><span>THEME STUDIO</span><strong>Ajusta el escritorio a tu gusto</strong><p>Abre Theme Studio desde Aplicaciones para cambiar colores, fondo, foto, transparencia, desenfoque, brillo, tipografía y transiciones. Su vista previa muestra el Inicio con datos de ejemplo.</p></div>
                 </div>
 
+                <div class="manual-note"><b>Tamaño del texto</b><p>Elige <strong>Normal</strong>, <strong>Grande</strong> (120 %) o <strong>Muy grande</strong> (140 %). Lo encuentras en <strong>Configuración rápida</strong>, en <strong>Ajustes → Tamaño del texto</strong> y en la parte superior del asistente de configuración. Cambia al momento y vale para el chat, las aplicaciones, la configuración y Desktop Companion. Se guarda en tu perfil.</p></div>
                 <div class="manual-note"><b>Cursor del sistema</b><p>En <strong>Theme Studio → Opciones de interfaz</strong>, activa <strong>Cursor del sistema</strong> para usar el puntero de Windows dentro de Iris. El cursor de Iris sigue el color del tema y respeta Reducir movimiento y el alto contraste.</p></div>
                 <div class="manual-note"><b>Tipografía propia</b><p>En <strong>Tipografía</strong>, elige por separado texto y títulos. Outfit y Syne vienen incluidas; Sistema usa la fuente del equipo. <strong>Añadir fuente WOFF2</strong> abre una vista previa y solo se guarda al pulsar <strong>Guardar para texto</strong> o <strong>Guardar para títulos</strong>. Se admiten hasta ocho archivos de 2 MB; no instala fuentes en Windows ni admite TTF/OTF.</p></div>
                 <div class="manual-note"><b>Transiciones de ventanas</b><p>En <strong>Transiciones → Añadir transición</strong>, importa un CSS compatible o un JSON de Iris, o pega su contenido. Usa <strong>Probar antes de guardar</strong> y después <strong>Guardar y usar</strong>. Se valida un conjunto limitado de movimientos; no se instalan extensiones de Linux ni se ejecuta JavaScript del archivo. <strong>Reducir movimiento</strong> también se respeta al arrastrar los elementos del Inicio.</p></div>
@@ -174,11 +177,27 @@
                 </details>
             </section>
 
-            <section id="hardware" class="manual-section manual-module" data-search="hardware compatibilidad windows linux wsl macos apple silicon ram gpu cpu cuda metal termux nix">
+            <section id="hardware" class="manual-section manual-module" data-search="requisitos mínimos recomendados memoria disco tarjeta gráfica procesador directx hardware compatibilidad windows linux wsl macos apple silicon ram gpu cpu cuda metal termux nix">
                 <header class="module-heading">
-                    <span>03 / COMPATIBILIDAD</span>
-                    <div><h2>Tu equipo y el motor de IA</h2><p>El instalador integral de Iris corresponde a Windows 10/11 x64 y utiliza WebView2. Ejecutar el motor de IA desde el código fuente es otra ruta, con su propia compatibilidad.</p></div>
+                    <span>03 / REQUISITOS</span>
+                    <div><h2>Qué equipo necesitas</h2><p>IRIS OS se instala en Windows 10 u 11 de 64 bits. Los números de abajo son una estimación: IRIS todavía no se ha medido en un equipo de gama baja.</p></div>
                 </header>
+
+                <div class="auth-table-wrap" role="region" aria-label="Requisitos del equipo" tabindex="0">
+                    <table class="manual-table">
+                        <thead><tr><th>Componente</th><th>Mínimo (estimado)</th><th>Recomendado (estimado)</th></tr></thead>
+                        <tbody>
+                            <tr><td>Windows</td><td>Windows 10 de 64 bits</td><td>Windows 11</td></tr>
+                            <tr><td>Procesador</td><td>Intel i5 de 8.ª generación o Ryzen 3 3000</td><td>Intel i5 de 11.ª generación o Ryzen 5 5000</td></tr>
+                            <tr><td>Memoria RAM</td><td>8 GB</td><td>12 GB</td></tr>
+                            <tr><td>Gráficos</td><td>Intel UHD 630 o Radeon Vega 8, con DirectX 11</td><td>GTX 1650 o RX 6500 XT</td></tr>
+                            <tr><td>Disco</td><td>3 GB libres; 4 GB para actualizar</td><td>5 GB libres en un SSD</td></tr>
+                            <tr><td>Internet</td><td colspan="2">Necesario para la IA y las voces en línea. Con un modelo y una voz de tu equipo puedes conversar sin él.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="manual-note"><b>Si va lento</b><p>En <strong>Ajustes → Rendimiento</strong> elige calidad <strong>Ahorro</strong> y <strong>30 FPS</strong>. Las voces y los modelos de IA que funcionan en tu equipo piden bastante más. El paso Voz explica qué le falta a tu equipo para cada voz.</p></div>
+                <div class="manual-note"><b>WebView2</b><p>IRIS dibuja sus ventanas con Microsoft Edge WebView2, que viene con Windows 11 y con casi todos los Windows 10 actualizados. Si falta, el instalador te lo dice y te da el enlace oficial. No lo descarga por su cuenta.</p></div>
 
                 <div class="compat-layout">
                     <div class="compat-matrix">
@@ -226,7 +245,7 @@
                             <tr><td>Azure Foundry</td><td>API Key + endpoint</td><td>Requiere la clave y la URL completa del deployment antes de guardar.</td></tr>
                             <tr><td>GitHub Copilot (ACP)</td><td>CLI externa</td><td>El motor de IA reutiliza una Copilot CLI instalada y autenticada; IRIS verifica que el ejecutable exista.</td></tr>
                             <tr><td>Ollama / LM Studio</td><td>Local</td><td>Ollama no requiere credencial. En LM Studio la clave es opcional y solo se usa si protegiste su servidor.</td></tr>
-                            <tr><td>OpenAI-compatible</td><td>Endpoint + key opcional</td><td>El wizard solicita la URL, admite servidores sin autenticación y comprueba el modelo antes de reemplazar una configuración funcional.</td></tr>
+                            <tr><td>Otro servicio compatible con OpenAI</td><td>Dirección y clave opcional</td><td>El wizard solicita la URL, admite servidores sin autenticación y comprueba el modelo antes de reemplazar una configuración funcional.</td></tr>
                         </tbody>
                     </table>
                 </div>
@@ -272,7 +291,7 @@
                 </div>
             </section>
 
-            <section id="voice" class="manual-section manual-module" data-search="voz tts stt whisper edge kokoro neutts coqui elevenlabs minimax fish speech hugging face qwen qwen3 clonación micrófono wake sensibilidad conversación por voz silencio manos libres iniciar conversación">
+            <section id="voice" class="manual-section manual-module" data-search="voz de microsoft voz de windows sin internet tts stt whisper edge kokoro neutts coqui elevenlabs minimax fish speech hugging face qwen qwen3 clonación micrófono wake sensibilidad conversación por voz silencio manos libres iniciar conversación">
                 <header class="module-heading">
                     <span>06 / VOZ Y MICRÓFONO</span>
                     <div><h2>Escuchar, hablar y despertar</h2><p>La voz es una cadena de componentes; cada uno puede ser local, remoto u opcional.</p></div>
@@ -289,12 +308,15 @@
                 <div class="manual-note"><b>Conversación por voz</b><div><p>En la habitación o en Companion, abre <strong>Hablar → Iniciar conversación</strong> y revisa el permiso de micrófono. Puedes hablar varios turnos seguidos. Tres segundos de silencio, por defecto, indican que terminaste de hablar. Iris pausa el micrófono al responder y vuelve a escuchar 0,35 s después de terminar su audio.</p><p>Pulsa <strong>Terminar</strong> o Escape para salir. También se detiene al ocultar la ventana, cambiar de conversación o perder conexión. El control para terminar sigue visible en <strong>Solo avatar</strong>. Si el micrófono está bloqueado, abre <strong>Permisos</strong>.</p></div></div>
                 <div class="manual-note"><b>Transcribir mientras hablo</b><p>La casilla solicita transcripción provisional a un proveedor compatible. Solo el texto final se envía al chat; los parciales pueden corregirse y no ejecutan órdenes. Con un proveedor remoto, el audio puede salir del equipo durante la toma. Si no hay soporte de directo, se conserva la transcripción final del motor de IA. Cancelar no retira audio que el proveedor ya haya recibido.</p></div>
 
-                <div class="manual-note"><b>Escuchar a Iris</b><p>En <strong>Voz</strong>, prueba <strong>Edge TTS</strong> con el botón <strong>Escuchar a Iris</strong>. Requiere internet y funciona sin clave. Abre <strong>Ver más voces</strong> para elegir otros motores, con sus propios requisitos de cuenta, clave o descarga.</p></div>
+                <div class="manual-note"><b>Escuchar a Iris</b><p>En <strong>Voz</strong>, prueba la <strong>Voz de Microsoft</strong> con el botón <strong>Escuchar a Iris</strong>. Requiere internet y funciona sin clave; Microsoft recibe el texto que Iris lee. Abre <strong>Ver más voces</strong> para elegir otros motores, con sus propios requisitos de cuenta, clave o descarga.</p></div>
+
+                <div class="manual-note"><b>Voz de Windows: sin internet</b><div><p>Es la voz que Windows ya trae para leer en voz alta. No necesita internet, cuenta, clave ni descargas, y el texto no sale de tu equipo. Suena más sencilla que las demás. Solo habla los idiomas que tengas instalados en Windows; el paso Voz te muestra cuáles hay.</p><p>Si la Voz de Microsoft no responde, Iris te ofrece <strong>Usar la voz de Windows</strong>. No cambia sola: el cambio se hace al pulsar el botón, y solo si la voz de Windows funciona de verdad.</p></div></div>
                 <div class="auth-table-wrap" role="region" aria-label="Motores de voz" tabindex="0">
                     <table class="manual-table">
                         <thead><tr><th>Motor</th><th>Ruta</th><th>Requisito real</th><th>Úsalo cuando…</th></tr></thead>
                         <tbody>
-                            <tr><td>Edge-TTS</td><td>Remota sin API key</td><td>Internet y disponibilidad del servicio externo</td><td>Quieres empezar rápido y ligero.</td></tr>
+                            <tr><td>Voz de Microsoft (Edge TTS)</td><td>Remota sin API key</td><td>Internet y disponibilidad del servicio externo</td><td>Quieres empezar rápido y ligero.</td></tr>
+                            <tr><td>Voz de Windows</td><td>Local, ya instalada</td><td>Que Windows tenga una voz en tu idioma</td><td>No tienes internet o prefieres que el texto no salga de tu equipo.</td></tr>
                             <tr><td>Kokoro-82M</td><td>Local</td><td>Extra opcional, voces predefinidas y eSpeak-NG para español/otros idiomas</td><td>Quieres una opción ligera; no clona voces.</td></tr>
                             <tr><td>NeuTTS</td><td>Local</td><td>Python 3.10–3.13, GGUF, NeuCodec, WAV mono de 3–15 s y transcripción exacta</td><td>Necesitas clonación local optimizada para CPU.</td></tr>
                             <tr><td>HF speech-to-speech / Qwen3-TTS</td><td>Local opcional</td><td>Release fijada 0.2.12, Python 3.10–3.12, modelo 0.6B/1.7B; Base requiere WAV de 3–15 s + texto exacto. Admite español, pero sus 9 presets no son nativos de español.</td><td>Quieres voces predefinidas o una identidad española clonada localmente y aceptas una descarga grande.</td></tr>
@@ -307,13 +329,13 @@
                     </table>
                 </div>
 
-                <div class="manual-note"><b>Guardar y cambiar la voz</b><div><p>Pulsa <strong>Guardar voz</strong>: Iris la usará en su próxima respuesta, sin cerrar la ventana ni detener Core. Si aparece <strong>Clave guardada</strong>, deja el campo vacío para conservarla; Iris no devuelve ese secreto al formulario. Un rechazo de la clave de Fish al guardar conserva la selección anterior.</p><p>Un modelo local puede tardar en cargar la primera vez. Iris libera el motor anterior antes de cargar el nuevo; si falla, muestra un aviso en lugar de volver a la voz vieja sin decirlo. Una configuración de voz dañada conserva la voz que ya funcionaba. Elegir una voz no abre el micrófono.</p></div></div>
+                <div class="manual-note"><b>Guardar y cambiar la voz</b><div><p>Pulsa <strong>Guardar voz</strong> (el botón lleva el nombre del motor elegido): Iris la usará en su próxima respuesta, sin cerrar la ventana ni detener Core. Si aparece <strong>Clave guardada</strong>, deja el campo vacío para conservarla; Iris no devuelve ese secreto al formulario. Un rechazo de la clave de Fish al guardar conserva la selección anterior.</p><p>Un modelo local puede tardar en cargar la primera vez. Iris libera el motor anterior antes de cargar el nuevo; si falla, muestra un aviso en lugar de volver a la voz vieja sin decirlo. Una configuración de voz dañada conserva la voz que ya funcionaba. Elegir una voz no abre el micrófono.</p></div></div>
 
                 <div class="manual-note"><b>Qué hace realmente «Clonar»</b><div><p>El navegador normaliza la grabación o archivo a WAV PCM mono de 24 kHz. ElevenLabs, MiniMax y Fish Audio reciben ese audio en sus servicios cloud. En Fish Audio se pide una voz privada y no se genera una muestra automáticamente. Coqui cambia a XTTS v2 y guarda la ruta como <code>speaker_wav</code>. NeuTTS guarda WAV + transcripción y usa un codec con encoder. Fish Speech envía audio + transcripción al servidor o utiliza un <code>reference_id</code> ya registrado. Qwen3-TTS conserva WAV + texto y cambia al checkpoint Base del mismo tamaño; CustomVoice solo usa voces predefinidas.</p><p>La clonación requiere confirmar que tienes autorización para usar la voz. El wizard guarda el identificador o la referencia solamente después de que la operación termina correctamente.</p></div></div>
 
                 <div class="manual-note"><b>Por qué no se activa todo el pipeline de Hugging Face</b><div><p><code>speech-to-speech</code> también ofrece VAD, STT, LLM y un servidor Realtime. IRIS integra solo su parte Qwen3-TTS: el motor de IA sigue siendo el único dueño de la escucha, las sesiones, el razonamiento y las herramientas. Así se evita tener dos agentes y dos lectores de micrófono compitiendo.</p><p>La primera síntesis descarga pesos y puede tardar. CPU es una ruta funcional pero potencialmente lenta; una GPU AMD de Windows no equivale a CUDA y el wizard no promete aceleración que no pueda detectar.</p><p><a href="https://github.com/huggingface/speech-to-speech" target="_blank" rel="noopener noreferrer">Repositorio oficial de Hugging Face ↗</a> · <a href="https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice" target="_blank" rel="noopener noreferrer">Modelo y voces oficiales de Qwen3-TTS ↗</a></p></div></div>
 
-                <div class="manual-note"><b>Fallos y privacidad</b><p>IRIS prueba el motor que seleccionaste, sin reproducir otra voz para aparentar éxito. Si un motor falla, el texto permanece en pantalla y el diagnóstico indica qué falta. El fallback remoto a Edge-TTS está apagado por defecto; solo se activa desde el paso de voz con una autorización visible que advierte que el texto saldrá del equipo.</p></div>
+                <div class="manual-note"><b>Fallos y privacidad</b><p>IRIS prueba el motor que seleccionaste, sin reproducir otra voz para aparentar éxito. Si un motor falla, el texto permanece en pantalla y el diagnóstico indica qué falta. Usar la Voz de Microsoft como repuesto está apagado por defecto; solo se activa desde el paso de voz, donde se advierte que el texto saldrá del equipo.</p></div>
 
                 <div class="manual-note"><b>Frase de activación</b><div><p>La escucha está apagada por defecto. El icono de oreja activa la escucha del motor de voz y guarda tu decisión; IRIS no mantiene un segundo detector ni envía audio por el WebSocket. <strong>Hey Hermes</strong> es la frase que trae el motor de voz (modelo openWakeWord incluido). Como alternativa puedes elegir <strong>Hey + nombre</strong>: el campo propone el nombre actual del asistente y solo cambia si lo editas; el motor de voz intentará reconocerlo con Sherpa cuando esté disponible. Si un perfil ya tiene una frase propia, IRIS la conserva hasta que elijas reemplazarla.</p><p>Guardar o elegir una frase no abre el micrófono. Al activarlo expresamente, el motor de IA abre una sesión nueva tras detectar la frase, captura una orden con <code>voice.record</code> y devuelve la transcripción a IRIS.</p><p>El motor de IA comprueba el detector, el micrófono, la voz a texto y la voz antes de activarse. El diagnóstico distingue entre un motor que puede instalarse al primer uso y uno realmente listo con micrófono verificado. Si falta algo, el botón no finge que la escucha quedó activa.</p><p>En <strong>Configuración avanzada</strong> puedes cambiar entre el preset y el nombre editable, además de ajustar la sensibilidad nativa: un valor más alto es más estricto y reduce activaciones accidentales. Además, después de cada activación espera dos segundos antes de aceptar otra. «Activar ahora» inicia la escucha real y no es una prueba temporal; durante la respuesta, el listener pausa el micrófono para no activarse con la propia voz del asistente.</p><p><a href="https://hermes-agent.nousresearch.com/docs/user-guide/features/wake-word" target="_blank" rel="noopener noreferrer">Documentación oficial: Wake Word</a> · <a href="https://hermes-agent.nousresearch.com/docs/user-guide/features/voice-mode" target="_blank" rel="noopener noreferrer">Voice Mode</a></p></div></div>
             </section>
@@ -336,9 +358,9 @@
                 <div class="manual-note"><b>Backstory no es memoria</b><p>El backstory define la identidad permanente del personaje. Las conversaciones y preferencias aprendidas viven en la memoria local y no se exportan dentro del perfil de identidad. El JSON tampoco incluye API keys, tokens ni credenciales OAuth; las rutas de VRM y muestras de voz son referencias y sus archivos no se incrustan.</p></div>
 
                 <div class="manual-note"><b>Compatibilidad con personality.json</b><p>Un archivo anterior migrado a <code>~/.iris/personality.json</code> ya no reemplaza silenciosamente el wizard. Si se detecta, el apartado de identidad ofrece importarlo de forma explícita al perfil visible.</p></div>
-                <div class="manual-note"><b>Elegir un avatar</b><div><p>El paso <strong>Avatar</strong> del asistente admite el modelo incluido o un archivo VRM. Revisa el resumen y espera a que confirme el guardado antes de pulsar <strong>Lanzar IRIS</strong>.</p><p>En la habitación, abre <strong>Configuración rápida → Usar mi propio avatar</strong> para elegir un <strong>.vrm</strong> o un <strong>.zip</strong> con un modelo humanoide PMX y sus texturas. Si el ZIP contiene variantes, elige cuál quieres usar. La brisa y la física del pelo o la ropa dependen de cómo se creó el modelo.</p></div></div>
+                <div class="manual-note"><b>Elegir un avatar</b><div><p>El paso <strong>Avatar</strong> del asistente admite el modelo incluido o tu propio avatar. Revisa el resumen y espera a que confirme el guardado antes de pulsar <strong>Abrir IRIS OS</strong>.</p><p>En la habitación, abre <strong>Configuración rápida → Usar mi propio avatar</strong> para elegir un <strong>.vrm</strong>, un <strong>.glb</strong> o un <strong>.zip</strong>, <strong>.rar</strong> o <strong>.7z</strong> con un modelo humanoide PMX y sus texturas. Si contiene variantes, elige cuál quieres usar. La brisa y la física del pelo o la ropa dependen de cómo se creó el modelo.</p></div></div>
                 <div class="manual-note"><b>Desktop Companion es opcional</b><p>Es la ventana flotante del avatar en Windows. El resumen permite diagnosticar, instalar o abrir su paquete cuando la configuración principal se haya guardado; también puedes gestionarlo desde <strong>Ajustes → Companion</strong>. No es obligatorio para usar IRIS OS ni para conversar con Iris. El arranque en segundo plano es una preferencia separada.</p></div>
-                <div class="manual-note"><b>Acciones de la habitación</b><p>En <strong>Explorar → Acciones</strong> puedes mandarla al sofá, la cama, la silla, el PC o la ventana. También puedes elegir <strong>Boca abajo</strong>, <strong>Borde del escritorio</strong>, <strong>Leer en el librero</strong> o usar la tablet. Son acciones visuales del avatar: no controlan tu PC ni leen un documento real. Al salir de Explorar vuelve al centro. El encaje de manos, ropa y muebles depende de las proporciones de cada avatar.</p></div>
+                <div class="manual-note"><b>Acciones de la habitación</b><p>En <strong>Explorar → Acciones</strong> puedes mandarla al sofá, la cama, la silla, el PC o la ventana. También puedes elegir <strong>Boca abajo</strong>, <strong>Borde del escritorio</strong>, <strong>Leer en el librero</strong> o usar la tablet. Son acciones visuales del avatar: no controlan tu PC ni leen un documento real. Al salir de Explorar se queda donde estaba. El encaje de manos, ropa y muebles depende de las proporciones de cada avatar.</p></div>
                 <div class="manual-note"><b>Vida propia</b><div><p>En <strong>Configuración rápida → Vida propia</strong> elige <strong>Apagada</strong>, <strong>Tranquila</strong> (inicial) o <strong>Activa</strong>. En Tranquila puede leer o usar la tablet tras cerca de un minuto, visitar muebles o la ventana tras cuatro y descansar tras quince; en Activa lo hace antes. Son umbrales de inactividad, no alarmas exactas.</p><p>Tus órdenes tienen prioridad. Si le hablas, guarda los objetos y responde; puede quedarse sentada o incorporarse si estaba acostada. Una visita autónoma puede terminar con un teletransporte al centro, como máximo una vez cada quince minutos y tras cinco sin conversación. No ocurre en Ahorro, Explorar, con movimiento reducido ni si tú la mandaste allí.</p></div></div>
                 <div class="manual-note"><b>Vida propia en Companion</b><p><strong>IRIS en ventana → Vida propia</strong> tiene su propio ajuste por perfil. Como no hay habitación, lee o usa la tablet de pie, sustituye sentarse por estirarse y acostarse por reposo. Si falta el objeto o el clip, usa reposo. El modo silencioso apaga estas rutinas; no hay teletransporte de sala en Companion.</p></div>
             </section>
@@ -352,14 +374,14 @@
                 <div class="security-grid">
                     <article class="safe"><span>LOCAL</span><h3>En tu equipo</h3><ul><li>Preferencias y biblioteca musical</li><li>Perfil del motor de IA</li><li>Modelos locales que configures</li><li>Copia de correo y calendario</li></ul></article>
                     <article class="cloud"><span>REMOTO</span><h3>Puede salir de tu equipo</h3><ul><li>Mensajes al proveedor de IA</li><li>Audio de STT/TTS remoto</li><li>Fotos al modelo de visión elegido</li><li>Lecturas de cuentas conectadas</li></ul></article>
-                    <article class="optional"><span>OPCIONAL</span><h3>Tú decides</h3><ul><li>Canales de mensajería</li><li>Acceso LAN</li><li>Cámara y escucha</li><li>Clasificación y tareas con IA</li></ul></article>
+                    <article class="optional"><span>OPCIONAL</span><h3>Tú decides</h3><ul><li>Canales de mensajería</li><li>Acceso desde tus otros dispositivos</li><li>Cámara y escucha</li><li>Clasificación y tareas con IA</li></ul></article>
                 </div>
 
                 <details class="wide-detail">
                     <summary>Reglas prácticas para API keys y OAuth</summary>
                     <div><ul><li>No pegues una key en campos que no correspondan al proveedor.</li><li>La contraseña OAuth se introduce en la página del proveedor, no en IRIS.</li><li>El wizard nunca devuelve secretos completos mediante <code>/api/current-config</code>; solo indicadores de presencia.</li><li>Si cambias de proveedor, valida el método seleccionado antes de reiniciar el gateway.</li></ul></div>
                 </details>
-                <div class="manual-note"><b>Permisos separados</b><p>Abre <strong>Aplicaciones → Permisos</strong> para revisar Preguntar, Permitir o Denegar, según la capacidad. Conectar Google no activa clasificación con IA; permitir la cámara no autoriza enviar fotos a cualquier destino; guardar la voz no activa la escucha. Ocultar una app del cajón tampoco cambia sus permisos ni detiene sus servicios.</p></div>
+                <div class="manual-note"><b>Permisos separados</b><p>Abre <strong>Aplicaciones → Permisos</strong> para elegir <strong>Bloquear</strong>, <strong>Preguntar</strong> o <strong>Permitir</strong> en cada capacidad. Algunas solo tienen Bloquear y Permitir, porque el motor de IA las enciende o apaga enteras. De fábrica, la cámara, el micrófono y los conectores en la nube están bloqueados; leer y modificar archivos, la terminal, internet y el navegador del motor están permitidos. Conectar Google no activa clasificación con IA; permitir la cámara no autoriza enviar fotos a cualquier destino; guardar la voz no activa la escucha. Ocultar una app del cajón tampoco cambia sus permisos ni detiene sus servicios.</p></div>
             </section>
 
             <section id="desktop" class="manual-section manual-module" data-search="inicio escritorio aplicaciones cajón apps widgets accesos arrastrar ordenar ocultar administrar ventanas dock personalizar teclado rendimiento fps límite consumo calidad ahorro equilibrado texturas companion solo avatar ojo bandeja permisos">
@@ -374,9 +396,10 @@
                     <li>En el espacio vacío, el mismo menú ofrece <strong>Widgets</strong>, <strong>Editar inicio</strong> y <strong>Administrar aplicaciones</strong>. También puedes pulsar <strong>Personalizar</strong>. En Editar inicio hay controles para ordenar con teclado; <strong>Listo</strong> termina.</li>
                     <li>En <strong>Personalizar → Widgets</strong>, revisa la vista previa y pulsa <strong>Añadir</strong>. Las vistas previas usan ejemplos: no leen tus cuentas ni reproducen música. Puedes tener hasta cuatro widgets. Quitar uno conserva su app.</li>
                 </ol>
+                <div class="manual-note"><b>Lo que ves al empezar</b><p>Un perfil nuevo muestra en Inicio Chat, Calendario, Correo, IRIS Player, Theme Studio e Iris Store. En Aplicaciones, el grupo <strong>Avanzado</strong> reúne las herramientas para revisar o ajustar el motor de IA, como Modelos o Habilidades de IA. Un perfil que ya usabas conserva sus accesos.</p></div>
                 <div class="manual-note"><b>Ocultar no apaga una aplicación</b><p><strong>Ocultar del cajón</strong> solo oculta su icono. Correo, Calendario y los servicios que hayas activado pueden seguir funcionando. Para recuperar un icono, abre <strong>Ajustes → Administrar aplicaciones</strong>. Para dejar de consultar una cuenta, desconéctala desde <a href="#connections">Conexiones</a>.</p></div>
                 <div class="manual-note"><b>Ventanas y navegación</b><p>La barra de título permite mover una ventana; sus botones permiten minimizar, maximizar/restaurar y cerrar. Arrastrarla al borde superior la maximiza y Restaurar recupera su tamaño anterior. La barra inferior muestra la ventana al frente y un botón <strong>+N</strong> para elegir las demás. <strong>Inicio</strong> vuelve al escritorio y <strong>Panel</strong> muestra la actividad; el dock sigue disponible.</p></div>
-                <div class="manual-note"><b>Permisos</b><p>Abre <strong>Permisos</strong> desde Aplicaciones o desde su acceso en Inicio. En Inicio aparece por defecto en un perfil nuevo. Allí puedes decidir cuándo Iris pregunta, permite o bloquea el uso de capacidades como el micrófono.</p></div>
+                <div class="manual-note"><b>Permisos</b><p>Abre <strong>Permisos</strong> desde Aplicaciones o desde el centro de control de la habitación. Allí puedes decidir cuándo Iris pregunta, permite o bloquea el uso de capacidades como el micrófono.</p></div>
                 <div class="manual-note"><b>Solo avatar en Desktop Companion</b><p>Pulsa el ojo abajo a la derecha para ocultar los controles. Vuelve a pulsarlo o elige <strong>Mostrar controles</strong> en el icono de Iris Companion en la bandeja de Windows. Si estás en conversación por voz, <strong>Terminar</strong> sigue disponible.</p></div>
                 <div class="manual-note"><b>Rendimiento</b><div><p>En <strong>Ajustes → Rendimiento</strong> elige <strong>30 FPS</strong>, <strong>60 FPS</strong> (valor inicial) o <strong>Sin límite</strong>, y calidad <strong>Ahorro</strong>, <strong>Equilibrado</strong> (inicial) o <strong>Alta calidad</strong>. Pulsa <strong>Guardar rendimiento</strong>: se conserva por perfil y aplica los ajustes de renderizado a la habitación y al Companion abiertos. Son máximos; el equipo puede rendir por debajo. No cambia la voz ni el análisis de cámara.</p><p><strong>Ahorro</strong> también reduce a un máximo de 1024 px por lado las texturas compatibles del avatar al cargarlo, sin modificar tu archivo. Cambiar de calidad no recarga el avatar que ya ves: vuelve a cargarlo para aplicar ese límite. Al ocultar una vista se detiene su dibujo. En Ahorro, los PMX más pesados simulan la ropa y el pelo con menos pasos por segundo para reducir el uso de CPU.</p></div></div>
             </section>
@@ -407,16 +430,34 @@
                     <li>La foto se analiza con la ruta de <strong>Modelos → Visión</strong>. Puede ser remota. El chat recibe la descripción del análisis, sin obtener acceso continuo a la cámara.</li>
                 </ol>
                 <div class="manual-note"><b>Vista cerrada y cámara apagada son estados distintos</b><p>Cerrar una vista previa no garantiza que se haya apagado una captura que otra parte de Iris sigue usando. Usa <strong>Apagar cámara</strong> para cerrarla y desactivar el asistente de visión. Las señales de presencia y movimiento se calculan localmente; una foto enviada a un modelo remoto tiene otra ruta. Si el dispositivo o el modelo fallan, se muestra el error, sin inventar el contenido de la imagen.</p></div>
-                <div class="manual-note"><b>Compartir pantalla</b><p>Usa el botón de pantalla del chat o pide «Mira mi pantalla». Iris muestra el destino de Visión, te deja elegir ventana o pantalla y presenta una imagen para revisar. El flujo de vídeo se cierra antes de la revisión; solo <strong>Enviar esta captura</strong> manda la imagen al modelo. <strong>Capturas de pantalla a petición</strong> tiene permiso propio, no autoriza ratón ni teclado y no activa observación continua. Si cancelas o no hay imagen, Iris responde la pregunta por texto y explica que no vio la pantalla. Preguntar cómo compartir pantalla en Zoom no abre el selector. Si la vista no admite compartir pantalla, adjunta una captura manualmente. La selección nativa de Windows debe comprobarse en la QA del candidato instalado.</p></div>
+                <div class="manual-note"><b>Compartir pantalla</b><p>Usa el botón de pantalla del chat o pide «Mira mi pantalla». Iris muestra el destino de Visión, te deja elegir ventana o pantalla y presenta una imagen para revisar. El flujo de vídeo se cierra antes de la revisión; solo <strong>Enviar esta captura</strong> manda la imagen al modelo. <strong>Capturas de pantalla a petición</strong> tiene permiso propio, no autoriza ratón ni teclado y no activa observación continua. Si cancelas o no hay imagen, Iris responde la pregunta por texto y explica que no vio la pantalla. Preguntar cómo compartir pantalla en Zoom no abre el selector. Si la vista no admite compartir pantalla, adjunta una captura manualmente.</p></div>
                 <div class="manual-note"><b>Cuando Iris decide mirar</b><p>Si para responderte Iris necesita ver algo, puede pedir ella misma una foto de la cámara o una captura de pantalla, por ejemplo al final de un mensaje largo. Es una por turno y solo en conversaciones que empiezas en este equipo; Telegram y las automatizaciones no pueden. Tiene permisos propios en <strong>Permisos</strong>: <strong>Fotos que Iris decide pedir</strong> y <strong>Capturas que Iris decide pedir</strong>, inicialmente en «Preguntar». Con «Permitir», la foto se toma sin aviso si la cámara ya está encendida y la captura se envía sin revisión, aunque siempre eliges la ventana. El chat muestra una línea cada vez que Iris mira. Si cancelas, Iris responde por texto y no vuelve a intentarlo en ese turno.</p></div>
                 <div class="manual-note"><b>Tareas en segundo plano</b><p>Si le pides algo que va a tardar, como buscar las noticias del día, comparar opciones, revisar muchos correos o instalar y configurar un programa o un servidor, Iris lo deja trabajando y sigue conversando contigo. Si falta un dato, como la carpeta o el puerto, te lo pregunta antes, y nunca le pasa contraseñas a la tarea. Te avisa que empezó solo cuando la tarea ya está en marcha. Mientras tanto verás <strong>Trabajando en…</strong> sobre el chat y en el Companion, con el paso actual y <strong>Cancelar</strong>; un mensaje nuevo o <strong>Detener</strong> no la cancelan. Si necesita permiso para ejecutar algo, IRIS OS te lo pregunta con un aviso: <strong>Permitir una vez</strong> o <strong>No</strong>. Al terminar, Iris espera a no estar hablando y te presenta el resultado. Si cambiaste de conversación o no hay una ventana de Iris visible, el resultado queda en la <strong>Bandeja</strong>. Es una tarea a la vez; se detiene si pasa 10 minutos sin avanzar o a las 2 horas, y no da permisos nuevos.</p></div>
             </section>
 
-            <section id="connections" class="manual-section manual-module" data-search="conexiones google gmail calendar oauth json cliente credencial archivo importar cuenta permisos desconectar revocar">
+            <section id="computer" class="manual-section manual-module" data-search="control del equipo ratón teclado clic escribir computer use mover puntero programas ventanas multimedia pausar música volumen minimizar cerrar permitir una vez">
                 <header class="module-heading">
-                    <span>12 / CONEXIONES</span>
-                    <div><h2>Conectar tus cuentas de Google</h2><p>Conexiones se abre desde Aplicaciones o Ajustes → Cuentas conectadas. Sirve para Calendario y Correo; no es el acceso a Gemini como proveedor de IA.</p></div>
+                    <span>12 / CONTROL DEL EQUIPO</span>
+                    <div><h2>Dejar que Iris use tu ratón y tu teclado</h2><p>Iris puede hacer clic y escribir en otros programas, por ejemplo para rellenar un formulario contigo delante. Siempre te lo pregunta antes.</p></div>
                 </header>
+                <ol class="manual-steps">
+                    <li>Abre <strong>Aplicaciones → Permisos → Acciones</strong> y busca <strong>Control del equipo</strong>. Viene en <strong>Preguntar</strong>. Lo necesario ya está incluido con IRIS: no se descarga nada.</li>
+                    <li>Pídeselo en el chat y di en qué programa. Para ver dónde hacer clic, el motor de IA mira la pantalla, y esa imagen llega a tu proveedor de IA. Cierra antes lo que no quieras mostrar.</li>
+                    <li>Antes de cada clic, tecla, texto, desplazamiento o arrastre aparece <strong>Iris quiere usar tu ratón o tu teclado</strong>. Elige <strong>Permitir una vez</strong> o <strong>No</strong>. Si no contestas en unos dos minutos, cuenta como No.</li>
+                    <li>Pulsa <strong>Detener</strong> en el chat para interrumpir la tarea.</li>
+                </ol>
+                <div class="manual-note"><b>Permitir no quita las preguntas</b><p>Aunque pongas el permiso en <strong>Permitir</strong>, Iris pregunta antes de cada acción. Mirar la pantalla no pregunta: por eso Control del equipo también se apaga si bloqueas <strong>Capturas de pantalla a petición</strong> o <strong>Capturas que Iris decide pedir</strong>.</p></div>
+                <div class="manual-note"><b>Cuándo no funciona</b><p>Las tareas en segundo plano nunca lo usan. En una automatización no hay nadie que conteste, así que Iris no hace clic.</p></div>
+                <div class="manual-note"><b>Música y ventanas</b><p>Para pausar la música, cambiar el volumen u ordenar y cerrar ventanas, Iris no necesita el ratón. Tienen permisos propios en la misma sección: <strong>Controles multimedia</strong>, <strong>Ver tus ventanas abiertas</strong>, <strong>Minimizar, restaurar o traer ventanas al frente</strong> y <strong>Cerrar ventanas</strong>. Poner Control del equipo en <strong>Bloquear</strong> apaga también estos cuatro.</p></div>
+            </section>
+
+            <section id="connections" class="manual-section manual-module" data-search="conexiones nous conectores en la nube notion slack drive canva google gmail calendar oauth json cliente credencial archivo importar cuenta permisos desconectar revocar">
+                <header class="module-heading">
+                    <span>13 / CONEXIONES</span>
+                    <div><h2>Conectar tus cuentas</h2><p>Conexiones se abre desde Aplicaciones o Ajustes → Cuentas conectadas. Sirve para Calendario y Correo, y hay dos formas de conectar Google. No es el acceso a Gemini como proveedor de IA.</p></div>
+                </header>
+                <div class="manual-note"><b>Lo más fácil: tu cuenta de Nous</b><div><p>No necesitas archivos ni proyectos. Primero abre <strong>Permisos → Red y servicios → Conectores en la nube</strong> y elige <strong>Permitir</strong>, porque viene bloqueado. Después, en Conexiones, pulsa <strong>Iniciar sesión en Nous</strong>, completa el acceso en tu navegador y pulsa <strong>Vincular Gmail</strong> o <strong>Vincular Google Calendar</strong>. En el portal de Nous puedes vincular otras apps, como Notion, Slack o Google Drive.</p><p><strong>Qué aceptas:</strong> el motor de IA puede usar las apps que vincules para leer y también para enviar, cambiar o borrar, sin preguntarte cada vez, y los datos pasan por Nous. <strong>Dejar de usar en IRIS</strong> lo corta para todas y olvida lo que Iris leyó. Para desvincular una sola app, hazlo en el portal de Nous. Las apps Correo y Calendario de Iris solo leen, con cualquiera de las dos formas.</p></div></div>
+                <div class="manual-note"><b>Avanzado: Google en este PC</b><p>Tus datos van directamente entre Google y tu equipo, y el permiso es solo de lectura. A cambio, tienes que crear tu propio acceso en Google Cloud con estos pasos.</p></div>
                 <ol class="manual-steps">
                     <li>En tu proyecto de Google Cloud, prepara un cliente OAuth de tipo <strong>Aplicación de escritorio</strong> y activa las APIs de Calendar y Gmail para los servicios que vas a utilizar. Mientras el proyecto esté en pruebas, añade tu cuenta a sus usuarios de prueba.</li>
                     <li>Abre <strong>Configura el acceso a Google → Importar archivo JSON</strong> y elige el archivo del cliente. También puedes pegarlo en <strong>Contenido JSON del cliente OAuth</strong>. Pulsa <strong>Guardar configuración</strong>. Un archivo incorrecto no sustituye el anterior.</li>
@@ -430,7 +471,7 @@
 
             <section id="calendar" class="manual-section manual-module" data-search="calendario día semana mes agenda evento reunión recordatorio preparar notas ia zona horario cuenta">
                 <header class="module-heading">
-                    <span>13 / CALENDARIO</span>
+                    <span>14 / CALENDARIO</span>
                     <div><h2>Eventos, recordatorios y preparación de reuniones</h2><p>Calendario muestra las cuentas conectadas con permiso de lectura. Abrirlo consulta la copia local; Actualizar datos solicita cambios a Google.</p></div>
                 </header>
                 <ol class="manual-steps">
@@ -445,7 +486,7 @@
 
             <section id="mail" class="manual-section manual-module" data-search="correo gmail bandeja entrada mensajes leer cuerpo texto html adjuntos búsqueda clasificar clasificación relevante importante ia">
                 <header class="module-heading">
-                    <span>14 / CORREO</span>
+                    <span>15 / CORREO</span>
                     <div><h2>Leer Gmail desde Iris</h2><p>Conecta una cuenta con permiso de Correo y abre Aplicaciones → Correo. La lista, los filtros y la búsqueda trabajan sobre los mensajes guardados en el equipo.</p></div>
                 </header>
                 <ol class="manual-steps">
@@ -460,7 +501,7 @@
 
             <section id="automations" class="manual-section manual-module" data-search="automatizaciones regla inactividad windows tareas rutinas horario pausa activar bandeja notificaciones volver resumen voz focus silencio">
                 <header class="module-heading">
-                    <span>15 / TAREAS Y AVISOS</span>
+                    <span>16 / TAREAS Y AVISOS</span>
                     <div><h2>Dejar una tarea y consultar su resultado</h2><p>Automatizaciones usa condiciones de inactividad. Tareas programadas trabaja con horarios. Son aplicaciones distintas y necesitan que Iris y su motor sigan funcionando.</p></div>
                 </header>
                 <ol class="manual-steps">
@@ -475,7 +516,7 @@
 
             <section id="player" class="manual-section manual-module" data-search="iris player música audio canciones carpeta biblioteca reproducir pausar volumen favoritos widget skill local">
                 <header class="module-heading">
-                    <span>16 / IRIS PLAYER</span>
+                    <span>17 / IRIS PLAYER</span>
                     <div><h2>Tu música local, en la app o en un widget</h2><p>El reproductor manual funciona sin conectar cuentas externas y aunque el servicio de IA esté detenido.</p></div>
                 </header>
                 <ol class="manual-steps">
@@ -487,10 +528,10 @@
                 <div class="manual-note"><b>Qué no hace</b><p>No sube tu audio al proveedor de IA, descarga música ni conecta Spotify o Apple Music. Las pistas se presentan a partir de sus archivos; no se promete que se hayan analizado musicalmente. La app y el widget también sirven como ejemplo de integración para quienes contribuyen al proyecto.</p></div>
             </section>
 
-            <section id="store" class="manual-section manual-module" data-search="iris store tienda instalar aplicación aplicaciones zip carpeta archivo revisión permisos widget actualizar reinstalar desinstalar comunidad skill python">
+            <section id="store" class="manual-section manual-module" data-search="plugins del motor de ia oficial verificado iris store tienda instalar aplicación aplicaciones zip carpeta archivo revisión permisos widget actualizar reinstalar desinstalar comunidad skill python">
                 <header class="module-heading">
-                    <span>17 / IRIS STORE</span>
-                    <div><h2>Instalar una app desde un archivo</h2><p>Esta Store sencilla acepta apps de IRIS OS con interfaz y widgets. El SDK 2 permite también lógica Python y una skill opcional para que Iris sepa usar la app. No instala programas de Windows, APK, skills sueltas ni extensiones de otros escritorios; todavía no es un catálogo de descargas en internet.</p></div>
+                    <span>18 / IRIS STORE</span>
+                    <div><h2>Instalar apps y plugins</h2><p>La pestaña <strong>Apps</strong> instala aplicaciones de IRIS OS desde un archivo que te pasa alguien; no hay un catálogo de apps en internet. La pestaña <strong>Plugins del motor de IA</strong> añade herramientas al motor desde su catálogo oficial. No instala programas de Windows ni APK. Las habilidades de IA tienen su propia app, en Aplicaciones → Avanzado.</p></div>
                 </header>
                 <ol class="manual-steps">
                     <li>Abre <strong>Aplicaciones → Iris Store</strong> y elige o arrastra el <strong>.zip</strong> o la <strong>carpeta</strong> de la app.</li>
@@ -498,7 +539,8 @@
                     <li>Lee la advertencia y confirma <strong>Instalar</strong>. La app tendrá el mismo acceso que Iris: puede acceder a conversaciones, correo o funciones del motor de IA. Usa únicamente paquetes cuyo origen y código consideres confiables.</li>
                     <li>Al terminar, aparece en <strong>Aplicaciones</strong>, la Store ofrece <strong>Abrir</strong> y sus widgets están en la galería, sin recargar el escritorio. Si el escritorio no pudo incorporar el cambio, pulsa <strong>Reintentar</strong>; la recarga queda como último recurso.</li>
                 </ol>
-                <div class="manual-note"><b>Actualizar y desinstalar</b><p>Un paquete con el mismo identificador reemplaza la app completa. Si está en uso, el diálogo avisa que se reiniciará y se perderá lo no guardado; las otras apps conservan su estado. Para quitarla, usa <strong>Instaladas desde archivo → Desinstalar</strong>, también accesible desde Administrar aplicaciones. Se retiran sus ventanas, widgets, estilos, acceso del Inicio y componentes administrados. Los datos del backend se conservan por defecto; marca <strong>Eliminar también sus datos al desinstalar</strong> si quieres borrarlos. Una skill ajena o editada se conserva con aviso. Las apps incluidas con Iris están protegidas.</p></div>
+                <div class="manual-note"><b>Actualizar y desinstalar</b><p>Un paquete con el mismo identificador reemplaza la app completa. Si está en uso, el diálogo avisa que se reiniciará y se perderá lo no guardado; las otras apps conservan su estado. Para quitarla, usa <strong>Instaladas desde archivo → Desinstalar</strong>, también accesible desde Administrar aplicaciones. Se retiran sus ventanas, widgets, estilos, acceso del Inicio y componentes administrados. Los datos del backend se conservan por defecto; marca <strong>Eliminar también sus datos al desinstalar</strong> si quieres borrarlos y acepta en la ventana de Windows. Una skill ajena o editada se conserva con aviso. Las apps incluidas con Iris están protegidas.</p></div>
+                <div class="manual-note"><b>Plugins del motor de IA</b><div><p>Elige uno, pulsa <strong>Instalar</strong> y acepta en la ventana de Windows. Iris descarga la versión exacta del catálogo y la comprueba; no necesitas Git. Queda <strong>desactivado</strong>: actívalo en <strong>Permisos → Plugins del motor de IA</strong>, donde Windows vuelve a preguntarte. Si pide una clave, escríbela en su tarjeta y pulsa <strong>Guardar claves</strong>.</p><p>Un plugin activado tiene acceso completo: tus archivos, tus claves y tus conversaciones. Que sea oficial o verificado no significa que IRIS lo haya revisado, y los demás permisos no limitan a los que actúan en cada conversación. Para apagarlo, bloquéalo en Permisos. <strong>Quitar</strong> borra su código; las claves que guardaste para él se quedan en la configuración del motor de IA.</p></div></div>
                 <div class="manual-note"><b>Python y skills del SDK 2</b><p>La revisión del paquete muestra el backend, sus operaciones y la skill antes de instalar. Python se ejecuta en un proceso propio, con biblioteca estándar y módulos del paquete; no instala dependencias ni modifica el motor de Iris. Esta separación no es un sandbox de Windows: la app mantiene los permisos de tu usuario. Los servicios importados dentro de Core y los permisos reservados siguen requiriendo la vía de integración revisada.</p></div>
                 <div class="manual-note"><b>Paquetes y datos</b><p>Las apps se guardan en un almacén separado dentro de tu perfil. El backend y sus datos tienen ubicaciones propias; la skill se administra en el perfil del motor de IA. No se descomprimen rutas del paquete libremente por el equipo. Eliminar los datos administrados no garantiza borrar lo que la app haya guardado fuera de ellos, incluido el almacenamiento del navegador.</p></div>
                 <details class="wide-detail"><summary>Quiero crear una app o un widget</summary><div><p>En el repositorio del proyecto, empieza por <code>docs/guides/community-apps-python.md</code>, <code>docs/guides/contributing-apps.md</code> y <code>tools/skills/iris-app-contributor/SKILL.md</code>. <strong>Contador</strong>, en <code>examples/apps/contador/</code>, es un ejemplo instalable con Python, acciones, widget y skill; Player es una referencia integrada. Antes de entregar una app, ejecuta <code>scripts/app_package_tool.py check</code> sobre su carpeta y prueba sus operaciones con el worker real de Iris. Las transiciones se importan desde Theme Studio, por separado.</p></div></details>
@@ -506,14 +548,14 @@
 
             <section id="diagnostics" class="manual-section manual-module" data-search="diagnóstico reparar error gateway hermes api key oauth logs reintentar no responde lento">
                 <header class="module-heading">
-                    <span>18 / DIAGNÓSTICO</span>
+                    <span>19 / DIAGNÓSTICO</span>
                     <div><h2>Cuando algo no arranca</h2><p>Empieza por el código y el diagnóstico que muestra el wizard; evita reinstalar a ciegas.</p></div>
                 </header>
 
                 <div class="diagnostic-codes">
                     <div><code>missing_api_key</code><strong>Falta la key de la ruta API elegida</strong><p>Pégala en el proveedor correcto y reintenta.</p></div>
                     <div><code>missing_oauth</code><strong>No hay perfil OAuth del tipo requerido</strong><p>Completa el login para ese proveedor.</p></div>
-                    <div><code>missing_base_url</code><strong>Falta el endpoint del proveedor</strong><p>Indica la URL completa de Azure Foundry o del servidor OpenAI-compatible.</p></div>
+                    <div><code>missing_base_url</code><strong>Falta el endpoint del proveedor</strong><p>Indica la URL completa de Azure Foundry o del servidor compatible con OpenAI.</p></div>
                     <div><code>external_cli_missing</code><strong>Falta una CLI externa</strong><p>Instala Copilot CLI o configura su comando antes de iniciar el gateway.</p></div>
                     <div><code>local_model_missing</code><strong>Servidor local sin modelos</strong><p>Carga o descarga un modelo fuera del wizard.</p></div>
                     <div><code>gateway_crashed</code><strong>El motor de IA se cerró durante el arranque</strong><p>Abre los registros del diagnóstico y revisa el motivo: modelo, credencial o componente no disponible.</p></div>
@@ -525,6 +567,9 @@
                 </div>
 
                 <div class="manual-faq-grid">
+                    <details><summary>Un aviso dice que el motor de IA no funciona</summary><div><p>Si el motor se cierra, Iris lo vuelve a abrir sola y te lo dice. Si después de varios intentos no lo consigue, el aviso ofrece <strong>Reiniciar motor</strong>. Si en cambio dice <strong>Configura tu IA</strong> o <strong>Revisar tu IA</strong>, el problema está en el proveedor o en tu cuenta, y reiniciar no lo arregla.</p></div></details>
+                    <details><summary>Una conversación se quedó sin respuesta</summary><div><p>Si el motor se cerró a mitad de una respuesta, el chat muestra <strong>Recuperar conversación</strong>. Libera esa conversación para que puedas seguir en ella. La respuesta que faltaba no aparece sola: vuelve a pedirla.</p></div></details>
+                    <details><summary>La habitación se quedó en blanco</summary><div><p>La tarjeta gráfica puede soltar la imagen, por ejemplo al despertar el equipo. Iris muestra <strong>Recuperando la imagen…</strong> y suele volver sola. Si tarda, pulsa <strong>Volver a cargar</strong>; la conversación no se pierde.</p></div></details>
                     <details><summary>El Gateway pide un proveedor que creí haber configurado</summary><div><p>Vuelve a Inteligencia artificial, revisa principal, método y modelo, y pulsa Guardar proveedor. Después usa el control del Gateway, situado tras la mensajería opcional. El resumen diferencia preferencias guardadas de una IA lista para responder.</p></div></details>
                     <details><summary>No aparecen eventos o correos</summary><div><p>En Conexiones, comprueba cuenta, permisos, última lectura y si necesita reconexión. Solicita Actualizar datos o Actualizar Gmail y espera el resultado; abrir las apps solo consulta la copia local. Una búsqueda local no recorre toda la cuenta.</p></div></details>
                     <details><summary>No aparece un icono o un widget</summary><div><p>Busca el icono en Aplicaciones o recupéralo desde Ajustes → Administrar aplicaciones. La galería solo ofrece widgets de apps compatibles. Si acabas de instalar una app y la Store muestra un error del escritorio, usa Reintentar antes de recargar.</p></div></details>
@@ -551,9 +596,35 @@
                 </div>
             </section>
 
+            <section id="uninstall" class="manual-section manual-module" data-search="desinstalar quitar borrar eliminar iris perfil datos carpetas limpiar espacio casilla">
+                <header class="module-heading">
+                    <span>20 / DESINSTALAR</span>
+                    <div><h2>Quitar IRIS OS de tu equipo</h2><p>Tus datos se quedan guardados salvo que pidas borrarlos.</p></div>
+                </header>
+                <div data-runtime-only="development" class="manual-note"><b>Si la ejecutas desde el código</b><p>Estás usando la copia de desarrollo, que no tiene desinstalador. Estos pasos son para la versión instalada con el instalador de Windows.</p></div>
+                <ol class="manual-steps">
+                    <li>En Windows abre <strong>Configuración → Aplicaciones → Aplicaciones instaladas</strong> (en Windows 10, <strong>Aplicaciones y características</strong>), busca <strong>Iris OS</strong> y elige <strong>Desinstalar</strong>.</li>
+                    <li>En la página <strong>Tus datos</strong> decide si marcas <strong>Borrar también mi perfil de Iris y los datos de sus ventanas</strong>. Viene sin marcar.</li>
+                    <li>Si la marcas, el desinstalador te enseña las carpetas que va a borrar y te pide confirmarlo. No se puede deshacer.</li>
+                </ol>
+                <div class="auth-table-wrap" role="region" aria-label="Qué se borra y qué se queda" tabindex="0">
+                    <table class="manual-table">
+                        <thead><tr><th>Qué</th><th>Sin marcar la casilla</th><th>Con la casilla marcada</th></tr></thead>
+                        <tbody>
+                            <tr><td>IRIS OS, todas sus versiones, el Companion que instaló y los accesos directos</td><td>Se borran</td><td>Se borran</td></tr>
+                            <tr><td>Tu perfil: configuración, memoria, avatares y extras, en la carpeta <code>.iris</code> de tu usuario</td><td>Se queda</td><td>Se borra</td></tr>
+                            <tr><td>Datos de sus ventanas: caché, preferencias y posición, en las carpetas <code>os.iris.desktop</code> y <code>os.iris.desktop-companion</code> de <code>%LOCALAPPDATA%</code> y <code>%APPDATA%</code></td><td>Se quedan; pueden ocupar cientos de MB</td><td>Se borran</td></tr>
+                            <tr><td>Datos del motor de IA: tu cuenta de IA, sus claves y sus conversaciones, en <code>%LOCALAPPDATA%\hermes</code></td><td>Se quedan</td><td>Se quedan, porque otros programas pueden usarlos</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="manual-note"><b>Cuando algo no se borra</b><p>Si una carpeta contiene archivos que Iris no reconoce, es un enlace a otro sitio, o la usa otra instalación de Iris, se conserva y el desinstalador te dice cuál. Para borrar los datos del motor de IA, elimina su carpeta a mano, solo si ningún otro programa lo usa.</p></div>
+                <div class="manual-note"><b>Volver a instalar</b><p>Si no marcaste la casilla, al instalar IRIS OS otra vez encontrarás tu configuración, tu memoria y tus avatares.</p></div>
+            </section>
+
             <section id="licenses" class="manual-section manual-module" data-search="licencias avisos terceros copyright open source mit apache lgpl ofl hermes python ffmpeg fuentes atribución">
                 <header class="module-heading">
-                    <span>19 / LICENCIAS</span>
+                    <span>21 / LICENCIAS</span>
                     <div><h2>Licencias de terceros</h2><p>Iris se distribuye con componentes de otros proyectos. Esta lista se lee del inventario de esta instalación, no de una copia escrita a mano.</p></div>
                 </header>
 
@@ -573,13 +644,13 @@
             <div id="manual-empty" class="manual-empty" hidden>
                 <span>SIN RESULTADOS</span>
                 <h2>No encontré ese término</h2>
-                <p>Prueba con «widgets», «Google», «correo», «voz» o «Store». En el buscador, Escape limpia la consulta y muestra de nuevo el manual.</p>
+                <p>Prueba con «widgets», «permisos», «correo», «voz» o «desinstalar». En el buscador, Escape limpia la consulta y muestra de nuevo el manual.</p>
             </div>
         </main>
     </div>
 
     <footer class="manual-footer">
-        <span>IRIS OS · MANUAL LOCAL · 06 NOV 2026</span>
+        <span>IRIS OS · MANUAL LOCAL · 22 DIC 2026</span>
         <p>Las opciones disponibles dependen de tu versión y de los componentes que muestre Iris. Los servicios externos mantienen sus propios términos y disponibilidad.</p>
         <a href="#start">↑ Volver arriba</a>
     </footer>

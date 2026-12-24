@@ -1,6 +1,6 @@
 # Actualizar Hermes desde IRIS
 
-Revisión documental: 2026-10-16. Hay dos flujos distintos:
+Hay dos flujos distintos:
 
 - **Paquete Windows de Iris:** Hermes `1.0.0` fijado, con Python privado
   `3.14.8`. Se actualiza junto con Iris desde su canal. No se ejecuta
@@ -102,32 +102,44 @@ La suite inicial tenía tres aserciones estáticas desactualizadas de trabajos
 anteriores de cámara/avatar y versión de assets. Se ajustaron a las implementaciones
 actuales; se conservaron las pruebas de comportamiento.
 
-## Motor incluido en IRIS OS: Hermes 0.21.6
+## Motor incluido en IRIS OS: Hermes 1.0.0
 
-La versión instalada de IRIS OS trae **Hermes 0.21.6** (commit
-`818c13be1dc4fd28987e1e881a9408224afd4535`, publicado el 2026-10-08). Hermes usa su
-propio Python 3.14.8, la única versión que admite 0.21.6; IRIS sigue en Python 3.11.
+La versión instalada de IRIS OS trae **Hermes 1.0.0** (commit
+`2e0157dd930767521e3f9ed1a7f61a7b59a0576d`), fijado por hash en
+`scripts/runtime_sources.json`. Hermes usa su propio Python 3.14.8; IRIS sigue en Python 3.11.
+
+- **Cuatro parches revisados.** `release-microphone-on-voice-off` cierra el micrófono al terminar
+  cada captura, `bundled-provider-plugin-present` hace que el motor reconozca el plugin de Google
+  incluido, y los otros dos se explican abajo. El plugin lleva el suyo, `gemini-api-key-only`, que lo
+  deja solo con clave de API.
+- **Skills más seguras.** El parche `no-skills-sh-clawhub-or-revoked-skills` quita skills.sh y ClawHub
+  del motor y rechaza los repositorios de `core/revoked_skills.json`. La regla está en
+  `core/skill_policy.py`: IRIS la usa directamente y el montaje copia los dos archivos al motor
+  (`source_additions` en `scripts/runtime_sources.json`, con su hash). Al cambiar uno, hay que
+  actualizar su hash. Hermes 1.1.0 ya trae algo equivalente: al migrar, revisar si sobra.
+- **Nada de `C:\etc\hermes`.** Hermes lee ajustes de administrador en `/etc/hermes`. En Windows esa ruta es
+  `C:\etc\hermes`, que cualquier cuenta del PC puede crear: con ella cambiaría la IA, apagaría las
+  aprobaciones o elegiría el programa que se abre como navegador. IRIS fija `HERMES_MANAGED_DIR` en una
+  ruta imposible (`core/hermes_runtime.py`) y el parche `no-image-markers-on-windows` quita las otras dos
+  lecturas. Si un administrador ya fijó `HERMES_MANAGED_DIR`, se respeta. Hermes 1.1.0 lo corrige: al
+  migrar, quitar el parche y revisar si sobra la variable.
+- **Gemini.** Desde 1.0.0 es un plugin aparte (`google`). IRIS lo incluye, así que no hay que
+  instalarlo. Véase [Licencias](licenses.md).
+- **Plugins.** Se instalan desde la [Iris Store](iris-store.md#plugins-del-motor-de-ia).
 
 - **Actualizaciones.** En la versión instalada, Hermes no se actualiza solo: su sello de
   instalación lo declara administrado por IRIS y `hermes update` se niega. El motor nuevo
   llega con las actualizaciones de IRIS.
-- **Seguridad.** 0.21.6 corrige cuatro fallos de autenticación del panel web, la
-  ejecución de filtros de Git en repositorios no confiables y la suplantación del
-  remitente en el canal de correo.
-- **Novedades de Hermes que IRIS aún no muestra:** transcripción de voz en directo,
-  conversación de voz con un modelo auxiliar, aislamiento de plugins, modelos locales,
-  paquetes de idioma, diagnóstico de rutinas y Kanban unificado. Se evalúan en el plan
-  de IRIS; no se activan solo por cambiar el motor.
-- **Canales.** Se retiró el canal de Home Assistant.
-- **Navegador de Hermes.** Desde la versión siguiente a `qa9`, IRIS no incluye el
+- **Canales.** Hermes ya no tiene el canal de Home Assistant.
+- **Navegador de Hermes.** IRIS no incluye el
   componente `fetch-use`, que no publica el texto de su licencia. Sigue funcionando la
   descarga HTTP normal de páginas. Lo que deja de estar disponible, aunque se configure
   `BROWSER_USE_API_KEY`, es el proxy en la nube de Browser Use: detección de bots,
   proxies residenciales y reintentos gestionados.
-- [Código de 0.21.6](https://github.com/NousResearch/hermes-agent/tree/818c13be1dc4fd28987e1e881a9408224afd4535).
+- [Código de esta revisión](https://github.com/NousResearch/hermes-agent/tree/2e0157dd930767521e3f9ed1a7f61a7b59a0576d).
 
-La sección siguiente conserva las novedades de la actualización de desarrollo a
-0.21.4; no describe la versión empaquetada actual.
+La sección siguiente es histórica: conserva las novedades de una actualización de desarrollo
+a 0.21.4 y no describe el motor que incluye IRIS OS.
 
 ## Novedades frente a 0.21.0
 
@@ -155,11 +167,10 @@ idéntico al commit de una etiqueta de publicación.
   habilitados que importen rutas retiradas por la reorganización de Hermes.
   [Catálogo oficial](https://hermes-agent.nousresearch.com/docs/user-guide/features/plugin-catalog).
 
-El Marketplace de **IRIS** hoy integra **Skills y MCP**. La página de plugins de
-Hermes Desktop no aparece automáticamente dentro de Face. Añadir esa sección a IRIS
-requiere una integración propia; además, los plugins que aportan paneles al Desktop
-de Hermes no pueden darse por compatibles con la interfaz de IRIS sin adaptarlos.
-Los plugins que aportan herramientas al agente deben verificarse individualmente.
+En IRIS OS, las skills y los servidores MCP se buscan en **Habilidades de IA**, y los plugins en
+[Iris Store › Plugins del motor de IA](iris-store.md#plugins-del-motor-de-ia). Los plugins que
+aportan paneles al Desktop de Hermes no se dan por compatibles con la interfaz de IRIS: la Store
+solo ofrece los que añaden herramientas o servicios al motor.
 
 ## Repetir las comprobaciones
 

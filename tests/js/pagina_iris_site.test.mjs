@@ -171,6 +171,54 @@ test('a support URL that is not a Ko-fi page is refused', () => {
     }
 });
 
+test('the Discord invite from the config links «Proponer una idea» and adds a button in Descargar', (t) => {
+    const idea = /<h3>Proponer una idea<\/h3><p>[^<]*<\/p>(<[^\n]*?)<\/div>/;
+    const invite = 'https://discord.gg/irisTest-01';
+    const linked = buildInto('https://iris.example.test', { community: { discord: invite } });
+    const unlinked = buildInto('https://iris.example.test', { community: {} });
+    t.after(() => {
+        rmSync(linked.out, { recursive: true, force: true });
+        rmSync(unlinked.out, { recursive: true, force: true });
+    });
+
+    const withDiscord = readSite(linked.site, 'index.html');
+    assert.equal(withDiscord.match(idea)[1], `<a class="feat-link" href="${invite}" rel="noopener" target="_blank">`
+        + 'Proponer en Discord <svg class="ico"><use href="#i-arrow"/></svg></a>');
+    assert.ok(withDiscord.includes(`<a class="btn" href="${invite}" rel="noopener" target="_blank">Unirme al Discord `),
+        'Descargar offers the Discord button');
+    assert.doesNotMatch(withDiscord, /community:discord|data-community/);
+    assert.deepEqual(linked.info.community, { discord: invite });
+
+    const without = readSite(unlinked.site, 'index.html');
+    assert.equal(without.match(idea)[1], '<span class="soon" data-community="discord">Próximamente</span>');
+    assert.doesNotMatch(without, /community:discord|Unirme al Discord|discord\.gg/);
+    assert.deepEqual(unlinked.info.community, {});
+});
+
+test('a community URL that is not a Discord invite is refused', () => {
+    for (const community of [
+        { discord: 'http://discord.gg/irisTest' },
+        { discord: 'https://discord.gg/irisTest?event=1' },
+        { discord: 'https://discord.gg/irisTest/' },
+        { discord: 'https://discord.example/irisTest' },
+        { discord: 'https://discord.com/channels/123/456' },
+        { discord: 'https://discord.gg/' },
+        { discord: 'not a url' },
+        { slack: 'https://example.slack.com/' },
+    ]) {
+        assert.throws(() => build({ siteUrl: 'https://iris.example.test', quiet: true, out: join(tmpdir(), 'iris-site-never'), community }),
+            BuildError, JSON.stringify(community));
+    }
+    for (const discord of ['https://discord.gg/irisTest', 'https://discord.com/invite/irisTest', 'https://www.discord.com/invite/irisTest']) {
+        const out = mkdtempSync(join(tmpdir(), 'iris-site-'));
+        try {
+            assert.equal(build({ siteUrl: 'https://iris.example.test', quiet: true, out, demo: false, community: { discord } }).info.community.discord, discord);
+        } finally {
+            rmSync(out, { recursive: true, force: true });
+        }
+    }
+});
+
 test('every version the page shows is the same one', () => {
     const index = readFileSync(new URL('../../pagina-iris/index.html', import.meta.url), 'utf8');
     const shown = [

@@ -7,11 +7,8 @@ reemplaza la interfaz completa y no es necesario para utilizar Hermes.
 
 ## Estado actual
 
-Revisión documental del 28 de noviembre de 2026. **QA31 incluye Companion
-0.1.16**, con los mimos y el panel de voz arreglado. **QA25 incluyó Companion
-0.1.10**, con la vista Solo avatar y la conversación por voz. El ojo de Solo avatar
-se comprobó en WebView2; la conversación con micrófono y altavoces reales sigue pendiente.
-Consulta [Estado actual](../estado-actual.md) para identificar tu versión.
+La conversación con micrófono y altavoces reales sigue pendiente de una prueba completa.
+La versión vigente está en [Estado actual](../estado-actual.md).
 
 - plataforma empaquetada: Windows x64;
 - shell: Tauri 2 + WebView2;
@@ -23,10 +20,9 @@ Consulta [Estado actual](../estado-actual.md) para identificar tu versión.
 Otros sistemas pueden usar IRIS OS desde el navegador mientras se valida un
 empaquetado nativo.
 
-## Modo juego experimental — fuente posterior a QA27
+## Modo juego (experimental)
 
-Esta función aún no está en el EXE QA27. La primera implementación permite
-compartir una ventana y pedir ayuda por chat o voz local, sin abrir un selector
+El modo juego permite compartir una ventana y pedir ayuda por chat o voz local, sin abrir un selector
 en cada pregunta. También permite activar comentarios automáticos por separado.
 No controla el juego.
 
@@ -132,20 +128,17 @@ Windows. Con Core conectado, el cambio se guarda en el perfil.
 
 El encabezado indica cuándo Iris está usando una herramienta. La burbuja se
 reserva para su respuesta: no muestra comandos ni argumentos internos del
-progreso. El detalle de herramientas sigue disponible en Iris OS. Este ajuste
-del 26 de octubre requiere recompilar Companion; el instalado con QA16 conserva
-la presentación anterior.
+progreso. El detalle de herramientas sigue disponible en Iris OS.
 
 **Hablar** graba una intervención con Hermes y permite enviarla o
-cancelarla. Desde QA25, **Iniciar conversación** permite varios
+cancelarla. **Iniciar conversación** permite varios
 turnos y deja **Terminar** visible incluso en Solo avatar. La activación por
 voz se administra en los ajustes de IRIS OS. [Micrófono manual y Wake](manual-voice.md).
 
-Desde QA31, **VOZ · HERMES** funciona en el Companion: **Transcribir mientras
-hablo**, **Idioma al hablar** (en **Opciones avanzadas**) y **Hablar ahora**. Antes,
-Core rechazaba esas peticiones y la casilla quedaba bloqueada.
+El panel de voz tiene lo mismo que en IRIS OS: **Transcribir mientras hablo**, **Idioma al
+hablar** (en **Opciones avanzadas**) y **Hablar ahora**.
 
-**Mimos (QA31):** pica o estira sus cachetes y acaricia su cabeza directamente.
+**Mimos:** pica o estira sus cachetes y acaricia su cabeza directamente.
 Doble clic sobre su cabeza para acercarte; **Volver**, Esc o 25 segundos sin
 tocarla la devuelven. Arrastrar la ventana sigue funcionando. Ver
 [mimos](room.md#mimos).
@@ -174,8 +167,8 @@ la habitación completa.
 
 ## Activación
 
-El Companion se abre y administra desde Iris OS. Desde QA18, instalarlo o repararlo desde Iris no crea accesos directos propios
-en Windows. QA25 conserva ese comportamiento. Si una instalación anterior
+El Companion se abre y administra desde Iris OS. Instalarlo o repararlo desde Iris no crea accesos directos propios
+en Windows. Si una instalación anterior
 ya dejó un icono del Companion en el escritorio, puedes eliminar ese acceso:
 no desinstala el componente ni afecta al acceso principal de Iris OS.
 
@@ -232,7 +225,7 @@ teletransporte de sala en Companion.
 
 La preferencia también se lee al arrancar sin Core; un valor no válido vuelve
 a Tranquila. La comprobación nativa completa y con voz real sigue en la guía de
-QA22 (informe interno no distribuido). La secuencia con los clips
+aquella versión (informe interno no distribuido). La secuencia con los clips
 empaquetados se comprobó en navegador; no acredita todos los VRM.
 
 ## Movimiento por el escritorio

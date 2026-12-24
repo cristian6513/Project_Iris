@@ -24,7 +24,7 @@ class Node {
 }
 globalThis.document = { activeElement: null, createElement: (tag) => new Node(tag) };
 
-const { createApp, formatSize, folderEntries, toBase64, WARNING, KIND_UI, KIND_PYTHON, WINDOWS_CONFIRM, MAX_FOLDER_FILES } = await import('../ui/main.js');
+const { createApp, formatSize, folderEntries, toBase64, WARNING, KIND_UI, KIND_PYTHON, WINDOWS_CONFIRM, WINDOWS_CONFIRM_ERASE, MAX_FOLDER_FILES } = await import('../ui/main.js');
 
 const APP = { id: 'demo', name: 'Demo', version: '0.1.0', description: 'App de prueba', icon: 'sparkle', accent: 'magenta',
     widgets: [{ id: 'demo.timer', name: 'Demo' }], size: 2048, files: 6, ignored: ['README.md'], risks: [], current: null };
@@ -117,17 +117,40 @@ test('while Core waits for the Windows dialog the Store says where to answer, an
     assert.equal(calls.filter((call) => call.url.endsWith('/install')).length, 1);
 });
 
-test('deleting Python app data is opt-in and the destructive confirmation names it', async () => {
+test('deleting Python app data is opt-in and asks once, in the Windows dialog of Core', async () => {
     const app = { ...INSTALLED, manifest: { ...INSTALLED.manifest, extension: { python: 'main.py' } } };
     const calls = core({ 'GET /api/app-packages': async () => ({ ok: true, json: async () => ({ apps: [app] }) }),
-        'DELETE /api/app-packages/demo?keep_data=false': async () => ({ ok: true, json: async () => ({ desktop_cleaned: true }) }) });
+        'DELETE /api/app-packages/demo?keep_data=false': () => new Promise((resolve) => { answer = resolve; }) });
+    let answer;
     const { root, asked } = await mounted();
     assert.equal(root.find('remove-data-demo').checked, false);
     root.find('remove-data-demo').checked = true;
     await root.find('remove-data-demo').fire('change');
+    let click = root.find('uninstall-demo').click(); await settle();
+    assert.equal(asked.length, 0, 'an app could press a dialog of the page (audit 2026-12-20)');
+    assert.equal(root.find('status').textContent, WINDOWS_CONFIRM_ERASE);
+    // «Cancelar» in Windows: nothing changes and the choice stays marked.
+    answer({ ok: false, status: 409, json: async () => ({ error: { code: 'not_confirmed',
+        message: 'No se desinstaló: elegiste Cancelar en la ventana de Windows.' } }) });
+    await click; await settle();
+    assert.match(root.find('error').textContent, /No se desinstaló: elegiste Cancelar/);
+    assert.equal(root.find('remove-data-demo').checked, true);
+    click = root.find('uninstall-demo').click(); await settle();
+    answer({ ok: true, json: async () => ({ desktop_cleaned: true }) });
+    await click; await settle();
+    assert.deepEqual(calls.filter(call => call.method === 'DELETE').map(call => call.url),
+        Array(2).fill('/api/app-packages/demo?keep_data=false'));
+});
+
+test('keeping the data asks in the page, says so, and never opens the Windows dialog', async () => {
+    const app = { ...INSTALLED, manifest: { ...INSTALLED.manifest, extension: { python: 'main.py' } } };
+    const calls = core({ 'GET /api/app-packages': async () => ({ ok: true, json: async () => ({ apps: [app] }) }),
+        'DELETE /api/app-packages/demo': async () => ({ ok: true, json: async () => ({ desktop_cleaned: true }) }) });
+    const { root, asked } = await mounted();
     await root.find('uninstall-demo').click(); await settle();
-    assert.match(asked[0].message, /eliminarán también sus datos/);
-    assert.equal(calls.filter(call => call.method === 'DELETE')[0].url, '/api/app-packages/demo?keep_data=false');
+    assert.equal(asked.length, 1);
+    assert.match(asked[0].message, /Se conservarán sus datos locales/);
+    assert.equal(calls.filter(call => call.method === 'DELETE')[0].url, '/api/app-packages/demo');
 });
 
 async function chooseZip(root, file = { name: 'demo.zip', size: 10 }) {
@@ -467,6 +490,18 @@ test('plugins: the tab lists reviewed plugins with what they bring, and says why
     assert.match(other.find('plugin-reason-chat').textContent, /no disponible desde IRIS todavía/);
     assert.equal(other.find('install-plugin-chat'), undefined);
     assert.doesNotMatch(root.text(), /Hermes/);
+});
+
+test('plugins: a card explains itself in Spanish and keeps the catalog text folded; without a summary it shows that text', async () => {
+    pluginCore({ plugins: [pluginCard('demo', { summary: 'Busca cosas en internet.' }), pluginCard('plain', { summary: '' })] });
+    const { root } = await pluginsTab();
+    const demo = root.find('plugin-demo');
+    assert.equal(demo.find('plugin-description').textContent, 'Busca cosas en internet.');
+    assert.equal(demo.find('plugin-original-summary').textContent, 'Descripción original, en inglés');
+    assert.equal(demo.find('plugin-original-text').textContent, 'Adds demo tools.');
+    const plain = root.find('plugin-plain');
+    assert.equal(plain.find('plugin-description').textContent, 'Adds plain tools.');
+    assert.equal(plain.find('plugin-original'), undefined);
 });
 
 test('plugins: «Instalar» sends the reviewed pin, says where to answer, and follows Core\'s job', async () => {

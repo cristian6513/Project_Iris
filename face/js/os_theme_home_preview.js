@@ -1,13 +1,13 @@
 /** Passive projection of the saved Home, never a second shell or widget host. */
-import { orderedHomeRefs } from './os_desktop_home.js?v=10';
-import { widgetLayout } from './os_widgets.js?v=16';
+import { homeApp, orderedHomeRefs } from './os_desktop_home.js?v=11';
+import { widgetLayout } from './os_widgets.js?v=18';
 
 export function homePreviewItems(layout, widgets, registry, catalog) {
     if (!layout) return [];
     const instances = new Map((widgets?.widgets || []).map(item => [item.instance_id, item]));
     return orderedHomeRefs(layout, [...instances.keys()]).map(ref => {
         if (ref.startsWith('app:')) {
-            const app = registry.get(ref.slice(4));
+            const app = homeApp(registry, ref.slice(4));
             return { ref, kind: 'app', name: app?.launcher?.label || app?.name || 'App no disponible', icon: app?.icon || 'apps' };
         }
         const instance = instances.get(ref.slice(7)), definition = catalog[instance?.widget_id];

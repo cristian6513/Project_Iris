@@ -12,8 +12,8 @@ No es necesario que Hermes reconozca «Hey Iris» para usar el botón manual.
 
 ## Uso
 
-1. En Capability & Permission Center, deja **Micrófono** en **Preguntar** si
-   quieres autorizarlo mediante una acción explícita. **Denegar** bloquea Hablar.
+1. En **Aplicaciones › Permisos**, pon **Micrófono** en **Preguntar** si quieres
+   autorizarlo cada vez, o en **Permitir**. Viene en **Bloquear**, que impide Hablar.
 2. Pulsa **Hablar**. El panel explica el destino del audio. En **Opciones
    avanzadas** (plegado al abrir) se eligen **Idioma al hablar** y **Transcribir
    mientras hablo**. Pulsa **Hablar ahora**
@@ -31,7 +31,7 @@ grabación no deshace esa orden; el panel indica que ya fue enviada.
 
 ## Conversación por voz
 
-Esta función está incluida desde QA25. En **Hablar → Iniciar conversación**, confirma la escucha para la ventana actual.
+En **Hablar → Iniciar conversación**, confirma la escucha para la ventana actual.
 Puedes hablar varios turnos sin tocar el botón ni repetir «Hey Iris». Hermes envía
 cada frase cuando detecta el silencio configurado (3 segundos por defecto).
 El micrófono queda en pausa durante la respuesta. Iris espera el fin de la
@@ -52,15 +52,31 @@ terminar.
 
 ## Cambiar la voz que responde
 
-Desde QA22, **Guardar voz** aplica la selección a la siguiente respuesta, sin
+**Guardar voz** aplica la selección a la siguiente respuesta, sin
 cerrar la ventana ni detener Core. La primera frase con un modelo local puede
 tardar mientras lo carga. Esto no cambia STT ni abre el micrófono. Consulta
 [Guardar y cambiar la voz](configuration.md#guardar-y-cambiar-la-voz) para las
 claves guardadas, errores y cancelación durante la carga.
 
+## Respuestas largas
+
+La voz, la boca y el texto de una respuesta empiezan juntos. Si la respuesta es larga,
+Iris no espera a tener todo el audio: empieza con las primeras frases y prepara las
+siguientes mientras habla. El historial guarda un solo mensaje.
+
+- **Voz de Microsoft:** se pide una vez, entera, y se reproduce según llega. La
+  entonación es la de siempre.
+- **Voces de pago en la nube:** se piden por grupos de frases, uno por adelantado. Cobran
+  por letra, así que cuesta lo mismo; si pulsas **Detener**, lo que falta no se pide.
+- **Voces de tu PC y clonadas:** se agrupan en trozos más grandes, e Iris empieza cuando
+  lo que ya tiene alcanza para no quedarse callada entre frases. En un equipo lento la
+  espera del principio sigue siendo larga.
+- **Voz de Windows:** siempre entera, porque se genera en menos de un segundo.
+
+Si la voz falla a la mitad, el texto completo se ve igual y se ofrece la voz de Windows.
+
 ## Transcripción en directo (F16)
 
-Incluida en QA16; consultar la [matriz](../estado-actual.md) para su QA instalada.
 La casilla guarda únicamente `stt.streaming` en el perfil de Hermes, conservando
 su proveedor y credenciales. Se aplica también a sus otras capturas compatibles,
 incluido Wake; no cambia el proveedor de chat, no instala nada y no activa Wake.
@@ -73,7 +89,7 @@ no ejecutan herramientas, no se hablan y no se guardan en el historial de Iris.
 Cancelar, ocultar/cerrar la ventana manual o perder conexión limpia ese borrador.
 Recargar no recupera ni reenvía el texto provisional.
 
-Hermes 0.21.6 ofrece directo con OpenAI, xAI, ElevenLabs y plugins que lo
+Hermes ofrece directo con OpenAI, xAI, ElevenLabs y plugins que lo
 implementen. La casilla solicita ese modo, **no certifica** que el proveedor o su
 credencial estén disponibles. El OAuth del proveedor de chat no garantiza una
 clave de STT; OpenAI Realtime necesita una ruta compatible y credenciales propias.
@@ -97,12 +113,11 @@ de la QA instalada del candidato usado. La entrega por voz de resultados de tare
   local o remoto**. No debe confundirse con la detección local de Wake.
 - Una ventana no puede detener la captura manual de otra. Las peticiones están
   restringidas al equipo local y sus orígenes admitidos. El Companion emparejado
-  entra con su token, desde el mismo equipo (QA31); Wake se sigue controlando
+  entra con su token, desde el mismo equipo; Wake se sigue controlando
   desde IRIS OS.
 - Al terminar cada captura, IRIS apaga el modo de voz y Hermes cierra el
   micrófono, con el parche revisado `release-microphone-on-voice-off` (en macOS,
-  Hermes lo mantiene abierto por un fallo de CoreAudio). Antes de QA31, Windows lo
-  mostraba en uso hasta cerrar Iris, aunque entre capturas no se grababa nada.
+  Hermes lo mantiene abierto por un fallo de CoreAudio).
 - Si Wake ya estaba activo, se pausa durante la intervención y puede reanudarse
   al terminar. Si estaba apagado, Hablar no lo activa. Apagar Wake desde ajustes
   durante la intervención impide su reanudación.

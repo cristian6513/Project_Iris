@@ -1,19 +1,19 @@
-# Iris Store: instalar apps desde un archivo
+# Iris Store: apps y plugins
 
 [← Índice](../README.md) · [Estado actual](../estado-actual.md) · [Contribuir aplicaciones](contributing-apps.md)
 
-Revisión: 2026-10-28. **Store y SDK 2 base incluidos desde QA15, también en QA16 y QA17.** La presencia en
-el candidato no sustituye su QA instalada ni valida automáticamente una app externa.
-Informe técnico (informe interno no distribuido).
+La Iris Store tiene dos pestañas:
 
-Los avisos de apps y «Avisar a Iris» descritos abajo pertenecen a la ampliación del
-28 de octubre, incluida en el candidato QA18. Sus pruebas del runtime aislado
-pasan; falta la QA instalada con WebView2 y modelo real. Los EXE QA15–QA17
-conservan su contenido anterior.
+| Pestaña | Qué instala | De dónde viene |
+| --- | --- | --- |
+| **Apps** | Aplicaciones con ventana y widgets para tu escritorio | Un archivo **.zip** o una **carpeta** que te pasa alguien. No hay catálogo de apps en internet ni cuentas. |
+| **Plugins del motor de IA** | Herramientas nuevas para el motor que usa Iris | El catálogo oficial del motor: solo plugins **oficiales** y **verificados**. |
 
-Iris Store instala apps de IRIS OS que te pasan como **archivo .zip** o como **carpeta**.
-Es la primera versión, la sencilla: no hay catálogo en internet ni cuentas. Eliges el
-archivo, Iris lo revisa, te muestra lo que trae y lo instala solo si dices que sí.
+En los dos casos Iris revisa lo que va a instalar, te lo muestra y no hace nada hasta que lo
+aceptas en una ventana de Windows.
+
+¿Buscas instrucciones para enseñarle a Iris una tarea nueva? Eso son las habilidades, y están en
+otra app: **Aplicaciones › Avanzado › Habilidades de IA** (antes «IRIS Marketplace»).
 
 ## Crear una app con Iris
 
@@ -34,7 +34,7 @@ La Store muestra las observaciones sobre el código antes de instalar.
 
 ## Instalar una app
 
-1. Abre **Aplicaciones → Iris Store**.
+1. Abre **Aplicaciones › Iris Store**. La pestaña **Apps** es la primera.
 2. Pulsa **Elegir archivo .zip** o **Elegir carpeta**, o arrastra el .zip o la carpeta
    al recuadro.
 3. Iris comprueba que la app tenga el formato correcto, con las mismas reglas que usan
@@ -53,7 +53,7 @@ La Store muestra las observaciones sobre el código antes de instalar.
    no la puede pulsar ninguna app. Si no respondes en 2 minutos, no se instala.
    Si esa ventana aparece y tú no pediste instalar nada, pulsa **Cancelar**.
 6. Listo, sin recargar nada: la app aparece al momento en **Aplicaciones**, la Store
-   te ofrece **Abrir** y sus widgets ya están en **Personalizar → Widgets**.
+   te ofrece **Abrir** y sus widgets ya están en **Personalizar › Widgets**.
 
 Si el escritorio no pudiera actualizarse (por ejemplo, porque Core no respondió), la
 app queda instalada y la Store te ofrece **Reintentar**; las demás apps siguen como
@@ -82,13 +82,54 @@ a cargar. El resto del escritorio no se toca.
 
 ## Desinstalar
 
-En **Iris Store → Instaladas desde archivo → Desinstalar**, o desde **Administrar
+En **Iris Store › Instaladas desde archivo › Desinstalar**, o desde **Administrar
 aplicaciones**, donde la app aparece como «Instalada desde archivo». Iris pregunta antes.
+Si además borras sus datos, la pregunta sale en una ventana de Windows, como al instalar:
+así ninguna app puede borrar otra sin ti.
 Al momento se cierran sus ventanas y se quitan la app, sus estilos, sus widgets y su
 acceso del inicio. Las apps incluidas con Iris no se desinstalan.
 
-Con la ampliación de avisos, desinstalar también cancela los recordatorios futuros
+Desinstalar también cancela los recordatorios futuros
 de esa app. Los avisos que ya llegaron siguen legibles en la Bandeja.
+
+## Plugins del motor de IA
+
+Un plugin añade herramientas al motor de IA, por ejemplo para trabajar con un servicio
+concreto. No añade una ventana ni un icono: lo usa Iris cuando conversa contigo.
+
+### Instalar un plugin
+
+1. Abre **Iris Store › Plugins del motor de IA**. Cada tarjeta dice si es **Oficial** o
+   **Verificado**, qué herramientas añade, si se ejecuta por su cuenta en cada conversación y qué
+   avisos tiene.
+2. Pulsa **Instalar** y acepta en la ventana de Windows que se abre. El botón marcado es
+   **Cancelar**, y si no respondes en 2 minutos no se instala.
+3. Iris descarga de GitHub la versión exacta que indica el catálogo y la comprueba. La barra
+   muestra el paso y los MB. No necesitas tener Git.
+4. El plugin queda **instalado y desactivado**. Para usarlo abre **Permisos › Plugins del motor de
+   IA** y pulsa **Permitir**; Windows te lo pregunta otra vez.
+5. Si necesita una clave, escríbela en su tarjeta y pulsa **Guardar claves**. Se guarda en la
+   configuración del motor de IA y no se vuelve a mostrar.
+
+El cambio se aplica en la próxima conversación.
+
+### Antes de activarlo
+
+**Un plugin activado tiene acceso completo**, igual que el motor de IA: tus archivos, tus claves y
+tus conversaciones. Que sea oficial o verificado significa que está en el catálogo del motor, no que
+IRIS lo haya revisado. Algunos se ejecutan en cada conversación y los demás permisos no los limitan:
+solo desactivarlo los detiene. Instala solo lo que vayas a usar.
+
+### Quitar o apagar un plugin
+
+- **Apagarlo:** **Permisos › Plugins del motor de IA › Bloquear**. Sigue instalado.
+- **Quitarlo:** **Quitar** en su tarjeta de la Store. Borra su código. Las claves que guardaste para él
+  se quedan en la configuración del motor de IA.
+
+### Los que no se pueden instalar
+
+La lista **No disponibles desde IRIS todavía** explica el motivo de cada uno; por ejemplo, que necesita
+programas o paquetes que IRIS no incluye. IRIS no los descarga por su cuenta.
 
 ## Controlar los avisos y los mensajes de una app
 
@@ -115,9 +156,8 @@ Con SDK 2 puede añadir `backend/` y `skill/` bajo el contrato `extension`.
 Consulta la [guía de contribución](contributing-apps.md) y el
 [Contador instalable](../../examples/apps/contador/README.md).
 
-**Disponibilidad:** QA14 instala interfaz y widgets (SDK 1). QA15 y QA16 incluyen
-[Python, acciones y skills con SDK 2](community-apps-python.md). La tabla describe
-ese contrato; el estado de QA del candidato exacto está en la [matriz](../estado-actual.md).
+El [SDK 2](community-apps-python.md) es el contrato que siguen las apps con Python, acciones y
+skill. Este es su resumen:
 
 | Admite | No admite en esta versión |
 | --- | --- |
@@ -132,7 +172,7 @@ Las carpetas ocultas (`.git`) y los restos de macOS (`__MACOSX`) se ignoran.
 
 La inspección del SDK 2 muestra los componentes y operaciones antes de confirmar.
 Desinstalar conserva los datos por defecto; para eliminarlos marca **Eliminar
-también sus datos al desinstalar**. Una skill ajena o editada se conserva con aviso.
+también sus datos al desinstalar** y acepta en la ventana de Windows. Una skill ajena o editada se conserva con aviso.
 Consulta el [contrato y ejemplo completo](community-apps-python.md).
 
 ## Dónde se guarda
@@ -142,8 +182,10 @@ Cada app instalada vive en tu perfil de Iris, dentro de un almacén propio
 se materializa por instalación en una caché privada y comprobada antes de ejecutarse;
 sus datos están en una carpeta separada y la skill tiene propietario registrado en
 el perfil de Hermes. Desinstalar retira solo esos componentes administrados. Otro
-perfil tiene sus propias apps. El almacén nuevo usa formato 2: QA14 lo rechaza sin
-modificarlo; usa perfiles desechables para esta ampliación mientras validas la QA.
+perfil tiene sus propias apps.
+
+Los plugins no están en ese almacén: su código vive en la carpeta de plugins del motor de IA, e
+IRIS lleva la cuenta de los que instaló.
 
 ## Lo que Iris sabe de cada app
 

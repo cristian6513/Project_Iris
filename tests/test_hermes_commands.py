@@ -168,7 +168,7 @@ def test_command_ui_is_lazy_dynamic_and_does_not_send_slashes_as_normal_chat() -
     palette = (ROOT / "face" / "js" / "command_palette.js").read_text(encoding="utf-8")
     server = (ROOT / "core" / "websocket_server.py").read_text(encoding="utf-8")
 
-    assert 'href="css/command_palette.css?v=2"' in html
+    assert 'href="css/command_palette.css?v=4"' in html
     assert "Ctrl+K paleta" in html
     assert "if (text.startsWith('/'))" in panel
     slash_guard = panel[panel.index("if (text.startsWith('/'))"):panel.index("// Hermes Desktop-style flow")]

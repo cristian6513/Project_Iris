@@ -54,7 +54,7 @@ CREATE_WIDGET = re.compile(r'^export (?:async )?function createWidget\(', re.M)
 # Everything besides app.json and ui/ (README, tests, licence) ships with the package but is
 # not installed; the Store lists it. A service runs inside Core and a skill inside Hermes: both need a maintainer's review (F09).
 REVIEW_ONLY = {'backend': 'un servicio de Python (backend/)', 'skill': 'una skill para Iris (skill/)'}
-RESERVED_IDS = frozenset({'store', 'desktop', 'apps', 'iris', 'hermes', 'core', 'face', 'system'})
+RESERVED_IDS = frozenset({'store', 'chat', 'desktop', 'apps', 'iris', 'hermes', 'core', 'face', 'system'})
 
 
 class PackageError(ValueError):
@@ -495,9 +495,16 @@ class _Staging:
 _NOT_CONFIRMED = {
     'no': ('No se instaló: elegiste Cancelar en la ventana de Windows.', 'not_confirmed'),
     'timeout': ('No se instaló: nadie respondió a la ventana de Windows en 2 minutos.', 'not_confirmed'),
-    'busy': ('Ya hay una instalación esperando tu respuesta en una ventana de Windows.', 'confirmation_busy'),
+    'busy': ('Ya hay una ventana de Windows de IRIS esperando tu respuesta.', 'confirmation_busy'),
     'unavailable': ('No se instaló: este equipo no puede mostrar la ventana de Windows que confirma '
                     'la instalación.', 'confirmation_unavailable'),
+}
+_NOT_ERASED = {
+    'no': ('No se desinstaló: elegiste Cancelar en la ventana de Windows.', 'not_confirmed'),
+    'timeout': ('No se desinstaló: nadie respondió a la ventana de Windows en 2 minutos.', 'not_confirmed'),
+    'busy': _NOT_CONFIRMED['busy'],
+    'unavailable': ('No se desinstaló: este equipo no puede mostrar la ventana de Windows que confirma el borrado. '
+                    'Puedes desinstalarla conservando sus datos.', 'confirmation_unavailable'),
 }
 
 
@@ -635,6 +642,17 @@ def create_app_packages_router(home: Callable[[], Path], *, bundled_ids, icon_na
             expected = request.headers.get('x-iris-app-installation')
             if expected is not None and not INSTALLATION.fullmatch(expected):
                 return refuse(PackageError('Identidad de instalación no válida.'))
+            row = store.get(app_id) if store and not keep_data else None
+            if not keep_data and row is None:
+                raise HTTPException(404, 'Esa app no está instalada desde la Store.')
+            if row is not None and expected in (None, row['installation']):
+                # Any app can send this request (audit 2026-12-20): erasing data needs the person.
+                from core.install_confirmation import UninstallRequest
+                answer = await confirmation.ask(UninstallRequest(name=row['manifest']['name'], version=row['version']))
+                if answer != 'yes':
+                    message, code = _NOT_ERASED.get(answer, _NOT_ERASED['unavailable'])
+                    return refuse(PackageError(message, code), 409)
+                expected = row['installation']  # only the app that the dialog named
             removed = await extensions.uninstall(app_id, keep_data=keep_data, expected=expected) if store else None
         except PackageError as exc:
             return refuse(exc, 409)

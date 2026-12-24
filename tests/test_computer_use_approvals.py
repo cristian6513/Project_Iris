@@ -129,20 +129,34 @@ def test_a_failed_or_wider_answer_becomes_no(tmp_path, behaviour):
     assert hermes.answers == [{"request_id": "req-1", "choice": "deny"}]
 
 
-def test_other_approvals_are_left_to_the_engine(tmp_path):
+DANGEROUS = {"pattern_key": "recursive_delete", "pattern_keys": ["recursive_delete"], "command": "rm -rf build",
+             "description": "recursive delete"}
+
+
+@pytest.mark.parametrize("choice", ["once", "deny"])
+def test_a_dangerous_command_is_asked_and_answered_once(tmp_path, choice):
+    """The engine waited five minutes for it, with the chat in silence (2026-12-22)."""
     hermes = ApprovingHermes()
-    hermes.waits = False
     bridge = make_bridge(tmp_path, hermes)
-    hermes.play(bridge.session_id, pattern_key="rm_recursive", pattern_keys=["rm_recursive"],
-                command="rm -rf build", description="delete in root path")
+    hermes.play(bridge.session_id, execution_generation=3, **DANGEROUS)
     asked = []
 
     async def asker(request):
         asked.append(request)
-        return "once"
+        return choice
 
     converse(bridge, asker)
-    assert asked == [] and hermes.answers == []
+    [request] = asked
+    assert request["command"] == "rm -rf build" and "action" not in request
+    assert hermes.answers == [{"request_id": "req-1", "choice": choice, "execution_generation": 3}]
+
+
+def test_a_dangerous_command_with_nobody_to_ask_is_refused_at_once(tmp_path):
+    hermes = ApprovingHermes()
+    bridge = make_bridge(tmp_path, hermes)
+    hermes.play(bridge.session_id, **DANGEROUS)
+    converse(bridge, None)
+    assert [answer["choice"] for answer in hermes.answers] == ["deny"]
 
 
 def test_a_question_still_open_when_the_turn_ends_is_dropped(tmp_path):

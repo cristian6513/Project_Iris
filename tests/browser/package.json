@@ -1,0 +1,8 @@
+{
+  "name": "iris-browser-tests",
+  "private": true,
+  "description": "Playwright for the browser tests of tests/js (see .github/workflows/windows-nightly.yml).",
+  "dependencies": {
+    "playwright": "1.60.0"
+  }
+}

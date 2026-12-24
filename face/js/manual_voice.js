@@ -5,7 +5,7 @@ const STREAMING_HINT = 'Opción de este perfil, también para la activación por
 /** Local controls for Hermes microphone capture. */
 export class ManualVoiceController {
     constructor({ button, fetchImpl = (...args) => fetch(...args), notice = () => {}, onState = () => {},
-        sendConversation = null, openPermissions = null, openVoiceSettings = null,
+        sendConversation = null, openPermissions = null, openVoiceSettings = null, useWindowsVoice = null,
         focusFallback = () => {} } = {}) {
         this.button = button;
         this.fetch = fetchImpl;
@@ -20,7 +20,10 @@ export class ManualVoiceController {
         this.noticeActions = {
             microphone_blocked: { label: 'Abrir Permisos', open: openPermissions },
             voice_unavailable: { label: 'Abrir ajustes de voz', open: openVoiceSettings },
+            // The online voice went silent and this PC has its own: one click, and only by that click.
+            online_voice_failed: { label: 'Usar la voz de Windows', open: useWindowsVoice, other: openVoiceSettings },
         };
+        this.noticePending = false;
         this.clientId = crypto.randomUUID(); // Per window, never shared via storage.
         this.state = { state: 'off', busy: false, revision: -1 };
         this.connected = false;
@@ -79,7 +82,7 @@ export class ManualVoiceController {
             this.conversationBar.innerHTML = `<p role="status" aria-live="polite"></p><button type="button" data-end-conversation>Terminar</button>
                 <aside class="voice-conversation-partial" hidden><small>Transcripción provisional</small><p data-conversation-partial></p></aside>
                 <div class="voice-conversation-notice" hidden><p aria-live="polite" data-voice-notice></p>
-                    <div><button type="button" data-voice-action hidden></button><button type="button" data-close-notice>Cerrar aviso</button></div>
+                    <div><button type="button" data-voice-action hidden></button><button type="button" data-voice-other hidden>Elegir otra voz</button><button type="button" data-close-notice>Cerrar aviso</button></div>
                 </div>`;
             this.conversationStatus = this.conversationBar.querySelector('[role="status"]');
             this.conversationPartial = this.conversationBar.querySelector('[data-conversation-partial]');
@@ -88,9 +91,14 @@ export class ManualVoiceController {
             this.voiceNoticeBox = this.conversationBar.querySelector('.voice-conversation-notice');
             this.voiceNoticeText = this.conversationBar.querySelector('[data-voice-notice]');
             this.voiceNoticeAction = this.conversationBar.querySelector('[data-voice-action]');
+            this.voiceNoticeOther = this.conversationBar.querySelector('[data-voice-other]');
             this.closeVoiceNotice = this.conversationBar.querySelector('[data-close-notice]');
             this.endConversationButton.addEventListener('click', () => this.endConversation());
             this.voiceNoticeAction.addEventListener('click', () => this.openNoticeSettings());
+            this.voiceNoticeOther.addEventListener('click', () => {
+                this.voiceNotice.code = 'voice_unavailable';
+                void this.openNoticeSettings();
+            });
             this.closeVoiceNotice.addEventListener('click', () => this.clearNotice(true));
             document.body.append(this.conversationBar);
         }
@@ -368,7 +376,8 @@ export class ManualVoiceController {
     async openNoticeSettings() {
         const entry = this.voiceNotice;
         const action = this.noticeActions[entry?.code]?.open;
-        if (!action) return;
+        if (!action || this.noticePending) return;
+        if (entry.code === 'online_voice_failed') return this.useWindowsVoice(entry, action);
         if (entry.code === 'voice_unavailable' && !this.endConversation()) return;
         try {
             if (await action() === false) throw new Error('Settings unavailable');
@@ -376,6 +385,23 @@ export class ManualVoiceController {
         } catch {
             if (this.voiceNotice === entry) this.showNotice('No pude abrir esta sección. Ábrela desde IRIS OS.', entry.code);
         }
+    }
+
+    /** `change` asks IRIS to check and save the voice; it resolves to the sentence to show. */
+    async useWindowsVoice(entry, change) {
+        this.noticePending = true;
+        this.render();
+        let text = '';
+        let code = '';
+        try {
+            text = await change();
+        } catch (error) {
+            text = error?.message || 'No pude cambiar la voz. Vuelve a intentarlo.';
+            code = 'voice_unavailable';
+        }
+        this.noticePending = false;
+        if (this.voiceNotice === entry) this.showNotice(text, code);
+        else this.render();
     }
 
     render() {
@@ -399,7 +425,7 @@ export class ManualVoiceController {
         this.button.dataset.state = own && busy ? (recording ? 'recording' : state) : 'off';
         this.button.setAttribute('aria-pressed', String(capturing));
         this.button.setAttribute('aria-label', recording ? 'Terminar y enviar la grabación' : 'Hablar con IRIS');
-        this.button.title = recording ? 'Terminar y enviar · Escape para cancelar' : 'Hablar directamente · Wake está en Configuración';
+        this.button.title = recording ? 'Terminar y enviar · Escape para cancelar' : 'Hablar con IRIS · La frase para llamarla se activa en Ajustes';
         const label = this.button.querySelector('[data-voice-label]');
         if (label) label.textContent = conversation ? 'Voz activa' : recording ? 'Enviar' : 'Hablar';
         if (conversation) {
@@ -458,7 +484,9 @@ export class ManualVoiceController {
             if (this.voiceNoticeText.textContent !== noticeText) this.voiceNoticeText.textContent = noticeText;
             const action = this.noticeActions[this.voiceNotice?.code];
             this.voiceNoticeAction.hidden = !action?.open;
-            this.voiceNoticeAction.textContent = action?.label || '';
+            this.voiceNoticeAction.textContent = this.noticePending ? 'Probando la voz…' : action?.label || '';
+            this.voiceNoticeAction.disabled = this.noticePending;
+            this.voiceNoticeOther.hidden = !action?.other || this.noticePending;
         }
         this.onState(this.state);
     }

@@ -26,7 +26,7 @@ def test_manual_navigation_matches_all_modules() -> None:
         html,
     )
 
-    assert len(nav_targets) == 20  # Setup and the current desktop's everyday tasks, including Licencias.
+    assert len(nav_targets) == 22  # Setup and the current desktop's everyday tasks, including Licencias.
     assert nav_targets == module_ids
     assert len(module_ids) == len(set(module_ids))
 
@@ -90,9 +90,10 @@ def test_wizard_provider_and_diagnostic_copy_matches_runtime_behavior() -> None:
     assert "23+ proveedores" not in html
     assert "Chat real con el proveedor" not in html
     assert "hermes.json" not in html
-    assert "config.yaml" in html
-    assert "sin consumir tokens" in html
-    assert "se sincronizan con el catálogo compatible con esta versión de IRIS" in html
+    # The «?» of the setup speak to a person: what it checks and what it costs, not files or tokens.
+    assert "config.yaml" not in html
+    assert "No gasta nada de tu cuenta" in html
+    assert "Si ya tienes cuenta en alguna, empieza por esa" in html
 
 
 def test_wizard_explains_cloud_secret_boundary_without_false_local_only_claim() -> None:

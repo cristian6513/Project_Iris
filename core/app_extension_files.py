@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import base64
-import hashlib
 import json
 import os
 from pathlib import Path
@@ -11,7 +10,7 @@ import stat
 
 import yaml
 
-from core.profile_paths import _plain_directory, validate_profile_home, ProfilePathError
+from core.profile_paths import _plain_directory, validate_profile_home
 
 MAX_COMPONENT_BYTES = 1024 * 1024
 PART = re.compile(r'[a-z0-9][a-z0-9_-]{0,63}')

@@ -37,7 +37,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from core.static_assets import LocalWebStaticFiles
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from core.animation_store import ANIMATION_EXTENSIONS
 from core.asset_uploads import (
@@ -49,9 +49,9 @@ from core.asset_uploads import (
     validate_asset,
 )
 from core.upload_routes import asset_upload_route
-from core.config import IRISConfig, get_iris_home
+from core.config import IRISConfig, get_iris_home, save_error
 from core.file_lock import interprocess_file_lock
-from core.fish_audio import IRIS_VOICE_ID, IRIS_VOICE_NAME
+from core.fish_audio import IRIS_VOICE_ID, IRIS_VOICE_NAME, current_model
 from core.hermes_runtime import (
     hermes_command_prefix,
     get_hermes_config_path,
@@ -61,7 +61,7 @@ from core.hermes_runtime import (
     resolve_hermes_python,
     run_hermes_cli,
 )
-from core import runtime_descriptor as runtime_policy
+from core import runtime_descriptor as runtime_policy, windows_voice
 from core.identity_api import (
     _identity_validation_error,
     router as identity_router,
@@ -80,8 +80,10 @@ from core.request_security import (
     is_loopback_host,
     is_trusted_http_host,
     is_trusted_local_origin,
+    refuse_foreign_frames,
 )
 from core.rigging_jobs import RigMethod
+from core.safe_errors import config_error, failure_detail, log_failure, told
 from core.version import __version__ as IRIS_VERSION
 from core.hermes_wake import (
     configure_hermes_wake,
@@ -103,15 +105,17 @@ logger = logging.getLogger(__name__)
 
 @contextlib.asynccontextmanager
 async def wizard_lifespan(_app):
-    from core.profile_migration import migrate_animation_profile
+    from core import animation_recovery
     from core.profile_paths import async_profile_writer, get_profile_paths
 
     paths = get_profile_paths()
     factory = runtime_policy.get_runtime().assets_root / "animations"
     async with async_profile_writer(
         "wizard", paths=paths,
-        prepare=lambda: migrate_animation_profile(factory, paths.animations),
+        prepare=lambda: animation_recovery.prepare(factory, paths.animations),
     ):
+        # The wizard opens the profile before Core: what it had to repair is told here, once.
+        await asyncio.to_thread(animation_recovery.tell, paths.home)
         try:
             yield
         finally:
@@ -194,6 +198,7 @@ async def enforce_wizard_mutation_origin(request: Request, call_next):
                 headers={"Cache-Control": "no-store"},
             )
     response = await call_next(request)
+    refuse_foreign_frames(response)  # IRIS Desktop frames the wizard from this same origin
     path = request.scope["path"]
     if path.startswith("/api/"):
         response.headers["Cache-Control"] = "no-store, private" if path == "/api/provider-models" else "no-store"
@@ -218,13 +223,16 @@ if theme_assets_dir.exists():
         name="theme-assets",
     )
 
-# IRIS OS dialogs and icons: the wizard shows the same ones as Iris (face/js/iris_dialog.js,
-# its stylesheet and face/js/os_icons.js). Only these files are served, read-only; the rest
-# of Face is not exposed.
+# IRIS OS dialogs, icons and error texts: the wizard shows the same ones as Iris (face/js/iris_dialog.js,
+# its stylesheet, face/js/os_icons.js, face/js/error_text.js and face/js/text_size.js with its
+# stylesheet). Only these files are served, read-only; the rest of Face is not exposed.
 _SHARED_UI = {
     "iris_dialog.js": ("js", "text/javascript"),
     "iris_dialog.css": ("css", "text/css"),
     "os_icons.js": ("js", "text/javascript"),
+    "error_text.js": ("js", "text/javascript"),
+    "text_size.js": ("js", "text/javascript"),
+    "text_size.css": ("css", "text/css"),
 }
 
 
@@ -308,7 +316,7 @@ class ConfigUpdate(BaseModel):
     fish_audio_api_key: str = ""
     fish_audio_voice_id: str = IRIS_VOICE_ID
     fish_audio_voice_name: str = Field(IRIS_VOICE_NAME, max_length=120)
-    fish_audio_model: Literal["s2.1-pro-free", "s2.1-pro", "s2-pro"] = "s2.1-pro-free"
+    fish_audio_model: Literal["s3-pro-free", "s3-pro", "s2.1-pro", "s2-pro"] = "s3-pro-free"
     minimax_voice_id: str = "Spanish_Wiselady"
     minimax_tts_model: str = "speech-2.8-hd"
     fish_speech_url: str = "http://127.0.0.1:8080"
@@ -344,6 +352,11 @@ class ConfigUpdate(BaseModel):
     # existing custom phrase merely because they predate this field.
     hermes_wake_mode: Literal["keep", "off", "hey_hermes", "custom"] = "keep"
     hermes_wake_phrase: str = Field("", max_length=80)
+
+    @field_validator("fish_audio_model", mode="before")
+    @classmethod
+    def _replace_retired_fish_model(cls, value: Any) -> Any:
+        return current_model(value)
 
     # --- Avatar ---
     # Empty: IRIS' included VRM. A path: the person's own model.
@@ -486,12 +499,34 @@ async def save_visual_theme(payload: VisualThemeUpdate) -> JSONResponse:
         return JSONResponse(
             {
                 "status": "error",
-                "message": "No se pudo guardar la edición visual de IRIS OS.",
-                "detail": str(exc),
+                "message": told(logger, exc, save_error(exc, "No se pudo guardar la edición visual de IRIS OS. Vuelve a elegirla.")),
             },
             status_code=500,
         )
     return JSONResponse({"status": "saved", "theme": payload.theme})
+
+
+class TextSizeUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    text_size: Literal["normal", "large", "xlarge"]
+
+
+@app.post("/api/save-text-size")
+async def save_text_size(payload: TextSizeUpdate) -> JSONResponse:
+    """«Tamaño del texto»: the same preference IRIS OS saves (core/websocket_server.py)."""
+    try:
+        config = IRISConfig.load()
+        config.text_size = payload.text_size
+        await asyncio.to_thread(config.save)
+    except Exception as exc:
+        return JSONResponse(
+            {
+                "status": "error",
+                "message": told(logger, exc, save_error(exc, "No se pudo guardar el tamaño del texto.")),
+            },
+            status_code=500,
+        )
+    return JSONResponse({"status": "saved", "text_size": config.text_size})
 
 
 class SecurityAcknowledgement(BaseModel):
@@ -532,7 +567,7 @@ def _hermes_runtime_health(timeout: float = 15.0) -> tuple[bool, str]:
         python = resolve_hermes_python()
         repo = get_hermes_repo()
         if not python or not repo.exists():
-            return False, "No se encontró el motor de IA en esta instalación."
+            return False, "No se encontró el motor de IA en esta instalación. Repáralo para instalarlo de nuevo."
         probe = "import tui_gateway.ws; print('IRIS_HERMES_RUNTIME_OK')"
         command = (
             [*hermes_command_prefix()[:-1], "-c", probe]
@@ -541,7 +576,8 @@ def _hermes_runtime_health(timeout: float = 15.0) -> tuple[bool, str]:
         )
         environment = hermes_subprocess_env()
     except ProfilePathError as exc:
-        return False, f"El perfil del motor de IA no es válido: {exc}"
+        return False, (f"El perfil del motor de IA no es válido: {exc} Cierra IRIS y ábrelo de nuevo; "
+                       "si sigue igual, repara el motor de IA.")
     try:
         result = subprocess.run(
             command,
@@ -555,15 +591,16 @@ def _hermes_runtime_health(timeout: float = 15.0) -> tuple[bool, str]:
             creationflags=(getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0),
         )
     except (OSError, subprocess.TimeoutExpired) as exc:
-        return False, f"El motor de IA no respondió: {exc}"
+        return False, told(logger, exc, "El motor de IA no respondió. Vuelve a comprobarlo; si sigue igual, repáralo.")
     output = "\n".join(part for part in (result.stdout, result.stderr) if part).strip()
     if result.returncode == 0 and "IRIS_HERMES_RUNTIME_OK" in output:
         return True, ""
     missing = re.search(r"No module named ['\"]([^'\"]+)['\"]", output)
     if missing:
-        return False, f"Falta el módulo {missing.group(1)} en la instalación del motor de IA."
+        return False, f"Falta el módulo {missing.group(1)} en la instalación del motor de IA. Repáralo para completarla."
     last_line = next((line.strip() for line in reversed(output.splitlines()) if line.strip()), "")
-    return False, (last_line[:500] or f"El runtime terminó con código {result.returncode}.")
+    logger.warning("The AI engine did not load (code %s): %s", result.returncode, last_line[:500])
+    return False, "El motor de IA no pudo arrancar. Vuelve a comprobarlo; si sigue igual, repáralo."
 
 
 def _hermes_installation_state() -> dict[str, Any]:
@@ -739,7 +776,7 @@ def _hermes_installation_state_legacy() -> dict[str, Any]:
             config_health = "unknown"
         except (OSError, yaml.YAMLError) as exc:
             config_health = "invalid"
-            config_diagnostic = str(exc)[:500]
+            config_diagnostic = config_error(exc)
 
     if config_health in {"missing", "empty", "incomplete", "invalid"}:
         config_reason = {
@@ -1252,8 +1289,8 @@ async def _download_official_installer() -> tuple[Path, dict[str, Any]]:
                     if len(payload) > _INSTALLER_MAX_BYTES:
                         raise RuntimeError("El script oficial superó el tamaño máximo permitido.")
     except httpx.HTTPError as exc:
-        detail = str(exc).strip() or type(exc).__name__
-        raise RuntimeError(f"No se pudo descargar el instalador oficial: {detail}") from exc
+        raise RuntimeError(told(logger, exc, "No se pudo descargar el instalador oficial. Comprueba tu conexión "
+                                             "y vuelve a intentarlo.")) from exc
 
     script = bytes(payload)
     metadata = _validate_installer_payload(system, script)
@@ -1440,7 +1477,9 @@ async def install_hermes_stream(request: Request) -> StreamingResponse:
         except asyncio.CancelledError:
             raise
         except Exception as exc:
-            yield f"data: {json.dumps({'type': 'error', 'message': f'Instalación detenida de forma segura: {exc}'})}\n\n"
+            message = "Instalación detenida de forma segura. " + told(
+                logger, exc, "Vuelve a intentarlo en un momento.", own=(RuntimeError,))
+            yield f"data: {json.dumps({'type': 'error', 'message': message})}\n\n"
         finally:
             if proc and proc.returncode is None:
                 await _terminate_installer_process(proc)
@@ -1509,7 +1548,7 @@ def _validated_provider_base_url(value: str) -> str:
     if not endpoint:
         return ""
     if len(endpoint) > 2048:
-        raise ValueError("La URL del endpoint es demasiado larga.")
+        raise ValueError("La dirección del servidor es demasiado larga.")
     parsed = urlparse(endpoint)
     if (
         parsed.scheme not in {"http", "https"}
@@ -1543,7 +1582,7 @@ async def _external_provider_preflight(provider: str) -> dict[str, Any] | None:
             "status": "error",
             "code": "external_command_invalid",
             "message": f"HERMES_COPILOT_ACP_ARGS de {label} no es válido.",
-            "diagnostic": str(exc),
+            "diagnostic": failure_detail(exc),
         }
     # Same argv[0] the pinned Hermes passes to Popen; the bundled engine has a
     # sealed PATH (A08.4), so only an absolute path reaches it there.
@@ -1614,7 +1653,7 @@ async def _local_provider_preflight(
                 f"No se detecta el servidor de {label}. IRIS no instala ni inicia esta aplicación. "
                 "Ábrela, activa su servidor local y reintenta."
             ),
-            "diagnostic": str(exc)[:300],
+            "diagnostic": failure_detail(exc),
         }
 
     rows = payload.get(payload_key, []) if isinstance(payload, dict) else []
@@ -1661,8 +1700,43 @@ async def start_gateway() -> JSONResponse:
         return refusal
     from core.service_start_lock import async_service_start_lock
 
-    async with async_service_start_lock("hermes"):
-        return await _start_gateway_impl()
+    if await _ensure_engine_loopback() == "written":
+        # An engine that is already up still listens on the network: only a new start moves it.
+        stopped = await _stop_running_gateway()
+        logger.warning("The engine's API was open to the network; it listens on this PC only from its next start "
+                       "(running engine stopped: %s)", bool(stopped.get("stopped")))
+    try:
+        async with async_service_start_lock("hermes"):
+            return await _start_gateway_impl()
+    except TimeoutError:
+        return _gateway_starting_elsewhere()
+
+
+def _gateway_starting_elsewhere() -> JSONResponse:
+    """Another window or Core holds the start lock: wait for its engine, never start a second one."""
+    return JSONResponse({"status": "pending", "code": "gateway_runtime_pending",
+                         "message": "El motor de IA ya se está iniciando. Espera un momento y vuelve a comprobarlo."},
+                        status_code=202)
+
+
+async def restart_dead_gateway(record: Any) -> JSONResponse:
+    """Core's supervisor (core.engine_supervisor): start the engine again only while ``record``,
+    the one that died, is still the last one. Checked with the start lock held: a stop on purpose
+    or another start that got there first leaves nothing to do."""
+    from core.engine_supervisor import engine_gone, read_record
+    from core.service_start_lock import async_service_start_lock
+
+    runtime_policy.get_runtime()
+    refusal = await asyncio.to_thread(_engine_consent_refusal)
+    if refusal is not None:
+        return refusal
+    try:
+        async with async_service_start_lock("hermes"):
+            if read_record() != record or not await asyncio.to_thread(engine_gone, record):
+                return JSONResponse({"status": "skipped"})
+            return await _start_gateway_impl()
+    except TimeoutError:
+        return _gateway_starting_elsewhere()
 
 
 def _rollback_spawned_gateway(process: subprocess.Popen) -> bool:
@@ -1716,28 +1790,33 @@ async def _llm_credentials(cfg: IRISConfig, existing_env: dict[str, str]) -> dic
 
     provider_label = (get_provider(provider) or {}).get("name") or provider or "(ninguno)"
 
+    # A person reads these sentences on the welcome screen, in the wizard and on the home.
     error = None
-    if auth_mode in {"api", "api+oauth"} and not use_oauth and not has_key and not uses_entra:
+    needs_key = auth_mode in {"api", "api+oauth"} and not use_oauth and not has_key and not uses_entra
+    needs_login = use_oauth and not has_oauth
+    if not provider and (needs_key or needs_login):
+        error = {
+            "status": "error",
+            "code": "missing_provider",
+            "message": "Falta elegir tu IA, la que piensa y responde por IRIS. "
+                       "Elígela en «Inteligencia artificial».",
+        }
+
+    elif needs_key:
         error = {
             "status": "error",
             "code": "missing_api_key",
-            "message": (
-                f"El proveedor '{provider_label}' necesita una API key"
-                + (f" ({env_key})" if env_key else "")
-                + " y no encuentro ninguna configurada. "
-                  "Pégala en el paso de proveedor antes de iniciar el Gateway."
-            ),
+            "message": f"Falta la clave de {provider_label}. "
+                       "Pégala en «Inteligencia artificial» o elige otra IA.",
             "hint_env": env_key,
         }
 
-    elif use_oauth and not has_oauth:
+    elif needs_login:
         error = {
             "status": "error",
             "code": "missing_oauth",
-            "message": (
-                f"El proveedor '{provider_label}' usa OAuth y todavía no has iniciado sesión. "
-                "Vuelve al paso de proveedor y haz clic en \"🔑 Autenticar con OAuth\"."
-            ),
+            "message": f"Falta iniciar sesión en {provider_label}. "
+                       "Pulsa «Conectar cuenta» en «Inteligencia artificial».",
         }
 
     return {"provider": provider, "api_key": api_key, "env_key": env_key, "auth_mode": auth_mode,
@@ -1775,6 +1854,28 @@ async def _ensure_nous_guest_default() -> str:
     if result == "written":
         print("[Hermes sync] nous.guest: false (the profile had not chosen)")
     return result
+
+
+async def _ensure_outage_wait_default() -> str:
+    """``wizard.hermes_config.ensure_outage_wait_default`` off the event loop; never blocks a start."""
+    from wizard.hermes_config import ensure_outage_wait_default
+
+    try:
+        return await asyncio.to_thread(ensure_outage_wait_default)
+    except Exception as exc:  # config text can hold secrets: report the type only
+        print(f"[Hermes sync] Outage wait default not applied: {type(exc).__name__}")
+        return "failed"
+
+
+async def _ensure_engine_loopback() -> str:
+    """``wizard.hermes_config.ensure_engine_loopback`` off the event loop; never blocks a start."""
+    from wizard.hermes_config import ensure_engine_loopback
+
+    try:
+        return await asyncio.to_thread(ensure_engine_loopback)
+    except Exception as exc:  # .env holds keys: report the type only
+        logger.warning("The engine's address could not be set to this PC only: %s", type(exc).__name__)
+        return "failed"
 
 
 async def _ensure_connectors_policy() -> str:
@@ -1815,9 +1916,13 @@ async def _start_gateway_impl() -> JSONResponse:
         # 2026-11-20). Hermes re-reads config.yaml when it changes, so this also covers a
         # gateway that is already up.
         await _ensure_nous_guest_default()
+        # No internet: IRIS says it in about a minute instead of five (2026-12-22).
+        await _ensure_outage_wait_default()
         # Nous' hosted connectors stay off while Permisos blocks «Conectores en la nube», also
         # for a signed-in Nous account, which nous.guest does not cover (2026-12-09).
         await _ensure_connectors_policy()
+        # Its API listens on this PC only; ``start_gateway`` already looked, a restart of a dead engine did not.
+        await _ensure_engine_loopback()
         # Idempotency and port ownership come before spawning. Besides avoiding
         # a second Hermes process on a double-click, the HTTP health probe keeps
         # an unrelated process on :8642 from being mistaken for Hermes.
@@ -1828,7 +1933,7 @@ async def _start_gateway_impl() -> JSONResponse:
             from core.request_security import is_loopback_url
             if not is_loopback_url(gateway_url):
                 return JSONResponse({"status": "error", "code": "gateway_runtime_conflict",
-                                     "message": "El runtime incluido requiere un Gateway local acreditado."}, status_code=409)
+                                     "message": "El motor de IA incluido solo funciona en este PC. Revisa su dirección en Configuración."}, status_code=409)
         port_state = await check_gateway_port(gateway_url)
         if port_state.get("ok"):
             health_state = await check_gateway_health(gateway_url)
@@ -1853,17 +1958,21 @@ async def _start_gateway_impl() -> JSONResponse:
             ownership = await asyncio.to_thread(gateway_registry_state, get_hermes_home())
             if ownership["state"] == "unverified":
                 return JSONResponse({"status": "error", "code": "gateway_runtime_conflict",
-                                     "message": "El perfil contiene un Gateway sin identidad acreditada. No se inició ni detuvo otro proceso."}, status_code=409)
+                                     "message": "Ya hay un motor de IA abierto y no pude confirmar que sea el de IRIS. No inicié ni cerré nada: reinicia el PC y vuelve a abrir IRIS."}, status_code=409)
             if ownership["verified"]:
                 return JSONResponse({"status": "pending", "code": "gateway_runtime_pending",
-                                     "message": "El Gateway de esta instalación sigue iniciándose. Espera y vuelve a comprobar su API."}, status_code=202)
+                                     "message": "El motor de IA sigue arrancando. Espera un momento y vuelve a comprobarlo."}, status_code=202)
+        else:
+            from core.engine_supervisor import engine_running
+
+            # Started by IRIS and still opening its port: a second one would fight for the profile.
+            if await asyncio.to_thread(engine_running):
+                return _gateway_starting_elsewhere()
         credentials = await _provider_preflight(cfg, existing_env)
         if credentials["error"]:
             return JSONResponse(credentials["error"])
         provider, api_key, env_key = credentials["provider"], credentials["api_key"], credentials["env_key"]
-        auth_mode, use_oauth, uses_entra = credentials["auth_mode"], credentials["use_oauth"], credentials["uses_entra"]
-        has_key, has_oauth = credentials["has_key"], credentials["has_oauth"]
-        provider_label = credentials["provider_label"]
+        auth_mode, has_oauth = credentials["auth_mode"], credentials["has_oauth"]
 
         # ── Sync only if the LLM selection changed ─────────────────────────
         # If Hermes already has the SAME provider + model + key (or has
@@ -1992,10 +2101,14 @@ async def _start_gateway_impl() -> JSONResponse:
                 rolled_back = await asyncio.to_thread(_rollback_spawned_gateway, proc)
                 return JSONResponse({"status": "error", "code": "gateway_runtime_unverified",
                                      "message": (
-                                         "No se pudo acreditar el Gateway recién lanzado; se canceló ese arranque."
+                                         "No pude confirmar que el motor de IA que arrancó sea el de IRIS, así que lo cerré. Vuelve a intentarlo."
                                          if rolled_back else
-                                         "No se pudo acreditar ni detener el Gateway recién lanzado. Ese proceso no se reutilizará."
+                                         "No pude confirmar que el motor de IA que arrancó sea el de IRIS, ni cerrarlo. Reinicia el PC y vuelve a abrir IRIS."
                                      )}, status_code=503)
+
+        from core.engine_supervisor import record_engine
+
+        await asyncio.to_thread(record_engine, proc.pid)
 
         # 4. Liveness check — poll process + port. First boot of
         #    Hermes is fast on warm cache (~5-10s) but the first ever
@@ -2033,7 +2146,8 @@ async def _start_gateway_impl() -> JSONResponse:
                 })
             # Still alive — check if api-server is listening yet.
             try:
-                with socket.create_connection(("127.0.0.1", api_port), timeout=0.4):
+                # Not on this loop: the desktop controller opens the room at the same time.
+                with await asyncio.to_thread(socket.create_connection, ("127.0.0.1", api_port), timeout=0.4):
                     pass
                 health = await check_gateway_health(f"http://127.0.0.1:{api_port}")
                 if health.get("ok"):
@@ -2049,9 +2163,8 @@ async def _start_gateway_impl() -> JSONResponse:
                 "status": "warning",
                 "code": "gateway_not_listening",
                 "message": (
-                    f"Gateway lanzado pero el puerto {api_port} no respondió "
-                    "tras 90 s. Verifica que API_SERVER_ENABLED=true en "
-                    "~/.hermes/.env. Revisa el log y reintenta."
+                    "El motor de IA arrancó, pero después de 90 segundos todavía no responde. "
+                    "Espera un poco y vuelve a comprobarlo; si sigue igual, reinicia IRIS."
                 ),
                 "pid": proc.pid,
                 "log_path": str(log_path),
@@ -2068,8 +2181,11 @@ async def _start_gateway_impl() -> JSONResponse:
         })
     except (runtime_policy.RuntimeDescriptorError, runtime_policy.RuntimePolicyError):
         raise
-    except Exception as e:
-        return JSONResponse({"status": "error", "message": f"No se pudo iniciar el Gateway: {str(e)}"})
+    except Exception as exc:
+        log_failure(logger, "The AI engine could not be started", exc)
+        return JSONResponse({"status": "error", "code": "launch_failed",
+                             "message": "No se pudo iniciar el motor de IA. Vuelve a intentarlo; "
+                                        "si sigue igual, abre Diagnóstico."})
 
 
 def _is_hermes_gateway_command(*parts: str) -> bool:
@@ -2111,8 +2227,11 @@ async def _stop_running_gateway() -> dict[str, Any]:
     Returns a dict with ``stopped`` (bool), ``pid`` (int|None), and a
     short ``detail`` string for the UI log.
     """
+    from core.engine_supervisor import forget_engine
     from core.workspace_sync import get_hermes_home
+
     home = get_hermes_home()
+    forget_engine()  # On purpose: Core must not start it again.
     if runtime_policy.get_runtime().packaged:
         from core.hermes_service_registry import stop_owned_gateway
         from core.service_start_lock import async_service_start_lock
@@ -2209,7 +2328,8 @@ async def _stop_running_gateway() -> dict[str, Any]:
                     os.kill(pid, 9)  # SIGKILL
             killed = True
         except (OSError, subprocess.TimeoutExpired) as exc:
-            return {"stopped": False, "pid": pid, "detail": f"kill failed: {exc}"}
+            return {"stopped": False, "pid": pid, "detail": told(
+                logger, exc, "Windows no dejó detener el motor de IA. Vuelve a intentarlo o reinicia el PC.")}
 
     # Wait for the configured API port to free so the immediate restart isn't
     # rejected with "address already in use".
@@ -2267,10 +2387,10 @@ async def restart_gateway() -> JSONResponse:
     except (ValueError, UnicodeDecodeError) as exc:
         body = {
             "status": "error",
-            "message": f"Gateway start returned non-JSON payload: {exc}",
+            "message": told(logger, exc, "El motor de IA no confirmó que arrancó. Vuelve a intentarlo."),
         }
     if not isinstance(body, dict):
-        body = {"status": "error", "message": "Gateway start returned non-object JSON."}
+        body = {"status": "error", "message": "El motor de IA no confirmó que arrancó. Vuelve a intentarlo."}
     body["stop"] = stop_info
     return JSONResponse(body)
 
@@ -2456,15 +2576,16 @@ async def refresh_providers_stream() -> StreamingResponse:
             # Reserved for future paths that may need a CLI on disk.
             # The current HTTP-based fetch never raises this.
             err = {"type": "error", "code": "hermes_not_found",
-                   "message": str(exc)}
+                   "message": told(logger, exc, "Falta una parte del motor de IA. Repáralo desde Configuración.")}
             yield f"data: {json.dumps(err)}\n\n"
         except TimeoutError as exc:
-            err = {"type": "error", "code": "timeout",
-                   "message": str(exc)}
+            err = {"type": "error", "code": "timeout", "message": told(
+                logger, exc, "La lista de modelos tardó demasiado. Vuelve a intentarlo.", own=(TimeoutError,))}
             yield f"data: {json.dumps(err)}\n\n"
         except OSError as exc:
-            err = {"type": "error", "code": "write_failed",
-                   "message": str(exc)}
+            err = {"type": "error", "code": "write_failed", "message": told(
+                logger, exc, "No se pudo guardar la lista de modelos. Comprueba que haya espacio en el disco "
+                             "y vuelve a intentarlo.")}
             yield f"data: {json.dumps(err)}\n\n"
         except RuntimeError as exc:
             # ``UnsupportedByEngine`` is a vestigial subclass kept for
@@ -2477,12 +2598,13 @@ async def refresh_providers_stream() -> StreamingResponse:
                 err = {"type": "error", "code": "unsupported",
                        "message": str(exc)}
             else:
-                err = {"type": "error", "code": "crashed",
-                       "message": str(exc)}
+                err = {"type": "error", "code": "crashed", "message": told(
+                    logger, exc, "No se pudo actualizar la lista de modelos. Vuelve a intentarlo.",
+                    own=(RuntimeError,))}
             yield f"data: {json.dumps(err)}\n\n"
         except Exception as exc:  # noqa: BLE001
             err = {"type": "error", "code": "crashed",
-                   "message": f"Error inesperado: {exc}"}
+                   "message": told(logger, exc, "No se pudo actualizar la lista de modelos. Vuelve a intentarlo.")}
             yield f"data: {json.dumps(err)}\n\n"
 
     return StreamingResponse(
@@ -2499,9 +2621,9 @@ async def refresh_providers_stream() -> StreamingResponse:
 @app.get("/api/auth-provider-stream")
 async def auth_provider_stream(provider: str, request: Request, auth_type: str = "oauth"):
     """Old clients must reload instead of starting an interactive CLI."""
-    _enforce_local_browser_action(request, "La autenticación OAuth")
+    _enforce_local_browser_action(request, "El inicio de sesión")
     return JSONResponse(
-        {"status": "error", "message": "Recarga el wizard para usar el acceso integrado."},
+        {"status": "error", "message": "Cierra Configuración y vuelve a abrirla para iniciar sesión."},
         status_code=410,
     )
 
@@ -2622,7 +2744,8 @@ async def test_hermes() -> JSONResponse:
                 "version": install_state.get("version") or "",
                 "diagnostic": install_state.get("diagnostic") or "",
             })
-        return JSONResponse({"status": "unreachable", "error": str(e)})
+        return JSONResponse({"status": "unreachable", "error": told(
+            logger, e, "El motor de IA no respondió. Inícialo y vuelve a comprobarlo.")})
 
 
 @app.get("/api/voices")
@@ -2672,9 +2795,9 @@ async def list_voices(lang: str = "") -> JSONResponse:
         return JSONResponse({"voices": voices, "count": len(voices)})
 
     except ImportError:
-        return JSONResponse({"voices": [], "error": "edge-tts not installed"})
+        return JSONResponse({"voices": [], "error": "Falta el componente de voces de Edge. Repara IRIS con su instalador."})
     except Exception as e:
-        return JSONResponse({"voices": [], "error": str(e)})
+        return JSONResponse({"voices": [], "error": told(logger, e, _NO_EDGE_VOICES)})
 
 
 @app.post("/api/test-audio")
@@ -2699,7 +2822,8 @@ async def test_audio(request: Request) -> JSONResponse:
         sd.wait()
         return JSONResponse({"status": "ok"})
     except Exception as e:
-        return JSONResponse({"status": "error", "message": str(e)}, status_code=500)
+        return JSONResponse({"status": "error", "message": told(
+            logger, e, "No pude reproducir el sonido. Comprueba los altavoces elegidos en Windows.")}, status_code=500)
 
 
 # ── Preview-engine cache (FIX W1) ───────────────────────
@@ -2841,7 +2965,7 @@ async def test_tts_audio(
         text = "Hola mundo, soy IRIS."
     supported = {
         "edge-tts", "coqui", "elevenlabs", "minimax",
-        "fish-speech", "fish-audio", "kokoro", "neutts", "hf-s2s",
+        "fish-speech", "fish-audio", "kokoro", "neutts", "hf-s2s", "windows",
     }
     if provider not in supported:
         return JSONResponse({
@@ -2967,10 +3091,8 @@ async def test_tts_audio(
             # instead of a generic 500 stack trace.
             return JSONResponse({
                 "status":  "error",
-                "message": (
-                    f"No se pudo inicializar '{provider}': "
-                    f"{type(ce).__name__}: {ce}"
-                ),
+                "message": told(logger, ce, f"No se pudo iniciar la voz '{provider}'. Revisa su configuración y "
+                                            "vuelve a probarla."),
             }, status_code=503)
         audio_bytes, _viseme = await asyncio.wait_for(
             engine.speak(text), timeout=speak_timeout,
@@ -2978,18 +3100,20 @@ async def test_tts_audio(
 
         if not audio_bytes or audio_bytes == b"FALLBACK_FAILED":
             # A local engine reports why it failed; show that instead of a guess.
-            reports_reason = local_engine or provider in {"fish-audio", "edge-tts"}
+            reports_reason = local_engine or provider in {"fish-audio", "edge-tts", "windows"}
             reason = str(getattr(engine, "last_error", "") or "").strip() if reports_reason else ""
-            label = {"fish-audio": "Fish Audio", "edge-tts": "Edge-TTS"}.get(provider, f"El proveedor '{provider}'")
+            label = {"fish-audio": "Fish Audio", "edge-tts": "La voz de Microsoft",
+                     "windows": "La voz de Windows"}.get(provider, f"El proveedor '{provider}'")
             return JSONResponse({
                 "status":  "error",
                 "message": (
                     f"{label} no produjo audio: {reason}" if reason else (
-                        f"El proveedor '{provider}' no produjo audio. "
-                        "Revisa los logs (puede faltar API key, modelo no descargado, "
-                        "o referencia de voz para NeuTTS/Qwen3-TTS Base)."
+                        "Esta voz no produjo audio. Puede faltar su clave, terminar su descarga "
+                        "o la grabación de la voz que quieres copiar."
                     )
                 ),
+                # The screen then offers the voice this PC already has, with one click.
+                **({"offer": "windows"} if provider == "edge-tts" and windows_voice.supported() else {}),
             }, status_code=502)
 
         # Heuristic content-type — edge-tts ships MP3, the rest of our
@@ -3025,7 +3149,7 @@ async def test_tts_audio(
     except Exception as e:
         return JSONResponse({
             "status":  "error",
-            "message": f"{type(e).__name__}: {e}",
+            "message": told(logger, e, "No pude generar el audio de prueba. Vuelve a intentarlo en un momento."),
         }, status_code=500)
 
 
@@ -3057,12 +3181,12 @@ async def test_tts(request: Request, provider: str = "edge-tts", voice: str = "e
         elif provider == "elevenlabs":
             return JSONResponse({
                 "status": "info",
-                "message": "ElevenLabs requiere una API key. "
+                "message": "ElevenLabs necesita su clave. "
                            "Configúrala en IRIS_ELEVENLABS_API_KEY.",
             })
 
         elif provider == "fish-audio":
-            return JSONResponse({"status": "info", "message": "Fish Audio necesita tu API key y una voz. Usa «Escuchar voz seleccionada» para generar una muestra."})
+            return JSONResponse({"status": "info", "message": "Fish Audio necesita tu clave y una voz. Usa «Escuchar voz seleccionada» para generar una muestra."})
         elif provider == "fish-speech":
             config = IRISConfig.load()
             try:
@@ -3091,7 +3215,8 @@ async def test_tts(request: Request, provider: str = "edge-tts", voice: str = "e
         return JSONResponse({"status": "error", "message": f"Provider desconocido: {provider}"})
 
     except Exception as e:
-        return JSONResponse({"status": "error", "message": str(e)}, status_code=500)
+        return JSONResponse({"status": "error", "message": told(
+            logger, e, "No pude comprobar esa voz. Revisa tu conexión y la clave, y vuelve a intentarlo.")}, status_code=500)
 
 
 @app.get("/api/tts-voices")
@@ -3108,7 +3233,7 @@ async def list_tts_voices() -> JSONResponse:
         ]
         return JSONResponse({"voices": spanish})
     except Exception as e:
-        return JSONResponse({"status": "error", "message": str(e)})
+        return JSONResponse({"status": "error", "message": told(logger, e, _NO_EDGE_VOICES)})
 
 
 _VOICE_CLONE_PROVIDERS = {
@@ -3142,7 +3267,7 @@ def _clone_wav_duration(audio_bytes: bytes) -> float:
         raise ValueError("El audio supera el máximo de 20 MB.")
     if len(audio_bytes) < 44 or audio_bytes[:4] != b"RIFF" or audio_bytes[8:12] != b"WAVE":
         raise ValueError(
-            "La muestra debe llegar como WAV PCM. Vuelve a seleccionarla para que el wizard la normalice."
+            "La muestra debe llegar como WAV PCM. Vuelve a seleccionarla para que IRIS la prepare."
         )
     try:
         with wave.open(io.BytesIO(audio_bytes), "rb") as wav:
@@ -3157,6 +3282,24 @@ def _clone_wav_duration(audio_bytes: bytes) -> float:
     if rate < 16_000 or rate > 44_100:
         raise ValueError("La referencia debe tener una frecuencia entre 16 y 44.1 kHz.")
     return frames / rate if rate else 0.0
+
+
+_VOICE_NOT_SAVED = "No se pudo guardar la voz. Comprueba que haya espacio en el disco y vuelve a intentarlo."
+_NO_EDGE_VOICES = "No pude leer la lista de voces. Comprueba tu conexión y vuelve a intentarlo."
+
+
+def _clone_refused(service: str, response: httpx.Response) -> str:
+    """Why a cloud service did not clone the voice; its raw answer goes to the log only."""
+    from core.background_tasks import redact
+
+    status = response.status_code
+    logger.warning("%s refused the voice clone (HTTP %d): %s", service, status, redact(response.text)[:200])
+    if status in {401, 403}:
+        return f"{service} no aceptó la clave. Revísala y comprueba que tu plan permita clonar voces."
+    if status in {402, 429}:
+        return f"{service} no aceptó la petición: revisa el saldo o el límite de tu plan."
+    return (f"{service} no pudo clonar la voz (código {status}). Prueba con otro audio, limpio y de una sola "
+            "persona, o vuelve a intentarlo más tarde.")
 
 
 def _validate_clone_duration(provider: str, duration: float) -> None:
@@ -3346,7 +3489,7 @@ async def _clone_voice_impl(
         if not resolved_key:
             return JSONResponse({
                 "status": "error",
-                "error": "Introduce una API key de ElevenLabs para crear la voz.",
+                "error": "Pega tu clave de ElevenLabs para crear la voz.",
             }, status_code=400)
 
         try:
@@ -3384,14 +3527,11 @@ async def _clone_voice_impl(
                     "duration": round(duration, 1),
                 })
             else:
-                error_msg = response.text[:200]
-                return JSONResponse({
-                    "status": "error",
-                    "error": f"ElevenLabs {response.status_code}: {error_msg}",
-                }, status_code=502)
+                return JSONResponse({"status": "error", "error": _clone_refused("ElevenLabs", response)}, status_code=502)
 
         except Exception as e:
-            return JSONResponse({"status": "error", "error": str(e)}, status_code=502)
+            return JSONResponse({"status": "error", "error": told(
+                logger, e, "No pude clonar la voz con ElevenLabs. Comprueba tu conexión y vuelve a intentarlo.")}, status_code=502)
 
     # ── MiniMax Voice Clone ──
     elif provider == "minimax":
@@ -3399,7 +3539,7 @@ async def _clone_voice_impl(
         if not resolved_key:
             return JSONResponse({
                 "status": "error",
-                "error": "Introduce una API key de MiniMax para crear la voz.",
+                "error": "Pega tu clave de MiniMax para crear la voz.",
             }, status_code=400)
 
         try:
@@ -3462,13 +3602,11 @@ async def _clone_voice_impl(
                     "duration": round(duration, 1),
                 })
             else:
-                return JSONResponse({
-                    "status": "error",
-                    "error": f"MiniMax {response.status_code}: {response.text[:200]}",
-                }, status_code=502)
+                return JSONResponse({"status": "error", "error": _clone_refused("MiniMax", response)}, status_code=502)
 
         except Exception as e:
-            return JSONResponse({"status": "error", "error": str(e)}, status_code=502)
+            return JSONResponse({"status": "error", "error": told(
+                logger, e, "No pude clonar la voz con MiniMax. Comprueba tu conexión y vuelve a intentarlo.")}, status_code=502)
 
     # ── Coqui XTTS (local reference audio) ──
     elif provider == "coqui":
@@ -3491,7 +3629,7 @@ async def _clone_voice_impl(
                 "message": "Referencia guardada y Coqui cambiado a XTTS v2 para clonación local.",
             })
         except Exception as e:
-            return JSONResponse({"status": "error", "error": f"Coqui save failed: {e}"}, status_code=500)
+            return JSONResponse({"status": "error", "error": told(logger, e, _VOICE_NOT_SAVED)}, status_code=500)
 
     # ── HF speech-to-speech / Qwen3-TTS Base clone ──
     elif provider == "hf-s2s":
@@ -3549,7 +3687,7 @@ async def _clone_voice_impl(
             })
         except Exception as e:
             return JSONResponse({
-                "status": "error", "error": f"Qwen3-TTS save failed: {e}",
+                "status": "error", "error": told(logger, e, _VOICE_NOT_SAVED),
             }, status_code=500)
 
     # ── NeuTTS Voice Clone (on-device, no API call) ──
@@ -3606,7 +3744,7 @@ async def _clone_voice_impl(
                 ),
             })
         except Exception as e:
-            return JSONResponse({"status": "error", "error": f"NeuTTS save failed: {e}"}, status_code=500)
+            return JSONResponse({"status": "error", "error": told(logger, e, _VOICE_NOT_SAVED)}, status_code=500)
 
     # ── Fish Speech S2 inline reference ──
     transcript = (transcript or "").strip()
@@ -3638,7 +3776,7 @@ async def _clone_voice_impl(
             "message": "Referencia local guardada para el servidor Fish Speech S2.",
         })
     except Exception as e:
-        return JSONResponse({"status": "error", "error": f"Fish Speech save failed: {e}"}, status_code=500)
+        return JSONResponse({"status": "error", "error": told(logger, e, _VOICE_NOT_SAVED)}, status_code=500)
 
 
 @asset_upload_route(app, "/api/upload-model")
@@ -3740,7 +3878,8 @@ def list_animation_slots() -> JSONResponse:
         # Preserve the existing validation response, but signal a read outage
         # as unavailable rather than claiming a successful empty catalog.
         return JSONResponse(
-            {"slots": [], "error": f"manifest.json unreadable: {e}"},
+            {"slots": [], "error": told(logger, e, "No pude leer la lista de animaciones. Vuelve a abrir la página; "
+                                                   "si sigue igual, repara IRIS con su instalador.")},
             status_code=503 if isinstance(e, (OSError, AnimationStoreError)) else 200,
         )
 
@@ -3889,16 +4028,16 @@ def _tts_config_error(config: IRISConfig) -> tuple[str, str] | None:
             return "missing_voice_reference_file", "La referencia WAV de Coqui ya no existe. Vuelve a cargar o clonar la voz."
     elif config.tts_provider == "elevenlabs":
         if not (config.elevenlabs_api_key or "").strip():
-            return "missing_tts_api_key", "ElevenLabs requiere una API key para generar voz."
+            return "missing_tts_api_key", "ElevenLabs necesita tu clave para hablar."
         if not (config.elevenlabs_voice_id or "").strip():
             return "missing_tts_voice_id", "ElevenLabs requiere seleccionar o clonar una voz antes de guardar."
     elif config.tts_provider == "minimax" and not (config.minimax_api_key or "").strip():
-        return "missing_tts_api_key", "MiniMax TTS necesita una API key; la cuenta conectada del motor de IA no la sustituye."
+        return "missing_tts_api_key", "MiniMax necesita su propia clave para la voz; la cuenta conectada para la IA no la sustituye."
     elif config.tts_provider == "fish-audio":
         from core.fish_audio import FishAudioError, validate_model, validate_voice_id
 
         if not config.fish_audio_api_key.strip():
-            return "missing_tts_api_key", "Fish Audio requiere tu API key para generar voz."
+            return "missing_tts_api_key", "Fish Audio necesita tu clave para hablar."
         try:
             validate_model(config.fish_audio_model)
             # No voice yet means Iris's official one, as core/tts.py speaks it.
@@ -3962,7 +4101,7 @@ _FINAL_SAVE_GENERATIONS: dict[str, int] = {}
 
 
 _VOICE_SELECTION_FIELDS = {
-    "edge-tts": {"edge_tts_voice"}, "kokoro": {"kokoro_voice"},
+    "edge-tts": {"edge_tts_voice"}, "kokoro": {"kokoro_voice"}, "windows": set(),
     "elevenlabs": {"elevenlabs_api_key", "elevenlabs_voice_id"},
     "minimax": {"minimax_api_key", "minimax_voice_id", "minimax_tts_model"},
     "fish-audio": {"fish_audio_api_key", "fish_audio_voice_id", "fish_audio_voice_name", "fish_audio_model"},
@@ -4103,7 +4242,7 @@ async def _save_config_impl(config: ConfigUpdate) -> JSONResponse:
 
     supported_tts = {
         "edge-tts", "coqui", "elevenlabs", "minimax",
-        "fish-speech", "fish-audio", "kokoro", "neutts", "hf-s2s",
+        "fish-speech", "fish-audio", "kokoro", "neutts", "hf-s2s", "windows",
     }
     if config.tts_provider not in supported_tts:
         return JSONResponse({
@@ -4190,9 +4329,8 @@ async def _save_config_impl(config: ConfigUpdate) -> JSONResponse:
             # be a false positive.
             if known and config.edge_tts_voice not in known:
                 warnings.append(
-                    f"La voz '{config.edge_tts_voice}' no aparece en el catálogo "
-                    "de Edge-TTS. Revisa el id (p. ej. 'es-MX-DaliaNeural'). "
-                    "Se guardó igualmente pero la síntesis fallará en chat."
+                    f"La voz «{config.edge_tts_voice}» no aparece entre las voces de Microsoft. "
+                    "Se guardó, pero puede que IRIS no hable: elige otra en «Voz»."
                 )
         elif config.tts_provider == "kokoro" and config.kokoro_voice:
             if config.kokoro_voice not in _KOKORO_KNOWN_VOICES:
@@ -4255,7 +4393,8 @@ async def _save_config_impl(config: ConfigUpdate) -> JSONResponse:
                     iris_skill_sync.get("detail") or "No se instaló la skill iris-os."
                 ))
         except Exception as exc:
-            message = f"No se pudo instalar la skill iris-os en el motor de IA: {exc}"
+            message = told(logger, exc, "No se pudo instalar la skill iris-os en el motor de IA. IRIS lo intentará "
+                                        "otra vez al abrirse.")
             warnings.append(message)
             iris_skill_sync = {"ok": False, "status": "error", "detail": message}
 
@@ -4288,7 +4427,8 @@ async def _save_config_impl(config: ConfigUpdate) -> JSONResponse:
                     **wake_settings,
                 }
             except Exception as exc:
-                message = f"No se pudo configurar la activación por voz del motor de IA: {exc}"
+                message = "No se pudo configurar la activación por voz del motor de IA. " + told(
+                    logger, exc, "Podrás hacerlo después desde IRIS OS.", own=(ValueError,))
                 warnings.append(message)
                 wake_sync = {"ok": False, "detail": message}
 
@@ -4349,7 +4489,7 @@ async def provider_models(payload: ProviderModelsRequest, request: Request) -> J
 
     def answer(body, status=200):
         messages = {
-            "missing_api_key": "Pega la API key de este proveedor antes de cargar sus modelos.",
+            "missing_api_key": "Pega la clave de este proveedor antes de cargar sus modelos.",
             "missing_oauth": "Conecta tu cuenta antes de cargar sus modelos.",
             "invalid_credentials": "El proveedor rechazó la credencial. Revísala y vuelve a intentar.",
             "plan_unknown": "No se pudo comprobar tu plan. Reintenta para consultar los modelos de tu cuenta.",
@@ -4490,7 +4630,7 @@ async def save_llm_selection(payload: LLMSelectionUpdate) -> JSONResponse:
             {
                 "status": "error",
                 "code": "oauth_not_supported",
-                "message": "Este proveedor no admite conectar la cuenta. Usa una API key.",
+                "message": "Este proveedor no permite iniciar sesión. Usa una clave.",
             },
             status_code=400,
         )
@@ -4563,7 +4703,7 @@ async def save_llm_selection(payload: LLMSelectionUpdate) -> JSONResponse:
             {
                 "status": "error",
                 "code": "missing_api_key",
-                "message": "Pega una API key válida antes de guardar e iniciar el motor de IA.",
+                "message": "Pega una clave válida antes de guardar.",
                 "hint_env": env_key,
             },
             status_code=400,
@@ -4574,7 +4714,7 @@ async def save_llm_selection(payload: LLMSelectionUpdate) -> JSONResponse:
             {
                 "status": "error",
                 "code": "missing_base_url",
-                "message": "Indica el endpoint completo de este proveedor antes de guardar.",
+                "message": "Escribe la dirección completa del servidor antes de guardar.",
             },
             status_code=400,
         )
@@ -4648,7 +4788,8 @@ async def save_llm_selection(payload: LLMSelectionUpdate) -> JSONResponse:
                     "message": "No se pudo guardar el proveedor en la configuración del motor de IA.",
                     "provider": cfg.llm_provider,
                     "model": cfg.llm_model,
-                    "hermes": {"ok": False, "method": "error", "detail": str(e)},
+                    "hermes": {"ok": False, "method": "error", "detail": told(
+                        logger, e, "Vuelve a guardarlo en un momento.", own=(ValueError,))},
                 },
                 status_code=500,
             )
@@ -4801,14 +4942,14 @@ async def add_llm_provider(payload: AdditionalProviderRequest) -> JSONResponse:
         if not await asyncio.to_thread(
                 lambda: any(c and has_hermes_auth_profile(c, auth_type="oauth") for c in candidates)):
             return JSONResponse({"status": "error", "code": "missing_oauth",
-                                 "message": "Completa el inicio de sesión con OAuth antes de agregarlo."},
+                                 "message": "Termina de iniciar sesión antes de agregarlo."},
                                 status_code=400)
         return JSONResponse({"status": "saved", "provider": provider, "name": name, "auth": "oauth",
                              "hermes": "unchanged"})
     api_key = payload.api_key.strip()
     if not api_key:
         return JSONResponse({"status": "error", "code": "missing_api_key",
-                             "message": "Pega la API key de este proveedor para agregarlo."}, status_code=400)
+                             "message": "Pega la clave de este proveedor para agregarlo."}, status_code=400)
     try:
         written = await asyncio.to_thread(write_provider_api_key, provider, api_key)
     except ProviderIsMain:
@@ -4817,7 +4958,7 @@ async def add_llm_provider(payload: AdditionalProviderRequest) -> JSONResponse:
                             status_code=409)
     except ValueError:
         return JSONResponse({"status": "error", "code": "invalid_api_key",
-                             "message": "La API key debe ser una sola línea, sin espacios."}, status_code=400)
+                             "message": "La clave debe ser una sola línea, sin espacios."}, status_code=400)
     return JSONResponse({"status": "saved", "provider": provider, "name": name, "auth": "api", "hermes": written})
 
 
@@ -4855,7 +4996,8 @@ async def import_hermes_config() -> JSONResponse:
         derived = await asyncio.to_thread(_derive_llm_from_hermes)
     except Exception as exc:
         return JSONResponse(
-            {"status": "error", "message": f"No pude leer la configuración del motor de IA: {exc}"},
+            {"status": "error", "message": told(
+                logger, exc, "No pude leer la configuración del motor de IA. Vuelve a intentarlo.")},
             status_code=500,
         )
 
@@ -5050,8 +5192,9 @@ async def install_extra_stream(
         except (runtime_policy.RuntimePolicyError, extras_manager.ProfilePathError) as exc:
             yield _sse({"type": "error", "code": "not_allowed", "message": str(exc)})
         except Exception as exc:
-            logger.exception("Extra %s operation failed", extra)
-            yield _sse({"type": "error", "code": "install_failed", "message": f"{type(exc).__name__}: {exc}"})
+            logger.error("Extra %s operation failed", extra)
+            yield _sse({"type": "error", "code": "install_failed", "message": told(
+                logger, exc, "La instalación no se completó. Vuelve a intentarlo.")})
         finally:
             # Disconnect or cancellation: stop before commit and wait so the
             # staging directory is gone before the operation is released.
@@ -5150,7 +5293,8 @@ async def health_check_stream() -> StreamingResponse:
             }
             yield f"data: {json.dumps(done)}\n\n"
         except Exception as exc:
-            yield f"data: {json.dumps({'type': 'error', 'message': str(exc)})}\n\n"
+            message = told(logger, exc, "La comprobación no terminó. Vuelve a intentarlo en un momento.")
+            yield f"data: {json.dumps({'type': 'error', 'message': message})}\n\n"
 
     return StreamingResponse(
         event_stream(),
@@ -5168,7 +5312,7 @@ _PUBLIC_CONFIG_FIELDS = frozenset({
     "assistant_name", "language", "personality_template", "personality_instructions",
     "personality_traits", "custom_backstory", "include_iris_backstory",
     "legacy_personality_file_enabled", "custom_personality",
-    "visual_theme", "visual_theme_selected", "hermes_security_acknowledged",
+    "visual_theme", "visual_theme_selected", "text_size", "hermes_security_acknowledged",
     "hermes_url", "hermes_model", "use_picoclaw", "picoclaw_binary",
     "llm_provider", "llm_model", "llm_use_oauth", "channels",
     "stt_provider", "whisper_model", "whisper_api_url",
@@ -5361,9 +5505,9 @@ async def launch_iris_endpoint() -> JSONResponse:
         handle = await asyncio.to_thread(launch_iris)
     except RuntimeError as exc:
         # launch_iris raises RuntimeError for race conditions and
-        # boot failures — bubble up as 500 so the UI surfaces the
-        # message verbatim.
-        raise HTTPException(status_code=500, detail=str(exc)) from exc
+        # boot failures, with a sentence the UI shows as it is.
+        raise HTTPException(status_code=500, detail=told(
+            logger, exc, "No pude abrir IRIS. Vuelve a intentarlo.", own=(RuntimeError,))) from exc
 
     return JSONResponse({
         "status": "launched",
@@ -5431,7 +5575,11 @@ if __name__ == "__main__":
     import threading
     import time
 
-    if "--voice" in sys.argv[1:]:
+    from core.event_loop import run as run_event_loop
+
+    # Straight to one section: the voice, or the AI when it is the step that is missing.
+    section = next((name for name in ("voice", "ai") if f"--{name}" in sys.argv[1:]), "")
+    if section:
         import socket
         from urllib.request import urlopen
 
@@ -5445,7 +5593,7 @@ if __name__ == "__main__":
                     with urlopen(base, timeout=0.75) as response:
                         existing = json.loads(response.read(512))
                     if existing == {"message": "IRIS Setup Wizard", "ui": "/ui/index.html"}:
-                        webbrowser.open(base + "/ui/?section=voice")
+                        webbrowser.open(f"{base}/ui/?section={section}")
                         raise SystemExit(0)
                 except (ValueError, OSError):
                     pass
@@ -5453,14 +5601,14 @@ if __name__ == "__main__":
             port = listener.getsockname()[1]
             server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port))
 
-            def open_voice_when_ready():
+            def open_section_when_ready():
                 while not server.started and not server.should_exit:
                     time.sleep(0.05)
                 if server.started:
-                    webbrowser.open(f"http://127.0.0.1:{port}/ui/?section=voice")
+                    webbrowser.open(f"http://127.0.0.1:{port}/ui/?section={section}")
 
-            threading.Thread(target=open_voice_when_ready, daemon=True).start()
-            server.run(sockets=[listener])
+            threading.Thread(target=open_section_when_ready, daemon=True).start()
+            run_event_loop(server.serve(sockets=[listener]))
         raise SystemExit(0 if server.started else 1)
     
     # Abrir el navegador tras esperar 1 segundo a que uvicorn inicie
@@ -5473,5 +5621,10 @@ if __name__ == "__main__":
     print("🧙 Iniciando Setup Wizard de IRIS...")
     # The wizard can install programs and write credentials. LAN pairing is
     # intentionally limited to the finished IRIS Face; setup stays local.
-    uvicorn.run("wizard.app:app", host="127.0.0.1", port=8000, reload=False)
+    server = uvicorn.Server(uvicorn.Config("wizard.app:app", host="127.0.0.1", port=8000))
+    try:
+        run_event_loop(server.serve())
+    except KeyboardInterrupt:
+        pass
+    raise SystemExit(0 if server.started else 1)
 

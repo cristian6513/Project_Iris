@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { errorText } from '../../face/js/error_text.js';
 import { readFile } from 'node:fs/promises';
 import { DesktopHome, HomePreferences, homeLayout, orderedHomeRefs, hidingDescription, drawerApps } from '../../face/js/os_desktop_home.js';
 const initial = () => ({ schema: 'iris.desktop-home/v1', revision: 0, shortcuts: ['theme', 'player'], hidden_apps: [], order: [] });
@@ -138,10 +139,10 @@ test('F17: the shell takes Store changes in live — new views, retired apps and
     const registry = { hasOwnCode: (id) => ids.has(id), get: (id) => (ids.has(id) ? { id } : null) };
     const log = [];
     let changes = { added: ['nuevo'], removed: ['viejo'], updated: ['demo'] };
-    const methods = new Function('OS_APPS', 'reloadInstalledApps', 'refreshAppCatalog', 'document', 'CSSStyleSheet',
+    const methods = new Function('OS_APPS', 'reloadInstalledApps', 'refreshAppCatalog', 'document', 'CSSStyleSheet', 'errorText',
         `return ({${grab('refreshInstalledApps')}, ${grab('_retireInstalledApp')}, ${grab('_ensureAppView')}})`)(
         registry, async () => { log.push('reload'); if (!changes) throw new Error('offline'); return { changes }; }, () => log.push('catalog'),
-        { createElement: () => ({ dataset: {} }), adoptedStyleSheets: [] }, undefined);
+        { createElement: () => ({ dataset: {} }), adoptedStyleSheets: [] }, undefined, errorText);
     const removedView = { replaceChildren: () => log.push('clear:viejo'), remove: () => log.push('view-removed:viejo') };
     const demoView = { replaceChildren: () => log.push('clear:demo'), remove: () => log.push('view-removed:demo') };
     const container = { append: (view) => log.push(`view-added:${view.dataset.appView}`) };

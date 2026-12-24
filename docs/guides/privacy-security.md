@@ -27,8 +27,7 @@ motor está disponible. IRIS no mantiene un segundo detector paralelo.
 - botón/estado visible mientras está armada;
 - comprobación de motor, dispositivo, STT y TTS;
 - pausa durante la respuesta para evitar autoactivación;
-- micrófono cerrado al terminar cada captura manual o de Wake (desde QA31; antes
-  Hermes lo dejaba abierto, sin grabar, hasta cerrar Iris);
+- micrófono cerrado al terminar cada captura manual o de Wake;
 - nueva sesión u orden solo después de detectar la frase;
 - chat escrito siempre disponible como alternativa.
 
@@ -42,7 +41,7 @@ correspondiente. IRIS usa una concesión por superficie para evitar capturas
 simultáneas. El modo Espejo y el mocap facial del usuario se retiraron de Face y
 Companion: la percepción no copia tu cara al avatar.
 
-Desde QA33, la app de escritorio y el Companion ya no muestran el aviso de
+La app de escritorio y el Companion no muestran el aviso de
 WebView2 cada vez que se abre la cámara o el micrófono: lo conceden solo a la
 propia página local de IRIS (el Companion, solo la cámara), sin guardarlo en el
 perfil de WebView2. Lo que decide si se usan son tus **Permisos** de IRIS y la
@@ -67,7 +66,7 @@ a petición puede salir al proveedor elegido. La imagen validada se conserva en
 memoria para ese turno; el destino y los permisos deben comprobarse antes de
 capturar. Abrir la cámara no autoriza enviar imágenes automáticamente.
 
-## Acciones de escritorio que Iris decide hacer — desde QA32
+## Acciones de escritorio que Iris decide hacer
 
 En una conversación que empezaste en este equipo, Iris puede usar unas pocas
 acciones fijas, cada una con su permiso en Permisos (todas en «Preguntar» de
@@ -89,7 +88,7 @@ mensajes de apps y dispositivos de la red local no pueden pedirlas. «Preguntar�
 muestra un aviso escrito por IRIS OS; «Permitir» lo hace sin aviso. En ambos
 casos el chat dice qué hizo Iris, y Permisos lo registra sin títulos de ventana.
 
-## Tareas en segundo plano — desde QA33
+## Tareas en segundo plano
 
 Un encargo largo lo hace un agente de apoyo del motor de IA, en su propia sesión
 y con las herramientas que ese perfil ya tiene habilitadas. Delegar no da
@@ -129,7 +128,7 @@ permisos nuevos.
 - **Origen:** solo desde el chat o la voz en este equipo; Telegram, las
   automatizaciones y los dispositivos de la red no pueden iniciarlas.
 
-## Modo juego en Companion — fuente posterior a QA27
+## Modo juego en Companion
 
 `screen.game_session` autoriza una sesión con una ventana elegida y un destino
 de visión confirmado. Empieza a petición; los comentarios periódicos requieren
@@ -144,7 +143,7 @@ Pausar comentarios conserva la transmisión para preguntas. Silenciar corta la
 voz y pausa los comentarios; reactivar voz no los reanuda. Salir, ocultar o
 desconectar Companion, revocar permisos o cambiar de conversación/destino termina
 la sesión. El indicador y la salida siguen en Solo avatar. No se restaura una
-sesión tras reconectar. [Uso y límites](desktop-companion.md#modo-juego-experimental--fuente-posterior-a-qa27).
+sesión tras reconectar. [Uso y límites](desktop-companion.md#modo-juego-experimental).
 
 La fase 3 añade objetivo/notas y seis entradas recientes de esa partida en RAM.
 Se incluyen como contexto del proveedor, sin imágenes guardadas ni otro modelo
@@ -169,8 +168,7 @@ Un intento ambiguo no se repite automáticamente al reiniciar.
 
 El silencio de Iris tiene control explícito. La consulta de notificaciones de
 Windows es una señal adicional, no una garantía de detectar todo Focus/No
-molestar moderno. Estas funciones están incluidas en QA16;
-su [guía](automations.md) separa los permisos y sus límites.
+molestar moderno. Su [guía](automations.md) separa los permisos y sus límites.
 
 ## Proveedores remotos
 
@@ -196,6 +194,15 @@ el historial y solo admite el resultado final como orden.
 
 El OAuth de proveedores de IA lo administra Hermes. Las API keys deben guardarse
 en la configuración prevista, no en Git ni en el historial de la terminal.
+
+Las claves de las voces en la nube (ElevenLabs, MiniMax y Fish Audio) están en
+`config.json`, en tu carpeta de IRIS, protegidas por Windows (DPAPI) para tu
+usuario: quien copie el archivo no puede leerlas. Las que guardó una versión
+anterior se protegen al abrir IRIS. En otro equipo o con otro usuario de Windows
+hay que pegarlas de nuevo, y también si vuelves a una versión de IRIS anterior a
+este cambio. Las copias de seguridad que IRIS hizo antes del cambio, y el uso en
+Linux o Docker, conservan esas claves sin proteger. No impide que un programa
+que se ejecuta con tu usuario las use.
 
 Las cuentas Google de **Conexiones** son una integración distinta: el cliente
 OAuth personal y sus tokens quedan protegidos con DPAPI para el usuario de
@@ -234,6 +241,12 @@ Wizard y Core se enlazan a loopback por defecto. Habilitar LAN permite que
 otros dispositivos alcancen la superficie publicada y cambia el modelo de
 amenaza.
 
+Solo se abre Core. El motor de IA escucha siempre en `127.0.0.1`: los otros
+dispositivos hablan con Iris, nunca con él. Las versiones hasta la 0.9.13
+también abrían el motor al activar LAN; al iniciar el motor, Iris corrige esos
+perfiles (`API_SERVER_HOST` en el `.env` del motor) y lo reinicia si seguía
+abierto. Un valor puesto a mano también se corrige.
+
 Un teléfono emparejado ve a Iris, habla con ella y usa el modo remoto. Por HTTP
 solo lee lo que eso necesita: el estado, la configuración pública (nombre,
 avatar, tema), el avatar, sus animaciones, los ajustes de imagen, las imágenes
@@ -245,7 +258,8 @@ abrir Configuración.
 Una página de otro sitio abierta en tu navegador no puede usar las rutas
 `/api/` de Iris: el navegador marca esas peticiones como «cross-site» y Core
 las rechaza. Solo pasa así el Companion, que se identifica con su código de
-emparejamiento.
+emparejamiento. Tampoco puede mostrar la habitación ni Configuración dentro de
+un marco (`frame-ancestors`): solo lo hace Iris Desktop, desde este equipo.
 
 - utiliza el emparejamiento previsto;
 - no publiques los puertos directamente en internet;
@@ -266,7 +280,7 @@ autoarranque del Gateway. La aplicación:
 - debe validar los artefactos antes de reparar/instalar;
 - no debe aceptar páginas o comandos de orígenes arbitrarios;
 - usa la voz manual solo con su token de emparejamiento y desde el mismo equipo;
-  sigue sujeto al permiso del micrófono (QA31).
+  sigue sujeto al permiso del micrófono.
 
 ## Actualizaciones
 

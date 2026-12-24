@@ -68,12 +68,14 @@ El build:
 - pone un hash en el nombre de CSS, JS, imágenes y fuentes, así que se pueden guardar
   en caché un año sin que nadie vea versiones viejas;
 - convierte en absolutas las URLs de SEO (canonical, Open Graph, JSON-LD);
-- genera `robots.txt`, `sitemap.xml` y, si configuras un contacto, `security.txt`;
+- pone el correo de `contact.email` en `/privacidad/` y `/terminos/`, y falla si está vacío;
+- genera `robots.txt`, `sitemap.xml` y `security.txt`, que remite a `/privacidad/#contacto`;
+- avisa mientras `/privacidad/` o `/terminos/` sigan marcadas como borrador (`data-draft`);
 - comprueba que no falte ningún archivo y que nada rompa la CSP;
 - precomprime todo en gzip y brotli;
 - genera la configuración de nginx para tu dominio.
 
-`tests/js/pagina_iris_site.test.mjs` ejecuta el build en CI.
+`tests/js/pagina_iris_site.test.mjs` y `tests/js/pagina_iris_legal.test.mjs` ejecutan el build en CI.
 
 ## Mantener textos y metadatos
 
@@ -82,6 +84,16 @@ description, Open Graph, Twitter, JSON-LD y el texto visible. No confundir el
 `1.0.0` del código con un instalador publicado, ni convertir una fecha propuesta
 en un lanzamiento confirmado. El número de Hermes del paquete sale del pin;
 no hace falta mostrarlo como argumento principal para el usuario.
+
+Lo que la web dice de los permisos sale de `core/capability_permissions.py`. Cada fila de la
+ventana Privacidad lleva `data-capability` y `tests/js/pagina_iris_permissions.test.mjs` falla si su
+valor de fábrica no coincide con el del código, si falta un permiso o si vuelve una frase como
+«red apagada» o «nada se enciende sin ti». Cambia los textos, no los valores.
+
+`privacidad/index.html` y `terminos/index.html` describen lo que hace el código: revísalas cuando
+cambie dónde se guardan los datos, un proveedor de voz, las conexiones o las actualizaciones, y
+pon la fecha nueva. El correo se escribe solo en `site.config.json` → `contact.email`; el build lo
+publica como enlace `mailto:` con entidades HTML.
 
 «Local primero» debe conservar la explicación de proveedores remotos. La
 percepción local de presencia no implica que una foto a petición se analice en
@@ -95,7 +107,7 @@ pueden tener cuotas y costes propios. Mientras no haya descarga pública,
 «Seguir novedades» abre Comunidad y sus perfiles configurados.
 
 Integrar propuestas como cambios sobre la fuente vigente. Un HTML antiguo puede
-perder marcadores funcionales como `data-support="kofi"` y romper el build.
+perder marcadores funcionales como `data-support="kofi"`, `data-community="discord"` o `<!-- community:discord -->` y romper el build.
 Una imagen en `brand/` no se publica: los recursos de runtime van en `assets/`
 con sus estilos responsive, dimensiones y texto alternativo fiel. Regenerar la
 imagen social si se cambia el lema que el alt dice que aparece en ella.
@@ -103,7 +115,7 @@ imagen social si se cambia el lema que el alt dice que aparece en ella.
 ## Verificar la interfaz
 
 ```bash
-node --test tests/js/pagina_iris_site.test.mjs tests/js/pagina_iris_interactions.test.mjs
+node --test tests/js/pagina_iris_site.test.mjs tests/js/pagina_iris_permissions.test.mjs tests/js/pagina_iris_legal.test.mjs tests/js/pagina_iris_interactions.test.mjs
 ```
 
 Las regresiones de interfaz usan Playwright ya disponible en el equipo, un
@@ -141,12 +153,13 @@ falla sí hace fallar la prueba.
 | `js/boot.js` | Tema guardado antes de pintar (archivo aparte para que la CSP no necesite `unsafe-inline`). |
 | `assets/` | Fondos, perfiles, iconos de la app e imagen para compartir. |
 | `fonts/` | Syne, Outfit y JetBrains Mono autoalojadas, con sus licencias. |
+| `privacidad/`, `terminos/` | Páginas de privacidad y términos, sin JavaScript. |
 | `404.html`, `site.webmanifest`, `favicon.*`, `apple-touch-icon.png` | Página de error, manifiesto e iconos. |
 | `brand/` | Plantillas de la imagen para compartir, del icono enmascarable y de las imágenes de redes. No se publica. |
 | `redes/` | Fotos de perfil, portadas de YouTube y X, y la guía para abrir las cuentas ([redes/README.md](redes/README.md)). No se publica. |
 | `scripts/` | `build`, `preview`, `deploy` y `render-images` (regenera las imágenes con Chrome y ffmpeg; `--redes` hace las de redes). |
 | `deploy/` | Plantilla de nginx, cabeceras de seguridad y guía del servidor. |
-| `site.config.json` | URL pública, indexación, contacto de seguridad, perfiles de redes (`social`), página de apoyo (`support.kofi`, que enlaza la tarjeta «Donar») y datos del servidor. |
+| `site.config.json` | URL pública, indexación, correo público de contacto (`contact.email`, obligatorio), perfiles de redes (`social`), página de apoyo (`support.kofi`, que enlaza la tarjeta «Donar»), invitación de Discord (`community.discord`, que enlaza «Proponer una idea» y añade «Unirme al Discord» en Descargar) y datos del servidor. |
 
 ## Añadir una app
 

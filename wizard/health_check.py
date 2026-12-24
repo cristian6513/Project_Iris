@@ -58,6 +58,7 @@ import httpx
 
 from core.config import IRISConfig
 from core import runtime_descriptor as runtime_policy
+from core.safe_errors import config_error
 from wizard.hermes_config import (
     get_config_yaml_path,
     get_env_path,
@@ -122,6 +123,10 @@ def _inactive(id: str, label: str, detail: str, *, hint: str = "", elapsed_ms: i
 
 async def _tcp_port_open(host: str, port: int, timeout: float = 3.0) -> bool:
     """True iff a TCP connection to host:port succeeds within `timeout`."""
+    from core.local_ports import port_closed
+
+    if await port_closed(host, port):
+        return False
     try:
         fut = asyncio.open_connection(host, port)
         reader, writer = await asyncio.wait_for(fut, timeout=timeout)
@@ -206,7 +211,7 @@ async def check_config_valid() -> dict[str, Any]:
     except yaml.YAMLError as exc:
         return done(
             ok=False,
-            detail=f"No se pudo parsear config.yaml: {exc}",
+            detail=config_error(exc),
             hint="Borra el archivo y vuelve a correr el wizard.",
         )
 

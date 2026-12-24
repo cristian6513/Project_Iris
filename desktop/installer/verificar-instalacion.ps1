@@ -15,7 +15,9 @@
                     instalación (proceso, versión, revisiones y perfil)
     preparar-datos  antes de desinstalar o reparar: escribe datos de prueba con hashes
                     conocidos en el perfil de Iris y en la carpeta de Hermes
-    desinstalado    tras desinstalar sin borrar datos: compara esos datos (solo lee)
+    desinstalado    tras desinstalar: compara esos datos y enumera lo que quedó en el
+                    PC, con su tamaño (solo lee). Con -BorreMisDatos si marcaste
+                    «Borrar también mi perfil de Iris y los datos de sus ventanas»
 
   Cada prueba queda como ok, falla o manual. "manual" es una observación que solo
   puedes confirmar tú (por ejemplo, que no apareció ninguna ventana de consola);
@@ -26,6 +28,9 @@
 
 .EXAMPLE
   powershell -ExecutionPolicy Bypass -File .\verificar-instalacion.ps1 -Fase instalado -Instalador .\IrisOS-0.9.2-beta-x64-sin-firma-setup.exe
+
+.EXAMPLE
+  powershell -ExecutionPolicy Bypass -File .\verificar-instalacion.ps1 -Fase desinstalado -BorreMisDatos
 #>
 param(
   [Parameter(Mandatory = $true)]
@@ -34,6 +39,7 @@ param(
   [string]$Instalador = "",
   [string]$Carpeta = "",
   [string]$CarpetaQa = "",
+  [switch]$BorreMisDatos,
   [int]$Puerto = 8765,
   [int]$EsperaSegundos = 180
 )
@@ -51,9 +57,16 @@ function UserPath([string]$Value) {
 }
 $IrisProfile = if ("$env:IRIS_HOME".Trim()) { UserPath $env:IRIS_HOME } else { Join-Path $env:USERPROFILE ".iris" }
 $HermesHome = if ("$env:HERMES_HOME".Trim()) { UserPath $env:HERMES_HOME } else { Join-Path $env:LOCALAPPDATA "hermes" }
-$StartMenu = Join-Path ([Environment]::GetFolderPath("Programs")) "Iris OS.lnk"
-$Desktop = Join-Path ([Environment]::GetFolderPath("Desktop")) "Iris OS.lnk"
-$QaFolder = if ($CarpetaQa) { $CarpetaQa } else { Join-Path ([Environment]::GetFolderPath("MyDocuments")) "iris-qa" }
+# GetFolderPath answers "" for a folder that does not exist (no Desktop yet, a OneDrive or network
+# folder that is not there), and Join-Path stops the script on "" or on a drive that is missing:
+# ask where the folder would be, or else use its usual place.
+function KnownFolder([string]$Name, [string]$Usual) {
+  $path = [Environment]::GetFolderPath($Name, "DoNotVerify")
+  if ($path) { return $path } else { return $Usual }
+}
+$StartMenu = [IO.Path]::Combine((KnownFolder "Programs" "$env:APPDATA\Microsoft\Windows\Start Menu\Programs"), "Iris OS.lnk")
+$Desktop = [IO.Path]::Combine((KnownFolder "Desktop" "$env:USERPROFILE\Desktop"), "Iris OS.lnk")
+$QaFolder = if ($CarpetaQa) { $CarpetaQa } else { [IO.Path]::Combine((KnownFolder "MyDocuments" "$env:USERPROFILE\Documents"), "iris-qa") }
 $Fixtures = Join-Path $QaFolder "datos-de-prueba.json"
 $Checks = New-Object System.Collections.Generic.List[object]
 
@@ -238,6 +251,39 @@ function FixtureFiles {
   )
 }
 
+# Size of a leftover, without entering links: what is behind one is not Iris'.
+function FolderUse([string]$Path) {
+  $bytes = [long]0; $files = 0
+  $pending = New-Object System.Collections.Generic.Stack[object]
+  $pending.Push((Get-Item -LiteralPath $Path -Force))
+  while ($pending.Count -gt 0) {
+    $item = $pending.Pop()
+    if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) { continue }
+    if ($item -is [IO.FileInfo]) { $bytes += $item.Length; $files++; continue }
+    try { foreach ($child in $item.GetFileSystemInfos()) { $pending.Push($child) } } catch { }
+  }
+  return [pscustomobject]@{ archivos = $files; mb = [math]::Round($bytes / 1MB, 1) }
+}
+
+# What the uninstaller leaves, and whether it should: with the box unticked your data stays;
+# with it ticked nothing of Iris does. The AI engine's data is never deleted.
+function Leftovers([string]$Root, [bool]$DataDeleted) {
+  $places = @(
+    @{ que = "Instalación"; ruta = $Root; debe = $false },
+    @{ que = "Companion instalado por Iris"; ruta = "$IrisProfile\companion\app"; debe = $false },
+    @{ que = "Perfil de Iris"; ruta = $IrisProfile; debe = -not $DataDeleted },
+    @{ que = "Datos de la ventana de Iris"; ruta = "$env:LOCALAPPDATA\os.iris.desktop"; debe = -not $DataDeleted },
+    @{ que = "Datos de la ventana del Companion"; ruta = "$env:LOCALAPPDATA\os.iris.desktop-companion"; debe = -not $DataDeleted },
+    @{ que = "Posición de la ventana de Iris"; ruta = "$env:APPDATA\os.iris.desktop"; debe = -not $DataDeleted },
+    @{ que = "Posición de la ventana del Companion"; ruta = "$env:APPDATA\os.iris.desktop-companion"; debe = -not $DataDeleted },
+    @{ que = "Datos del motor de IA"; ruta = $HermesHome; debe = $true })
+  foreach ($place in $places) {
+    if (-not (Test-Path -LiteralPath $place.ruta)) { continue }
+    $use = FolderUse $place.ruta
+    [pscustomobject]@{ que = $place.que; ruta = $place.ruta; archivos = $use.archivos; mb = $use.mb; debe_quedar = $place.debe }
+  }
+}
+
 function DataHome([string]$Name) { if ($Name -eq "iris") { return $IrisProfile } else { return $HermesHome } }
 
 $os = Get-CimInstance Win32_OperatingSystem
@@ -364,7 +410,7 @@ switch ($Fase) {
     if (Test-Path $Fixtures) {
       # Windows PowerShell 5.1 emits a JSON array as a single object: unroll it.
       $records = @((Get-Content -Raw -Encoding UTF8 $Fixtures | ConvertFrom-Json) | ForEach-Object { $_ })
-      foreach ($kind in @("iris", "hermes")) {
+      foreach ($kind in $(if ($BorreMisDatos) { @("hermes") } else { @("iris", "hermes") })) {
         $mine = @($records | Where-Object { $_.home -eq $kind })
         $bad = @($mine | Where-Object {
           $path = Join-Path (DataHome $kind) $_.path
@@ -376,6 +422,21 @@ switch ($Fase) {
       Check "Datos de prueba preparados antes de desinstalar (fase preparar-datos)" $false $Fixtures
     }
     Check "WebView2 conservado" ((WebView2Version) -ne "") (WebView2Version)
+    $report.borre_mis_datos = [bool]$BorreMisDatos
+    $report.restos = @(Leftovers $root ([bool]$BorreMisDatos))
+    foreach ($rest in $report.restos) {
+      Write-Host "       $(if ($rest.debe_quedar) { 'Se queda' } else { 'RESTO   ' }) $($rest.que): $($rest.mb) MB en $($rest.archivos) archivos · $($rest.ruta)"
+    }
+    $unexpected = @($report.restos | Where-Object { -not $_.debe_quedar })
+    Check "Sin restos en el disco" ($unexpected.Count -eq 0) (($unexpected | ForEach-Object { "$($_.que) ($($_.mb) MB)" }) -join ", ")
+    # A Companion you installed somewhere else is not Iris' to remove.
+    $companion = "$((Get-ItemProperty -Path "$(Split-Path $UninstallKey)\IRIS Desktop Companion" -Name InstallLocation -ErrorAction SilentlyContinue).InstallLocation)".Trim().Trim('"')
+    Check "Entrada del Companion eliminada de Aplicaciones" (-not ($companion -and (InsideRoot $companion $IrisProfile))) $companion
+    $startup = "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Startup\IRIS-Desktop-Companion.vbs"
+    $starts = (Test-Path -LiteralPath $startup) -and ([IO.File]::ReadAllText($startup)).ToLowerInvariant().Contains("$IrisProfile\companion\app\".ToLowerInvariant())
+    Check "Inicio automático del Companion eliminado" (-not $starts) $startup
+    $running = @(IrisProcessTree $root | ForEach-Object { "$($_.Name) ($($_.ProcessId))" })
+    Check "Ningún proceso de la instalación en marcha" ($running.Count -eq 0) ($running -join ", ")
   }
 }
 

@@ -33,12 +33,21 @@ logger = logging.getLogger(__name__)
 
 HERMES_CODE = "unknown_execution"
 LOST_TURN = "lost_turn"
+# The engine itself ended during the turn: neither the model nor the key is to blame. IRIS never
+# sends that message again by itself (it may already have done something); the next one finds the
+# conversation held (``LOST_TURN``) and the chat offers «Recuperar conversación».
+ENGINE_LOST = "engine_lost"
 _SESSION = re.compile(r"[^\x00-\x1f\x7f]{1,256}")
 
 SPOKEN = (
     "Una respuesta anterior se cortó a medias, por ejemplo porque IRIS se cerró o el PC se "
     "suspendió, y esta conversación quedó en pausa. Pulsa «Recuperar conversación» en el chat "
     "de IRIS OS y vuelve a escribirme."
+)
+
+ENGINE_LOST_SPOKEN = (
+    "El motor de IA se cerró mientras te respondía y la respuesta quedó a medias. Si me pediste "
+    "hacer algo, comprueba si llegó a hacerse antes de repetirlo."
 )
 
 MESSAGES = {

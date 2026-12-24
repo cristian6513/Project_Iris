@@ -82,7 +82,7 @@ PROVIDERS: list[dict[str, Any]] = [
         # ChatGPT subscription / device-login path (``openai-codex``).
         # The public model catalog still groups both under ``openai``.
         "url": "https://platform.openai.com/api-keys",
-        "hint": "API key de platform.openai.com o inicio de sesión con ChatGPT (OAuth)",
+        "hint": "Tu cuenta de ChatGPT, o una clave de platform.openai.com",
         "hermes_id": "openai-api", "hermes_id_oauth": "openai-codex",
         "catalog_id": "openai", "env_key": "OPENAI_API_KEY",
         "models": [
@@ -147,7 +147,7 @@ PROVIDERS: list[dict[str, Any]] = [
         "id": "nous", "name": "Nous Portal", "icon": "🟣",
         "category": "popular", "auth": "oauth",
         "url": "https://portal.nousresearch.com",
-        "hint": "OAuth con tu cuenta Nous — incluye Hermes 4 + modelos custom",
+        "hint": "Tu cuenta de Nous: Hermes 4 y otros modelos",
         "hermes_id": "nous", "env_key": "",
         "models": [
             {"value": "hermes-4-405b",     "label": "Hermes 4 405B ⭐",            "tier": "premium"},
@@ -159,7 +159,7 @@ PROVIDERS: list[dict[str, Any]] = [
         "id": "qwen-oauth", "name": "Qwen (OAuth)", "icon": "🐉",
         "category": "popular", "auth": "oauth",
         "url": "https://qianwen.aliyun.com/",
-        "hint": "OAuth con tu cuenta Alibaba — Qwen Max/Plus",
+        "hint": "Tu cuenta de Alibaba: Qwen Max y Plus",
         "hermes_id": "qwen-oauth", "env_key": "",
         "models": [
             {"value": "qwen-max",   "label": "Qwen Max ⭐",  "tier": "premium"},
@@ -171,7 +171,7 @@ PROVIDERS: list[dict[str, Any]] = [
         "id": "minimax-oauth", "name": "MiniMax (OAuth)", "icon": "🎙️",
         "category": "cloud", "auth": "oauth",
         "url": "https://minimax.io/",
-        "hint": "OAuth para chat; TTS y clonación requieren una API key de MiniMax aparte",
+        "hint": "Tu cuenta sirve para el chat; la voz necesita una clave de MiniMax aparte",
         "hermes_id": "minimax-oauth", "env_key": "",
         "models": [
             {"value": "abab6.5s-chat",  "label": "abab6.5s-chat ⭐", "tier": "mid"},
@@ -265,7 +265,7 @@ PROVIDERS: list[dict[str, Any]] = [
         # it spawns ``copilot --acp --stdio`` and reuses whatever
         # auth your local ``gh``/``copilot`` CLI already has. No
         # env key needed; the user must run ``gh auth login`` once.
-        "hint": "Spawns `copilot --acp --stdio` — usa la sesión local de `gh` / Copilot CLI",
+        "hint": "Usa la sesión de GitHub Copilot que ya tengas en este PC",
         "hermes_id": "copilot-acp", "env_key": "",
         "models": [
             {"value": "gpt-4o", "label": "Lo que Copilot CLI tenga activo ⭐", "tier": "mid"},
@@ -340,7 +340,7 @@ PROVIDERS: list[dict[str, Any]] = [
         "id": "minimax", "name": "MiniMax (API key)", "icon": "🔷",
         "category": "chinese", "auth": "api",
         "url": "https://platform.minimax.io/",
-        "hint": "platform.minimax.io — versión API key (OAuth = entrada aparte ↑)",
+        "hint": "platform.minimax.io, con clave; para entrar con tu cuenta usa la otra tarjeta de MiniMax",
         # Hermes bundles this as `minimax` (global API key). The OAuth
         # flavour lives under the separate `minimax-oauth` wizard
         # entry above. The China-region endpoint is `minimax-cn`.
@@ -430,7 +430,7 @@ PROVIDERS: list[dict[str, Any]] = [
         "id": "openrouter", "name": "OpenRouter", "icon": "🌐",
         "category": "aggregator", "auth": "api+oauth",
         "url": "https://openrouter.ai/keys",
-        "hint": "openrouter.ai — Accede a 100+ modelos con una key",
+        "hint": "openrouter.ai: más de 100 modelos con una sola clave",
         "hermes_id": "openrouter", "env_key": "OPENROUTER_API_KEY",
         "models": [
             {"value": "anthropic/claude-sonnet-4-6",       "label": "Claude 4.6 Sonnet ⭐ (via OR)",  "tier": "mid"},
@@ -449,7 +449,7 @@ PROVIDERS: list[dict[str, Any]] = [
         "id": "ai-gateway", "name": "Vercel AI Gateway", "icon": "▲",
         "category": "aggregator", "auth": "api",
         "url": "https://vercel.com/ai-gateway",
-        "hint": "vercel.com/ai-gateway — 200+ modelos, $5 free credit",
+        "hint": "vercel.com/ai-gateway: más de 200 modelos y 5 USD de crédito gratis",
         "hermes_id": "ai-gateway", "env_key": "AI_GATEWAY_API_KEY",
         "models": [
             {"value": "openai/gpt-4o-mini",      "label": "GPT-4o-mini ⭐", "tier": "fast"},
@@ -471,7 +471,7 @@ PROVIDERS: list[dict[str, Any]] = [
         "id": "opencode-zen", "name": "OpenCode Zen", "icon": "🧘",
         "category": "aggregator", "auth": "api",
         "url": "https://opencode.ai/docs/console/harnesses#get-an-api-key",
-        "hint": "35+ modelos curados, pay-as-you-go",
+        "hint": "Más de 35 modelos; pagas según lo que uses",
         "hermes_id": "opencode-zen", "env_key": "OPENCODE_ZEN_API_KEY",
         "models": [
             {"value": "auto", "label": "Auto-select", "tier": "mid"},
@@ -503,7 +503,7 @@ PROVIDERS: list[dict[str, Any]] = [
         "id": "lmstudio", "name": "LM Studio (Local)", "icon": "🏠",
         "category": "local", "auth": "api-optional",
         "url": "https://lmstudio.ai/",
-        "hint": "App de escritorio con servidor local — sin API key",
+        "hint": "App de escritorio con servidor local, sin clave",
         # Hermes' lmstudio plugin defaults to http://127.0.0.1:1234/v1
         # and accepts an optional LM_API_KEY for auth-enabled servers.
         "hermes_id": "lmstudio", "env_key": "LM_API_KEY",
@@ -515,7 +515,7 @@ PROVIDERS: list[dict[str, Any]] = [
         "id": "ollama-local", "name": "Ollama (Local)", "icon": "🦙",
         "category": "local", "auth": "none",
         "url": "https://ollama.com/download",
-        "hint": "Ollama corriendo en 127.0.0.1:11434 — sin API key",
+        "hint": "Ollama abierto en este PC (127.0.0.1:11434), sin clave",
         # Routed through Hermes' ``custom`` provider with the standard
         # Ollama OpenAI-compat URL. ``base_url`` is written into
         # config.yaml by ``write_hermes_config`` based on this
@@ -534,7 +534,7 @@ PROVIDERS: list[dict[str, Any]] = [
         "id": "vllm", "name": "vLLM (Local)", "icon": "⚙️",
         "category": "local", "auth": "none",
         "url": "https://docs.vllm.ai/",
-        "hint": "Servidor vLLM en 127.0.0.1:8000 — sin API key",
+        "hint": "Servidor vLLM en 127.0.0.1:8000, sin clave",
         "hermes_id": "custom", "env_key": "",
         "base_url": "http://127.0.0.1:8000/v1",
         "models": [
@@ -545,7 +545,7 @@ PROVIDERS: list[dict[str, Any]] = [
         "id": "llamacpp", "name": "llama.cpp (Local)", "icon": "🐉",
         "category": "local", "auth": "none",
         "url": "https://github.com/ggerganov/llama.cpp",
-        "hint": "Servidor llama-server en 127.0.0.1:8080 — sin API key",
+        "hint": "Servidor llama-server en 127.0.0.1:8080, sin clave",
         "hermes_id": "custom", "env_key": "",
         "base_url": "http://127.0.0.1:8080/v1",
         "models": [
@@ -556,7 +556,7 @@ PROVIDERS: list[dict[str, Any]] = [
         "id": "ollama", "name": "Ollama Cloud", "icon": "☁️",
         "category": "cloud", "auth": "api",
         "url": "https://ollama.com/settings",
-        "hint": "ollama.com — modelos cloud-hosted (con cuenta gratuita)",
+        "hint": "ollama.com: modelos en internet, con cuenta gratuita",
         "hermes_id": "ollama-cloud", "env_key": "OLLAMA_API_KEY",
         "models": [
             {"value": "kimi-k2.5:cloud",     "label": "Kimi K2.5 (cloud)",   "tier": "mid"},
@@ -565,10 +565,10 @@ PROVIDERS: list[dict[str, Any]] = [
         ],
     },
     {
-        "id": "custom", "name": "Endpoint OpenAI-compatible", "icon": "🔌",
+        "id": "custom", "name": "Otro servicio compatible con OpenAI", "icon": "🔌",
         "category": "local", "auth": "api-optional",
         "url": "",
-        "hint": "Cualquier servidor OpenAI-compatible — indica su URL en el wizard",
+        "hint": "Cualquier servidor compatible con OpenAI: escribe su dirección",
         "hermes_id": "custom", "env_key": "",
         # No default base_url — the user MUST edit config.yaml or
         # set HERMES_INFERENCE_BASE_URL because we don't know where
@@ -828,11 +828,11 @@ _GOOGLE_OAUTH_WARNING = {
 
 _OPENAI_OAUTH_WARNING = {
     "level": "info",
-    "title": "OpenAI OAuth (Codex)",
+    "title": "Con tu cuenta de ChatGPT",
     "body": (
-        "Si activas OAuth, el motor de IA usa el adaptador OpenAI Codex y tu sesión "
-        "de ChatGPT; no usa la API key de platform.openai.com. La cuenta debe "
-        "tener acceso compatible. Sin OAuth, esta tarjeta usa OpenAI API."
+        "Si inicias sesión, IRIS usa tu plan de ChatGPT, y ese plan debe permitirlo. "
+        "Si prefieres pagar según lo que uses, pega una clave de platform.openai.com: "
+        "es una cuenta aparte."
     ),
 }
 
@@ -860,12 +860,11 @@ PROVIDER_WARNINGS: dict[str, dict[str, str]] = {
     "oc-google-gemini-cli": _GOOGLE_OAUTH_WARNING,
     "anthropic": {
         "level": "info",
-        "title": "Anthropic: API key o Claude Code",
+        "title": "Con tu cuenta de Claude o con una clave",
         "body": (
-            "Si activas OAuth, el motor de IA usa el flujo compatible con Claude Code; "
-            "no reutiliza una API key de Claude Platform. La disponibilidad "
-            "depende de los permisos y del plan de tu cuenta. Si prefieres el "
-            "consumo directo de API, deja OAuth desactivado y pega una API key."
+            "Si inicias sesión, IRIS usa el acceso de Claude Code, y tu plan debe permitirlo. "
+            "Si prefieres pagar según lo que uses, pega una clave de Claude Platform: "
+            "es una cuenta aparte."
         ),
     },
     "openai": _OPENAI_OAUTH_WARNING,
@@ -898,10 +897,10 @@ PROVIDER_WARNINGS: dict[str, dict[str, str]] = {
     },
     "custom": {
         "level": "info",
-        "title": "Endpoint OpenAI-compatible",
+        "title": "Otro servicio compatible con OpenAI",
         "body": (
-            "Indica la URL completa y mantén el servidor activo. IRIS comprobará "
-            "el endpoint y el modelo antes de reemplazar una configuración funcional."
+            "Indica la dirección completa y mantén el servidor activo. IRIS comprobará "
+            "la dirección y el modelo antes de reemplazar una configuración funcional."
         ),
     },
     "ollama-local": {
@@ -917,7 +916,7 @@ PROVIDER_WARNINGS: dict[str, dict[str, str]] = {
         "level": "info",
         "title": "vLLM autohospedado",
         "body": (
-            "vLLM espera un endpoint OpenAI-compatible que tú alojas. "
+            "vLLM necesita un servidor compatible con OpenAI que tú alojas. "
             "Configúralo en tu servidor antes de seleccionar este proveedor."
         ),
     },

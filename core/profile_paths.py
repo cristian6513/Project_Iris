@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import os
 import stat
 import sys
@@ -25,6 +26,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import BinaryIO
 
+logger = logging.getLogger("IRIS.profile")
 PROFILE_FORMAT_VERSION = 1
 _MAX_METADATA_BYTES = 16 * 1024
 _COORDINATION_LOCKS: dict[str, threading.RLock] = {}
@@ -251,6 +253,30 @@ def _persisted_format(paths: ProfilePaths) -> int | None:
     except (OSError, UnicodeError, ValueError, RecursionError) as exc:
         raise ProfileBusyError("El formato persistido del perfil no es compatible.") from exc
     return data["format_version"]
+
+
+def _set_damaged_format_aside(paths: ProfilePaths) -> None:
+    """Rename a ``format.json`` that holds no JSON at all (empty, zeros or cut by a power loss).
+
+    IRIS never opened again with one, and the window blamed another version (2026-12-22). A document
+    that can be read, whatever it says, is left alone: it may belong to a newer version. The writer
+    commits a new one afterwards, as for a profile that never had it. Call it under the coordination lock.
+    """
+    target = paths.state / "format.json"
+    if target.is_symlink() or not target.is_file():
+        return
+    try:
+        with _open_plain_file(target, create=False) as handle:
+            raw = handle.read(_MAX_METADATA_BYTES + 1)
+        if len(raw) > _MAX_METADATA_BYTES:
+            return
+        json.loads(raw.decode("utf-8"))
+    except (UnicodeError, json.JSONDecodeError):
+        kept = target.with_name(f"format-danado-{time.strftime('%Y-%m-%d_%H-%M-%S')}-{uuid.uuid4().hex[:6]}.json")
+        os.rename(target, kept)
+        logger.warning("The profile format file was damaged; IRIS kept it as %s and wrote a new one", kept.name)
+    except (OSError, RecursionError):
+        return  # the check that follows reports it
 
 
 def persisted_profile_format(paths: ProfilePaths | None = None) -> int | None:
@@ -586,6 +612,7 @@ def profile_writer(
     lease_path: Path | None = None
     try:
         with profile_coordination(paths=paths):
+            _set_damaged_format_aside(paths)
             persisted = _persisted_format(paths)
             if persisted is not None and (
                 persisted > format_version or (persisted != format_version and prepare is None)

@@ -26,7 +26,7 @@ export function fixture() {
     const vrm = { scene: root, humanoid: { getNormalizedBoneNode: name => name === 'hips' ? hips : null } };
     const avatar = { avatar: { group: root, vrm, restYaw: 0 } };
     const idle = new Idle(avatar); idle.nextAction = 100000; idle._vrmaInitAttempted = true;
-    const player = new Player(vrm); idle._vrmaPlayer = player;
+    const player = new Player(vrm); idle._usePlayer(player);
     function clip(url, x, duration = 2) {
         const times = duration ? [0, duration] : [0];
         const values = duration ? [x, 1, 0, x + 0.1, 1, 0] : [x, 1, 0];

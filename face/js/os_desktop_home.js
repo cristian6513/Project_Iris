@@ -4,6 +4,12 @@ import { homeRecovery } from './os_recovery.js?v=1';
 import { HomeContextGestures } from './os_home_context_gestures.js?v=1';
 export const HOME_SCHEMA = 'iris.desktop-home/v1';
 const APP_ID = /^[a-z][a-z0-9-]{1,31}$/;
+/** The chat belongs to the desktop, not to the app catalog; the home and the drawer offer it like one more. */
+export const CHAT_APP = Object.freeze({ id: 'chat', name: 'Chat', description: 'Habla con IRIS por escrito', icon: 'chat', accent: 'magenta' });
+/** Apps to tune the assistant in depth: the drawer keeps them together under «Avanzado». Store apps never go here. */
+export const ADVANCED_APPS = Object.freeze(['activity', 'agents', 'app-manager', 'continuity', 'doctor', 'marketplace', 'missions', 'models', 'skills', 'tools']);
+const ADVANCED_KEY = 'iris.drawer.advanced';
+export const homeApp = (registry, id) => id === CHAT_APP.id ? CHAT_APP : registry.get(id);
 const REF = /^(?:app:[a-z][a-z0-9-]{1,31}|widget:wdg_[a-f0-9]{32})$/;
 export function homeLayout(value) {
     if (!value || value.schema !== HOME_SCHEMA || !Number.isSafeInteger(value.revision) || value.revision < 0
@@ -142,8 +148,15 @@ export function hidingDescription(id) {
 export function drawerApps(registry, layout, filter = '') {
     const text = (value) => String(value).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('es');
     const query = text(filter.trim()), hidden = new Set(layout?.hidden_apps || []);
-    const apps = registry.launcher().filter((app) => !hidden.has(app.id) && text(`${app.name} ${app.description}`).includes(query));
+    const apps = [CHAT_APP, ...registry.launcher()].filter((app) => !hidden.has(app.id) && text(`${app.name} ${app.description}`).includes(query));
     return query ? apps.sort((a, b) => Number(text(b.name).includes(query)) - Number(text(a.name).includes(query))) : apps;
+}
+
+/** The drawer in two groups: everyday apps and, when nobody is searching, the technical ones apart. */
+export function drawerGroups(apps, searching = false) {
+    if (searching) return { everyday: apps, advanced: [] };
+    const technical = (app) => ADVANCED_APPS.includes(app.id);
+    return { everyday: apps.filter((app) => !technical(app)), advanced: apps.filter(technical) };
 }
 
 /** The existing widget list becomes the shared home grid; widget instances are never cloned. */
@@ -233,10 +246,29 @@ export class DesktopHome {
         const focus = this.focusKey();
         const query = this.filter.trim();
         const apps = drawerApps(this.registry, this.model.layout, query);
-        this.grid.replaceChildren(...apps.map((app) => this.tile(app)));
+        const { everyday, advanced } = drawerGroups(apps, !!query);
+        this.grid.replaceChildren(...everyday.map((app) => this.tile(app)));
+        if (advanced.length) this.grid.append(this.advancedGroup(advanced));
         if (!apps.length) this.grid.append(this.node('p', 'os-home-empty', query ? 'No hay aplicaciones que coincidan.' : 'No hay iconos visibles. Puedes recuperarlos en Aplicaciones.'));
         this.grid.append(this.button('Administrar aplicaciones', () => this.openApp('app-manager'), 'os-drawer-manage'));
         if (focus.startsWith('drawer:') || focus.startsWith('options:drawer:')) this.restoreFocus(focus);
+    }
+    /** Closed until the person opens it; this PC remembers the choice. */
+    advancedGroup(apps) {
+        const storage = this.document.defaultView?.localStorage;
+        const group = this.node('details', 'os-drawer-advanced');
+        try { this.advancedOpen ??= storage?.getItem(ADVANCED_KEY) === '1'; } catch { this.advancedOpen ??= false; }
+        group.open = this.advancedOpen;
+        const summary = this.node('summary');
+        summary.append(this.node('strong', '', 'Avanzado'), this.node('small', '', 'Para ajustar el asistente a fondo'));
+        group.addEventListener('toggle', () => {
+            this.advancedOpen = group.open;
+            try { storage?.setItem(ADVANCED_KEY, group.open ? '1' : '0'); } catch { /* it stays for this session */ }
+        });
+        const grid = this.node('div', 'os-drawer-advanced-grid');
+        grid.append(...apps.map((app) => this.tile(app)));
+        group.append(summary, grid);
+        return group;
     }
     render() {
         this.reorder?.cancel(false);
@@ -260,7 +292,7 @@ export class DesktopHome {
         for (const [id, node] of this.shortcutNodes) if (!ids.has(id)) { node.remove(); this.shortcutNodes.delete(id); }
         for (const id of ids) {
             if (!this.shortcutNodes.has(id)) {
-                const app = this.registry.get(id);
+                const app = homeApp(this.registry, id);
                 const node = app ? this.tile(app, { home: true }) : this.node('article', 'os-home-tile', 'Aplicación no disponible');
                 this.shortcutNodes.set(id, node);
             }
@@ -316,7 +348,8 @@ export class DesktopHome {
         this.widgets.closeEditor(false); this.editing = !this.editing; this.widgets.homeEditing = this.editing;
         this.render(); this.widgets.syncVisibility(); this.editButton.focus();
     }
-    drawerOpened() { this.closeMenu(false); this.search.focus(); }
+    // Selected: what was searched last time is replaced by typing.
+    drawerOpened() { this.closeMenu(false); this.search.focus(); this.search.select?.(); }
     contextTarget(target) {
         if (!target?.closest) return null;
         if (target.closest('.os-home-item-controls, .os-widgets-card, .os-widgets-editor')) return null;
@@ -343,14 +376,14 @@ export class DesktopHome {
         finish();
     }
     openMenu(id, anchor, home = false, point) {
-        const app = this.registry.get(id); if (!app) return;
+        const app = homeApp(this.registry, id); if (!app) return;
         const { action, finish } = this.createMenu(`Opciones de ${app.name}`, anchor, point);
         if (home) action('Quitar de inicio', () => this.model.remove(id), { icon: 'close' });
         else action(this.model.layout?.shortcuts.includes(id) ? 'Ya está en inicio' : 'Agregar a inicio', () => this.model.pin(id),
             { icon: 'home', disabled: () => this.disabled || this.model.layout?.shortcuts.includes(id) || this.model.layout?.shortcuts.length >= 64 });
         for (const widget of app.widgets || []) action(`Agregar widget: ${widget.name}`, () => this.openWidgets(widget.id),
             { icon: 'apps', detail: 'Ver vista previa', disabled: false });
-        action('Ocultar del cajón', () => this.model.hide(id, true), { icon: 'block', detail: hidingDescription(id) });
+        if (app !== CHAT_APP) action('Ocultar del cajón', () => this.model.hide(id, true), { icon: 'block', detail: hidingDescription(id) });
         if (['mail', 'calendar'].includes(id)) action('Gestionar cuentas en Conexiones', () => this.openApp('conexiones'), { icon: 'link', disabled: false });
         action('Administrar aplicaciones', () => this.openApp('app-manager'), { icon: 'settings', disabled: false });
         finish();

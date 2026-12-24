@@ -66,7 +66,7 @@ def clone(client, provider='fish-audio', **values):
                                 'Idempotency-Key': str(uuid.uuid4())})
 
 
-@pytest.mark.parametrize('model', ['s2.1-pro-free', 's2.1-pro', 's2-pro'])
+@pytest.mark.parametrize('model', ['s3-pro-free', 's3-pro', 's2.1-pro', 's2-pro'])
 def test_preview_returns_the_requested_fish_audio_without_saving_or_fallback(setup, model):
     config, requests, _, client, home = setup
     response = preview(client, model=model)
@@ -83,11 +83,32 @@ def test_preview_returns_the_requested_fish_audio_without_saving_or_fallback(set
     assert config.tts_allow_remote_fallback is False
 
 
+def test_the_replaced_free_model_speaks_with_the_new_free_one(setup):
+    _, requests, _, client, _ = setup
+    assert preview(client, model='s2.1-pro-free').status_code == 200
+    # Never the old id: once Fish drops it, an unknown model is billed as s3-pro.
+    assert [request.headers['model'] for request in requests] == ['s3-pro-free']
+
+
+@pytest.mark.parametrize('saved, used', [
+    ('s2.1-pro-free', 's3-pro-free'), ('s2.1-pro', 's2.1-pro'), ('s2-pro', 's2-pro'), ('s3-pro', 's3-pro'),
+])
+def test_only_a_saved_free_model_moves_and_the_voice_stays(tmp_path, monkeypatch, saved, used):
+    monkeypatch.setenv('IRIS_HOME', str(tmp_path / 'iris'))
+    monkeypatch.setenv('HERMES_HOME', str(tmp_path / 'hermes'))
+    from core.config import IRISConfig
+    cfg, damaged = IRISConfig.from_saved({
+        'tts_provider': 'fish-audio', 'fish_audio_voice_id': 'my-clone', 'fish_audio_model': saved})
+    assert (cfg.fish_audio_model, cfg.fish_audio_voice_id, cfg.tts_provider) == (used, 'my-clone', 'fish-audio')
+    assert not damaged
+    assert IRISConfig().fish_audio_model == 's3-pro-free'
+
+
 def test_missing_key_and_unknown_model_do_not_contact_fish(setup):
     _, requests, _, client, _ = setup
     missing = client.post('/api/test-tts-audio', json={'provider': 'fish-audio', 'voice': 'voice'},
                           headers={'X-IRIS-Intent': 'preview-tts', 'Origin': 'http://127.0.0.1:8000'})
-    assert missing.status_code == 400 and 'API key' in missing.json()['message']
+    assert missing.status_code == 400 and 'necesita tu clave' in missing.json()['message']
     wrong = preview(client, model='s2-pro-typo')
     assert wrong.status_code == 400
     assert requests == []   # no provider fallback to its billed default
@@ -132,7 +153,7 @@ def test_preview_cache_separates_models_and_saved_accounts(setup):
     config, requests, _, client, _ = setup
     config.fish_audio_api_key = 'saved-account-a'
     headers = {'X-IRIS-Intent': 'preview-tts', 'Origin': 'http://127.0.0.1:8000'}
-    for key, model in [('saved-account-a', 's2.1-pro-free'), ('saved-account-b', 's2.1-pro-free'), ('saved-account-b', 's2.1-pro')]:
+    for key, model in [('saved-account-a', 's3-pro-free'), ('saved-account-b', 's3-pro-free'), ('saved-account-b', 's3-pro')]:
         config.fish_audio_api_key = key
         response = client.post('/api/test-tts-audio', json={'provider': 'fish-audio', 'voice': 'same', 'model': model}, headers=headers)
         assert response.status_code == 200

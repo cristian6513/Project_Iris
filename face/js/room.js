@@ -10,7 +10,7 @@ import * as THREE from 'three';
 import { conjuredBook, conjuredTablet } from './conjured_props.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { sharedKTX2, useKTX2 } from './ktx2_support.js?v=2';
+import { sharedKTX2, useKTX2 } from './ktx2_support.js?v=3';
 import { softBox, createFabricTextures, createContactShadowTexture, createEdgeShadowTexture } from './room_surface_details.js?v=2';
 import { RoomMediaDisplay } from './room_media_display.js?v=1';
 import { RoomAtmosphere } from './room_atmosphere.js?v=3';
@@ -1707,8 +1707,9 @@ export class RoomEnvironment {
         this.models = {};
     }
 
-    async init() {
-        this.models = await this._loadModels();
+    /** `onProgress` gets 0 to 1 as the furniture arrives. */
+    async init({ onProgress = () => {} } = {}) {
+        this.models = await this._loadModels(onProgress);
         this.cyberRoom = new CyberRoom(this);
         this.cyberRoom.build();
         const lightRoles = new Map([
@@ -1729,19 +1730,21 @@ export class RoomEnvironment {
 
     /** GLB furniture loads before the build, so the passes after it (theme, atmosphere,
      * culling) treat it like the built-in pieces. A model that fails leaves its spot empty. */
-    async _loadModels() {
+    async _loadModels(onProgress = () => {}) {
         const loader = useKTX2(new GLTFLoader(), (window.iris || window.IRIS)?.renderer);
         const load = (url) => loader.loadAsync(url).then((gltf) => gltf.scene).catch((error) => {
             console.warn('[room] Model unavailable:', url, error);
             return null;
-        });
-        const [bookshelf, sofa, table, books, bed, mug, chair, desk, monitors, tablet, pencils, speaker, keyboard, towerLamp, ceilingLamp, shelf, plant, book] = await Promise.all([
+        }).finally(() => onProgress(++arrived / urls.length));
+        const urls = [
             ROOM_ASSETS.bookshelfModel, ROOM_ASSETS.sofaModel, ROOM_ASSETS.tableModel,
             ROOM_ASSETS.booksModel, ROOM_ASSETS.bedModel, ROOM_ASSETS.mugModel, ROOM_ASSETS.chairModel,
             ROOM_ASSETS.deskModel, ROOM_ASSETS.monitorsModel, ROOM_ASSETS.tabletModel, ROOM_ASSETS.pencilsModel,
             ROOM_ASSETS.speakerModel, ROOM_ASSETS.keyboardModel, ROOM_ASSETS.towerLampModel, ROOM_ASSETS.ceilingLampModel,
             ROOM_ASSETS.shelfModel, ROOM_ASSETS.plantModel, ROOM_ASSETS.bookModel,
-        ].map(load));
+        ];
+        let arrived = 0;
+        const [bookshelf, sofa, table, books, bed, mug, chair, desk, monitors, tablet, pencils, speaker, keyboard, towerLamp, ceilingLamp, shelf, plant, book] = await Promise.all(urls.map(load));
         return { bookshelf, sofa, table, books, bed, mug, chair, desk, monitors, tablet, pencils, speaker, keyboard, towerLamp, ceilingLamp, shelf, plant, book };
     }
 

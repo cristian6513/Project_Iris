@@ -243,7 +243,9 @@ def test_blocking_either_permission_withholds_that_source(core, looking):
     core.store.set_mode("vision.ai_request", "deny")
     run(core, face)
     assert "una captura de pantalla," in agent.thoughts[-1]["turn_context"]  # screen only
-    assert [r["status"] for r in agent.results] == ["not_offered"] and face.requests() == []
+    # The camera was not on offer because Permisos blocks it, and that is what Iris is told.
+    assert [r["status"] for r in agent.results] == ["permission_denied"] and face.requests() == []
+    assert "bloqueada en Permisos" in agent.results[0]["message"]
     core.store.set_mode("vision.ai_request", "ask")
     core.store.set_mode("vision.snapshot", "deny")  # the user's own switch blocks Iris too
     run(core, face)

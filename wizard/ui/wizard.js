@@ -5,6 +5,10 @@
  * Stable section IDs keep the existing provider, voice and desktop contracts.
  */
 
+// What the person reads for a caught error (face/js/error_text.js); the next step alone until it loads.
+let errorText = (_error, fallback = 'Vuelve a intentarlo en un momento.') => fallback;
+void import('/shared/error_text.js?v=1').then(module => { errorText = module.errorText; }).catch(() => {});
+
 let currentStep = 0;
 let wizardFlow = 'first-run'; // first-run | basic | advanced | repair
 let editingSection = 1;
@@ -296,7 +300,7 @@ function renderInstallerConfigReadout(config = {}) {
     } else {
         node.textContent = wizardRuntime.packaged
             ? 'Listo para la primera configuración'
-            : 'Listo para primera instalacion';
+            : 'Listo para la primera instalación';
         setInstallerStatus('IDLE', _installerTool());
         setInstallerModeLabel('Primera configuración');
         document.body.dataset.configured = 'false';
@@ -331,7 +335,14 @@ function updateUI() {
         document.getElementById('step-indicator').textContent = 'Bienvenida';
         const setupHint = document.querySelector('.setup-welcome-actions span');
         if (setupHint && wizardState.theme_chosen_first) {
-            setupHint.textContent = 'Asistente, IA, voz y avatar; la apariencia ya está elegida. Puedes cambiarlo después.';
+            setupHint.textContent = 'La apariencia ya está elegida. Puedes cambiar todo después.';
+            // The person already pressed «Configurar IRIS» and chose: this page goes on, it doesn't start again.
+            const title = document.querySelector('.installer-hero h2');
+            if (title) title.textContent = 'Apariencia lista. Sigamos.';
+            const copy = document.querySelector('.installer-hero [data-runtime-text="hero-copy"]');
+            if (copy) copy.textContent = 'Faltan cuatro cosas: tu asistente, la inteligencia artificial, la voz y el avatar.';
+            const go = document.querySelector('.setup-welcome-actions .btn-gold');
+            if (go) go.textContent = 'Continuar';
         }
         const configured = document.body.dataset.configured === 'true';
         setInstallerStatus(configured ? 'READY' : 'IDLE', configured ? 'CONFIG CENTER' : _installerTool());
@@ -383,6 +394,14 @@ function updateUI() {
 function nextStep() {
     const stepIdx = parseInt(document.querySelector(".wizard-step.active")?.dataset.step || 0);
     if (stepIdx === 1 && !validateIdentityStep()) return;
+    if (stepIdx === 3 && typeof _pendingProvider === 'function' && _pendingProvider()) {
+        void _leaveProviderStep();  // asks, and continues only if the person wants to
+        return;
+    }
+    _leaveStep(stepIdx);
+}
+
+function _leaveStep(stepIdx) {
     if (currentStep === 2 && wizardFlow === 'theme-first') {
         // Keeping the preselected edition is a choice too.
         wizardState.theme_chosen_first = true;
@@ -700,7 +719,7 @@ async function refreshIdentityPreview() {
         return data;
     } catch (error) {
         if (requestId !== identityPreviewRequestId) return null;
-        prompt.textContent = `No se pudo construir la vista previa: ${error.message || error}`;
+        prompt.textContent = `No se pudo construir la vista previa. ${errorText(error)}`;
         return null;
     }
 }
@@ -725,7 +744,7 @@ async function testIdentityPreviewWithHermes() {
         if (!response.ok) throw new Error(data.message || data.detail || `HTTP ${response.status}`);
         output.textContent = data.sample || 'El modelo respondió sin texto.';
     } catch (error) {
-        output.textContent = `No se pudo generar la muestra: ${error.message || error}`;
+        output.textContent = `No se pudo generar la muestra. ${errorText(error)}`;
     } finally {
         button.disabled = false;
         button.textContent = 'Generar muestra';
@@ -758,7 +777,7 @@ async function exportIdentityProfile() {
         URL.revokeObjectURL(url);
         if (validation) validation.textContent = 'Perfil exportado sin credenciales ni memoria.';
     } catch (error) {
-        if (validation) validation.textContent = `No se pudo exportar el perfil: ${error.message || error}`;
+        if (validation) validation.textContent = `No se pudo exportar el perfil. ${errorText(error)}`;
     }
 }
 
@@ -785,7 +804,7 @@ async function importIdentityProfile(event) {
         if (validation) validation.textContent = `Perfil importado. ${warning} Recargando configuración…`.trim();
         setTimeout(() => window.location.reload(), 650);
     } catch (error) {
-        if (validation) validation.textContent = `No se pudo importar el perfil: ${error.message || error}`;
+        if (validation) validation.textContent = `No se pudo importar el perfil. ${errorText(error, 'Comprueba el archivo y vuelve a intentarlo.')}`;
     } finally {
         if (input) input.value = '';
     }
@@ -817,7 +836,7 @@ async function loadIdentityHistory() {
             button.addEventListener('click', () => restoreIdentityHistory(button.dataset.historyId, button));
         });
     } catch (error) {
-        list.innerHTML = `<p>No se pudo leer el historial: ${escapeHtml(error.message || error)}</p>`;
+        list.innerHTML = `<p>No se pudo leer el historial. ${escapeHtml(errorText(error))}</p>`;
     }
 }
 
@@ -837,7 +856,7 @@ async function restoreIdentityHistory(entryId, button) {
         setTimeout(() => window.location.reload(), 500);
     } catch (error) {
         button.disabled = false;
-        if (validation) validation.textContent = `No se pudo restaurar: ${error.message || error}`;
+        if (validation) validation.textContent = `No se pudo restaurar. ${errorText(error)}`;
     }
 }
 
@@ -850,7 +869,7 @@ async function importLegacyPersonality() {
         if (validation) validation.textContent = 'Personalidad antigua importada al perfil visible. Recargando…';
         setTimeout(() => window.location.reload(), 500);
     } catch (error) {
-        if (validation) validation.textContent = `No se pudo importar personality.json: ${error.message || error}`;
+        if (validation) validation.textContent = `No se pudo importar personality.json. ${errorText(error, 'Comprueba el archivo y vuelve a intentarlo.')}`;
     }
 }
 
@@ -961,14 +980,14 @@ async function detectHardware() {
             <div class="info-row"><span class="label">IA local</span><span class="value dim">${esc(localText)}</span></div>
             <div class="info-row"><span class="label">IA recomendada</span><span class="value highlight">${esc(inference.label || 'Proveedor remoto')}</span></div>
             <p class="dim" style="margin:4px 0 8px">${esc(inference.reason || '')}</p>
-            <div class="info-row"><span class="label">Voz recomendada</span><span class="value highlight">${esc(voice.label || 'Edge TTS')}</span></div>
+            <div class="info-row"><span class="label">Voz recomendada</span><span class="value highlight">${esc(voice.label || 'Voz de Microsoft')}</span></div>
             <p class="dim" style="margin:4px 0 8px">${esc(voice.reason || '')}</p>
             <div class="info-row"><span class="label">Entradas / salidas de audio</span><span class="value">${(d.audio_input || []).length} / ${(d.audio_output || []).length}</span></div>
             ${d.hermes_path ? `<div class="info-row"><span class="label">Consola del motor</span><span class="value dim" style="font-size:10px">${esc(d.hermes_path)}</span></div>` : ''}
         `;
         hardwareOk = true;
     } catch (e) {
-        panel.innerHTML = `<p class="err">Error: ${escapeHtml(e.message)}</p><p class="dim">Asegúrate de que el wizard backend esté corriendo.</p>`;
+        panel.innerHTML = `<p class="err">${escapeHtml(errorText(e, 'No pude revisar tu equipo. Vuelve a intentarlo.'))}</p>`;
     }
 
     // After hardware info, also run the Hermes mode picker. The mode panel
@@ -1363,7 +1382,7 @@ let LLM_PROVIDERS = {
     // ── Local / Self-hosted ──
     'ollama-local': { name: 'Ollama (Local)', category: 'local', auth: 'none', url: 'https://ollama.com/download', hint: 'Requiere Ollama activo y un modelo descargado por el usuario' },
     vllm:       { name: 'vLLM', category: 'local', auth: 'none', url: 'https://vllm.ai/', hint: 'Servidor de inferencia local' },
-    custom:     { name: 'Endpoint OpenAI-compatible', category: 'local', auth: 'api-optional', url: '', hint: 'Indica la URL completa del servidor', base_url_required: true },
+    custom:     { name: 'Otro servicio compatible con OpenAI', category: 'local', auth: 'api-optional', url: '', hint: 'Indica la URL completa del servidor', base_url_required: true },
     huggingface:{ name: 'Hugging Face', category: 'cloud', auth: 'api', url: 'https://huggingface.co/settings/tokens', hint: 'huggingface.co/settings/tokens' },
 };
 
@@ -1523,7 +1542,12 @@ function _renderProviderSyncPill(payload) {
         ?? 0;
     const officialInventory = snap.catalog_source === 'installed_inventory';
 
-    if (payload.degraded) {
+    if (payload.degraded && _catalogIsLoading(snap)) {
+        // The list of models is on its way: nothing has failed yet.
+        setIconText(pill, '⏳ Cargando la lista de modelos…');
+        pill.className = 'sync-pill';
+        pill.title = 'IRIS está pidiendo la lista de modelos a su motor de IA. Puede tardar unos segundos; mientras tanto puedes elegir tu proveedor.';
+    } else if (payload.degraded) {
         setIconText(pill, '⚠️ Catálogo no disponible · escribe el modelo manualmente');
         pill.className = 'sync-pill warn';
         pill.title = 'No pude validar modelos con el motor de IA. Las tarjetas siguen disponibles, pero IRIS no presenta IDs antiguos como actuales.';
@@ -1537,7 +1561,7 @@ function _renderProviderSyncPill(payload) {
     } else if (source === 'bundled') {
         // Shipped snapshot. Amber to nudge the user toward a refresh
         // if the date is old, neutral if recent.
-        setIconText(pill, `📦 ${providers} proveedores · ${models} modelos · Catálogo bundled del ${dateLabel}`);
+        setIconText(pill, `📦 ${providers} proveedores · ${models} modelos · Lista incluida con IRIS, del ${dateLabel}`);
         pill.className = 'sync-pill warn';
         pill.title = `Estás viendo el catálogo incluido con IRIS (fecha ${dateLabel}). Haz clic en "Actualizar catálogo" para consultar al motor de IA y traer la lista más reciente.`;
     } else {
@@ -1546,6 +1570,11 @@ function _renderProviderSyncPill(payload) {
         setIconText(pill, '📋 Lista fija (sin catálogo del motor de IA)');
         pill.className = 'sync-pill off';
         pill.title = 'No se encontró ninguna copia del catálogo. Instala el motor de IA y haz clic en "Actualizar catálogo" para descargarlo.';
+    }
+
+    if (_catalogRefreshProblem) {
+        pill.classList.add('warn');
+        pill.title = _catalogRefreshProblem;
     }
 
     // Show the refresh button whenever Hermes COULD be installed.
@@ -1567,6 +1596,18 @@ function _formatSnapshotDate(iso) {
 
 let _catalogAutoRefreshAttempted = false;
 let _catalogAutoRefreshTimer = null;
+let _catalogRefreshProblem = '';  // why the automatic update failed, for the pill
+
+/** The models are being asked for now, or will be as soon as the AI step opens. */
+function _catalogIsLoading(snapshot) {
+    return !!window._catalogRefreshState?.inFlight
+        || (!_catalogAutoRefreshAttempted && _catalogSnapshotNeedsRefresh(snapshot));
+}
+
+/** Say again how the catalog stands: loading, ready or not available. */
+function _refreshProviderSyncPill() {
+    if (_latestProviderCatalogPayload) _renderProviderSyncPill(_latestProviderCatalogPayload);
+}
 
 function _catalogSnapshotNeedsRefresh(snapshot) {
     const snap = snapshot || {};
@@ -1714,6 +1755,8 @@ async function startCatalogRefresh(options = {}) {
         successHideTimer: null,
     };
     window._catalogRefreshState = run;
+    _catalogRefreshProblem = '';
+    _refreshProviderSyncPill();
 
     try {
         const res = await fetch('/api/providers/refresh', {
@@ -1767,7 +1810,7 @@ async function startCatalogRefresh(options = {}) {
             }
         }
         if (!terminated) {
-            throw new Error('El stream terminó sin confirmar si el catálogo fue actualizado.');
+            throw new Error('La actualización terminó sin confirmar el resultado. Vuelve a intentarlo.');
         }
     } catch (err) {
         // AbortError = user clicked Cancel. Any other error = network
@@ -1779,7 +1822,7 @@ async function startCatalogRefresh(options = {}) {
         _onCatalogRefreshError({
             type: 'error',
             code: 'network',
-            message: `Error de red: ${err.message || err}`,
+            message: errorText(err, 'No se pudo actualizar la lista de modelos. Vuelve a intentarlo.'),
         }, { automatic });
     } finally {
         clearInterval(timer);
@@ -1787,6 +1830,7 @@ async function startCatalogRefresh(options = {}) {
             panel.classList.remove('in-flight');
             btn.disabled = false;
             window._catalogRefreshState = null;
+            _refreshProviderSyncPill();
         }
     }
 }
@@ -1808,6 +1852,7 @@ function cancelCatalogRefresh(options = {}) {
     if (options.resetAutomaticAttempt) _catalogAutoRefreshAttempted = false;
     const btn = document.getElementById('provider-refresh-btn');
     if (btn) btn.disabled = false;
+    _refreshProviderSyncPill();
 }
 
 async function _onCatalogRefreshDone(evt, run) {
@@ -1818,7 +1863,10 @@ async function _onCatalogRefreshDone(evt, run) {
 
     // Flash a brief success state in the panel, then fade out and
     // re-fetch /api/providers so the full list repaints with fresh
-    // data + fresh date stamp.
+    // data + fresh date stamp. The bar follows the clock: it ends full, not where time left it.
+    clearInterval(run.timer);
+    const bar = document.getElementById('refresh-progress-bar');
+    if (bar) bar.style.width = '100%';
     if (panel) {
         const titleEl = panel.querySelector('.refresh-panel-title');
         if (titleEl) titleEl.textContent =
@@ -1876,11 +1924,8 @@ function _onCatalogRefreshError(evt, options = {}) {
     if (options.automatic) {
         panel.hidden = true;
         panel.classList.remove('in-flight', 'error', 'info');
-        const pill = document.getElementById('provider-sync-pill');
-        if (pill) {
-            pill.classList.add('warn');
-            pill.title = `No se pudo actualizar automáticamente: ${evt.message || 'sin conexión'}. Se conserva la última lista válida.`;
-        }
+        // startCatalogRefresh paints the pill again when it ends.
+        _catalogRefreshProblem = `No se pudo actualizar automáticamente: ${evt.message || 'sin conexión'}. Se conserva la última lista válida.`;
         return;
     }
     panel.classList.add('error');
@@ -2399,12 +2444,12 @@ async function _startGatewayUsingSavedConfig({ restart = false } = {}) {
             const prov  = cfg.llm_provider || '(sin proveedor)';
             const model = cfg.llm_model || '(sin modelo)';
             const auth  = cfg.llm_use_oauth
-                ? '🔐 OAuth'
-                : (cfg.has_llm_api_key ? '🔑 API key' : '⚠️ sin credenciales');
+                ? '🔐 con tu cuenta'
+                : (cfg.has_llm_api_key ? '🔑 con clave' : '⚠️ sin conectar');
             if (log) log.innerHTML += `<div class="log-line log-info"><wz-icon>📋</wz-icon> IRIS va a usar: <b>${escapeHtml(prov)}</b> / ${escapeHtml(model)} <span class="dim">(${iconLabelHtml(auth)})</span></div>`;
         }
     } catch (e) {
-        if (log) log.innerHTML += `<div class="log-line dim">No pude leer la config actual (${escapeHtml(e.message || e)}).</div>`;
+        if (log) log.innerHTML += `<div class="log-line dim">No pude leer la configuración actual. ${escapeHtml(errorText(e))}</div>`;
     }
 
     if (log) {
@@ -2441,11 +2486,12 @@ async function _startGatewayUsingSavedConfig({ restart = false } = {}) {
         // so the user can fix credentials in-place. We do NOT silently
         // fall back to startGateway() (would re-persist DOM defaults).
         const codeHints = {
-            missing_api_key:     { icon: '🔑',    label: 'Falta la API key' },
-            missing_oauth:       { icon: '🔐',    label: 'Falta autenticación OAuth' },
-            missing_base_url:    { icon: '🌐',    label: 'Falta el endpoint del proveedor' },
-            invalid_base_url:    { icon: '🌐',    label: 'El endpoint no es válido' },
-            external_cli_missing:{ icon: '🧩',    label: 'Falta la CLI externa' },
+            missing_provider:    { icon: '🧠',    label: 'Falta elegir tu IA' },
+            missing_api_key:     { icon: '🔑',    label: 'Falta la clave de tu IA' },
+            missing_oauth:       { icon: '🔐',    label: 'Falta iniciar sesión en tu IA' },
+            missing_base_url:    { icon: '🌐',    label: 'Falta la dirección del servidor' },
+            invalid_base_url:    { icon: '🌐',    label: 'La dirección del servidor no es válida' },
+            external_cli_missing:{ icon: '🧩',    label: 'Falta el programa del proveedor' },
             missing_credentials: { icon: '🔑',    label: 'Falta configuración' },
             gateway_crashed:     { icon: '💥',    label: 'El servicio de IA se cerró al iniciar' },
             gateway_not_listening:{icon: '⚠️',    label: 'La conexión de IA todavía no responde' },
@@ -2494,7 +2540,7 @@ async function _startGatewayUsingSavedConfig({ restart = false } = {}) {
             }, 150);
         }
     } catch (e) {
-        if (log) log.innerHTML += `<div class="log-line log-err"><wz-icon>❌</wz-icon> Error de conexión: ${escapeHtml(e.message || e)}</div>`;
+        if (log) log.innerHTML += `<div class="log-line log-err"><wz-icon>❌</wz-icon> ${escapeHtml(errorText(e, 'No pude conectar con IRIS. Vuelve a intentarlo; si sigue igual, cierra la app y ábrela otra vez.'))}</div>`;
         _setGatewayEngine('failed', 'No se pudo contactar con el asistente');
         if (typeof _setSetupStep === 'function') _setSetupStep('gateway', 'err');
     } finally {
@@ -2594,27 +2640,27 @@ function _renderAuthBadges(p) {
         return `<span class="auth-badge auth-badge-key" title="El motor de IA usa las credenciales de AWS que ya tengas configuradas."><wz-icon>☁</wz-icon> Credenciales AWS</span>`;
     }
     if (auth === 'external') {
-        return `<span class="auth-badge auth-badge-local" title="La autenticación pertenece a una CLI externa instalada."><wz-icon>🧩</wz-icon> CLI externa</span>`;
+        return `<span class="auth-badge auth-badge-local" title="Entra con el programa del proveedor que tengas instalado."><wz-icon>🧩</wz-icon> Con su programa</span>`;
     }
     if (auth === 'api-optional') {
-        return `<span class="auth-badge auth-badge-key" title="El endpoint puede aceptar una API key, pero también puede funcionar sin ella."><wz-icon>🔑</wz-icon> API key opcional</span>`;
+        return `<span class="auth-badge auth-badge-key" title="El servidor puede pedir una clave, pero también puede funcionar sin ella."><wz-icon>🔑</wz-icon> Clave opcional</span>`;
     }
     if (auth === 'oauth') {
-        return `<span class="auth-badge auth-badge-oauth" title="Inicio de sesión con el navegador. Se abrirá solo cuando lo pidas."><wz-icon>🔐</wz-icon> OAuth</span>`;
+        return `<span class="auth-badge auth-badge-oauth" title="Inicias sesión en el navegador. Se abrirá solo cuando lo pidas."><wz-icon>🔐</wz-icon> Con tu cuenta</span>`;
     }
     if (auth === 'api+oauth') {
-        const apiBadge = `<span class="auth-badge auth-badge-key" title="API Key${envHint}. Pegas la clave directamente."><wz-icon>🔑</wz-icon> API Key</span>`;
-        const oauthBadge = `<span class="auth-badge auth-badge-oauth" title="Inicio de sesión con navegador (alternativa a la API Key)."><wz-icon>🔐</wz-icon> OAuth</span>`;
-        return `${apiBadge}<span class="auth-badge-sep">o</span>${oauthBadge}`;
+        const apiBadge = `<span class="auth-badge auth-badge-key" title="Pegas una clave de su página${envHint}."><wz-icon>🔑</wz-icon> Con clave</span>`;
+        const oauthBadge = `<span class="auth-badge auth-badge-oauth" title="Inicias sesión en el navegador, sin claves."><wz-icon>🔐</wz-icon> Con tu cuenta</span>`;
+        return `${oauthBadge}<span class="auth-badge-sep">o</span>${apiBadge}`;
     }
     // Default: "api"
-    return `<span class="auth-badge auth-badge-key" title="API Key${envHint}. Pegas la clave en el siguiente paso."><wz-icon>🔑</wz-icon> API Key</span>`;
+    return `<span class="auth-badge auth-badge-key" title="Pegas una clave de su página${envHint}."><wz-icon>🔑</wz-icon> Con clave</span>`;
 }
 
 const QUICK_SIGN_IN = {
-    openai: { name: 'ChatGPT', hint: 'Inicia sesión con una cuenta con acceso a Codex.' },
+    openai: { name: 'ChatGPT', hint: 'Inicia sesión con tu cuenta de ChatGPT, si tu plan lo permite.' },
     nous: { name: 'Nous Portal', hint: 'Conecta tu cuenta y usa un modelo disponible en tu plan.' },
-    xai: { name: 'Grok', hint: 'Inicio de sesión con SuperGrok o X Premium+ elegible.' },
+    xai: { name: 'Grok', hint: 'Inicia sesión con tu cuenta de xAI, si tienes SuperGrok o X Premium+.' },
 };
 
 document.addEventListener('click', event => {
@@ -2871,7 +2917,7 @@ function updateLLMProviderUI(provider, { preferSignIn = false } = {}) {
     if (baseUrlHint) {
         baseUrlHint.textContent = providerInfo.base_url_required
             ? 'Obligatorio para este proveedor'
-            : 'Puedes cambiar el endpoint detectado';
+            : 'Puedes cambiar la dirección detectada';
     }
     const detectedOllamaModels = provider === 'ollama-local'
         ? (wizardState.local_model_servers?.ollama?.models || [])
@@ -2936,8 +2982,8 @@ function updateLLMProviderUI(provider, { preferSignIn = false } = {}) {
     const keyHint = document.getElementById('llm-key-hint');
     if (keyHint) {
         keyHint.textContent = auth === 'api-optional'
-            ? 'Opcional: déjala vacía si tu endpoint no usa autenticación'
-            : (providerInfo.hint || 'Pega la API key del proveedor seleccionado');
+            ? 'Opcional: déjala vacía si tu servidor no pide clave'
+            : (providerInfo.hint || 'Pega aquí la clave que creaste en su página');
     }
     if (keyLink) {
         if (String(providerInfo.url || '').startsWith('https://') && !isManagedAuth && !isLocal && !isOAuthOnly) {
@@ -3635,7 +3681,7 @@ async function installHermes() {
             },
         });
         if (!response.ok) {
-            let detail = `El backend rechazó la instalación (HTTP ${response.status}).`;
+            let detail = `IRIS no pudo empezar la instalación (código ${response.status}). Vuelve a intentarlo.`;
             try {
                 const body = await response.json();
                 if (body?.detail) detail = body.detail;
@@ -3694,9 +3740,9 @@ async function installHermes() {
                 finishError(msg.message);
             }
         });
-        if (!terminal) finishError('El stream terminó sin confirmar el resultado de la instalación.');
+        if (!terminal) finishError('La instalación terminó sin confirmar el resultado. Vuelve a comprobar el motor.');
     } catch (error) {
-        finishError(error?.message || 'Se perdió la conexión con el wizard backend.');
+        finishError(errorText(error, 'Se perdió la conexión con IRIS. Vuelve a intentarlo.'));
     }
     return installed;
 }
@@ -3934,7 +3980,7 @@ async function refreshExtrasStatus() {
     } catch (error) {
         for (const ui of Object.values(_EXTRAS_UI)) {
             const status = document.getElementById(ui.status);
-            if (status) status.textContent = `No se pudo consultar el estado: ${error?.message || 'sin conexión'}.`;
+            if (status) status.textContent = `No se pudo consultar el estado. ${errorText(error)}`;
         }
         return;
     }
@@ -4031,7 +4077,7 @@ async function installExtra(extraKey, requestedAction) {
             },
         });
         if (!response.ok) {
-            let detail = `El backend rechazó la operación (HTTP ${response.status}).`;
+            let detail = `IRIS no pudo empezar (código ${response.status}). Vuelve a intentarlo.`;
             try {
                 const body = await response.json();
                 if (body?.detail) detail = body.detail;
@@ -4041,7 +4087,7 @@ async function installExtra(extraKey, requestedAction) {
         await _consumeSseResponse(response, handleMessage);
         if (!terminal) await finish(false, '❌ La operación terminó sin confirmación final.');
     } catch (error) {
-        await finish(false, `❌ ${error?.message || 'Se perdió la conexión con el wizard backend.'}`);
+        await finish(false, `❌ ${errorText(error, 'Se perdió la conexión con IRIS. Vuelve a intentarlo.')}`);
     }
 }
 
@@ -4089,13 +4135,13 @@ async function removeExtra(extraKey) {
         const body = await response.json().catch(() => ({}));
         await refreshExtrasStatus();
         if (!response.ok || !body.ok) {
-            status.textContent = body.error || body.detail || `No se pudo quitar (HTTP ${response.status}).`;
+            status.textContent = body.error || body.detail || `No se pudo quitar (código ${response.status}). Vuelve a intentarlo.`;
             status.style.color = '#ff9ab0';
         } else if (body.models_kept) {
             status.textContent += ' Los modelos descargados se conservaron.';
         }
     } catch (error) {
-        status.textContent = `No se pudo quitar: ${error?.message || 'sin conexión'}.`;
+        status.textContent = `No se pudo quitar. ${errorText(error)}`;
         status.style.color = '#ff9ab0';
     }
 }
@@ -4153,7 +4199,7 @@ async function toggleAutostart(ev) {
             else                    _setSetupStep('daemon', 'err');
         }
     } catch (e) {
-        if (detail) detail.textContent = `Error: ${e.message}`;
+        if (detail) detail.textContent = errorText(e, 'No se pudo cambiar el inicio automático. Vuelve a intentarlo.');
         // Roll the checkbox back so it reflects reality
         cb.checked = !cb.checked;
         if (typeof _setSetupStep === 'function') _setSetupStep('daemon', 'err');
@@ -4274,7 +4320,7 @@ function renderLlmSetup() {
     if (intro) {
         intro.hidden = view === 'change' && !primary;
         intro.textContent = view === 'add'
-            ? `Conecta otro proveedor con su API key o su cuenta. ${primary ? primary.name : 'Tu proveedor principal'} sigue siendo el principal; los modelos del nuevo aparecerán en el selector de cada conversación.`
+            ? `Conecta otro proveedor con tu cuenta o con su clave. ${primary ? primary.name : 'Tu proveedor principal'} sigue siendo el principal; los modelos del nuevo aparecerán en el selector de cada conversación.`
             : primary
                 ? `Elige el proveedor y el modelo que responderán por defecto. Ahora: ${primary.name}${primary.model ? ` · ${primary.model}` : ''}.`
                 : '';
@@ -4379,6 +4425,7 @@ function _restoreLlmFormToPrimary() {
 
 function changeLlmProvider() {
     llmView = 'change';
+    _llmFormAtChange = _llmFormValues();
     _setLlmStatus('llm-save-status');
     _setLlmStatus('llm-configured-status');
     renderLlmSetup();
@@ -4422,7 +4469,100 @@ function _attentionTo(code) {
     setTimeout(() => target.classList.remove('field-attention'), 4000);
 }
 
-async function saveLlmProvider() {
+// ── «Siguiente» with the provider not saved: say it here, not three steps later in the summary ──
+
+let _llmFormAtChange = '';     // the form when «Cambiar proveedor» opened, to tell a look from a change
+let _llmSavePromise = null;
+let _askingProvider = false;
+
+function _llmFormValues() {
+    const value = id => document.getElementById(id)?.value?.trim() || '';
+    return JSON.stringify([selectedLLMProvider(), value('llm-api-key'), value('llm-base-url'),
+        Boolean(document.getElementById('use-oauth')?.checked)]);
+}
+
+function _pendingProvider() {
+    const adding = IrisLlmSetup.view(llmSetup, llmView) === 'add';
+    const provider = adding
+        ? (document.querySelector('input[name="llm_provider"]:checked')?.value || '')
+        : selectedLLMProvider();
+    return IrisLlmSetup.pending(llmSetup, llmView, {
+        provider,
+        touched: llmView === 'change' ? _llmFormValues() !== _llmFormAtChange
+            : provider !== (llmSetup.primary?.provider || '') || Boolean(document.getElementById('llm-api-key')?.value?.trim()),
+    });
+}
+
+function _providerQuestion(kind) {
+    const provider = selectedLLMProvider();
+    const name = (LLM_PROVIDERS[provider] || {}).name || provider;
+    const main = llmSetup.primary?.name || 'tu proveedor actual';
+    // Only the complete route sends this form again when it ends (showSummaryAndSave).
+    const later = wizardState.hermes_mode === 'full'
+        ? { label: 'Dejarlo para el final', note: ' Si no, IRIS lo intentará al final.' }
+        : { label: 'Seguir sin guardar', note: '' };
+    if (kind === 'none') return {
+        title: 'Todavía no has elegido tu IA', icon: 'warning',
+        message: 'Sin un proveedor de IA, IRIS no puede conversar. Puedes seguir con los demás pasos y elegirlo después.',
+        cancelLabel: 'Elegir mi IA', choices: [{ value: 'go', label: 'Seguir sin IA por ahora' }],
+    };
+    if (kind === 'add') return {
+        title: 'Falta agregar el proveedor', icon: 'warning',
+        message: `Elegiste ${name}, pero todavía no está guardado. ${main} sigue siendo tu proveedor principal.`,
+        cancelLabel: 'Volver', choices: [{ value: 'save', label: 'Agregarlo y seguir' }, { value: 'discard', label: 'Seguir sin agregarlo' }],
+    };
+    if (kind === 'change') return {
+        title: 'Falta guardar el cambio', icon: 'warning',
+        message: `Cambiaste tu proveedor de IA, pero no lo has guardado. Ahora mismo IRIS usa ${main}.`,
+        cancelLabel: 'Volver', choices: [{ value: 'save', label: 'Guardar y seguir' }, { value: 'discard', label: `Seguir con ${main}` }],
+    };
+    if (kind === 'not-ready') return {
+        title: 'Tu proveedor de IA todavía no está listo', icon: 'warning',
+        message: `${llmSetup.primary?.message || `Falta completar ${main}.`} Hasta entonces, IRIS no puede conversar.`,
+        cancelLabel: 'Completarlo', choices: [{ value: 'go', label: 'Seguir sin IA por ahora' }],
+    };
+    return {
+        title: 'Falta guardar tu proveedor de IA', icon: 'warning',
+        message: `Elegiste ${name}, pero falta guardarlo. Guárdalo ahora para saber si funciona.${later.note}`,
+        cancelLabel: 'Volver', choices: [{ value: 'save', label: 'Guardar y seguir' }, { value: 'go', label: later.label }],
+    };
+}
+
+async function _askChoice(question) {
+    try {
+        const { irisChoice } = await import('/shared/iris_dialog.js?v=9');
+        return await irisChoice(question);
+    } catch {  // without the choices, the plain question: going on is never blocked
+        const go = question.choices[question.choices.length - 1];
+        return await irisAsk({ message: question.message, question: `¿${go.label}?` }) ? go.value : null;
+    }
+}
+
+async function _leaveProviderStep() {
+    if (_askingProvider) return;
+    _askingProvider = true;
+    try {
+        if (_llmSavePromise) await _llmSavePromise;  // «Guardar proveedor» was just pressed
+        const kind = _pendingProvider();
+        const answer = kind ? await _askChoice(_providerQuestion(kind)) : 'go';
+        if (answer === 'save' && !await saveLlmProvider()) {  // why is beside the button
+            document.getElementById('llm-save-status')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            return;
+        }
+        if (answer === 'discard') await cancelLlmEdit();
+        if (answer && currentStep === 3) _leaveStep(3);
+    } finally {
+        _askingProvider = false;
+    }
+}
+
+function saveLlmProvider() {
+    _llmSavePromise = _saveLlmProvider().finally(() => { _llmSavePromise = null; });
+    return _llmSavePromise;
+}
+
+// True once the provider is saved; false leaves the reason beside the button.
+async function _saveLlmProvider() {
     const button = document.getElementById('btn-save-llm');
     const adding = IrisLlmSetup.view(llmSetup, llmView) === 'add';
     const provider = adding
@@ -4430,7 +4570,7 @@ async function saveLlmProvider() {
         : selectedLLMProvider();
     if (!provider) {
         _setLlmStatus('llm-save-status', 'Elige un proveedor de la lista.', 'error');
-        return;
+        return false;
     }
     if (button) { button.disabled = true; button.dataset.busy = '1'; button.textContent = adding ? 'Agregando…' : 'Guardando…'; }
     _setLlmStatus('llm-save-status', adding ? 'Comprobando la credencial…' : 'Comprobando el proveedor…');
@@ -4456,7 +4596,7 @@ async function saveLlmProvider() {
             if (result?.code === 'became_main') await loadLlmSetup();  // another save changed the main provider
             _setLlmStatus('llm-save-status', result?.message || 'No se pudo guardar el proveedor.', 'error');
             _attentionTo(result?.code);
-            return;
+            return false;
         }
         llmView = '';
         _setLlmStatus('llm-save-status');
@@ -4470,6 +4610,7 @@ async function saveLlmProvider() {
             : `${name} guardado como proveedor principal.${applied}`;
         _setLlmStatus(llmSetup.primary?.ready === true ? 'llm-configured-status' : 'llm-save-status', message, 'ok');
         _renderGatewayGate();
+        return true;
     } finally {
         if (button) { button.disabled = false; delete button.dataset.busy; }
         renderLlmSetup();
@@ -4552,7 +4693,7 @@ async function _persistLLMSelectionBeforeGateway() {
         return d;  // {provider, model, auth, hermes}
     } catch (e) {
         console.warn('save-llm-selection failed:', e);
-        return { status: 'error', message: `No se pudo guardar la selección: ${e.message || e}` };
+        return { status: 'error', message: `No se pudo guardar la selección. ${errorText(e)}` };
     }
 }
 
@@ -4630,6 +4771,7 @@ async function startGateway() {
             finish('failed', 'Tu proveedor de IA necesita atención');
             if (typeof _setSetupStep === 'function') _setSetupStep('gateway', 'err');
             llmView = 'change';
+            _llmFormAtChange = _llmFormValues();
             await loadLlmSetup();
             _setLlmStatus('llm-save-status', d.message || 'Revisa la credencial de tu proveedor.', 'error');
             setTimeout(() => _attentionTo(d.code), 150);
@@ -4658,7 +4800,7 @@ async function startGateway() {
             if (typeof _setSetupStep === 'function') _setSetupStep('gateway', 'err');
         }
     } catch (e) {
-        if (log) log.innerHTML += `<div class="log-line log-err"><wz-icon>❌</wz-icon> Error de conexión: ${escapeHtml(e.message)}</div>`;
+        if (log) log.innerHTML += `<div class="log-line log-err"><wz-icon>❌</wz-icon> ${escapeHtml(errorText(e, 'No pude conectar con IRIS. Vuelve a intentarlo; si sigue igual, cierra la app y ábrela otra vez.'))}</div>`;
         finish('failed', 'No se pudo contactar con el asistente');
         if (typeof _setSetupStep === 'function') _setSetupStep('gateway', 'err');
     }
@@ -4845,7 +4987,7 @@ async function runHealthCheck() {
             setIconText(btn, '🔄 Reintentar');
         }
         if (summary) {
-            setIconText(summary, '❌ Se perdió la conexión con el wizard backend.');
+            setIconText(summary, '❌ Se perdió la conexión con IRIS. Vuelve a intentarlo.');
             summary.style.color = 'var(--red)';
         }
     };
@@ -5035,7 +5177,7 @@ async function searchFishAudioVoices({ more = false } = {}) {
         if (generation !== _fishAudioSearchGeneration) return;
         // A failed search leaves no results from the previous one under its error.
         if (!append) _clearFishAudioResults();
-        status.textContent = error.message || 'No se pudo consultar Fish Audio.';
+        status.textContent = errorText(error, 'No se pudo consultar Fish Audio. Vuelve a intentarlo.');
     } finally {
         if (generation === _fishAudioSearchGeneration) {
             if (button) button.disabled = false;
@@ -5123,7 +5265,7 @@ async function saveVoiceSelection() {
         if (status) status.textContent = revision === _voiceDraftRevision
             ? data.message : 'Voz guardada. Hay cambios posteriores sin guardar.';
     } catch (error) {
-        if (status) status.textContent = error.message || 'No se pudo guardar la voz.';
+        if (status) status.textContent = errorText(error, 'No se pudo guardar la voz. Vuelve a intentarlo.');
     } finally { if (button) button.disabled = false; }
 }
 
@@ -5179,7 +5321,7 @@ async function playFishAudioSample() {
         if (generation !== _fishAudioSampleGeneration) return;
         if (!(response.headers.get('content-type') || '').startsWith('audio/')) {
             const data = await response.json().catch(() => ({}));
-            throw new Error(data.message || `No se pudo traer la muestra (HTTP ${response.status}).`);
+            throw new Error(data.message || `No se pudo traer la muestra (código ${response.status}). Vuelve a intentarlo.`);
         }
         const blob = await response.blob();
         if (generation !== _fishAudioSampleGeneration) return;
@@ -5190,7 +5332,7 @@ async function playFishAudioSample() {
         player.replaceChildren(createVoiceSamplePlayer(audio));
         audio.play?.()?.catch?.(() => {});
     } catch (error) {
-        if (generation === _fishAudioSampleGeneration) player.textContent = error.message || 'No se pudo traer la muestra.';
+        if (generation === _fishAudioSampleGeneration) player.textContent = errorText(error, 'No se pudo traer la muestra. Vuelve a intentarlo.');
     } finally {
         if (_fishAudioSampleController === controller) _fishAudioSampleController = null;
         if (generation === _fishAudioSampleGeneration && button) button.disabled = false;
@@ -5232,7 +5374,7 @@ async function testTTS(provider, event) {
              || '';
     } else if (provider === 'fish-audio') {
         voice = document.getElementById('key-fish-audio-voice')?.value?.trim() || '';
-        model = document.getElementById('fish-audio-model')?.value || 's2.1-pro-free';
+        model = document.getElementById('fish-audio-model')?.value || 's3-pro-free';
     } else if (provider === 'minimax') {
         voice = document.getElementById('key-minimax-voice')?.value?.trim()
              || (wizardState.cloned_voice_provider === provider ? wizardState.cloned_voice_id : '')
@@ -5262,7 +5404,9 @@ async function testTTS(provider, event) {
     result.querySelector('audio')?.pause();
     result.style.display = 'block';
     const localEngine = ['kokoro', 'hf-s2s', 'coqui', 'neutts'].includes(provider);
-    result.innerHTML = `<div class="loading-spinner"></div><p>Generando audio con ${escapeHtml(provider)}…</p>${localEngine
+    const engineName = { 'edge-tts': 'Voz de Microsoft', windows: 'Voz de Windows', kokoro: 'Kokoro', elevenlabs: 'ElevenLabs', minimax: 'MiniMax',
+        'fish-audio': 'Fish Audio', 'fish-speech': 'Fish Speech', 'hf-s2s': 'Qwen3-TTS', coqui: 'Coqui', neutts: 'NeuTTS' }[provider] || provider;
+    result.innerHTML = `<div class="loading-spinner"></div><p>Preparando la prueba · ${escapeHtml(engineName)}…</p>${localEngine
         ? '<p class="dim">La primera prueba de un motor local descarga su modelo a tu perfil y puede tardar varios minutos. Puedes seguir configurando; la descarga continúa.</p>'
         : ''}`;
 
@@ -5286,8 +5430,9 @@ async function testTTS(provider, event) {
 
         if (!ct.startsWith('audio/')) {
             // Backend returned JSON error / info instead of audio.
-            const d = await res.json().catch(() => ({ message: `HTTP ${res.status}` }));
+            const d = await res.json().catch(() => ({ message: 'No se pudo generar el audio. Vuelve a intentarlo.' }));
             result.innerHTML = `<div class="err"><wz-icon>❌</wz-icon> ${escapeHtml(d.message || 'Error generando audio')}</div>`;
+            if (d.offer === 'windows') offerWindowsVoice(result);
             return;
         }
 
@@ -5300,17 +5445,35 @@ async function testTTS(provider, event) {
         _ttsPreviewBlobUrl = URL.createObjectURL(blob);
         _ttsPreviewKey = cacheKey;
 
-        const sizeKB = (blob.size / 1024).toFixed(1);
         result.innerHTML = `
-            <div class="ok"><wz-icon>✅</wz-icon> <strong>${provider}</strong> · ${sizeKB} KB · "${_escapeHtml(text)}"</div>
+            <div class="ok"><wz-icon>✅</wz-icon> <strong>${escapeHtml(engineName)}</strong> · "${_escapeHtml(text)}"</div>
         `;
         const audio = new Audio(_ttsPreviewBlobUrl);
         result.appendChild(createVoiceSamplePlayer(audio));
         audio.play().catch(() => {}); // The visible themed button remains available.
+        return true;
     } catch (e) {
         if (e?.name === 'AbortError' || generation !== _ttsPreviewGeneration) return;
-        result.innerHTML = `<div class="err"><wz-icon>❌</wz-icon> Error: ${escapeHtml(e.message || e)}</div>`;
+        result.innerHTML = `<div class="err"><wz-icon>❌</wz-icon> ${escapeHtml(errorText(e, 'No se pudo generar el audio. Vuelve a intentarlo.'))}</div>`;
     }
+}
+
+/** The online voice failed: offer the one Windows already has. It changes only with this click. */
+function offerWindowsVoice(result) {
+    const text = document.createElement('p');
+    text.textContent = 'Mientras tanto, Iris puede usar la voz de Windows. Suena más sencilla, pero habla en este equipo, sin internet ni clave.';
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'btn-secondary';
+    button.id = 'use-windows-voice';
+    button.textContent = 'Usar la voz de Windows';
+    button.addEventListener('click', async () => {
+        // When it cannot speak, the reason stays on screen and so does the voice the person had.
+        if (!await testTTS('windows')) return;
+        document.querySelector('.radio-card[data-value="windows"]')?.click();
+        markVoiceDraftChanged();
+    });
+    result.append(text, button);
 }
 
 function _escapeHtml(s) {
@@ -5376,7 +5539,7 @@ async function uploadModel(file) {
         }
 
     } catch (e) {
-        infoPanel.innerHTML = `<div class="err">Error subiendo modelo: ${escapeHtml(e.message)}</div>`;
+        infoPanel.innerHTML = `<div class="err">${escapeHtml(errorText(e, 'No se pudo subir el modelo. Comprueba el archivo y vuelve a intentarlo.'))}</div>`;
     } finally {
         if (modelFileInput) modelFileInput.value = '';
     }
@@ -5439,7 +5602,7 @@ async function refreshAnimationSlots() {
         data = await res.json();
         if (!res.ok || data?.error) throw new Error(data?.error || `HTTP ${res.status}`);
     } catch (e) {
-        root.innerHTML = `<div class="err" style="padding:12px">No se pudo cargar la lista de slots: ${escapeHtml(e.message)}</div>`;
+        root.innerHTML = `<div class="err" style="padding:12px">${escapeHtml(errorText(e, 'No se pudo cargar la lista de animaciones. Vuelve a intentarlo.'))}</div>`;
         return;
     }
 
@@ -5536,7 +5699,7 @@ async function uploadAnimationFile(inputEl, slot) {
     } catch (e) {
         row?.classList.remove('uploading');
         row?.classList.add('error');
-        if (msg) { msg.textContent = `Error: ${e.message}`; msg.className = 'anim-slot-msg err'; }
+        if (msg) { msg.textContent = errorText(e, 'No se pudo guardar la animación. Vuelve a intentarlo.'); msg.className = 'anim-slot-msg err'; }
     } finally {
         inputEl.value = '';
     }
@@ -5553,7 +5716,7 @@ async function rigModel() {
         });
         const d = await res.json();
         if (!res.ok) {
-            throw new Error(d.message || (typeof d.detail === 'string' ? d.detail : `No se pudo preparar el rigging (HTTP ${res.status}).`));
+            throw new Error(d.message || (typeof d.detail === 'string' ? d.detail : `No se pudo preparar el rigging (código ${res.status}). Vuelve a intentarlo.`));
         }
 
         if (d.status === 'success') {
@@ -5579,7 +5742,7 @@ async function rigModel() {
             result.innerHTML = `<div class="err"><wz-icon>❌</wz-icon> ${escapeHtml(d.message)}</div>`;
         }
     } catch (e) {
-        result.innerHTML = `<div class="err">Error: ${escapeHtml(e.message)}</div>`;
+        result.innerHTML = `<div class="err">${escapeHtml(errorText(e, 'No se pudo preparar el modelo. Vuelve a intentarlo.'))}</div>`;
     }
 }
 
@@ -5626,8 +5789,8 @@ function _renderVoiceListError(reason) {
     const list = document.getElementById('voice-list');
     if (!list) return;
     const message = reason === 'missing'
-        ? 'El motor Edge-TTS no está instalado en este equipo.'
-        : 'No pude cargar las voces de Edge-TTS. Necesita conexión a internet.';
+        ? 'La voz de Microsoft no está instalada en este equipo.'
+        : 'No pude cargar las voces de Microsoft. Necesitan conexión a internet.';
     list.innerHTML = `<div class="voice-list-error" role="status"><p><wz-icon>⚠</wz-icon> ${message}</p>`
         + '<p class="dim">Puedes reintentar o elegir una voz en «Voces locales», que funcionan sin internet.</p>'
         + '<button type="button" class="btn-secondary" onclick="loadVoices()">Reintentar</button></div>';
@@ -5794,12 +5957,13 @@ function updateVoiceSelectorVisibility() {
         if (moreEngines) moreEngines.open = true;
     }
     const preview = document.getElementById('voice-test-controls');
-    const destination = document.getElementById(tts === 'edge-tts' ? 'voice-quick-preview' : 'voice-advanced-preview');
+    const destination = document.getElementById(['edge-tts', 'windows'].includes(tts) ? 'voice-quick-preview' : 'voice-advanced-preview');
     if (preview && destination && preview.parentNode !== destination) destination.append(preview);
     const previewButton = document.getElementById('test-selected-voice');
     if (previewButton) setIconText(previewButton, tts === 'edge-tts' ? '🔊 Escuchar a Iris' : '🔊 Escuchar voz seleccionada');
     const privacy = document.getElementById('voice-preview-privacy');
     if (privacy) privacy.textContent = tts === 'edge-tts' ? 'Microsoft recibe la frase de prueba.'
+        : tts === 'windows' ? 'La frase no sale de este equipo.'
         : 'Los servicios en línea reciben la frase. Un motor local puede descargar su modelo en la primera prueba.';
     const choice = document.getElementById('voice-current-choice');
     if (choice) choice.textContent = `Voz elegida: ${tts === 'edge-tts' ? edgeVoiceLabel(selectedVoice) : selectedCard?.querySelector('strong')?.textContent || tts || 'Sin elegir'}`;
@@ -6046,7 +6210,7 @@ async function toggleCloneRecording() {
         cloneActiveStream?.getTracks().forEach(track => track.stop());
         cloneActiveStream = null;
         await irisTell({ title: 'Micrófono no disponible', icon: 'warning',
-            message: `No se pudo acceder al micrófono: ${err.message}` });
+            message: 'Permite el micrófono en Windows (Configuración > Privacidad) y comprueba que no lo use otro programa.' });
     } finally {
         if (button) button.disabled = false;
     }
@@ -6232,7 +6396,7 @@ async function cloneVoice() {
         }
     } catch (e) {
         status.className = 'clone-status error';
-        setIconText(status, `❌ No se pudo procesar la muestra: ${e.message}`);
+        setIconText(status, `❌ No se pudo procesar la muestra. ${errorText(e)}`);
     } finally {
         _cloneInFlight = false;
         if (cloneButton) cloneButton.disabled = false;
@@ -6414,7 +6578,7 @@ async function showSummaryAndSave() {
     const fishAudioVoice = document.getElementById('key-fish-audio-voice')?.value?.trim() || savedConfig.fish_audio_voice_id || '';
     const fishAudioVoiceName = document.getElementById('key-fish-audio-voice')?.dataset?.voiceName
         || (fishAudioVoice === savedConfig.fish_audio_voice_id ? savedConfig.fish_audio_voice_name || '' : '');
-    const fishAudioModel = document.getElementById('fish-audio-model')?.value || savedConfig.fish_audio_model || 's2.1-pro-free';
+    const fishAudioModel = document.getElementById('fish-audio-model')?.value || savedConfig.fish_audio_model || 's3-pro-free';
     const hasFishAudioKey = Boolean(fishAudioKey || savedConfig.has_fish_audio_api_key);
     const hasElevenlabsKey = Boolean(elevenlabsKey || savedConfig.has_elevenlabs_api_key);
     const hasMinimaxKey = Boolean(minimaxKey || savedConfig.has_minimax_api_key);
@@ -6572,11 +6736,12 @@ async function showSummaryAndSave() {
     const kokoroOption = document.getElementById('kokoro-voice')?.selectedOptions?.[0]?.textContent || '';
     const kokoroLabel = kokoroOption.replace(/[♀♂]\s*/g, '').trim() || kokoroVoice;
     const ttsLabels = {
-        'edge-tts': `Edge-TTS · ${edgeVoiceLabel(config.edge_tts_voice)}`,
+        'edge-tts': `Microsoft · ${edgeVoiceLabel(config.edge_tts_voice)}`,
+        windows: 'Voz de Windows · sin internet',
         coqui: 'Coqui TTS (Local)',
         elevenlabs: `ElevenLabs · ${elevenlabsVoice || 'voz guardada'}`,
         minimax: `MiniMax · ${minimaxVoice || 'voz guardada'}`,
-        'fish-audio': `Fish Audio · ${fishAudioVoice ? (fishAudioVoiceName || 'voz seleccionada') : 'sin voz'} · ${fishAudioModel === 's2.1-pro-free' ? 'modelo de pruebas' : 'modelo de pago'}`,
+        'fish-audio': `Fish Audio · ${fishAudioVoice ? (fishAudioVoiceName || 'voz seleccionada') : 'sin voz'} · ${fishAudioModel === 's3-pro-free' ? 'modelo de pruebas' : 'modelo de pago'}`,
         kokoro: `Kokoro · ${kokoroLabel}`,
         'fish-speech': 'Fish Speech S2 · servidor local',
         neutts: 'NeuTTS · clonación local',
@@ -6601,30 +6766,30 @@ async function showSummaryAndSave() {
         connectionLabel = '<wz-icon>🏠</wz-icon> Local';
         credentialRow   = `<span class="value ok"><wz-icon>✅</wz-icon> Sin clave (servidor local)</span>`;
     } else if (llmAuthMode === 'api-optional') {
-        connectionLabel = '<wz-icon>🔌</wz-icon> Endpoint personalizado';
+        connectionLabel = '<wz-icon>🔌</wz-icon> Servidor propio';
         credentialRow   = hasLlmApiKey
-            ? `<span class="value ok"><wz-icon>✅</wz-icon> API key opcional configurada</span>`
-            : `<span class="value ok"><wz-icon>✅</wz-icon> Sin autenticación</span>`;
+            ? `<span class="value ok"><wz-icon>✅</wz-icon> Clave opcional guardada</span>`
+            : `<span class="value ok"><wz-icon>✅</wz-icon> Sin clave</span>`;
     } else if (llmAuthMode === 'aws') {
         connectionLabel = '<wz-icon>☁</wz-icon> AWS SDK';
         credentialRow   = `<span class="value ok"><wz-icon>☁</wz-icon> Cadena de credenciales AWS</span>`;
     } else if (llmAuthMode === 'external') {
-        connectionLabel = '<wz-icon>🧩</wz-icon> CLI externa';
-        credentialRow   = `<span class="value ok"><wz-icon>✅</wz-icon> Autenticación gestionada por la CLI</span>`;
+        connectionLabel = '<wz-icon>🧩</wz-icon> Programa del proveedor';
+        credentialRow   = `<span class="value ok"><wz-icon>✅</wz-icon> La cuenta la maneja ese programa</span>`;
     } else if (llmAuthMode === 'entra') {
         connectionLabel = '<wz-icon>🔐</wz-icon> Microsoft Entra';
         credentialRow   = `<span class="value ok"><wz-icon>✅</wz-icon> Credencial guardada</span>`;
     } else if (useOAuth && hasOAuth) {
-        connectionLabel = '<wz-icon>🔐</wz-icon> OAuth';
-        credentialRow   = `<span class="value ok"><wz-icon>🔐</wz-icon> Sesión OAuth guardada</span>`;
+        connectionLabel = '<wz-icon>🔐</wz-icon> Con tu cuenta';
+        credentialRow   = `<span class="value ok"><wz-icon>🔐</wz-icon> Sesión iniciada</span>`;
     } else if (useOAuth) {
-        connectionLabel = '<wz-icon>🔐</wz-icon> OAuth (pendiente)';
-        credentialRow   = `<span class="value warn"><wz-icon>⚠</wz-icon> Sin OAuth — autentica antes de iniciar</span>`;
+        connectionLabel = '<wz-icon>🔐</wz-icon> Con tu cuenta (pendiente)';
+        credentialRow   = `<span class="value warn"><wz-icon>⚠</wz-icon> Falta iniciar sesión</span>`;
     } else if (hasLlmApiKey) {
-        connectionLabel = '<wz-icon>🔑</wz-icon> API Key';
+        connectionLabel = '<wz-icon>🔑</wz-icon> Con clave';
         credentialRow   = `<span class="value ok"><wz-icon>✅</wz-icon> Configurada</span>`;
     } else {
-        connectionLabel = '<wz-icon>🔑</wz-icon> API Key (faltante)';
+        connectionLabel = '<wz-icon>🔑</wz-icon> Con clave (falta)';
         credentialRow   = `<span class="value warn"><wz-icon>⚠</wz-icon> No configurada</span>`;
     }
 
@@ -6633,8 +6798,8 @@ async function showSummaryAndSave() {
         <div class="info-row"><span class="label">Personalidad</span><span class="value">${personality === 'custom' ? 'Personalizada' : 'IRIS ajustable'}</span></div>
         ${personalityTraits.length ? `<div class="info-row"><span class="label">Rasgos</span><span class="value dim" style="font-size:11px;max-width:300px;text-align:right">${escapeHtml(identityTraitCatalog.filter(item => personalityTraits.includes(item.id)).map(item => item.label).join(', '))}</span></div>` : ''}
         ${personalityInstructions ? `<div class="info-row"><span class="label">Tono</span><span class="value dim" style="font-size:11px;max-width:300px;text-align:right">${escapeHtml(personalityInstructions.slice(0, 80))}${personalityInstructions.length > 80 ? '…' : ''}</span></div>` : ''}
-        ${personality === 'custom' && customBackstory ? `<div class="info-row"><span class="label"><wz-icon>📝</wz-icon> Backstory</span><span class="value dim" style="font-size:11px;max-width:300px;text-align:right">${escapeHtml(customBackstory.slice(0, 80))}${customBackstory.length > 80 ? '…' : ''}</span></div>` : ''}
-        ${personality === 'iris' ? `<div class="info-row"><span class="label">Backstory IRIS</span><span class="value">${includeIrisBackstory ? 'Incluido' : 'Desactivado'}</span></div>` : ''}
+        ${personality === 'custom' && customBackstory ? `<div class="info-row"><span class="label"><wz-icon>📝</wz-icon> Historia</span><span class="value dim" style="font-size:11px;max-width:300px;text-align:right">${escapeHtml(customBackstory.slice(0, 80))}${customBackstory.length > 80 ? '…' : ''}</span></div>` : ''}
+        ${personality === 'iris' ? `<div class="info-row"><span class="label">Historia de IRIS</span><span class="value">${includeIrisBackstory ? 'Incluida' : 'Desactivada'}</span></div>` : ''}
         <div class="info-row"><span class="label"><wz-icon>🧠</wz-icon> Proveedor de IA</span>${llmProvider ? `<span class="value highlight">${escapeHtml(llmDisplayName)}</span>` : '<span class="value warn"><wz-icon>⚠</wz-icon> Sin configurar</span>'}</div>
         <div class="info-row"><span class="label"><wz-icon>🎨</wz-icon> Edición visual</span><span class="value">${(VISUAL_THEMES[config.visual_theme] || VISUAL_THEMES.iris).name}</span></div>
         <div class="info-row"><span class="label"><wz-icon>🧪</wz-icon> Modelo</span><span class="value">${llmModel ? escapeHtml(llmModel) : '<em>sin elegir</em>'}</span></div>
@@ -6677,7 +6842,7 @@ async function showSummaryAndSave() {
         const data = await res.json().catch(() => ({}));
         if (saveGeneration !== _configSaveGeneration) return;
         if (!res.ok) {
-            const message = data.message || data.error || `No se pudo guardar la configuración (HTTP ${res.status}).`;
+            const message = data.message || data.error || `IRIS no pudo guardar la configuración (código ${res.status}). Vuelve a intentarlo.`;
             _lastConfigSaveError = `No se guardó la configuración: ${message}`;
             _showConfigWarnings([_lastConfigSaveError]);
             _renderSummaryState('failed', message);
@@ -6709,8 +6874,8 @@ async function showSummaryAndSave() {
         }
         if (e?.name === 'AbortError') return;
         console.error('Config save failed:', e);
-        const message = e.message || String(e);
-        _lastConfigSaveError = `No se pudo conectar con el backend para guardar: ${message}`;
+        const message = errorText(e, 'Vuelve a guardar en un momento.');
+        _lastConfigSaveError = `No se guardó la configuración. ${message}`;
         _showConfigWarnings([_lastConfigSaveError]);
         _renderSummaryState('failed', message);
     } finally {
@@ -6738,7 +6903,7 @@ async function loadWizardCompanionLifecycle() {
         _wizardCompanionLifecycle = data;
     } catch (error) {
         _wizardCompanionLifecycle = null;
-        _wizardCompanionError = error?.message || 'No se pudo diagnosticar el Companion.';
+        _wizardCompanionError = errorText(error, 'No se pudo comprobar el Companion. Vuelve a intentarlo.');
     } finally {
         _wizardCompanionBusy = '';
         renderWizardCompanionLifecycle();
@@ -6799,7 +6964,7 @@ async function runWizardCompanionAction(action, requestedEnabled = null) {
                 ? `Desktop Companion cerrado.${warnings ? ` ${warnings}` : ''}`
                 : warnings;
     } catch (error) {
-        _wizardCompanionError = error?.message || 'No se pudo completar la acción del Companion.';
+        _wizardCompanionError = errorText(error, 'No se pudo completar la acción del Companion. Vuelve a intentarlo.');
     } finally {
         _wizardCompanionBusy = '';
         renderWizardCompanionLifecycle();
@@ -6819,27 +6984,27 @@ function renderWizardCompanionLifecycle() {
     };
     if (!report) {
         for (const name of ['package', 'app', 'webview', 'core']) {
-            setChannel(name, _wizardCompanionBusy ? 'SCAN' : 'WAIT', _wizardCompanionBusy ? 'Diagnóstico local en curso…' : 'Esperando diagnóstico.');
+            setChannel(name, _wizardCompanionBusy ? 'REVISANDO' : 'EN ESPERA', _wizardCompanionBusy ? 'Diagnóstico local en curso…' : 'Esperando diagnóstico.', _wizardCompanionBusy ? 'scan' : 'wait');
         }
     } else {
         const pkg = report.package || {};
         const app = report.installation || {};
         const webview = report.webview2 || {};
         const core = report.core || {};
-        setChannel('package', pkg.trusted ? 'VALID' : pkg.available ? 'BLOCK' : 'NONE', pkg.trusted ? `${pkg.version || 'sin versión'} · ${pkg.signed ? 'firmado' : 'sin firma'}` : (pkg.error || 'No hay paquete local empaquetado.'), pkg.trusted ? 'ready' : pkg.available ? 'blocked' : 'missing');
+        setChannel('package', pkg.trusted ? 'VÁLIDO' : pkg.available ? 'BLOQUEADO' : 'NO HAY', pkg.trusted ? `${pkg.version || 'sin versión'} · ${pkg.signed ? 'firmado' : 'sin firma'}` : (pkg.error || 'No hay paquete local empaquetado.'), pkg.trusted ? 'ready' : pkg.available ? 'blocked' : 'missing');
         const processUnknown = app.running_known === false && (app.installed || app.process_check_required);
-        setChannel('app', app.running ? 'LIVE' : processUnknown ? 'CHECK' : app.installed ? 'READY' : app.state === 'damaged' ? 'REPAIR' : 'ABSENT', app.installed ? `${app.version || 'versión desconocida'} · ${app.running ? 'ejecutándose' : processUnknown ? 'estado de proceso no comprobable' : 'cerrado'}` : processUnknown ? 'Instalación incompleta · proceso no comprobable.' : app.state === 'damaged' ? 'Instalación incompleta.' : 'Todavía no está instalado.', app.installed && !processUnknown ? 'ready' : app.installed || app.state === 'damaged' ? 'blocked' : 'missing');
+        setChannel('app', app.running ? 'ABIERTO' : processUnknown ? 'REVISAR' : app.installed ? 'LISTO' : app.state === 'damaged' ? 'REPARAR' : 'SIN INSTALAR', app.installed ? `${app.version || 'versión desconocida'} · ${app.running ? 'ejecutándose' : processUnknown ? 'estado de proceso no comprobable' : 'cerrado'}` : processUnknown ? 'Instalación incompleta · proceso no comprobable.' : app.state === 'damaged' ? 'Instalación incompleta.' : 'Todavía no está instalado.', app.installed && !processUnknown ? 'ready' : app.installed || app.state === 'damaged' ? 'blocked' : 'missing');
         setChannel(
             'webview',
-            webview.available ? 'READY' : 'MISS',
+            webview.available ? 'LISTO' : 'FALTA',
             webview.available
                 ? `WebView2 ${webview.version || 'detectado'}`
                 : pkg.webview2_mode === 'downloadBootstrapper'
                     ? 'No detectado · instalar puede requerir Internet.'
-                    : 'Runtime no detectado.',
+                    : 'WebView2 no detectado.',
             webview.available ? 'ready' : 'blocked',
         );
-        setChannel('core', core.available ? 'LIVE' : 'IDLE', core.available ? `Loopback:${core.port} responde` : `Core no responde en :${core.port}`, core.available ? 'ready' : 'missing');
+        setChannel('core', core.available ? 'ABIERTO' : 'CERRADO', core.available ? `IRIS responde en este equipo (puerto ${core.port}).` : 'IRIS todavía no está abierto.', core.available ? 'ready' : 'missing');
     }
 
     const unsupportedPlatform = Boolean(report && report?.platform?.supported === false);
@@ -6887,7 +7052,7 @@ function renderWizardCompanionLifecycle() {
             || (!report?.installation?.installed && !report?.autostart?.enabled && !report?.autostart?.stale);
     }
     const pill = document.getElementById('wizard-companion-pill');
-    if (pill) pill.textContent = _wizardCompanionError ? 'ERROR' : _wizardCompanionBusy ? 'WORK' : report?.installation?.installed ? 'READY' : 'OPT-IN';
+    if (pill) pill.textContent = _wizardCompanionError ? 'Error' : _wizardCompanionBusy ? 'Trabajando' : report?.installation?.installed ? 'Listo' : 'Opcional';
     card.dataset.state = _wizardCompanionError ? 'error' : report?.installation?.installed ? 'ready' : report?.package?.trusted ? 'available' : 'standby';
     const status = document.getElementById('wizard-companion-status');
     if (status) status.textContent = _wizardCompanionError
@@ -7017,7 +7182,7 @@ async function launchIris() {
             btn.disabled = false;
             btn.textContent = originalText || 'Lanzar IRIS';
         }
-        await irisTell({ title: 'No se pudo iniciar IRIS', icon: 'warning', message: String(err.message || err) });
+        await irisTell({ title: 'No se pudo iniciar IRIS', icon: 'warning', message: errorText(err) });
     }
 }
 
@@ -7032,7 +7197,7 @@ async function stopIris() {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         await refreshIrisStatus();
     } catch (err) {
-        await irisTell({ title: 'No se pudo detener IRIS', icon: 'warning', message: String(err.message || err) });
+        await irisTell({ title: 'No se pudo detener IRIS', icon: 'warning', message: errorText(err) });
     }
 }
 
@@ -7088,10 +7253,13 @@ function renderIrisStatusBadge(badge, data) {
         const uptime = formatUptime(data.uptime_s || 0);
         badge.innerHTML =
             `<span class="dot"></span> IRIS activa <span class="badge-meta">PID ${data.pid} · ${uptime}</span>` +
-            `<button class="badge-stop" onclick="stopIris()" title="Detener IRIS">Stop</button>`;
+            `<button class="badge-stop" onclick="stopIris()" title="Detener IRIS">Detener</button>`;
     } else {
         badge.classList.add('stopped');
-        badge.innerHTML = '<span class="dot"></span> IRIS detenida';
+        // In a first setup nothing stopped: IRIS has not opened yet, and that is how it should be.
+        const firstSetup = document.body?.dataset?.configured !== 'true';
+        badge.innerHTML = `<span class="dot"></span> ${firstSetup ? 'IRIS se abre al terminar' : 'IRIS detenida'}`;
+        badge.title = firstSetup ? 'Todo va bien: IRIS se abrirá cuando termines esta configuración.' : 'Estado de IRIS';
     }
 }
 
@@ -7196,7 +7364,7 @@ async function handleAvatarUpload(file) {
             if (infoPanel) infoPanel.innerHTML = `<p class="err">Error: ${escapeHtml(info.detail || 'Fallo desconocido al subir')}</p>`;
         }
     } catch (e) {
-        if (infoPanel) infoPanel.innerHTML = `<p class="err">Error de conexión: ${escapeHtml(e.message)}</p>`;
+        if (infoPanel) infoPanel.innerHTML = `<p class="err">${escapeHtml(errorText(e, 'No pude conectar con IRIS. Vuelve a intentarlo; si sigue igual, cierra la app y ábrela otra vez.'))}</p>`;
     } finally {
         const input = document.getElementById('model-file');
         if (input) input.value = '';
@@ -7272,7 +7440,7 @@ async function rigModel() {
             rigBtn.disabled = false;
             rigBtn.innerHTML = '<wz-icon>✨</wz-icon> REINTENTAR CONEXIÓN';
         }
-        result.innerHTML = `<div class="err"><wz-icon>❌</wz-icon> Error de conexión: ${escapeHtml(e.message)}</div>`;
+        result.innerHTML = `<div class="err"><wz-icon>❌</wz-icon> ${escapeHtml(errorText(e, 'No pude conectar con IRIS. Vuelve a intentarlo; si sigue igual, cierra la app y ábrela otra vez.'))}</div>`;
     }
 }
 
@@ -7475,7 +7643,7 @@ async function initWizard() {
                 fishAudioSelect.value = fishAudioVoiceId === IRIS_FISH_VOICE.id ? IRIS_FISH_VOICE.id : '';
             }
             const fishAudioModelInput = document.getElementById('fish-audio-model');
-            if (fishAudioModelInput) fishAudioModelInput.value = config.fish_audio_model || 's2.1-pro-free';
+            if (fishAudioModelInput) fishAudioModelInput.value = config.fish_audio_model || 's3-pro-free';
             _setFishAudioVoiceName(fishAudioVoiceId === IRIS_FISH_VOICE.id ? IRIS_FISH_VOICE.name : config.fish_audio_voice_name || '',
                 _fishAudioVoices.get(fishAudioVoiceId));
             const fishAudioSample = document.getElementById('fish-audio-sample');
@@ -7567,17 +7735,17 @@ async function initWizard() {
         const summary = document.getElementById('config-summary');
         const launch = document.querySelector('[data-step="8"] .btn-gold');
         if (progress) progress.style.width = '100%';
-        if (indicator) indicator.textContent = 'QA PREVIEW';
+        if (indicator) indicator.textContent = 'Vista de prueba';
         if (summary) summary.innerHTML = '<div class="info-row"><span class="label">Vista segura</span><span class="value ok">Sin guardar configuración</span></div>';
         if (launch) launch.disabled = true;
         setInstallerStatus('PREVIEW', 'COMPANION');
-        setInstallerModeLabel('READ ONLY');
+        setInstallerModeLabel('Solo lectura');
         void loadWizardCompanionLifecycle();
     } else {
         try {
-            if (new URLSearchParams(location.search).get('section') === 'voice') {
-                openWizardSection(4, { saveTheme: false });
-            } else updateUI();
+            const section = { ai: 3, voice: 4 }[new URLSearchParams(location.search).get('section')];
+            if (section) openWizardSection(section, { saveTheme: false });
+            else updateUI();
         } catch(e) {}
     }
     console.log('[Wizard] Inicialización completada.');

@@ -99,10 +99,10 @@ test('live room statuses use Spanish while retaining the incoming state for visi
     assert.equal(label.textContent, 'Sin estado');
 });
 
-test('reasoning updates do not bring back English badges or change the saved effort', () => {
-    const icon = {}, pill = { querySelector: () => icon, dataset: {} };
-    for (const [effort, label] of Object.entries({ none: 'Rápido', low: 'Bajo', medium: 'Medio', high: 'Profundo' })) {
+test('the reasoning pill marks the chosen effort, whose name only the list says', () => {
+    const pill = { dataset: {} };
+    for (const effort of ['none', 'low', 'medium', 'high']) {
         SidePanel.prototype._applyReasoningPillState.call({ reasoningPill: pill, _reasoningEffort: effort });
-        assert.equal(icon.textContent, label); assert.equal(pill.dataset.effort, effort);
+        assert.equal(pill.dataset.effort, effort);
     }
 });

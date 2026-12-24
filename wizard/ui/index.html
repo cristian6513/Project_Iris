@@ -7,9 +7,10 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=JetBrains+Mono:wght@300;400;500&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="wizard.css?v=55">
+    <link rel="stylesheet" href="wizard.css?v=57">
     <link rel="stylesheet" href="/ui/messaging.css?v=4">
     <link rel="stylesheet" href="/shared/iris_dialog.css?v=6">
+    <link rel="stylesheet" href="/shared/text_size.css?v=2">
 </head>
 <body>
     <div class="wizard-container os-installer-shell">
@@ -23,12 +24,14 @@
                     <!-- Live status badge — populated by refreshIrisStatus() in wizard.js.
                          Click stop to stop a running IRIS without leaving the wizard. -->
                     <div id="iris-status-badge" class="iris-status-badge stopped" title="Estado de IRIS">
-                        <span class="dot"></span> IRIS detenida
+                        <span class="dot"></span> Comprobando…
                     </div>
                     <a href="help.html" target="_blank" class="help-btn" id="manual-link" title="Manual de IRIS OS">Manual</a>
                     <a href="help.html#licenses" target="_blank" class="help-btn" id="licenses-link" title="Licencias y avisos de terceros incluidos en IRIS OS">Licencias</a>
                 </div>
             </div>
+            <!-- «Tamaño del texto» (text_size_setting.js) -->
+            <div id="wizard-text-size" class="wizard-text-size"></div>
             <details class="setup-header-details"><summary>Estado de configuración</summary><div class="installer-status-grid" aria-label="Estado del instalador">
                 <div><span>Estado</span><strong id="installer-status-label">En espera</strong></div>
                 <div><span>Proceso</span><strong id="installer-tool-label">Configuración</strong></div>
@@ -153,9 +156,9 @@
                                 </div>
                             </div>
                             <div class="edition-terminal" aria-hidden="true">
-                                <span>&gt; loading visual profile</span>
-                                <span>&gt; syncing Theme Studio</span>
-                                <b>&gt; ready_</b>
+                                <span>&gt; cargando el aspecto</span>
+                                <span>&gt; aplicando los colores</span>
+                                <b>&gt; listo_</b>
                             </div>
                         </div>
                     </div>
@@ -171,10 +174,10 @@
         <!-- ── Step 1: Identity ─────────────────────── -->
         <div class="wizard-step" data-step="1">
             <div class="step-icon" aria-hidden="true"><wz-icon name="identity">🎭</wz-icon></div>
-            <h2>Tu asistente <span class="help-tip" onclick="this.classList.toggle('active')">?<div class="tip-content"><div class="tip-title">Identidad del asistente</div>El nombre, la forma de hablar y el backstory se convierten en parte del contexto que recibe el motor de IA. Un texto breve suele dar resultados más consistentes y usa menos contexto.<br><br><wz-icon>✅</wz-icon> El backstory es opcional.<br><wz-icon>✅</wz-icon> Puedes cambiarlo después.<br><span class="tip-cost free">Sin costo adicional de proveedor</span></div></span></h2>
+            <h2>Tu asistente <span class="help-tip" onclick="this.classList.toggle('active')">?<div class="tip-content"><div class="tip-title">Quién es tu asistente</div>El nombre, la forma de hablar y la historia le dicen a la IA quién es. Un texto breve suele funcionar mejor.<br><br><wz-icon>✅</wz-icon> La historia es opcional.<br><wz-icon>✅</wz-icon> Puedes cambiarlo todo después.<br><span class="tip-cost free">Sin costo adicional</span></div></span></h2>
             <p>Puedes usar IRIS tal como viene o darle tu propio nombre y personalidad.</p>
 
-            <div class="radio-group">
+            <div class="radio-group" role="radiogroup" aria-label="Tu asistente">
                 <label class="radio-card selected" data-value="iris">
                     <input type="radio" name="personality" value="iris" checked>
                     <div class="radio-content">
@@ -232,10 +235,10 @@
                     <label class="identity-backstory-toggle" for="include-iris-backstory">
                         <input type="checkbox" id="include-iris-backstory" checked>
                         <span class="identity-toggle-track"></span>
-                        <span><strong>Incluir backstory oficial de IRIS</strong><small>Presencia visual, cercana y habitable dentro de IRIS OS.</small></span>
+                        <span><strong>Incluir la historia oficial de IRIS</strong><small>Presencia visual, cercana y habitable dentro de IRIS OS.</small></span>
                     </label>
                     <details class="identity-backstory-preview">
-                        <summary>Leer el backstory oficial antes de incluirlo</summary>
+                        <summary>Leer la historia oficial antes de incluirla</summary>
                         <p id="iris-backstory-preview">Cargando identidad oficial…</p>
                     </details>
                 </div>
@@ -251,14 +254,14 @@
                         <button type="button" class="identity-example-btn" onclick="fillPersonalityExample()">Usar como guía</button>
                     </div>
                     <div class="identity-field">
-                        <label for="custom-backstory"><strong>Backstory</strong><span>Opcional · origen, propósito o relación con su mundo</span></label>
+                        <label for="custom-backstory"><strong>Historia</strong><span>Opcional · origen, propósito o relación con su mundo</span></label>
                         <textarea id="custom-backstory" rows="3" maxlength="4000" placeholder="Ej: Nació como la guardiana de una biblioteca orbital y ahora organiza conocimiento para ayudar a su usuario."></textarea>
                     </div>
                 </div>
 
                 <div class="identity-memory-note">
                     <span>HISTORIA Y MEMORIA</span>
-                    <p><strong>Backstory</strong> define quién es el personaje. <strong>Memoria</strong> conserva conversaciones y preferencias por separado; no se exporta con el perfil ni se inventa desde la biografía.</p>
+                    <p><strong>Historia</strong> define quién es el personaje. <strong>Memoria</strong> conserva conversaciones y preferencias por separado; no se exporta con el perfil ni se inventa desde la biografía.</p>
                 </div>
 
                 <div id="identity-legacy-notice" class="identity-legacy-notice" hidden>
@@ -319,7 +322,7 @@
         <!-- ── Step 3: Hermes — Full Setup ─────── -->
         <div class="wizard-step" data-step="3">
             <div class="step-icon" aria-hidden="true"><wz-icon name="brain">🧠</wz-icon></div>
-            <h2><span data-runtime-text="brain-title">Inteligencia artificial</span> <span class="help-tip" onclick="this.classList.toggle('active')">?<div class="tip-content"><div class="tip-title">¿Cómo funciona la IA?</div><span data-runtime-text="brain-tip">El motor de IA es el <strong>cerebro</strong> de IRIS. Se conecta a modelos de IA (Claude, GPT, Gemini, etc.) y canales de mensajería (WhatsApp, Telegram, Discord).<br><br><wz-icon>✅</wz-icon> Aquí eliges qué IA piensa por tu asistente<br><wz-icon>✅</wz-icon> Todo se configura visualmente<br><wz-icon>✅</wz-icon> No necesitas abrir la consola</span><br><span class="tip-cost free">Configuración gratuita</span></div></span></h2>
+            <h2><span data-runtime-text="brain-title">Inteligencia artificial</span> <span class="help-tip" onclick="this.classList.toggle('active')">?<div class="tip-content"><div class="tip-title">¿Qué es esto?</div><span data-runtime-text="brain-tip">La IA es la que piensa y escribe las respuestas de IRIS. Aquí eliges cuál: ChatGPT, Nous, Grok, Claude, Gemini y muchas otras.<br><br><wz-icon>✅</wz-icon> Empieza por una en la que ya tengas cuenta<br><wz-icon>✅</wz-icon> Todo se hace en esta pantalla<br><wz-icon>✅</wz-icon> Puedes cambiarla cuando quieras</span><br><span class="tip-cost free">Conectarla es gratis; cada proveedor decide sus precios</span></div></span></h2>
 
             <!-- Status panel -->
             <p class="dim">Elige un proveedor, inicia sesión o pega su clave y selecciona un modelo.</p>
@@ -370,7 +373,7 @@
                  Folds into a summary once the main provider is saved and ready
                  (llm_setup.js); «Agregar otro proveedor» only stores a credential. -->
             <div id="llm-section" class="hermes-section" data-view="change">
-                <h3><wz-icon>🤖</wz-icon> Proveedor de IA <span class="help-tip" onclick="this.classList.toggle('active')">?<div class="tip-content"><div class="tip-title">¿Qué proveedor elegir?</div>La lista y los modelos se sincronizan con el catálogo compatible con esta versión de IRIS; revisa la fecha y los contadores que aparecen debajo.<br><br><wz-icon>☁</wz-icon> <strong>Cloud</strong> — requiere API key, OAuth u otra autenticación indicada en la tarjeta.<br><wz-icon>🏠</wz-icon> <strong>Local</strong> — requiere que Ollama, LM Studio u otro servidor compatible ya esté iniciado y tenga un modelo.<br><wz-icon>🌐</wz-icon> <strong>Agregador</strong> — una sola cuenta puede dar acceso a varios modelos.<br><br><wz-icon>💡</wz-icon> La etiqueta <strong>Recomendado</strong> usa la detección de tu equipo. Los precios, límites y disponibilidad los decide cada proveedor.<br><br><wz-icon>➕</wz-icon> Puedes conectar <strong>más de un proveedor</strong>: el principal responde por defecto y los demás aparecen en el selector de modelos de cada conversación.</div></span></h3>
+                <h3><wz-icon>🤖</wz-icon> Proveedor de IA <span class="help-tip" onclick="this.classList.toggle('active')">?<div class="tip-content"><div class="tip-title">¿Cuál elijo?</div>Si ya tienes cuenta en alguna, empieza por esa: elige su tarjeta e inicia sesión.<br><br><wz-icon>☁</wz-icon> <strong>En internet:</strong> entras con tu cuenta o pegas una clave de su página.<br><wz-icon>🏠</wz-icon> <strong>En tu PC:</strong> Ollama, LM Studio y similares. Antes tienes que abrirlos y descargar un modelo en ellos.<br><wz-icon>🌐</wz-icon> <strong>Varias en una:</strong> una sola cuenta te da acceso a muchos modelos.<br><br><wz-icon>💡</wz-icon> La etiqueta <strong>Recomendado</strong> tiene en cuenta tu equipo. Cada empresa decide sus precios y límites.<br><br><wz-icon>➕</wz-icon> Puedes conectar <strong>más de una</strong>: la principal responde, y las demás aparecen en el selector de modelos del chat.</div></span></h3>
 
                 <section id="llm-configured" class="llm-configured" hidden aria-labelledby="llm-configured-name">
                     <div class="llm-configured-head">
@@ -449,12 +452,12 @@
                 </div>
 
                 <div id="provider-list" role="group" aria-label="Proveedor de IA">
-                    <div class="radio-group provider-grid provider-recommended" id="provider-recommended"></div>
+                    <div class="radio-group provider-grid provider-recommended" id="provider-recommended" role="radiogroup" aria-label="Proveedores recomendados"></div>
                     <details class="setup-details" id="provider-more-options">
                         <summary>Más proveedores</summary>
                         <div class="setup-details-body">
                             <input type="search" id="provider-search" class="provider-search" aria-label="Buscar otros proveedores" placeholder="Buscar proveedor…" oninput="filterProviders()">
-                            <div class="radio-group provider-grid" id="provider-more"></div>
+                            <div class="radio-group provider-grid" id="provider-more" role="radiogroup" aria-label="Más proveedores"></div>
                         </div>
                     </details>
                 </div>
@@ -469,11 +472,11 @@
                 <!-- Conditional: API Key input (shown for cloud providers) -->
                 <div id="llm-key-section" class="api-key-field" style="display:none; margin-top:12px">
                     <label for="llm-api-key">
-                        <strong><wz-icon>🔑</wz-icon> API Key</strong>
-                        <span class="dim" id="llm-key-hint">Pega tu API Key del proveedor seleccionado</span>
+                        <strong><wz-icon>🔑</wz-icon> Clave del proveedor</strong>
+                        <span class="dim" id="llm-key-hint">Pega aquí la clave que creaste en su página</span>
                     </label>
                     <div class="key-row">
-                        <input type="password" id="llm-api-key" placeholder="Pega tu API key aquí..." autocomplete="off" required oninput="invalidateProviderModels()" onblur="if(!this.value.trim()) this.classList.add('field-attention'); else this.classList.remove('field-attention');">
+                        <input type="password" id="llm-api-key" placeholder="Pega tu clave aquí…" autocomplete="off" required oninput="invalidateProviderModels()" onblur="if(!this.value.trim()) this.classList.add('field-attention'); else this.classList.remove('field-attention');">
                         <button class="btn-eye" type="button" aria-label="Mostrar u ocultar la clave" title="Mostrar u ocultar la clave" onclick="toggleKeyVisibility('llm-api-key', this)"><wz-icon>👁</wz-icon></button>
                     </div>
                     <a id="llm-key-link" target="_blank" rel="noopener noreferrer" class="key-link" data-key-field="llm-api-key">Obtener clave</a>
@@ -483,8 +486,8 @@
                 <!-- Conditional endpoint for Azure/custom/self-hosted providers. -->
                 <div id="llm-base-url-section" class="api-key-field" style="display:none; margin-top:12px">
                     <label for="llm-base-url">
-                        <strong><wz-icon>🌐</wz-icon> Endpoint del proveedor</strong>
-                        <span class="dim" id="llm-base-url-hint">URL completa de la API</span>
+                        <strong><wz-icon>🌐</wz-icon> Dirección del servidor</strong>
+                        <span class="dim" id="llm-base-url-hint">La dirección completa que te da el proveedor</span>
                     </label>
                     <input type="url" id="llm-base-url" placeholder="https://host.example/v1" autocomplete="off" style="width:100%; box-sizing:border-box">
                 </div>
@@ -496,11 +499,11 @@
                     <div id="oauth-offer" class="api-key-field oauth-offer">
                         <label>
                             <strong><wz-icon>🔐</wz-icon> Iniciar sesión con tu cuenta</strong>
-                            <span class="dim">Sin API key: autorizas el acceso en la página del proveedor.</span>
+                            <span class="dim">Sin claves: autorizas el acceso en la página del proveedor.</span>
                         </label>
                         <div class="oauth-row">
                             <button type="button" id="btn-oauth-offer" class="btn-primary btn-sm" onclick="chooseOAuthLogin()">Conectar cuenta</button>
-                            <span class="help-tip" onclick="event.stopPropagation();this.classList.toggle('active')">?<div class="tip-content"><div class="tip-title">API Key vs OAuth</div><strong><wz-icon>🔑</wz-icon> API Key (recomendado)</strong><br>Pagas solo lo que usas.<br><br><strong><wz-icon>🔐</wz-icon> OAuth (Login)</strong><br>Iris muestra el enlace y el código cuando el proveedor lo permite. Autoriza en la página del proveedor; Iris detectará el resultado. Algunos proveedores reutilizan una sesión de su herramienta oficial.</div></span>
+                            <span class="help-tip" onclick="event.stopPropagation();this.classList.toggle('active')">?<div class="tip-content"><div class="tip-title">¿Iniciar sesión o pegar una clave?</div><strong><wz-icon>🔐</wz-icon> Iniciar sesión (lo más fácil)</strong><br>Pulsa «Conectar cuenta», entra en la página del proveedor y acepta. Si te muestra un código, cópialo allí. IRIS nota sola cuando terminas.<br><br><strong><wz-icon>🔑</wz-icon> Pegar una clave</strong><br>Es un texto largo que creas en la página del proveedor; allí suele llamarse «API key». Normalmente pagas según lo que usas.</div></span>
                         </div>
                     </div>
 
@@ -511,7 +514,7 @@
                         </label>
                         <div class="oauth-row">
                             <button id="btn-auth-oauth" class="btn-primary btn-sm" onclick="authenticateProvider()">Conectar cuenta</button>
-                            <button type="button" id="btn-oauth-use-key" class="btn-secondary btn-sm" onclick="chooseApiKey()" hidden>Usar API key</button>
+                            <button type="button" id="btn-oauth-use-key" class="btn-secondary btn-sm" onclick="chooseApiKey()" hidden>Usar una clave</button>
                         </div>
 
                         <!-- Live OAuth flow panel -->
@@ -564,7 +567,7 @@
                         </select>
                     </div>
                     <div class="note" style="margin-top:6px">
-                        <wz-icon>💡</wz-icon> IRIS no instala Ollama ni descarga modelos. Inicia <a href="https://ollama.com/download" target="_blank" style="color:var(--gold)">Ollama</a> y ejecuta <code>ollama pull &lt;modelo&gt;</code> antes de iniciar el Gateway.
+                        <wz-icon>💡</wz-icon> IRIS no instala Ollama ni descarga modelos. Inicia <a href="https://ollama.com/download" target="_blank" style="color:var(--gold)">Ollama</a> y ejecuta <code>ollama pull &lt;modelo&gt;</code> antes de iniciar IRIS.
                     </div>
                 </div>
 
@@ -636,7 +639,7 @@
                         <span><strong><wz-icon>🔁</wz-icon> Arrancar el motor de IA al iniciar sesión</strong></span>
                     </label>
                     <span id="autostart-state" class="autostart-pill off">—</span>
-                    <span class="help-tip" onclick="this.classList.toggle('active')">?<div class="tip-content"><div class="tip-title">¿Cómo funciona?</div><strong>Windows:</strong> se deja un archivo oculto en la carpeta <em>Inicio</em> del usuario (sin admin, sin registro).<br><br><strong>Linux/macOS:</strong> se usa <code>hermes daemon install</code> (systemd o launchd).<br><br>Desactivar lo deshace en ambos casos.</div></span>
+                    <span class="help-tip" onclick="this.classList.toggle('active')">?<div class="tip-content"><div class="tip-title">¿Cómo funciona?</div>El motor de IA arranca solo cuando inicias sesión en el equipo, sin abrir ventanas. No necesita permisos de administrador.<br><br>Si lo desactivas, deja de arrancar solo.</div></span>
                 </div>
                 <div id="autostart-detail" class="dim autostart-detail"></div>
             </div>
@@ -649,7 +652,7 @@
             </div><div class="api-key-field">
                     <label for="key-hermes">
                         <strong><wz-icon>⚔</wz-icon> Token del motor de IA</strong>
-                        <span class="dim">Solo si tu Gateway lo requiere (la mayoría no)</span>
+                        <span class="dim">Solo si tu motor de IA lo pide (casi nunca)</span>
                     </label>
                     <div class="key-row">
                         <input type="password" id="key-hermes" placeholder="Opcional" autocomplete="off">
@@ -658,7 +661,7 @@
                 </div><div id="hermes-mode-panel" class="mode-panel" style="display:none; margin-top:16px">
                 <div id="hermes-mode-message" class="mode-message"></div>
 
-                <div id="mode-cards" class="radio-group mode-cards">
+                <div id="mode-cards" class="radio-group mode-cards" role="radiogroup" aria-label="Modo de instalación">
                     <!-- Modo Completo (Beta) -->
                     <div class="radio-card mode-card" id="card-modo-full" onclick="selectHermesMode('full')">
                         <input type="radio" name="hermes_mode" value="full" aria-labelledby="mode-full-title" aria-describedby="mode-full-desc">
@@ -727,7 +730,7 @@
             </div><div id="hermes-actions" style="margin:12px 0; display:flex; gap:8px; flex-wrap:wrap">
                 <button class="btn-primary btn-sm" id="btn-install-hermes" onclick="installHermes()" style="display:none"><wz-icon>📦</wz-icon> Instalar el motor de IA</button>
             </div><div id="hermes-install-log" class="install-log" style="display:none"></div><div class="hermes-section" style="margin-top:20px">
-                <h3><wz-icon>🩺</wz-icon> Verificar conexión <span class="help-tip" onclick="this.classList.toggle('active')">?<div class="tip-content"><div class="tip-title">¿Qué comprueba?</div><span data-runtime-text="health-tip">Corre 7 chequeos para confirmar la ruta de ejecución:<br><br>1️⃣ CLI <code>hermes</code> instalada<br>2️⃣ <code>config.yaml</code> del motor de IA válido<br>3️⃣ API server escuchando (puerto configurado; 8642 por defecto)<br>4️⃣ <code>/health</code> responde<br>5️⃣ Credencial o perfil OAuth disponible, sin consumir tokens<br>6️⃣ WebSocket de IRIS activo (8765)<br>7️⃣ Voz local en su entorno aislado<br><br><wz-icon>💡</wz-icon> Si falla un requisito, solo se omiten los chequeos que dependen de él; los independientes continúan.</span></div></span></h3>
+                <h3><wz-icon>🩺</wz-icon> Verificar conexión <span class="help-tip" onclick="this.classList.toggle('active')">?<div class="tip-content"><div class="tip-title">¿Qué comprueba?</div><span data-runtime-text="health-tip">Revisa paso a paso que todo esté listo para conversar: el motor de IA, tu cuenta o clave, la conexión con IRIS y la voz de este equipo. No gasta nada de tu cuenta.<br><br><wz-icon>💡</wz-icon> Si algo falla, te dice qué es; lo que no depende de eso se revisa igual.</span></div></span></h3>
                 <p class="dim">Comprueba que IRIS puede comunicarse con el proveedor y el modelo elegidos.</p>
 
                 <div style="display:flex; gap:8px; flex-wrap:wrap; margin:8px 0 12px">
@@ -753,28 +756,38 @@
         <!-- ── Step 4: TTS Configuration ───────────── -->
         <div class="wizard-step" data-step="4">
             <div class="step-icon" aria-hidden="true"><wz-icon name="speaker">🔊</wz-icon></div>
-            <h2>Voz de IRIS <span class="help-tip" onclick="this.classList.toggle('active')">?<div class="tip-content"><div class="tip-title">¿Qué es TTS?</div>Text-to-Speech convierte las respuestas de texto en audio hablado. Es lo que le da <strong>voz</strong> a tu asistente.<br><br>Cada motor tiene diferentes costos, calidad y privacidad. Selecciona uno y mira su detalle abajo.</div></span></h2>
+            <h2>Voz de IRIS <span class="help-tip" onclick="this.classList.toggle('active')">?<div class="tip-content"><div class="tip-title">¿De dónde sale la voz?</div>IRIS puede leer sus respuestas en voz alta. Aquí eliges con qué voz.<br><br>Unas voces funcionan por internet y otras en tu PC; cambian la calidad, el precio y la privacidad. Elige una y mira su detalle abajo.</div></span></h2>
             <p>Escucha la voz de Iris y continúa cuando quieras.</p>
             <div class="voice-engine-options" aria-label="Motor de voz"><div class="voice-engine-recommended"><label class="radio-card selected" data-value="edge-tts">
                     <input type="radio" name="tts" value="edge-tts" checked>
                     <div class="radio-content">
                         <div class="radio-header">
-                            <strong>Edge-TTS</strong>
+                            <strong>Voz de Microsoft</strong>
                             <span class="badge">Recomendado</span>
-                            <span class="help-tip" onclick="event.stopPropagation();this.classList.toggle('active')">?<div class="tip-content"><div class="tip-title">Edge-TTS (Microsoft)</div>Usa el servicio de voz en línea de Microsoft Edge y su catálogo de voces.<br><br><wz-icon>✅</wz-icon> Calidad neural<br><wz-icon>✅</wz-icon> No solicita API key<br><wz-icon>⚠</wz-icon> Necesita internet y depende de un servicio externo<br><wz-icon>❌</wz-icon> No soporta voice cloning<br><span class="tip-cost free">Sin API key · disponibilidad sujeta al servicio</span></div></span>
+                            <span class="help-tip" onclick="event.stopPropagation();this.classList.toggle('active')">?<div class="tip-content"><div class="tip-title">Voz de Microsoft</div>Son las voces en línea de Microsoft Edge.<br><br><wz-icon>✅</wz-icon> Suenan naturales<br><wz-icon>✅</wz-icon> Sin cuenta ni clave<br><wz-icon>⚠</wz-icon> Necesitan internet, y Microsoft recibe el texto que IRIS lee en voz alta<br><wz-icon>💡</wz-icon> Si fallan, aquí mismo puedes pasar a la voz de Windows, que funciona sin internet<br><wz-icon>❌</wz-icon> No pueden copiar tu voz<br><span class="tip-cost free">Gratis · depende del servicio de Microsoft</span></div></span>
                         </div>
                         <span>Sin clave · Voz en español · Requiere internet</span>
                     </div>
                 </label></div>
             <div id="voice-quick-preview"></div>
             <details class="setup-details" id="voice-more-engines"><summary>Ver más voces</summary><div class="setup-details-body">
-                <div class="radio-group"><label class="radio-card" data-value="kokoro">
+                <div class="radio-group" role="radiogroup" aria-label="Más voces"><label class="radio-card" data-value="windows">
+                    <input type="radio" name="tts" value="windows">
+                    <div class="radio-content">
+                        <div class="radio-header">
+                            <strong>Voz de Windows</strong>
+                            <span class="badge" style="background:rgba(152,251,152,0.2);color:#9cffa0">En tu PC · Sin internet</span>
+                            <span class="help-tip" onclick="event.stopPropagation();this.classList.toggle('active')">?<div class="tip-content"><div class="tip-title">Voz de Windows</div>La voz que Windows ya trae para leer en voz alta.<br><br><wz-icon>✅</wz-icon> El texto no sale de tu equipo<br><wz-icon>✅</wz-icon> Sin descargas, cuenta ni clave<br><wz-icon>⚠</wz-icon> Suena más sencilla que las demás<br><wz-icon>⚠</wz-icon> Habla solo los idiomas que tengas instalados en Windows</div></span>
+                        </div>
+                        <span>Ya viene con Windows · Gratis · No descarga nada</span>
+                    </div>
+                </label><label class="radio-card" data-value="kokoro">
                     <input type="radio" name="tts" value="kokoro">
                     <div class="radio-content">
                         <div class="radio-header">
                             <strong>Kokoro-82M</strong>
                             <span class="badge" style="background:rgba(152,251,152,0.2);color:#9cffa0">Local · Ligero</span>
-                            <span class="help-tip" onclick="event.stopPropagation();this.classList.toggle('active')">?<div class="tip-content"><div class="tip-title">Kokoro-82M (Local)</div>Modelo open-weight Apache-2.0 con voces predefinidas. No realiza voice cloning.<br><br><wz-icon>✅</wz-icon> 100% local y privado<br><wz-icon>✅</wz-icon> Ligero frente a XTTS/Fish Speech<br><wz-icon>✅</wz-icon> Español y otros idiomas según la voz<br><wz-icon>⚠</wz-icon> Descarga el modelo en el primer uso<br><span class="tip-cost free">Sin API key · cómputo local</span></div></span>
+                            <span class="help-tip" onclick="event.stopPropagation();this.classList.toggle('active')">?<div class="tip-content"><div class="tip-title">Kokoro</div>Voces ya preparadas que funcionan en tu PC.<br><br><wz-icon>✅</wz-icon> El texto no sale de tu equipo<br><wz-icon>✅</wz-icon> Es de las más ligeras<br><wz-icon>✅</wz-icon> Español y otros idiomas, según la voz<br><wz-icon>⚠</wz-icon> Descarga su modelo la primera vez<br><wz-icon>❌</wz-icon> No puede copiar tu voz<br><span class="tip-cost free">Gratis · usa tu PC</span></div></span>
                         </div>
                         <span>Open Source · 100% local · Ligero · Multilingüe · Apache-2.0</span>
                     </div>
@@ -784,7 +797,7 @@
                         <div class="radio-header">
                             <strong>HF speech-to-speech · Qwen3-TTS</strong>
                             <span class="badge" style="background:rgba(255,211,106,0.18);color:#ffd36a">Local · Clonación 3 s</span>
-                            <span class="help-tip" onclick="event.stopPropagation();this.classList.toggle('active')">?<div class="tip-content"><div class="tip-title">Hugging Face speech-to-speech</div>IRIS usa solo la parte Qwen3-TTS de este proyecto, para hablar. El micrófono, la frase de activación, el paso de voz a texto, las conversaciones y las herramientas siguen en el motor de IA; no se inicia un segundo asistente de voz.<br><br><wz-icon>✅</wz-icon> Español y otros 9 idiomas<br><wz-icon>✅</wz-icon> 9 voces predefinidas o clonación local desde unos 3 s<br><wz-icon>✅</wz-icon> Apache-2.0<br><wz-icon>⚠</wz-icon> No hay una voz predefinida nativa en español; para mayor identidad en español usa una muestra autorizada<br><wz-icon>⚠</wz-icon> Modelos de 0.6B/1.7B y primera descarga grande<br><wz-icon>⚠</wz-icon> En CPU puede ser lento; IRIS no promete aceleración para GPU AMD en Windows<br><span class="tip-cost free">Sin API key · cómputo local</span></div></span>
+                            <span class="help-tip" onclick="event.stopPropagation();this.classList.toggle('active')">?<div class="tip-content"><div class="tip-title">Qwen3-TTS de Hugging Face</div>Una voz que funciona en tu PC. IRIS usa de ese proyecto solo la parte que habla; el micrófono y la conversación no cambian.<br><br><wz-icon>✅</wz-icon> Español y otros 9 idiomas<br><wz-icon>✅</wz-icon> 9 voces preparadas, o la copia de una voz a partir de unos 3 segundos de audio<br><wz-icon>⚠</wz-icon> Ninguna de las 9 es nativa en español; para que suene más natural, usa una grabación autorizada<br><wz-icon>⚠</wz-icon> La primera descarga es grande<br><wz-icon>⚠</wz-icon> En muchos equipos es lenta: IRIS no promete aceleración para GPU AMD en Windows<br><span class="tip-cost free">Gratis · usa tu PC</span></div></span>
                         </div>
                         <span>Qwen3-TTS · Voces predefinidas o clonación local · Modelo pesado</span>
                     </div>
@@ -792,8 +805,8 @@
                     <input type="radio" name="tts" value="elevenlabs">
                     <div class="radio-content">
                         <strong>ElevenLabs</strong>
-                        <span class="help-tip" onclick="event.stopPropagation();this.classList.toggle('active')">?<div class="tip-content"><div class="tip-title">ElevenLabs (Cloud)</div>Servicio alojado con clonación instantánea de voz.<br><br><wz-icon>✅</wz-icon> Alta calidad y voces multilingües<br><wz-icon>✅</wz-icon> Devuelve un <code>voice_id</code> reutilizable<br><wz-icon>⚠</wz-icon> El audio sale del equipo<br><wz-icon>⚠</wz-icon> Requiere API key y un plan con clonación disponible<br><span class="tip-cost paid">Costo y límites según tu cuenta</span></div></span>
-                        <span>En línea · Alta calidad · API key · Según plan</span>
+                        <span class="help-tip" onclick="event.stopPropagation();this.classList.toggle('active')">?<div class="tip-content"><div class="tip-title">ElevenLabs</div>Voces en línea de muy buena calidad, que también pueden copiar la tuya.<br><br><wz-icon>✅</wz-icon> Muchos idiomas<br><wz-icon>✅</wz-icon> La voz copiada queda guardada en tu cuenta<br><wz-icon>⚠</wz-icon> El texto y tus grabaciones salen de tu equipo<br><wz-icon>⚠</wz-icon> Necesita una clave, y un plan que permita copiar voces si quieres la tuya<br><span class="tip-cost paid">Precio y límites según tu cuenta</span></div></span>
+                        <span>En línea · Alta calidad · Necesita clave · Según plan</span>
                     </div>
                 </label><label class="radio-card" data-value="minimax">
                     <input type="radio" name="tts" value="minimax">
@@ -801,15 +814,15 @@
                         <div class="radio-header">
                             <strong>MiniMax</strong>
                             <span class="badge" style="background:color-mix(in srgb, var(--installer-accent) 20%, transparent);color:var(--cyan)">Integrado</span>
-                            <span class="help-tip" onclick="event.stopPropagation();this.classList.toggle('active')">?<div class="tip-content"><div class="tip-title">MiniMax TTS</div>Servicio cloud con voces del sistema y clonación mediante subida de archivo + <code>/v1/voice_clone</code>.<br><br><wz-icon>✅</wz-icon> Alta calidad neural y multilingüe<br><wz-icon>✅</wz-icon> Voice cloning<br><wz-icon>⚠</wz-icon> Requiere una API key de MiniMax; iniciar sesión con tu cuenta de IA (OAuth) no sirve para la voz<br><wz-icon>⚠</wz-icon> Las voces clonadas sin uso pueden caducar según las reglas del proveedor<br><span class="tip-cost paid">Costo según consumo y cuenta</span></div></span>
+                            <span class="help-tip" onclick="event.stopPropagation();this.classList.toggle('active')">?<div class="tip-content"><div class="tip-title">MiniMax</div>Voces en línea de MiniMax, que también pueden copiar la tuya.<br><br><wz-icon>✅</wz-icon> Buena calidad y muchos idiomas<br><wz-icon>⚠</wz-icon> Necesita una clave de MiniMax para la voz: la cuenta con la que inicias sesión para la IA no sirve aquí<br><wz-icon>⚠</wz-icon> El texto y tus grabaciones salen de tu equipo<br><wz-icon>⚠</wz-icon> Las voces copiadas que no uses pueden caducar<br><span class="tip-cost paid">Precio según lo que uses</span></div></span>
                         </div>
-                        <span>Catálogo en línea · Multilingüe · Voice cloning · Credencial TTS propia</span>
+                        <span>En línea · Muchos idiomas · Puede copiar tu voz · Necesita su propia clave</span>
                     </div>
                 </label><label class="radio-card" data-value="fish-audio">
                     <input type="radio" name="tts" value="fish-audio">
                     <div class="radio-content">
                         <strong>Fish Audio</strong>
-                        <span>En línea · Catálogo de voces · Clonación privada · API key</span>
+                        <span>En línea · Catálogo de voces · Copia privada de tu voz · Necesita clave</span>
                     </div>
                 </label><label class="radio-card" data-value="fish-speech">
                     <input type="radio" name="tts" value="fish-speech">
@@ -817,7 +830,7 @@
                         <div class="radio-header">
                             <strong>Fish-Speech</strong>
                             <span class="badge" style="background:color-mix(in srgb, var(--installer-accent) 20%, transparent);color:var(--cyan)">Servidor propio</span>
-                            <span class="help-tip" onclick="event.stopPropagation();this.classList.toggle('active')">?<div class="tip-content"><div class="tip-title">Fish Speech S2 (servidor local)</div>IRIS se conecta a un servidor Fish Speech que tú instalas y levantas aparte, normalmente en Linux/WSL o Docker.<br><br><wz-icon>✅</wz-icon> Clonación rápida con audio + transcripción o <code>reference_id</code><br><wz-icon>✅</wz-icon> Procesamiento local si el servidor es local<br><wz-icon>⚠</wz-icon> S2 recomienda una GPU con 24 GB de VRAM<br><wz-icon>⚠</wz-icon> IRIS no instala el servidor, sus pesos ni una capa de autenticación<br><span class="tip-cost free">Servidor administrado por ti</span></div></span>
+                            <span class="help-tip" onclick="event.stopPropagation();this.classList.toggle('active')">?<div class="tip-content"><div class="tip-title">Fish Speech S2</div>Para quien ya tiene su propio servidor de voz Fish Speech. IRIS solo se conecta a él; no lo instala.<br><br><wz-icon>✅</wz-icon> Copia una voz a partir de una grabación<br><wz-icon>✅</wz-icon> Si el servidor está en tu equipo, nada sale de él<br><wz-icon>⚠</wz-icon> Pide una tarjeta gráfica con 24 GB de memoria<br><wz-icon>⚠</wz-icon> Tú te encargas de instalarlo y protegerlo<br><span class="tip-cost free">Servidor administrado por ti</span></div></span>
                         </div>
                         <span>Servidor propio · Voice cloning · Requiere Fish-Speech corriendo</span>
                     </div>
@@ -825,7 +838,7 @@
                     <input type="radio" name="tts" value="coqui">
                     <div class="radio-content">
                         <strong>Coqui TTS</strong>
-                        <span class="help-tip" onclick="event.stopPropagation();this.classList.toggle('active')">?<div class="tip-content"><div class="tip-title">Coqui XTTS v2 (Local)</div>El wizard usa el fork mantenido <code>coqui-tts</code>. Una voz predefinida puede funcionar sin muestra; al clonar cambia a XTTS v2 y usa tu WAV como <code>speaker_wav</code>.<br><br><wz-icon>✅</wz-icon> 100% local y privado<br><wz-icon>✅</wz-icon> Clonación multilingüe con XTTS v2<br><wz-icon>⚠</wz-icon> Descarga modelos grandes<br><wz-icon>⚠</wz-icon> En CPU puede ser lento<br><span class="tip-cost free">Software libre · cómputo local</span></div></span>
+                        <span class="help-tip" onclick="event.stopPropagation();this.classList.toggle('active')">?<div class="tip-content"><div class="tip-title">Coqui XTTS v2</div>Una voz que funciona en tu PC. Trae voces preparadas y también puede copiar la tuya a partir de una grabación.<br><br><wz-icon>✅</wz-icon> El texto y tus grabaciones no salen de tu equipo<br><wz-icon>✅</wz-icon> Varios idiomas<br><wz-icon>⚠</wz-icon> Las descargas son grandes<br><wz-icon>⚠</wz-icon> En equipos sin una tarjeta gráfica compatible puede ser lenta<br><span class="tip-cost free">Gratis · usa tu PC</span></div></span>
                         <span>Open Source · Local · XTTS v2 para clonación · Modelo pesado</span>
                     </div>
                 </label><label class="radio-card" data-value="neutts">
@@ -834,7 +847,7 @@
                         <div class="radio-header">
                             <strong>NeuTTS (Neuphonic)</strong>
                             <span class="badge" style="background:rgba(212,160,23,0.25);color:#ffd54f">Local · Clonación 3s</span>
-                            <span class="help-tip" onclick="event.stopPropagation();this.classList.toggle('active')">?<div class="tip-content"><div class="tip-title">NeuTTS (on-device voice cloning)</div>Clona localmente desde un WAV mono de 3-15 segundos y su transcripción exacta. IRIS usa por defecto el modelo Nano español y NeuCodec completo para poder codificar la muestra.<br><br><wz-icon>✅</wz-icon> Local y privado<br><wz-icon>✅</wz-icon> Codifica la referencia una vez al cargar el motor<br><wz-icon>✅</wz-icon> GGUF compatible con CPU<br><wz-icon>⚠</wz-icon> Rendimiento e idiomas dependen del modelo y hardware<br><wz-icon>⚠</wz-icon> Las salidas incorporan marca de agua Perth<br><span class="tip-cost free">Apache-2.0 / NeuTTS Open License según modelo</span></div></span>
+                            <span class="help-tip" onclick="event.stopPropagation();this.classList.toggle('active')">?<div class="tip-content"><div class="tip-title">NeuTTS</div>Copia una voz en tu PC a partir de una grabación de 3 a 15 segundos y el texto exacto que dice.<br><br><wz-icon>✅</wz-icon> El texto y tus grabaciones no salen de tu equipo<br><wz-icon>✅</wz-icon> No necesita tarjeta gráfica<br><wz-icon>⚠</wz-icon> La velocidad y los idiomas dependen del modelo y de tu equipo<br><wz-icon>⚠</wz-icon> El audio lleva una marca de agua que no se oye<br><span class="tip-cost free">Gratis · licencia abierta según el modelo</span></div></span>
                         </div>
                         <span>Clonación on-device · Referencia desde 3 s · Español según modelo</span>
                     </div>
@@ -986,7 +999,7 @@
 
 <div class="api-key-field" id="elevenlabs-key-section" style="display:none">
                     <label for="key-elevenlabs">
-                        <strong><wz-icon>🎤</wz-icon> ElevenLabs (TTS Premium)</strong>
+                        <strong><wz-icon>🎤</wz-icon> ElevenLabs</strong>
                         <span class="dim">Clave y voz de ElevenLabs; deja la clave vacía para conservar la guardada.</span>
                     </label>
                     <div class="key-row">
@@ -1002,26 +1015,27 @@
                         <span class="dim">Clave y voz de MiniMax; deja la clave vacía para conservar la guardada.</span>
                     </label>
                     <div class="key-row">
-                        <input type="password" id="key-minimax" placeholder="Pega tu API key aquí" autocomplete="off" oninput="resetTTSPreview()">
+                        <input type="password" id="key-minimax" placeholder="Pega tu clave aquí" autocomplete="off" oninput="resetTTSPreview()">
                         <button class="btn-eye" type="button" aria-label="Mostrar u ocultar la clave" title="Mostrar u ocultar la clave" onclick="toggleKeyVisibility('key-minimax', this)"><wz-icon>👁</wz-icon></button>
                     </div>
                     <input type="text" aria-label="Identificador de voz de MiniMax" id="key-minimax-voice" placeholder="Voice ID (ej: Spanish_Wiselady)" class="key-sub-input">
                     <a href="https://platform.minimax.io/console/keys" target="_blank" rel="noopener noreferrer" class="key-link" data-key-field="key-minimax">Obtener clave de MiniMax</a>
                     <p class="dim key-privacy"><wz-icon>🔒</wz-icon> Tus claves se guardan en este equipo, en tu perfil de Iris. IRIS solo las envía al proveedor elegido cuando usas su servicio; no las sube a servidores propios.</p>
-                    <p class="dim" style="margin-top:4px"><wz-icon>💡</wz-icon> Iniciar sesión con tu cuenta de IA (OAuth) es otra cosa y no sirve para la API de voz.</p>
+                    <p class="dim" style="margin-top:4px"><wz-icon>💡</wz-icon> La cuenta con la que inicias sesión para la IA no sirve aquí: la voz necesita su propia clave.</p>
                 </div>
                 <div class="api-key-field" id="fish-audio-key-section" style="display:none">
                     <label for="key-fish-audio"><strong>Fish Audio · voz en la nube</strong>
                         <span class="dim">Necesitas una clave de tu cuenta. Déjala vacía para conservar la guardada.</span>
                     </label>
                     <div class="key-row">
-                        <input type="password" id="key-fish-audio" placeholder="Pega tu API key aquí" autocomplete="off" oninput="resetFishAudioAccount()">
+                        <input type="password" id="key-fish-audio" placeholder="Pega tu clave aquí" autocomplete="off" oninput="resetFishAudioAccount()">
                         <button class="btn-eye" type="button" aria-label="Mostrar u ocultar la clave" onclick="toggleKeyVisibility('key-fish-audio', this)"><wz-icon>👁</wz-icon></button>
                     </div>
                     <a href="https://fish.audio/app/api-keys/" target="_blank" rel="noopener noreferrer" class="key-link" data-key-field="key-fish-audio">Obtener clave de Fish Audio</a>
                     <label for="fish-audio-model">Modelo de voz</label>
                     <select id="fish-audio-model" class="key-sub-input" onchange="resetTTSPreview()">
-                        <option value="s2.1-pro-free">S2.1 Pro Free · pruebas, sujeto a límites</option>
+                        <option value="s3-pro-free">S3 Pro Free · gratis para pruebas, con límites</option>
+                        <option value="s3-pro">S3 Pro · de pago</option>
                         <option value="s2.1-pro">S2.1 Pro · de pago</option>
                         <option value="s2-pro">S2 Pro · de pago</option>
                     </select>
@@ -1064,10 +1078,10 @@
                 </div>
             <!-- Voice Selector (appears for Edge-TTS) -->
             <details id="voice-selector-section" class="setup-details voice-browser" ontoggle="if (this.open && !allVoices.length) loadVoices()">
-                <summary>Cambiar voz de Edge TTS</summary>
+                <summary>Cambiar la voz de Microsoft</summary>
                 <div class="setup-details-body">
                 <div class="voice-browser-header">
-                    <h3><wz-icon>🎤</wz-icon> Elige la voz <span class="help-tip" onclick="this.classList.toggle('active')">?<div class="tip-content"><div class="tip-title">Selector de voz</div>IRIS consulta el catálogo disponible de Edge-TTS. Filtra por idioma y género.<br><br>Haz click en ▶ para <strong>escuchar</strong> una voz antes de elegirla. La estrella <wz-icon>⭐</wz-icon> marca las voces recomendadas.<br><span class="tip-cost free">Sin API key · servicio externo</span></div></span></h3>
+                    <h3><wz-icon>🎤</wz-icon> Elige la voz <span class="help-tip" onclick="this.classList.toggle('active')">?<div class="tip-content"><div class="tip-title">Elegir una voz</div>Estas son las voces de Microsoft. Puedes filtrarlas por idioma y género.<br><br>Pulsa ▶ para <strong>escuchar</strong> una antes de elegirla. La estrella <wz-icon>⭐</wz-icon> marca las recomendadas.<br><span class="tip-cost free">Gratis · necesita internet</span></div></span></h3>
                     <div class="voice-filters">
                         <select aria-label="Idioma de la voz" id="voice-lang-filter" onchange="filterVoices()" style="background:var(--void);color:var(--text);border:1px solid rgba(255,255,255,0.08);border-radius:6px;padding:4px 8px;font:400 12px 'Syne',sans-serif">
                             <option value="">Todos los idiomas</option>
@@ -1117,7 +1131,7 @@
             <details id="voice-clone-section" class="voice-clone setup-details" style="display:none">
                 <summary>Clonar una voz · opcional</summary>
                 <div class="setup-details-body"><div class="voice-clone-header">
-                    <h3><wz-icon>🧬</wz-icon> Clonar una voz <span class="help-tip" onclick="this.classList.toggle('active')">?<div class="tip-content"><div class="tip-title">Clonación responsable</div>La muestra se convierte a WAV mono antes de enviarse. Los motores cloud reciben el audio; los locales lo guardan en tu equipo.<br><br>Usa únicamente tu propia voz o una voz para la que tengas autorización expresa. IRIS no intenta saltarse verificaciones del proveedor.<span class="tip-cost tokens">Privacidad y costo dependen del motor</span></div></span></h3>
+                    <h3><wz-icon>🧬</wz-icon> Clonar una voz <span class="help-tip" onclick="this.classList.toggle('active')">?<div class="tip-content"><div class="tip-title">Copiar una voz con respeto</div>La grabación se prepara en tu PC. Los servicios en línea la reciben para copiar la voz; los que funcionan en tu PC la guardan aquí.<br><br>Usa solo tu propia voz, o una para la que tengas autorización expresa. IRIS no intenta saltarse las verificaciones del proveedor.<span class="tip-cost tokens">La privacidad y el precio dependen de la voz que elijas</span></div></span></h3>
                     <span class="dim">Dale a tu asistente la voz que quieras</span>
                 </div>
                 <p id="clone-provider-requirements" class="dim" style="font-size:11px;margin:4px 0 12px">Selecciona un motor para ver la duración y los datos requeridos.</p>
@@ -1180,14 +1194,14 @@
                 <div class="note" style="margin-top:8px">
                     <wz-icon>☁</wz-icon> <strong>ElevenLabs/MiniMax/Fish Audio:</strong> el audio se envía al proveedor y se guarda el <code>voice_id</code>.<br>
                     <wz-icon>🏠</wz-icon> <strong>Coqui/NeuTTS/Fish Speech/HF Qwen3-TTS:</strong> IRIS guarda una referencia WAV local.<br>
-                    <wz-icon>🎙</wz-icon> <strong>Edge-TTS/Kokoro:</strong> usan voces predefinidas y no ofrecen clonación.
+                    <wz-icon>🎙</wz-icon> <strong>Voz de Microsoft, voz de Windows y Kokoro:</strong> usan voces ya preparadas y no copian la tuya.
                 </div>
             </div></details>
 
             <div id="tts-fallback-section" class="note" style="display:none; margin-top:12px;">
                 <label style="display:flex; gap:8px; align-items:flex-start; cursor:pointer;">
                     <input type="checkbox" id="tts-allow-remote-fallback" style="margin-top:2px;">
-                    <span><strong>Usar Edge-TTS si falla este motor</strong><br>
+                    <span><strong>Usar la voz de Microsoft si falla esta</strong><br>
                     <span class="dim">Opcional. Puede mantener la voz activa, pero enviará el texto a un servicio de Microsoft. Apagado por defecto.</span></span>
                 </label>
             </div>
@@ -1208,7 +1222,7 @@
         <div class="wizard-step" data-step="5">
             <div class="step-icon" aria-hidden="true"><wz-icon name="avatar">🎭</wz-icon></div>
             <h2>Avatar de IRIS</h2>
-            <div class="radio-group">
+            <div class="radio-group" role="radiogroup" aria-label="Avatar">
                 <label class="radio-card selected" data-value="iris">
                     <input type="radio" name="avatar" value="iris" checked>
                     <div class="radio-content">
@@ -1303,20 +1317,20 @@
                 <code id="launch-command" data-runtime-only="development">python -m core.agent</code>
                 <p class="dim" data-runtime-only="development">El avatar se abrirá en <strong>http://localhost:8765/face/</strong></p>
             </div>
-            <details class="setup-details"><summary>Desktop Companion · opcional</summary><div class="setup-details-body"><section class="wizard-companion-card" id="wizard-companion-card" data-state="standby">
+            <details class="setup-details"><summary>IRIS en una ventana aparte (Companion) · opcional</summary><div class="setup-details-body"><section class="wizard-companion-card" id="wizard-companion-card" data-state="standby">
                 <header>
                     <div>
                         <span class="wizard-companion-kicker">PRESENCIA OPCIONAL · WINDOWS</span>
                         <h3>IRIS en ventana · Desktop Companion</h3>
                     </div>
-                    <strong id="wizard-companion-pill">SCAN</strong>
+                    <strong id="wizard-companion-pill">Revisando</strong>
                 </header>
                 <p>Activa el avatar flotante y su presencia en segundo plano. Instalarlo es opcional y omitirlo no limita IRIS OS ni su asistente.</p>
                 <div class="wizard-companion-grid" aria-label="Diagnóstico del Desktop Companion">
-                    <article data-wizard-companion-channel="package"><span>PACKAGE</span><strong>WAIT</strong><small>Buscando paquete…</small></article>
-                    <article data-wizard-companion-channel="app"><span>APP</span><strong>WAIT</strong><small>Comprobando instalación…</small></article>
-                    <article data-wizard-companion-channel="webview"><span>WEBVIEW</span><strong>WAIT</strong><small>Comprobando runtime…</small></article>
-                    <article data-wizard-companion-channel="core"><span>CORE</span><strong>WAIT</strong><small>Comprobando loopback…</small></article>
+                    <article data-wizard-companion-channel="package"><span>INSTALADOR</span><strong>EN ESPERA</strong><small>Buscando paquete…</small></article>
+                    <article data-wizard-companion-channel="app"><span>APP</span><strong>EN ESPERA</strong><small>Comprobando instalación…</small></article>
+                    <article data-wizard-companion-channel="webview"><span>WEBVIEW2</span><strong>EN ESPERA</strong><small>Comprobando componente de Windows…</small></article>
+                    <article data-wizard-companion-channel="core"><span>IRIS OS</span><strong>EN ESPERA</strong><small>Comprobando conexión…</small></article>
                 </div>
                 <label class="wizard-companion-autostart">
                     <span><strong>Mantener IRIS disponible en segundo plano</strong><small>Se habilita después de instalar o reparar la ventana. Es independiente del servicio de IA.</small></span>
@@ -1349,14 +1363,16 @@
         </form>
     </dialog>
 
-    <script src="/ui/provider_auth.js?v=1"></script>
-    <script src="/ui/provider_login_ui.js?v=8"></script>
-    <script src="/ui/wizard_runtime.js?v=8"></script>
-    <script src="/ui/llm_setup.js?v=2"></script>
-    <script src="/ui/provider_catalog_ui.js?v=4"></script>
-    <script src="/ui/messaging.js?v=8"></script>
+    <script src="/ui/provider_auth.js?v=2"></script>
+    <script src="/ui/provider_login_ui.js?v=9"></script>
+    <script src="/ui/wizard_runtime.js?v=9"></script>
+    <script src="/ui/llm_setup.js?v=4"></script>
+    <script src="/ui/provider_catalog_ui.js?v=5"></script>
+    <script src="/ui/messaging.js?v=9"></script>
     <script type="module" src="/shared/iris_dialog.js?v=9"></script>
     <script type="module" src="/ui/wizard_icons.js?v=4"></script>
-    <script src="/ui/wizard.js?v=96"></script>
+    <script type="module" src="/ui/help_tips.js?v=1"></script>
+    <script type="module" src="/ui/text_size_setting.js?v=2"></script>
+    <script src="/ui/wizard.js?v=100"></script>
 </body>
 </html>

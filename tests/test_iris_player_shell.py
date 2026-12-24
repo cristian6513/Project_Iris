@@ -12,7 +12,7 @@ def test_player_is_registered_as_a_real_os_window() -> None:
     html = (ROOT / "face" / "index.html").read_text(encoding="utf-8")
     shell = (ROOT / "face" / "js" / "hermes_activity.js").read_text(encoding="utf-8")
 
-    assert 'css/iris_player.css?v=3' in html
+    assert 'css/iris_player.css?v=4' in html
     # F09.1: registered by its manifest; the shell keeps the view.
     manifest = json.loads((ROOT / "apps" / "player" / "app.json").read_text(encoding="utf-8"))
     assert (manifest["name"], manifest["presentation"]) == ("IRIS Player", "window")

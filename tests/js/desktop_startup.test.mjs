@@ -11,11 +11,12 @@ test('a room keeps its load while hidden and expires only after five visible min
         textContent = '';
         src = '';
         contentWindow = {};
+        style = { setProperty: (name, value) => { this[name] = value; } };
         removeAttribute(name) { delete this[name]; }
         contains() { return false; }
     }
     const elements = Object.fromEntries(
-        ['workspace', 'welcome', 'message', 'connection', 'log', 'retry', 'setup', 'enter', 'return', 'configure', 'home']
+        ['workspace', 'welcome', 'message', 'connection', 'log', 'retry', 'setup', 'enter', 'return', 'configure', 'home', 'setup-label', 'room-step', 'room-percent']
             .map(id => [id, new Element()]),
     );
     const window = new EventTarget();
@@ -65,6 +66,20 @@ test('a room keeps its load while hidden and expires only after five visible min
     assert.ok(load);
     assert.equal(workspace.inert, true);
 
+    const sendProgress = (step, percent, { id = load, from = face } = {}) => window.dispatchEvent(Object.assign(new Event('message'), {
+        source: workspace.contentWindow, origin: from, data: { type: 'iris.desktop.face-progress', id, step, percent },
+    }));
+    const shown = () => [message.textContent, elements['room-percent'].textContent, elements['room-step']['--loaded']];
+    assert.deepEqual(shown(), ['Cargando la habitación y el avatar…', '', '0%']);
+    sendProgress('avatar', 30);
+    assert.deepEqual(shown(), ['Cargando el avatar…', '30%', '30%']);
+    sendProgress('avatar', 41);
+    sendProgress('room', 12);
+    sendProgress('image', 90, { id: 'outdated' });
+    sendProgress('image', 90, { from: 'http://127.0.0.1:1' });
+    for (const [step, percent] of [['toString', 60], ['<b>', 60], ['image', 101], ['image', '60'], ['image', 60.5]]) sendProgress(step, percent);
+    assert.deepEqual(shown(), ['Cargando el avatar…', '41%', '41%']);
+
     advance(45_000);
     setHidden(true);
     advance(600_000);
@@ -97,6 +112,7 @@ test('a room keeps its load while hidden and expires only after five visible min
     await setImmediate();
     sendReady(load);
     assert.equal(welcome.hidden, true);
+    assert.equal(elements['room-percent'].textContent, '');
     assert.equal(workspace.inert, false);
     assert.equal(workspace.src, src);
 

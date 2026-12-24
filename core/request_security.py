@@ -4,7 +4,11 @@ from __future__ import annotations
 
 import ipaddress
 from pathlib import Path
+from typing import TYPE_CHECKING
 from urllib.parse import urlparse
+
+if TYPE_CHECKING:
+    from starlette.responses import Response
 
 
 def is_loopback_host(value: str | None) -> bool:
@@ -83,6 +87,19 @@ _PUBLIC_FACE_SUFFIXES = frozenset({
     ".html", ".js", ".mjs", ".css", ".json", ".png", ".jpg", ".jpeg",
     ".webp", ".svg", ".ico", ".woff", ".woff2", ".ttf", ".wasm", ".task",
 })
+
+
+def refuse_foreign_frames(response: Response, *, desktop: bool = False) -> None:
+    """Another website must not show IRIS inside one of its frames, where it could trick the person
+    into clicking on it (audit 2026-12-20, §3).
+
+    ``desktop``: IRIS Desktop shows Core's room in a frame of its own local server, whose port
+    changes on every start, so 127.0.0.1 may frame it. ``X-Frame-Options`` cannot say that; it is
+    for old browsers, and the ones that know ``frame-ancestors`` (WebView2 too) ignore it.
+    """
+    ancestors = "'self' http://127.0.0.1:*" if desktop else "'self'"
+    response.headers.append("Content-Security-Policy", f"frame-ancestors {ancestors}")
+    response.headers["X-Frame-Options"] = "SAMEORIGIN"
 
 
 def is_public_bootstrap_path(path: str, face_dir: Path | None) -> bool:

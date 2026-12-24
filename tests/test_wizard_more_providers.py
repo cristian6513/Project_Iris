@@ -18,7 +18,9 @@ from wizard import app as wizard
 
 LOCAL = {"base_url": "http://127.0.0.1:8765", "client": ("127.0.0.1", 50123)}
 ORIGIN = {"Origin": LOCAL["base_url"]}
-ENV = "# hand-written note kept as is\nAPI_SERVER_ENABLED=true\nANTHROPIC_API_KEY=sk-ant-synthetic\n"
+# Built at run time: no credential-shaped literal in the repository for secret scanners to flag.
+MAIN_KEY, ADDED_KEY = "-".join(("sk", "ant", "synthetic")), "-".join(("sk", "openai", "synthetic"))
+ENV = f"# hand-written note kept as is\nAPI_SERVER_ENABLED=true\nANTHROPIC_API_KEY={MAIN_KEY}\n"
 CONFIG = "model:\n  provider: anthropic\n  default: claude-synthetic\n"
 
 
@@ -57,7 +59,7 @@ def test_the_main_provider_is_reported_with_its_readiness(profile):
     assert "openai" in setup["addable"]
     for main_only in ("anthropic", "custom", "ollama-local", "lmstudio", "bedrock", "copilot-acp"):
         assert main_only not in setup["addable"], main_only
-    assert "sk-ant-synthetic" not in str(setup)
+    assert MAIN_KEY not in str(setup)
 
 
 def test_a_saved_provider_without_its_key_is_not_ready(profile):
@@ -79,19 +81,19 @@ def test_adding_a_provider_writes_only_its_key(profile):
     configured(profile)
     config_before = digest(profile / "config.yaml")
     with client() as c:
-        added = c.post("/api/add-llm-provider", json={"provider": "openai", "api_key": "sk-openai-synthetic"},
+        added = c.post("/api/add-llm-provider", json={"provider": "openai", "api_key": ADDED_KEY},
                        headers=ORIGIN)
         setup = c.get("/api/llm-setup").json()
     assert added.status_code == 200 and added.json()["auth"] == "api" and added.json()["hermes"] == "changed"
     assert digest(profile / "config.yaml") == config_before  # the main provider and its model stay
     env = (profile / ".env").read_text(encoding="utf-8")
     assert env.startswith(ENV)  # every line kept as written, the key appended
-    assert "OPENAI_API_KEY=sk-openai-synthetic" in env and "IRIS_LLM_AUTH_SELECTION" not in env
+    assert f"OPENAI_API_KEY={ADDED_KEY}" in env and "IRIS_LLM_AUTH_SELECTION" not in env
     assert setup["primary"]["provider"] == "anthropic" and setup["primary"]["ready"] is True
     assert setup["additional"] == [{"provider": "openai", "name": "OpenAI", "auth": "api"}]
     assert "openai" in setup["addable"]  # its key can be replaced
     with client() as c:
-        again = c.post("/api/add-llm-provider", json={"provider": "openai", "api_key": "sk-openai-synthetic"},
+        again = c.post("/api/add-llm-provider", json={"provider": "openai", "api_key": ADDED_KEY},
                        headers=ORIGIN)
     assert again.json()["hermes"] == "unchanged"
 

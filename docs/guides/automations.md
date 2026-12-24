@@ -17,7 +17,7 @@ ya no la necesites. Cambiar el modelo de la regla no cambia el del chat.
 ## Qué significa inactividad
 
 **Iris sin usar** mide la interacción dentro de Iris. **Windows sin usar**
-(F08a, incluido en QA16) consulta el tiempo de la última
+consulta el tiempo de la última
 entrada de teclado/ratón de tu sesión de Windows. Son fuentes distintas: leer
 sin tocar nada puede contar como inactividad y ninguna demuestra ausencia física.
 
@@ -57,7 +57,7 @@ un aviso no lo marca como leído. Posponer, descartar, restaurar y silenciar
 tienen efectos distintos y se conservan según el contrato del origen.
 
 La entrega al volver elige una superficie presentadora y no abre una conversación.
-Por defecto es visual. Para leer un resumen de resultados (F08b, incluido en QA16):
+Por defecto es visual. Para leer un resumen de resultados:
 
 1. Activa **Entregas por voz** en Automatizaciones y confirma el uso de tu motor
    de voz. Si el motor es remoto, recibirá ese resumen.
@@ -85,9 +85,7 @@ enviar correos al modelo.
 
 ## Estado de distribución
 
-QA16 incluye F04–F08 y las correcciones del almacén posteriores a `qa11`.
-Los fallos C01/C02 del candidato antiguo conservan su registro histórico.
-F08a/F08b tienen su validación propia (informe interno no distribuido);
-la observación nativa de Windows y la reproducción real de voz requieren la QA
-instalada correspondiente. F14/F15 (clasificación de correo/preparación IA) siguen separados. Consulta la
-[matriz vigente](../estado-actual.md) y la LISTA-QA del candidato que estés usando.
+La inactividad de Windows y la lectura en voz alta tienen su
+validación propia (informe interno no distribuido). La clasificación del correo y la
+preparación de reuniones con IA son funciones aparte, con su propio permiso. Lo que queda por
+comprobar está en [Estado actual](../estado-actual.md).

@@ -183,7 +183,7 @@
     border-color: var(--cx-accent);
     background: color-mix(in srgb, var(--cx-accent) 9%, transparent);
 }
-.conexiones :is(.conexiones-nous-sign-in-link, .conexiones-nous-link-open, .conexiones-nous-portal) {
+.conexiones :is(.conexiones-nous-sign-in-link, .conexiones-nous-link-open, .conexiones-nous-portal, .conexiones-nous-link-other) {
     justify-self: start;
     font: 600 12px var(--font-main, 'Outfit', system-ui, sans-serif);
     color: var(--cx-accent);
@@ -192,3 +192,34 @@
     border-radius: 8px;
     text-decoration: none;
 }
+
+/* What signing in and linking apps accept (owner's decision of 2026-12-17): short and friendly. */
+.conexiones-nous-consent {
+    display: grid;
+    gap: 6px;
+    padding: 12px 14px;
+    border: 1px solid color-mix(in srgb, var(--cx-accent) 35%, var(--cx-line));
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--cx-accent) 6%, transparent);
+}
+.conexiones-nous-consent-title { color: var(--os-text, #e7edf5); }
+.conexiones-nous-consent-list { margin: 0; padding-left: 18px; display: grid; gap: 4px; color: var(--os-text, #e7edf5); }
+.conexiones-nous-link-reminder { font-size: 12px; }
+
+/* «Otras apps vinculadas en tu cuenta de Nous»: names and states only. */
+.conexiones-nous-apps { display: grid; gap: 10px; padding-top: 12px; border-top: 1px solid var(--cx-line); }
+.conexiones-nous-apps-title { margin: 0; font-size: 14px; }
+.conexiones-nous-apps-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.conexiones-nous-app {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 4px 12px;
+    padding: 8px 12px;
+    border: 1px solid var(--cx-line);
+    border-radius: 8px;
+}
+.conexiones-nous-app-name { overflow-wrap: anywhere; }
+.conexiones-nous-app-state { font-size: 12px; color: var(--cx-ready); }
+.conexiones-nous-app:not([data-state="linked"]) .conexiones-nous-app-state,
+.conexiones .conexiones-nous-apps-note { color: var(--cx-warn); }

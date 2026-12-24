@@ -1,14 +1,13 @@
 # Importar y compartir ajustes de Theme Studio
 
-Revisión documental: 2026-10-26. Incluido en QA16; la QA instalada conserva el
-alcance y los pendientes del informe del candidato (informe interno no distribuido).
+La versión vigente y sus pendientes están en [Estado actual](../estado-actual.md).
 
 Theme Studio adapta sus columnas al ancho de su propia ventana. Al restaurar o
 acoplar una ventana estrecha, las tarjetas se apilan y los valores de los
 deslizadores permanecen dentro de ellas. Maximizar recupera las columnas cuando
 hay espacio; no hace falta maximizar para usar sus controles.
 
-Desde QA25, abre **Opciones de interfaz** y activa **Cursor del sistema** para usar el puntero
+Abre **Opciones de interfaz** y activa **Cursor del sistema** para usar el puntero
 del equipo dentro de la ventana de Iris. El cursor de Iris toma el color
 principal del tema. Su destello al pulsar respeta **Reducir movimiento**,
 **Brillo animado** y el modo de alto contraste del sistema.
@@ -65,9 +64,10 @@ completos portables siguen en el [plan](../iris_theme_studio_extension_plan_2026
 
 En **Tipografía**, elige la fuente del texto y la de los títulos por separado.
 Outfit y Syne se incluyen con Iris; **Sistema** usa la fuente de interfaz del
-navegador. Se aplican a las apps, widgets, menús y diálogos de Iris OS. El
-Command Center, el chat, el asistente de instalación y el Companion mantienen
-sus elecciones actuales.
+navegador. Se aplican a las apps, widgets, menús y diálogos de Iris OS, y al
+Centro de control de la habitación con su chat, que también toma los colores del
+tema. El asistente de instalación y el Companion mantienen sus elecciones
+actuales.
 
 **Añadir fuente WOFF2** abre un archivo de tu equipo y lo decodifica para una
 vista previa. Todavía no lo guarda ni lo aplica. **Guardar para texto** o

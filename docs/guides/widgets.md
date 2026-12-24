@@ -1,12 +1,11 @@
 # Widgets de IRIS OS
 
-Revisión documental: 2026-10-28. **F12 base está incluido en QA16 y QA17.** La presencia
-en el paquete no acredita automáticamente la QA instalada o táctil. Consulta el
-[estado actual](../estado-actual.md) y el informe F12 (informe interno no distribuido).
+Faltan pruebas táctiles en un dispositivo real. La versión vigente está en
+[Estado actual](../estado-actual.md). Detalle técnico:
+informe F12 (informe interno no distribuido).
 
-`askIris` y los avisos de apps (`notify`, `cancelNotice`, `scheduledNotices`) pertenecen
-a la ampliación del 28 de octubre, incluida en el candidato QA18, con pruebas del
-runtime aislado aprobadas y QA instalada pendiente. No está en QA16/QA17.
+`askIris` y los avisos de apps (`notify`, `cancelNotice`, `scheduledNotices`) pueden faltar en
+versiones de Iris de octubre de 2026 o anteriores.
 La [guía SDK 2](community-apps-python.md) incluye sus
 ejemplos y la separación entre operaciones de interfaz y operaciones para Iris.
 

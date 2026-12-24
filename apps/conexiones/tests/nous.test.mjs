@@ -22,6 +22,7 @@ class Node {
 globalThis.document = { activeElement: null, createElement: (tag) => new Node(tag) };
 
 const { createApp } = await import('../ui/main.js');
+const { NOUS_CONSENT, NOUS_LINK_REMINDER } = await import('../ui/nous.js');
 
 const PORTAL = 'https://portal.nousresearch.com/connectors';
 const LINK = 'https://connect.example.test/link/sintetico';
@@ -91,11 +92,12 @@ function fakeTimers() {
     };
 }
 
-test('Google (en este PC) comes first and stays the default; Nous comes second', async () => {
+test('the easiest way comes first: Nous, then Google on this PC, called advanced', async () => {
     const { app, root } = open({ 'GET /': [200, nous({ permission: { capability: 'connectors.cloud', allowed: false }, signed_in: null })] });
     await app.refresh({ opening: true });
     const titles = root.findAll('source-title').map((node) => node.textContent);
-    assert.deepEqual(titles, ['Google (en este PC)', 'Cuenta de Nous (conectores en la nube)']);
+    assert.deepEqual(titles, ['Cuenta de Nous (conectores en la nube) · lo más fácil', 'Google (en este PC) · avanzado']);
+    assert.match(root.find('google').find('source-text').textContent, /Google Cloud/, 'it says what the advanced way needs');
     assert.ok(root.find('google').find('connect'), 'connecting Google is offered as before');
     app.dispose();
 });
@@ -223,6 +225,7 @@ test('«Dejar de usar en IRIS» asks in IRIS\' dialog first; «no» changes noth
         assert.equal(confirms.length, 1);
         assert.match(confirms[0].message, /siguen vinculadas en Nous/);
         assert.equal(server.calls.some((call) => call.path === '/stop'), answer, answer ? 'stopped after «sí»' : 'nothing after «no»');
+        if (answer) assert.deepEqual(server.calls.at(-1), { method: 'POST', path: '/stop', body: { confirm: true } }, 'the dialog\'s yes is sent');
         app.dispose();
     }
 });
@@ -262,5 +265,210 @@ test('an unreadable state is said and «Reintentar» reads it again', async () =
     await settle();
     assert.equal(server.calls.length, 2);
     assert.ok(root.find('nous-check'));
+    app.dispose();
+});
+
+// ── Owner's decision of 2026-12-17: no per-app switch; the person is told what signing in accepts ──
+
+const consentText = (root) => root.find('nous-consent').text();
+const childIndex = (parent, part) => parent.children.findIndex((node) => node.all().some((inner) => inner.dataset.part === part));
+const apps = (...rows) => ({ state: 'ready', apps: rows.map(([connector, name, state]) => ({ connector, name, state,
+    linked: state === 'linked' || state === 'off' })) });
+
+test('signing in shows a short notice above «Iniciar sesión en Nous»: what the AI engine may do and how to stop it', async () => {
+    const { app, root, server } = open({ 'GET /': [200, nous({ signed_in: false })],
+        'POST /sign-in': [200, { id: 'sesion-3', status: 'pending', url: 'https://portal.nousresearch.com/device', user_code: 'WXYZ-0001' }] });
+    await app.refresh({ opening: true });
+    const panel = root.find('nous-login');
+    assert.ok(childIndex(panel, 'nous-consent') >= 0 && childIndex(panel, 'nous-consent') < childIndex(panel, 'nous-sign-in'),
+        'the notice comes before the button');
+    const text = consentText(root);
+    assert.match(text, /Si inicias sesión y vinculas apps en Nous, aceptas que el motor de IA las use por ti/);
+    assert.match(text, /leer, y también enviar, cambiar o borrar, sin preguntarte cada vez/);
+    assert.match(text, /podría intentar engañarlo/);
+    assert.match(text, /desvincular una app en el portal de Nous/);
+    assert.match(text, /o pulsar «Dejar de usar en IRIS» para que el motor de IA deje de usarlas todas/);
+    assert.doesNotMatch(text, /hermes/i);
+    assert.equal(root.findAll('nous-consent-item').length, 3, 'three short lines');
+    assert.ok(NOUS_CONSENT.join(' ').length < 450, 'short: no wall of text');
+    assert.equal(root.find('nous-sign-in').textContent, 'Iniciar sesión en Nous');
+    assert.equal(root.find('nous-login').find('periodic-input'), undefined, 'the click is the acceptance: no checkbox');
+    root.find('nous-sign-in').fire('click');
+    await settle();
+    assert.equal(server.calls.filter((call) => call.path === '/sign-in').length, 1);
+    assert.ok(root.find('nous-consent'), 'still said while the code is shown');
+    assert.equal(root.find('nous-code').textContent, 'WXYZ-0001');
+    app.dispose();
+});
+
+test('the window no longer says nothing reaches the AI: the Nous section says what the AI engine may use', async () => {
+    const { app, root } = open({ 'GET /': [200, linked()] });
+    await app.refresh({ opening: true });
+    const intro = root.find('intro').textContent;
+    assert.match(intro, /las apps que vincules en tu cuenta de Nous/);
+    assert.doesNotMatch(intro, /nada se envía a la IA/);
+    app.dispose();
+});
+
+test('the intro says the Nous account links many apps and the AI engine may use them all', async () => {
+    for (const state of [nous({ permission: { capability: 'connectors.cloud', allowed: false }, signed_in: null }), nous({ signed_in: false }), linked()]) {
+        const { app, root } = open({ 'GET /': [200, state] });
+        await app.refresh({ opening: true });
+        const intro = root.find('nous').find('source-text').textContent;
+        assert.match(intro, /vincular Gmail, Google Calendar y muchas otras apps \(Notion, Slack, Google Drive, Canva…\)/);
+        assert.match(intro, /Correo y Calendario muestran Gmail y Google Calendar/);
+        assert.match(intro, /el motor de IA puede usar todas las apps que vincules/);
+        assert.match(intro, /pasan por los servidores de Nous/);
+        assert.doesNotMatch(intro, /solo para mostrarlas/);
+        app.dispose();
+    }
+});
+
+test('every other app linked in the Nous account is listed with its state; Gmail and Calendar keep their rows', async () => {
+    const state = linked({ linked_apps: apps(['gmail', 'Gmail', 'linked'], ['googlecalendar', 'Google Calendar', 'linked'],
+        ['canva_mcp', 'Canva', 'pending'], ['googledrive', 'Google Drive', 'linked'], ['notion', 'Notion', 'linked'],
+        ['slack', 'Slack', 'lapsed'], ['stripe_mcp', 'Stripe', 'off'], ['raro', 'Raro', 'desconocido']) });
+    const { app, root, server } = open({ 'GET /': [200, state] });
+    await app.refresh({ opening: true });
+    const box = root.find('nous-apps');
+    assert.equal(box.find('nous-apps-title').textContent, 'Otras apps vinculadas en tu cuenta de Nous');
+    const rows = box.findAll('nous-app').map((row) => [row.dataset.connector, row.find('nous-app-name').textContent, row.find('nous-app-state').textContent]);
+    assert.deepEqual(rows, [
+        ['canva_mcp', 'Canva', 'No vinculada: falta terminar en Nous'],
+        ['googledrive', 'Google Drive', 'Vinculada'],
+        ['notion', 'Notion', 'Vinculada'],
+        ['slack', 'Slack', 'No vinculada: la vinculación venció'],
+        ['stripe_mcp', 'Stripe', 'Vinculada, pero tu cuenta de Nous no la deja usar'],
+    ]);
+    assert.equal(root.findAll('nous-service').length, 2, 'Gmail and Google Calendar keep their own rows');
+    assert.ok(root.find('nous-sync'), 'with «Actualizar datos»');
+    const other = box.find('nous-link-other');
+    assert.equal(other.textContent, 'Vincular otra app en Nous');
+    assert.equal(other.href, PORTAL);
+    assert.equal(other.target, '_blank');
+    assert.equal(other.rel, 'noopener noreferrer');
+    assert.equal(box.find('nous-link-reminder').textContent, NOUS_LINK_REMINDER);
+    assert.match(NOUS_LINK_REMINDER, /enviar, cambiar o borrar, sin preguntarte cada vez/);
+    assert.deepEqual(server.calls.map((call) => call.method), ['GET'], 'showing the list reaches nothing');
+    app.dispose();
+});
+
+test('an empty list says how to link more apps', async () => {
+    const { app, root } = open({ 'GET /': [200, linked({ linked_apps: apps(['googlecalendar', 'Google Calendar', 'linked']) })] });
+    await app.refresh({ opening: true });
+    assert.equal(root.findAll('nous-app').length, 0);
+    assert.match(root.find('nous-apps-empty').textContent, /Todavía no hay otras apps vinculadas.*Notion, Google Drive, Slack, Canva/);
+    assert.equal(root.find('nous-link-other').href, PORTAL);
+    app.dispose();
+});
+
+test('a list that could not be read is said in one line and Gmail and Calendar show as before', async () => {
+    for (const state of [linked({ linked_apps: { state: 'unavailable', apps: [] } }), linked(),
+        nous({ state: 'unreachable', error: { code: 'unreachable', message: 'No se pudo hablar con Nous.' }, linked_apps: { state: 'unavailable', apps: [] } })]) {
+        const { app, root } = open({ 'GET /': [200, state] });
+        await app.refresh({ opening: true });
+        assert.match(root.find('nous-apps-note').textContent, /No se pudo leer la lista de apps vinculadas/);
+        assert.equal(root.findAll('nous-app').length, 0);
+        assert.equal(root.findAll('nous-service').length, 2);
+        assert.ok(root.find('nous-check') && root.find('nous-stop'), 'the rest of the section stays');
+        assert.equal(root.find('nous-link-other').href, PORTAL);
+        app.dispose();
+    }
+});
+
+test('before «Comprobar» the list adds no note of its own', async () => {
+    const { app, root } = open({ 'GET /': [200, nous({ linked_apps: { state: 'unchecked', apps: [] } })] });
+    await app.refresh({ opening: true });
+    assert.match(root.find('nous').text(), /Pulsa «Comprobar» para ver qué apps tienes vinculadas en Nous/);
+    assert.equal(root.find('nous-apps-note'), undefined);
+    assert.equal(root.find('nous-apps-empty'), undefined);
+    assert.ok(root.find('nous-link-reminder'));
+    app.dispose();
+});
+
+test('only an https portal becomes «Vincular otra app en Nous»', async () => {
+    for (const portal of ['http://portal.example.test/connectors', 'javascript:alert(1)', '', null, 'https://' + 'a'.repeat(2000)]) {
+        const { app, root } = open({ 'GET /': [200, linked({ portal_url: portal, linked_apps: apps(['notion', 'Notion', 'linked']) })] });
+        await app.refresh({ opening: true });
+        assert.equal(root.find('nous-link-other'), undefined, String(portal));
+        assert.equal(root.find('nous-portal'), undefined, String(portal));
+        assert.ok(root.find('nous-app'), 'the list itself still shows');
+        app.dispose();
+    }
+});
+
+test('waiting for a link reminds what linking allows', async () => {
+    const { app, root } = open({ 'GET /': [200, linked({ pending: { service: 'gmail.read', url: LINK, expires_at: null } })] });
+    await app.refresh({ opening: true });
+    assert.equal(root.find('nous-link').find('nous-link-reminder').textContent, NOUS_LINK_REMINDER);
+    app.dispose();
+});
+
+const blockedNow = (stopped) => nous({ permission: { capability: 'connectors.cloud', allowed: false }, signed_in: null, stopped });
+
+test('«Dejar de usar en IRIS» says first that it also sets Permisos to «Bloquear» for the AI engine', async () => {
+    const { app, root, confirms } = open({ 'GET /': [200, linked()] });
+    await app.refresh({ opening: true });
+    root.find('nous-stop').fire('click');
+    await settle();
+    const { message } = confirms[0];
+    assert.match(message, /^El motor de IA dejará de usar todas las apps de tu cuenta de Nous/);
+    assert.match(message, /Permisos pasará a «Bloquear» en «Conectores en la nube»/);
+    assert.match(message, /Correo y Calendario dejarán de leerlas, e IRIS olvidará lo que leyó/);
+    assert.match(message, /puedes desvincularlas en el portal de Nous/);
+    assert.doesNotMatch(message, /puede seguir usándolas|hermes/i);
+    assert.equal(confirms[0].tone, 'danger');
+    app.dispose();
+});
+
+test('after «Dejar de usar en IRIS» the section is blocked and says what happened, with Permisos\' own engine message', async () => {
+    for (const [engine, said] of [
+        ['Aplicado en el motor de IA.', /Aplicado en el motor de IA\.$/],
+        ['Tu chat usa un motor de IA de otro equipo: allí no se puede aplicar.', /otro equipo: allí no se puede aplicar\.$/],
+        [null, /ya no leen tus cuentas de Nous\.$/],
+    ]) {
+        const { app, root, server } = open({ 'GET /': [200, linked()], 'POST /stop': [200, blockedNow({ blocked: true, engine })] }, { answer: true });
+        await app.refresh({ opening: true });
+        root.find('nous-stop').fire('click');
+        await settle();
+        const notice = root.find('nous').findAll('nous-status').at(-1).textContent;
+        assert.match(notice, /^Listo: Permisos bloquea «Conectores en la nube» y Correo y Calendario ya no leen tus cuentas de Nous\./);
+        assert.match(notice, said);
+        assert.ok(root.find('nous-blocked-text'), 'the section now shows Permisos blocked');
+        for (const part of ['nous-stop', 'nous-check', 'nous-apps']) assert.equal(root.find(part), undefined, part);
+        assert.ok(root.find('nous-permissions'), '«Abrir Permisos» to allow it again');
+        assert.deepEqual(server.calls.map((call) => `${call.method} ${call.path}`), ['GET /', 'POST /stop']);
+        app.dispose();
+    }
+});
+
+test('if Permisos could not be blocked, the notice says so and how to do it', async () => {
+    for (const stopped of [{ blocked: false, engine: null }, undefined]) {
+        const { app, root } = open({ 'GET /': [200, linked()], 'POST /stop': [200, nous({ state: 'unchecked', stopped })] }, { answer: true });
+        await app.refresh({ opening: true });
+        root.find('nous-stop').fire('click');
+        await settle();
+        const notice = root.find('nous').findAll('nous-status').at(-1).textContent;
+        assert.match(notice, /no se pudo bloquear «Conectores en la nube»\. Elige «Bloquear» en Permisos/);
+        assert.doesNotMatch(notice, /^Listo/);
+        app.dispose();
+    }
+});
+
+test('a refused «Dejar de usar» (no confirmation reached Core) is said and changes nothing here', async () => {
+    const { app, root } = open({ 'GET /': [200, linked()],
+        'POST /stop': [409, { error: { code: 'confirm_required', message: 'Confirma «Dejar de usar en IRIS» en el diálogo de IRIS.' } }] }, { answer: true });
+    await app.refresh({ opening: true });
+    root.find('nous-stop').fire('click');
+    await settle();
+    assert.match(root.find('nous').findAll('nous-status').at(-1).textContent, /Confirma «Dejar de usar en IRIS»/);
+    assert.ok(root.find('nous-stop'), 'still allowed: the section stays');
+    app.dispose();
+});
+
+test('the linked apps never name the engine either', async () => {
+    const { app, root } = open({ 'GET /': [200, linked({ linked_apps: apps(['notion', 'Notion', 'linked'], ['slack', 'Slack', 'lapsed']) })] });
+    await app.refresh({ opening: true });
+    assert.doesNotMatch(root.find('nous').text(), /hermes/i);
     app.dispose();
 });

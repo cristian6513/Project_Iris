@@ -1,7 +1,7 @@
 # Crear y compartir transiciones de Iris
 
-Revisión documental: 2026-10-26. Incluido en QA16; su presencia no sustituye
-la QA instalada del [candidato exacto](../estado-actual.md).
+La versión vigente y sus pendientes están en [Estado actual](../estado-actual.md).
+
 Las transiciones afectan la entrada al escritorio y la apertura/restauración de
 ventanas de Iris OS. Cerrar, minimizar, el avatar y los fondos tienen su propio
 comportamiento: este formato no los sustituye.

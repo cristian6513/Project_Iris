@@ -1,0 +1,546 @@
+/* ============================================================
+   Centro de control (#side-panel): the only stylesheet of the panel, its tab and the list of
+   models that opens from its chat. It follows the theme of Theme Studio like the desktop does.
+
+   Colours, one meaning each:
+     accent    what can be pressed or is chosen
+     accent 2  Iris (her messages) and what is new
+     ready     it works
+     amber     it waits for something or needs a look
+     rose      it failed
+   Anything switched off on purpose is neutral, never red.
+   Text: 14 px messages, 13 px controls, 12 px names of the icons and notes. Nothing smaller.
+
+   Shape: the sections are icons that never leave the top, like the ones of Inicio, and the open one
+   takes the rest. With none open they are larger cards that say what they are and how they stand.
+   ============================================================ */
+
+/* The width the panel takes from the room. What must move aside for it (room bar, dock, subtitles,
+   voice notice, «Pensando…») reads this same number. */
+:root { --command-center-width: min(calc(372px * var(--iris-text-scale, 1)), 48vw); }
+@media (max-width: 980px) { :root { --command-center-width: min(calc(372px * var(--iris-text-scale, 1)), 100vw); } }
+
+.side-panel, .panel-toggle-btn, .model-popover {
+    --iris-os-accent: var(--iris-theme-accent, #73f7ff);
+    --iris-os-accent-2: var(--iris-theme-accent-2, #ff74d4);
+    --iris-ready-color: var(--iris-theme-ready, #5cffad);
+    --font-main: var(--iris-ui-font, IrisOutfit, system-ui, sans-serif);
+    --font-display: var(--iris-ui-title-font, IrisSyne, system-ui, sans-serif);
+    --cc-wait: #ffd77a;
+    --cc-error: #ff9aad;
+    --cc-text: rgba(240, 249, 255, 0.96);
+    --cc-soft: rgba(225, 238, 248, 0.74);
+    --cc-line: color-mix(in srgb, var(--iris-os-accent) 20%, transparent);
+    --cc-field: rgba(1, 7, 15, 0.62);
+    color: var(--cc-text);
+    font-family: var(--font-main);
+    color-scheme: dark;
+}
+
+/* --- The panel --- */
+.side-panel {
+    --cc-margin: 12px;
+    --cc-columns: 4;
+    --cc-icon-rows: auto auto;
+    position: fixed;
+    z-index: 200;
+    inset: var(--cc-margin) var(--cc-margin) var(--cc-margin) auto;
+    width: calc(var(--command-center-width) - var(--cc-margin));
+    display: grid;
+    grid-template-columns: repeat(var(--cc-columns), minmax(0, 1fr));
+    align-content: start;
+    gap: 8px 6px;
+    padding: 10px;
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--iris-os-accent) 34%, transparent) transparent;
+    border: 1px solid var(--cc-line);
+    border-radius: 22px;
+    background:
+        radial-gradient(circle at 12% 0%, color-mix(in srgb, var(--iris-os-accent) 9%, transparent), transparent 42%),
+        linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0.008)),
+        rgba(2, 7, 17, var(--iris-theme-card-opacity, 0.88));
+    /* No -webkit- twin: the build keeps only one of the two, and Chromium ignores that one. */
+    backdrop-filter: blur(var(--iris-theme-blur, 24px));
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    visibility: hidden;
+    transform: translateX(calc(100% + 24px));
+    transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1), visibility 0s 0.38s;
+}
+.side-panel.open { visibility: visible; transform: none; transition-delay: 0s; }
+/* The chat takes the height that is left, so only its messages scroll. When the rest does not fit,
+   the panel scrolls: nothing shrinks and cuts its last button. */
+.side-panel:has(> #panel-chat:not(.collapsed)) { grid-template-rows: auto var(--cc-icon-rows) minmax(min-content, 1fr); }
+.side-panel:has(> #panel-chat:not(.collapsed)):has(> #panel-shortcuts:not(.collapsed)) { grid-template-rows: auto var(--cc-icon-rows) auto minmax(min-content, 1fr); }
+/* None open: two columns of cards. */
+.side-panel:not(:has(> .command-section:not(.collapsed))) { --cc-columns: 2; gap: 8px; }
+
+/* The tab that opens and closes it: outside the panel, so its scroll cannot clip it. */
+.panel-toggle-btn {
+    position: fixed;
+    z-index: 201;
+    top: 50%;
+    right: 0;
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 72px;
+    padding: 0;
+    border: 1px solid var(--cc-line);
+    border-right: 0;
+    border-radius: 14px 0 0 14px;
+    background: rgba(2, 7, 17, 0.88);
+    color: var(--iris-os-accent);
+    cursor: pointer;
+    transform: translateY(-50%);
+    transition: right 0.38s cubic-bezier(0.22, 1, 0.36, 1), background 0.2s;
+}
+.panel-toggle-btn.active { right: var(--command-center-width); }
+.panel-toggle-btn:hover { background: color-mix(in srgb, var(--iris-os-accent) 16%, rgb(2, 7, 17)); }
+/* The chevron points where the panel will go: left to bring it, right to put it away. */
+.panel-toggle-btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; rotate: 180deg; transition: rotate 0.25s; }
+.panel-toggle-btn.active svg { rotate: 0deg; }
+/* A new version is out (update_notice.js). Iris does not announce it: no model or voice is spent. */
+.panel-toggle-btn.has-update::after,
+#panel-shortcuts:has(.panel-shortcut-dot:not([hidden])) .module-icon::after {
+    content: '';
+    position: absolute;
+    top: -2px;
+    right: -2px;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--iris-os-accent-2);
+    box-shadow: 0 0 0 2px rgb(2, 7, 17);
+}
+.panel-toggle-btn.has-update::after { right: auto; left: -4px; }
+
+/* Phones: a cross inside the panel, always in reach, and the room behind closes it too. */
+.panel-close-mobile { display: none; }
+.panel-backdrop { display: none; }
+
+/* --- Header --- */
+.command-center-header { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; padding: 6px 4px 8px 8px; }
+.command-center-title { flex: 1 1 172px; display: grid; gap: 2px; min-width: 0; }
+.command-center-kicker { color: var(--iris-os-accent); font-size: 12px; font-weight: 700; line-height: 1.4; letter-spacing: 0.14em; }
+.command-center-title strong { font: 700 18px/1.25 var(--font-display); }
+.command-center-status { display: flex; align-items: baseline; gap: 7px; color: var(--cc-soft); font-size: 12px; line-height: 1.4; }
+.command-center-pulse { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--cc-soft); }
+.command-center-status[data-state="online"] .command-center-pulse { background: var(--iris-ready-color); }
+.command-center-status[data-state="attention"] .command-center-pulse { background: var(--cc-wait); }
+.command-center-status[data-state="offline"] .command-center-pulse { background: var(--cc-error); }
+.command-center-donate {
+    flex: none;
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 30px;
+    padding: 0 11px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 999px;
+    color: var(--cc-soft);
+    font-size: 12px;
+    font-weight: 600;
+    text-decoration: none;
+    transition: color 0.2s, border-color 0.2s;
+}
+.command-center-donate svg { width: 14px; height: 14px; fill: none; stroke: var(--iris-os-accent-2); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.command-center-donate:hover { color: var(--cc-text); border-color: color-mix(in srgb, var(--iris-os-accent-2) 50%, transparent); }
+
+/* --- Sections: each one gives its icon and its content to the grid of the panel --- */
+.panel-section { display: contents; }
+.panel-section.command-section-hidden { display: none; }
+.panel-section-header, .panel-section-body {
+    border: 1px solid color-mix(in srgb, var(--iris-os-accent) 14%, transparent);
+    border-radius: 16px;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0.012));
+}
+.panel-section-header { order: 1; position: relative; padding: 9px 0 7px; cursor: pointer; user-select: none; transition: background 0.2s, border-color 0.2s; }
+.panel-section-header:hover { border-color: color-mix(in srgb, var(--iris-os-accent) 48%, transparent); background: color-mix(in srgb, var(--iris-os-accent) 8%, transparent); }
+.panel-section:not(.collapsed) > .panel-section-header { border-color: color-mix(in srgb, var(--iris-os-accent) 62%, transparent); background: color-mix(in srgb, var(--iris-os-accent) 14%, transparent); }
+.module-header { display: flex; flex-direction: column; align-items: center; gap: 6px; min-height: 72px; }
+.module-icon {
+    position: relative;
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border: 1px solid color-mix(in srgb, var(--iris-os-accent) 26%, transparent);
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--iris-os-accent) 11%, transparent);
+    color: var(--iris-os-accent);
+    transition: background 0.2s, color 0.2s;
+}
+.module-icon svg { width: 18px; height: 18px; }
+.panel-section:not(.collapsed) .module-icon { background: var(--iris-os-accent); color: #080e1a; }
+.module-copy { width: 100%; text-align: center; overflow-wrap: anywhere; }
+.module-title { display: block; font-size: 12px; font-weight: 600; line-height: 1.2; letter-spacing: -0.015em; }
+/* Under the icon there is no room for the description or the words of the state: they stay for a
+   screen reader and in the tooltip, and a mark on the icon says it. */
+.module-copy small { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.module-header-right { position: absolute; top: 7px; left: calc(50% + 8px); }
+.module-status { --state: rgb(150, 170, 186); position: relative; display: block; width: 12px; height: 12px; overflow: hidden; border: 2px solid var(--state); border-radius: 50%; background: rgb(6, 14, 26); outline: 2px solid rgb(6, 14, 26); text-indent: 20px; white-space: nowrap; }
+.module-status:empty { display: none; }
+.module-status[data-tone="busy"] { --state: var(--iris-os-accent); animation: cc-pulse 1.2s ease-in-out infinite; }
+.module-status[data-tone="ok"] { --state: var(--iris-ready-color); background: var(--state); }
+.module-status[data-tone="wait"] { --state: var(--cc-wait); }
+.module-status[data-tone="error"] { --state: var(--cc-error); }
+/* What asks for a look also has its own shape, not only its colour. */
+.module-status:is([data-tone="wait"], [data-tone="error"]) { width: 16px; height: 16px; border: 0; background: var(--state); }
+.module-status:is([data-tone="wait"], [data-tone="error"])::before { content: '!'; position: absolute; inset: 0; color: #080e1a; font-size: 12px; font-weight: 800; line-height: 16px; text-align: center; text-indent: 0; }
+.panel-section-body { order: 2; grid-column: 1 / -1; display: grid; gap: 10px; min-width: 0; padding: 14px 12px; border-color: color-mix(in srgb, var(--iris-os-accent) 28%, transparent); animation: cc-open 0.22s ease-out; }
+/* Closed, it keeps its layout: the message box measures itself and the chat keeps its place. */
+.panel-section.collapsed > .panel-section-body { position: absolute; inset: 0 0 auto; height: 0; padding-block: 0; border-width: 0 1px; overflow: hidden; visibility: hidden; animation: none; }
+@keyframes cc-open { from { opacity: 0.4; } }
+
+/* None open: cards with their description and their state in words. */
+.side-panel:not(:has(> .command-section:not(.collapsed))) {
+    .panel-section-header { padding: 13px; }
+    .module-header { align-items: flex-start; gap: 9px; min-height: 108px; }
+    .module-icon { width: 42px; height: 42px; }
+    .module-icon svg { width: 21px; height: 21px; }
+    .module-copy { text-align: left; }
+    .module-title { font-size: 14px; font-weight: 700; line-height: 1.25; letter-spacing: normal; }
+    .module-copy small { position: static; display: block; width: auto; height: auto; margin-top: 2px; clip-path: none; color: var(--cc-soft); font-size: 12px; line-height: 1.35; white-space: normal; }
+    .module-header-right { top: 13px; left: auto; right: 13px; }
+    .module-status { width: auto; height: auto; overflow: visible; border: 0; outline: 0; background: none; color: var(--cc-soft); font-size: 12px; font-weight: 600; line-height: 1.4; text-indent: 0; }
+    .module-status:is([data-tone="ok"], [data-tone="wait"], [data-tone="error"]) { color: var(--state); }
+    .module-status::before { content: none; }
+}
+
+/* --- Shared controls --- */
+.setting-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    min-height: 34px;
+    padding: 6px 14px;
+    border: 1px solid color-mix(in srgb, var(--iris-os-accent) 28%, transparent);
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--iris-os-accent) 7%, transparent);
+    color: var(--cc-text);
+    font: 600 13px/1.3 var(--font-main);
+    cursor: pointer;
+    transition: background 0.2s, border-color 0.2s;
+}
+.setting-btn[hidden] { display: none; }
+.side-panel .btn-label { color: inherit; font: inherit; letter-spacing: normal; text-transform: none; opacity: 1; }
+.setting-btn svg { flex: none; width: 17px; height: 17px; }
+.setting-btn:hover:not(:disabled) { background: color-mix(in srgb, var(--iris-os-accent) 18%, transparent); border-color: color-mix(in srgb, var(--iris-os-accent) 60%, transparent); }
+.setting-btn:is(.is-primary, .active) { background: color-mix(in srgb, var(--iris-os-accent) 20%, transparent); border-color: color-mix(in srgb, var(--iris-os-accent) 62%, transparent); }
+.setting-btn:is(.is-primary, .active):hover:not(:disabled) { background: color-mix(in srgb, var(--iris-os-accent) 32%, transparent); }
+.setting-btn:disabled { opacity: 0.5; cursor: default; }
+.setting-select, .setting-input, .side-panel .room-atmosphere-select {
+    min-width: 0;
+    max-width: 60%;
+    min-height: 34px;
+    padding: 6px 9px;
+    border: 1px solid color-mix(in srgb, var(--iris-os-accent) 24%, transparent);
+    border-radius: 10px;
+    background: var(--cc-field);
+    color: var(--cc-text);
+    font: 500 13px/1.3 var(--font-main);
+}
+.side-panel option { background: #080e1a; color: var(--cc-text); }
+.side-panel :is(input[type="range"], input[type="checkbox"], input[type="radio"]), .model-popover input { accent-color: var(--iris-os-accent); cursor: pointer; }
+.side-panel input[type="checkbox"] { flex: none; width: 18px; height: 18px; }
+.side-panel :is(.dim, .cam-hint, .room-atmosphere-note) { margin: 0; color: var(--cc-soft); opacity: 1; font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
+.side-panel :is(.dim, .cam-hint, .room-atmosphere-note):empty { display: none; }
+.settings-group-label { margin: 0; color: var(--cc-soft); font: 700 12px/1.4 var(--font-main); letter-spacing: 0.1em; text-transform: uppercase; }
+.side-panel :is(a, button, summary, input, select, .panel-section-header, .chat-messages):focus-visible,
+.panel-toggle-btn:focus-visible, .model-popover :is(button, input):focus-visible { outline: 2px solid var(--iris-os-accent); outline-offset: 2px; }
+.side-panel .chat-messages:focus-visible { outline-offset: -3px; }
+
+/* --- Accesos rápidos --- */
+.panel-shortcuts-row { display: flex; gap: 8px; }
+.panel-shortcut { position: relative; flex: 1 1 auto; display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 38px; padding: 5px 10px; border: 1px solid color-mix(in srgb, var(--iris-os-accent) 28%, transparent); border-radius: 11px; background: color-mix(in srgb, var(--iris-os-accent) 7%, transparent); color: var(--cc-text); font: 600 13px/1.25 var(--font-main); cursor: pointer; transition: background 0.2s, border-color 0.2s; }
+.panel-shortcut:hover { background: color-mix(in srgb, var(--iris-os-accent) 18%, transparent); border-color: color-mix(in srgb, var(--iris-os-accent) 60%, transparent); }
+.panel-shortcut svg { flex: none; width: 16px; height: 16px; color: var(--iris-os-accent); }
+.panel-shortcut-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--iris-os-accent-2); }
+.panel-shortcut-dot[hidden] { display: none; }
+
+/* --- Visión --- */
+/* Off, the note sits in the empty frame; with a picture, under it. */
+.cam-video { grid-area: 1 / 1; display: block; width: 100%; aspect-ratio: 16 / 10; border: 1px solid var(--cc-line); border-radius: 12px; background: var(--cc-field); object-fit: cover; }
+.side-panel .cam-hint { grid-area: 1 / 1; place-self: center; text-align: center; }
+[data-module="camera"]:has(.module-status[data-state="online"]) .cam-hint { grid-area: auto; }
+
+/* --- Chat --- */
+#panel-chat .panel-section-body { order: 3; display: flex; flex-direction: column; gap: 8px; padding: 10px; }
+#panel-chat:not(.collapsed) > .panel-section-body { min-height: 264px; }
+#panel-chat .panel-section-body > * { flex: none; }
+/* In a low window, or with «Detener» above it, the messages give up their height, never the box
+   where the person writes. */
+#panel-chat .panel-section-body > .chat-messages { flex: 1 1 0; min-height: 64px; }
+/* `relative` keeps the hidden authors of the messages inside what scrolls; without it they made the whole
+   panel taller and the wheel over the chat took it away (tests/js/scroll_containment.test.mjs). */
+.chat-messages { position: relative; display: flex; flex-direction: column; gap: 10px; padding: 2px 4px 2px 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--iris-os-accent) 30%, transparent) transparent; border-radius: 10px; }
+.chat-msg { display: flex; align-items: flex-start; gap: 7px; max-width: 100%; animation: cc-open 0.22s ease-out; }
+.chat-msg.user { flex-direction: row-reverse; }
+.msg-icon { flex: none; display: grid; place-items: center; width: 26px; height: 26px; margin-top: 3px; border-radius: 50%; background: color-mix(in srgb, var(--iris-os-accent) 14%, transparent); color: var(--iris-os-accent); }
+.msg-icon svg { width: 15px; height: 15px; }
+.chat-msg.IRIS .msg-icon { background: color-mix(in srgb, var(--iris-os-accent-2) 16%, transparent); color: var(--iris-os-accent-2); }
+.chat-msg.system .msg-icon { background: rgba(255, 255, 255, 0.08); color: var(--cc-soft); }
+.msg-body { min-width: 0; padding: 7px 11px; border: 1px solid color-mix(in srgb, var(--iris-os-accent) 24%, transparent); border-radius: 14px 4px 14px 14px; background: color-mix(in srgb, var(--iris-os-accent) 11%, transparent); font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
+.chat-msg.IRIS .msg-body { border-color: color-mix(in srgb, var(--iris-os-accent-2) 22%, transparent); border-radius: 4px 14px 14px; background: color-mix(in srgb, var(--iris-os-accent-2) 8%, transparent); }
+.chat-msg:is(.system, .command) .msg-body { border-color: rgba(255, 255, 255, 0.1); border-radius: 4px 14px 14px; background: rgba(255, 255, 255, 0.035); font-size: 13px; }
+.msg-text { white-space: pre-wrap; }
+.chat-msg.command .msg-text { font-family: Consolas, monospace; font-size: 13px; }
+.msg-time { float: right; margin: 4px 0 0 10px; color: var(--cc-soft); font-size: 12px; line-height: 1.4; }
+.msg-action { display: grid; justify-items: start; gap: 6px; margin: 8px 0 4px; }
+.msg-action small { color: var(--cc-soft); font-size: 12px; }
+.msg-action small:empty { display: none; }
+
+/* A file, waiting to be sent or already in the conversation. */
+.chat-attachments { display: flex; flex-wrap: wrap; gap: 6px; max-height: 118px; overflow-y: auto; }
+.chat-attachments[hidden] { display: none; }
+.attach-chip, .msg-file-pill { display: flex; align-items: center; gap: 9px; min-width: 0; max-width: 100%; }
+.attach-chip { padding: 5px 5px 5px 7px; border: 1px solid var(--cc-line); border-radius: 11px; background: rgba(255, 255, 255, 0.04); }
+.attach-thumb, .attach-icon { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 9px; background: color-mix(in srgb, var(--iris-os-accent) 13%, transparent) center / cover; color: var(--iris-os-accent); font-size: 12px; font-weight: 700; }
+.attach-meta { display: grid; min-width: 0; }
+.attach-name { overflow: hidden; font-size: 13px; font-weight: 600; line-height: 1.35; text-overflow: ellipsis; white-space: nowrap; }
+.attach-size { color: var(--cc-soft); font-size: 12px; line-height: 1.35; }
+.attach-remove { flex: none; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--cc-soft); cursor: pointer; }
+.attach-remove svg { width: 15px; height: 15px; }
+.attach-remove:hover { background: rgba(255, 255, 255, 0.1); color: var(--cc-text); }
+
+/* «Pensando…» and the tasks in the background: their notes, the size of the others here. */
+.side-panel .background-task-step { font-size: 12px; }
+/* The box where the person writes: the text beside «Enviar», its buttons below. */
+.chat-composer { display: flex; flex-direction: column; gap: 6px; padding: 8px; border: 1px solid color-mix(in srgb, var(--iris-os-accent) 26%, transparent); border-radius: 16px; background: var(--cc-field); scroll-margin-bottom: 24px; transition: border-color 0.2s; }
+.chat-composer:focus-within { border-color: color-mix(in srgb, var(--iris-os-accent) 62%, transparent); }
+.chat-composer.drag-over { border-style: dashed; border-color: var(--iris-os-accent); background: color-mix(in srgb, var(--iris-os-accent) 14%, rgb(2, 7, 17)); }
+.chat-input-row { display: flex; align-items: flex-end; gap: 6px; }
+.chat-input { flex: 1; min-width: 0; min-height: 34px; max-height: 160px; padding: 6px; border: 0; outline: 0; background: transparent; color: var(--cc-text); font: 400 14px/1.5 var(--font-main); resize: none; scrollbar-width: thin; }
+.chat-input::placeholder { color: var(--cc-soft); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chat-input-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; }
+.chat-icon-btn, .chat-send-btn { flex: none; display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 1px solid transparent; border-radius: 50%; background: transparent; color: var(--cc-soft); cursor: pointer; transition: background 0.2s, color 0.2s; }
+.chat-icon-btn svg, .chat-send-btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.chat-icon-btn:hover:not(:disabled) { background: color-mix(in srgb, var(--iris-os-accent) 16%, transparent); color: var(--iris-os-accent); }
+.chat-send-btn { background: var(--iris-os-accent); color: #080e1a; }
+.chat-send-btn svg { stroke-width: 2.4; }
+.chat-send-btn:hover:not(:disabled) { filter: brightness(1.12); }
+:is(.chat-icon-btn, .chat-send-btn):disabled { opacity: 0.5; cursor: default; }
+
+.composer-footer { display: grid; gap: 6px; }
+.model-pill, .reasoning-pill { display: flex; align-items: center; gap: 7px; min-width: 0; min-height: 30px; padding: 3px 10px; border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 10px; background: rgba(255, 255, 255, 0.035); color: var(--cc-text); font: 500 12px/1.3 var(--font-main); }
+.model-pill { width: 100%; cursor: pointer; }
+.model-pill:is(:hover, [aria-expanded="true"]), .reasoning-pill:hover { border-color: color-mix(in srgb, var(--iris-os-accent) 45%, transparent); }
+.model-pill-label, .model-pill-detail { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.model-pill-detail { margin-left: auto; color: var(--cc-soft); }
+.model-pill-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--cc-soft); }
+.model-pill[data-tone="confirmed"] .model-pill-dot { background: var(--iris-ready-color); }
+.model-pill[data-tone="pending"] .model-pill-dot { background: var(--cc-wait); }
+.model-pill[data-tone="failed"] .model-pill-dot { background: var(--cc-error); }
+.model-pill[data-tone="unconfirmed"] .model-pill-dot { background: var(--iris-os-accent); }
+.model-pill[data-tone="loading"] .model-pill-dot { animation: cc-pulse 1.2s ease-in-out infinite; }
+.reasoning-pill { margin-left: auto; padding-right: 4px; }
+.reasoning-pill-label { color: var(--cc-soft); }
+.reasoning-pill-select { min-height: 24px; padding: 2px 2px 2px 4px; border: 0; border-radius: 7px; background: transparent; color: var(--cc-text); font: 600 12px/1.3 var(--font-main); cursor: pointer; }
+.reasoning-hint { color: var(--cc-soft); font-size: 12px; line-height: 1.45; }
+.reasoning-hint-ok { color: var(--iris-ready-color); }
+.reasoning-hint-warn { color: var(--cc-wait); }
+.reasoning-hint-error { color: var(--cc-error); }
+
+/* What Iris is using outside a turn (panel.js showToolProgress). */
+.tool-progress-chip { display: flex; align-items: center; gap: 8px; padding: 6px 11px; border: 1px solid var(--cc-line); border-radius: 12px; background: color-mix(in srgb, var(--iris-os-accent) 10%, transparent); font-size: 12px; }
+.tp-spin { flex: none; display: grid; color: var(--iris-os-accent); animation: cc-pulse 1.6s ease-in-out infinite; }
+.tp-spin svg { width: 15px; height: 15px; }
+.tp-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tool-progress-chip:is(.tp-error, .tp-done) .tp-spin { animation: none; }
+.tool-progress-chip.tp-error .tp-spin { color: var(--cc-error); }
+.tool-progress-chip.tp-done .tp-spin { color: var(--iris-ready-color); }
+@keyframes cc-pulse { 50% { opacity: 0.35; } }
+
+/* --- Estado de Iris --- */
+#brain-state { display: grid; gap: 8px; }
+.brain-text-label { color: var(--cc-soft); font-size: 12px; font-weight: 600; }
+.brain-text { padding: 9px 12px; border-left: 3px solid var(--iris-os-accent-2); border-radius: 4px 12px 12px 4px; background: color-mix(in srgb, var(--iris-os-accent-2) 8%, transparent); font-size: 14px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+.brain-hint, .brain-mood { margin: 0; font-size: 13px; line-height: 1.5; }
+.brain-details > summary { width: fit-content; padding: 4px 0; color: var(--cc-soft); font-size: 13px; cursor: pointer; }
+.brain-json { margin: 4px 0 0; padding: 10px 12px; border: 1px solid var(--cc-line); border-radius: 12px; background: var(--cc-field); color: var(--cc-soft); font: 12px/1.55 Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* --- Configuración rápida --- */
+.setting-row, .side-panel .room-atmosphere-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.setting-row label, .side-panel .room-atmosphere-row label { color: var(--cc-text); font-size: 13px; line-height: 1.4; }
+.setting-row > .setting-btn { flex: none; min-width: 58px; }
+.setting-value { min-width: 0; font-size: 13px; text-align: right; overflow-wrap: anywhere; }
+.setting-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.setting-actions > .setting-btn { flex: 1 1 auto; }
+.setting-range { flex: 1; min-width: 0; max-width: 60%; height: 22px; }
+.setting-row:has(> .room-atmosphere-controls) { display: block; }
+#panel-settings .settings-group-label { margin-top: 2px; padding-top: 14px; border-top: 1px solid rgba(255, 255, 255, 0.09); }
+.side-panel .text-size-control > small { min-height: 0; opacity: 1; color: var(--cc-soft); font-size: 12px; }
+.side-panel .text-size-control > small:empty { display: none; }
+.side-panel .text-size-control legend, .side-panel .text-size-options span { font-size: 13px; }
+.avatar-model-links { display: flex; flex-wrap: wrap; gap: 2px 14px; margin: 2px 0 4px; }
+.avatar-model-links a { padding: 4px 0; color: var(--iris-os-accent); font-size: 13px; font-weight: 600; text-underline-offset: 3px; }
+.avatar-zoom-controls { display: grid; gap: 6px; }
+.avatar-zoom-controls .setting-range { width: 100%; max-width: none; }
+.avatar-zoom-scale { display: flex; justify-content: space-between; color: var(--cc-soft); font-size: 12px; }
+.avatar-zoom-controls .setting-btn { justify-self: start; }
+.avatar-zoom-controls input:disabled { opacity: 0.45; cursor: default; }
+
+/* --- IRIS en ventana · Asistente IRIS --- */
+.companion-launcher, .gateway-launcher, .lan-launcher { display: grid; gap: 10px; }
+.gateway-status { --state: var(--cc-soft); display: flex; align-items: center; gap: 9px; padding: 9px 12px; border: 1px solid color-mix(in srgb, var(--state) 38%, transparent); border-radius: 12px; background: color-mix(in srgb, var(--state) 9%, transparent); font-size: 13px; font-weight: 600; line-height: 1.4; }
+.gateway-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--state); }
+.gateway-status.running { --state: var(--iris-ready-color); }
+.gateway-status:is(.checking, .busy) { --state: var(--iris-os-accent); }
+.gateway-status:is(.checking, .busy) .gateway-dot { animation: cc-pulse 1.2s ease-in-out infinite; }
+.gateway-status.degraded, #gateway-status.stopped { --state: var(--cc-wait); }
+.gateway-status.failed { --state: var(--cc-error); }
+.companion-panel-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.companion-panel-actions .setting-btn { flex: 1 1 auto; }
+.companion-panel-autostart, .settings-toggle-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 12px; background: rgba(255, 255, 255, 0.03); cursor: pointer; }
+.companion-panel-autostart strong { display: block; font-size: 13px; }
+.companion-panel-autostart small { color: var(--cc-soft); font-size: 12px; }
+
+/* --- Conectar dispositivos --- */
+.lan-qr { display: grid; place-items: center; min-height: 64px; padding: 12px; border: 1px dashed var(--cc-line); border-radius: 12px; background: var(--cc-field); color: var(--cc-soft); font-size: 13px; text-align: center; }
+.lan-qr img { width: 180px; height: 180px; padding: 6px; border-radius: 8px; background: #fff; }
+.lan-url { display: block; padding: 8px 10px; border: 1px solid var(--cc-line); border-radius: 10px; background: var(--cc-field); font: 13px/1.45 Consolas, monospace; text-align: center; overflow-wrap: anywhere; user-select: all; }
+.lan-url:empty { display: none; }
+.settings-toggle-label { flex: 1; font-size: 13px; line-height: 1.4; }
+.settings-toggle-hint { flex: none; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: rgba(255, 255, 255, 0.1); color: var(--cc-soft); font-size: 12px; font-weight: 700; cursor: help; }
+.webrtc-panel { padding-top: 14px; border-top: 1px solid rgba(255, 255, 255, 0.09); }
+.webrtc-modes { display: grid; gap: 10px; }
+.webrtc-mode-card { display: grid; gap: 8px; }
+.webrtc-mode-btn { justify-content: flex-start; min-height: 44px; text-align: left; }
+.webrtc-controls { gap: 8px; flex-wrap: wrap; }
+.webrtc-toggle { flex: 1 1 42%; }
+.webrtc-stop { border-color: color-mix(in srgb, var(--cc-error) 50%, transparent); background: color-mix(in srgb, var(--cc-error) 10%, transparent); }
+
+/* --- The list of models: on <body>, placed next to the chat by model_selector.js --- */
+.model-popover {
+    position: fixed;
+    z-index: 1200;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    max-height: min(60vh, 460px);
+    padding: 12px;
+    border: 1px solid color-mix(in srgb, var(--iris-os-accent) 30%, transparent);
+    border-radius: 16px;
+    /* Solid: with glass the chat showed through the list (QA, 2026-12-01). */
+    background: rgb(5, 11, 22);
+    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.5);
+    font-size: 13px;
+    line-height: 1.4;
+}
+.model-popover[hidden], .model-popover [hidden] { display: none; }
+.model-popover-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font: 700 14px/1.3 var(--font-main); }
+.model-popover-refresh, .model-default-btn, .model-popover-configure-btn { flex: none; min-height: 30px; padding: 4px 11px; border: 1px solid color-mix(in srgb, var(--iris-os-accent) 28%, transparent); border-radius: 9px; background: color-mix(in srgb, var(--iris-os-accent) 7%, transparent); color: var(--cc-text); font: 600 12px/1.3 var(--font-main); cursor: pointer; }
+.model-popover button:hover:not(:disabled), .model-default-confirm { border-color: color-mix(in srgb, var(--iris-os-accent) 60%, transparent); background: color-mix(in srgb, var(--iris-os-accent) 18%, transparent); }
+.model-popover button:disabled { opacity: 0.5; cursor: default; }
+/* The engine's reasons can be long; the list stays in view. */
+.model-popover-status { flex: none; max-height: 7.2em; margin: 0; padding: 7px 10px; overflow: auto; border-left: 3px solid var(--cc-soft); border-radius: 4px 10px 10px 4px; background: rgba(255, 255, 255, 0.04); font-size: 12px; }
+.model-popover-status[data-tone="confirmed"] { border-left-color: var(--iris-ready-color); }
+.model-popover-status[data-tone="pending"] { border-left-color: var(--cc-wait); }
+.model-popover-status[data-tone="failed"] { border-left-color: var(--cc-error); }
+.model-popover-status[data-tone="unconfirmed"] { border-left-color: var(--iris-os-accent); }
+.model-popover-filter { min-height: 34px; padding: 6px 10px; border: 1px solid var(--cc-line); border-radius: 10px; background: var(--cc-field); color: var(--cc-text); font: 13px var(--font-main); }
+.model-popover-options { flex: 1 1 auto; display: flex; flex-direction: column; gap: 2px; min-height: 0; overflow: auto; scrollbar-width: thin; }
+.model-group { margin-top: 6px; }
+.model-group-title { display: flex; align-items: center; gap: 6px; padding: 2px 4px; color: var(--cc-soft); font-size: 12px; font-weight: 600; }
+.model-group-badge { padding: 0 6px; border-radius: 6px; background: color-mix(in srgb, var(--iris-os-accent) 16%, transparent); color: var(--iris-os-accent); }
+.model-group-warning, .model-default-warning { margin: 2px 4px 4px; color: var(--cc-wait); font-size: 12px; }
+.model-option { display: grid; grid-template-columns: auto minmax(45%, 1fr) minmax(0, auto); align-items: center; gap: 9px; min-height: 32px; padding: 5px 7px; border-radius: 9px; cursor: pointer; }
+.model-option:hover { background: rgba(255, 255, 255, 0.05); }
+.model-option:has(input:checked) { background: color-mix(in srgb, var(--iris-os-accent) 15%, transparent); }
+.model-option:has(input:disabled) { cursor: default; opacity: 0.55; }
+.model-option-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.model-option-detail { color: var(--cc-soft); font-size: 12px; line-height: 1.3; text-align: right; overflow-wrap: anywhere; }
+.model-popover-empty, .model-default-line, .model-popover-configure-note { margin: 0; color: var(--cc-soft); font-size: 12px; }
+.model-popover-default { display: flex; flex-direction: column; gap: 7px; }
+.model-popover-configure { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.model-popover-default, .model-popover-configure { padding-top: 9px; border-top: 1px solid rgba(255, 255, 255, 0.09); }
+.model-default-actions { display: flex; gap: 6px; }
+
+/* --- What it moves aside, and sizes --- */
+@media (min-width: 761px) {
+    /* The room's bars are centred in what the panel leaves free, so it never covers them. */
+    body:has(#side-panel.open) :is(#room-selector, #room-top-actions) { right: var(--command-center-width); }
+    body:has(#side-panel.open) #action-buttons { max-width: calc(100vw - var(--command-center-width) - 16px); }
+    body:has(#side-panel.open) .action-btn { flex: 0 1 60px; min-width: min-content; padding-inline: 3px; }
+}
+@media (min-width: 761px) and (max-width: 980px) {
+    /* The dock centres like on a wide screen. */
+    body:has(#side-panel.open) #action-buttons { left: calc((100vw - var(--command-center-width)) / 2); transform: translateX(-50%); gap: 2px; }
+}
+/* Less room, or larger text: the bar of rooms goes under «Conectado» instead of piling up next to it. */
+@media (min-width: 761px) and (max-width: 980px) {
+    body:has(#side-panel.open) #room-selector { top: calc(56px * var(--iris-text-scale, 1)); max-width: calc(100vw - var(--command-center-width) - 24px); }
+}
+@media (min-width: 981px) and (max-width: 1160px) {
+    [data-text-size] body:has(#side-panel.open) #room-selector { top: calc(56px * var(--iris-text-scale)); max-width: calc(100vw - var(--command-center-width) - 24px); }
+}
+/* A low window (the one IRIS opens with is) or larger text: with a section open, what goes above it
+   tightens so that the conversation keeps its place. Same icons, names and order; a tall window does not change.
+   --cc-low: 1 tightens; 2 is a window so low that not even that leaves room to write. The heights are the
+   same window for each size of text. */
+@media (min-width: 641px) {
+    @media (max-height: 900px) { :root { --cc-low: 1; } }
+    @media (max-height: 1080px) { [data-text-size="large"] { --cc-low: 1; } }
+    @media (max-height: 1260px) { [data-text-size="xlarge"] { --cc-low: 1; } }
+    @media (max-height: 490px) { :root { --cc-low: 2; } }
+    @media (max-height: 575px) { [data-text-size="large"] { --cc-low: 2; } }
+    @media (max-height: 655px) { [data-text-size="xlarge"] { --cc-low: 2; } }
+}
+@container style(--cc-low: 1) or style(--cc-low: 2) {
+    .side-panel:has(> .command-section:not(.collapsed)) {
+        gap: 6px;
+        .command-center-header { padding: 2px 4px 2px 8px; }
+        .command-center-kicker { display: none; }
+        .command-center-title strong { font-size: 16px; }
+        .panel-section-header { padding: 5px 0 4px; }
+        .module-header { gap: 3px; min-height: 57px; }
+        .module-icon { width: 28px; height: 28px; }
+        .module-icon svg { width: 16px; height: 16px; }
+        .module-title { line-height: 1.12; }
+        .module-header-right { top: 3px; left: calc(50% + 5px); }
+        /* Its two buttons need no card around them. */
+        #panel-shortcuts > .panel-section-body { padding: 0; border: 0; background: none; }
+        #panel-shortcuts .panel-shortcut { min-height: 34px; }
+        #panel-chat > .panel-section-body { min-height: 0; gap: 6px; padding: 8px; }
+        #panel-chat .chat-messages { min-height: 48px; }
+        #panel-chat .chat-composer { gap: 4px; padding: 6px; }
+        #panel-chat :is(.turn-status, .engine-notice) { margin: 0; padding-block: 5px; }
+    }
+}
+@container style(--cc-low: 2) {
+    /* One row of icons; their names stay in the tooltip and for a screen reader, and are back with the chat closed. */
+    .side-panel:has(> #panel-chat:not(.collapsed)) {
+        --cc-columns: 8;
+        --cc-icon-rows: auto;
+        .module-header { min-height: 0; }
+        .module-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+        .module-header-right { top: 1px; left: calc(50% + 3px); }
+        #panel-chat .chat-messages { min-height: 40px; }
+        #panel-chat .turn-status .background-task-step { white-space: nowrap; }
+    }
+}
+@media (max-width: 480px) {
+    [data-text-size] .side-panel { --cc-columns: 3; --cc-icon-rows: auto auto auto; }
+    [data-text-size] #panel-chat:not(.collapsed) > .panel-section-body { min-height: 340px; }
+    /* In a card so narrow the state goes under the description, not over the icon. */
+    [data-text-size="xlarge"] .side-panel:not(:has(> .command-section:not(.collapsed))) .module-header-right { position: static; }
+}
+@media (max-width: 640px) {
+    /* The tab would fall off the screen: here the cross and the room behind close the panel. */
+    .panel-toggle-btn { display: none; }
+    /* No blur here: it would tie the cross to the content instead of to the screen. */
+    .side-panel { --cc-margin: 0px; border-width: 0 0 0 1px; border-radius: 0; background-color: rgb(2, 7, 17); backdrop-filter: none; }
+    .panel-backdrop { position: fixed; z-index: 199; inset: 0; display: block; background: rgba(0, 0, 0, 0.5); opacity: 0; pointer-events: none; transition: opacity 0.3s; }
+    .panel-backdrop.visible { opacity: 1; pointer-events: auto; }
+    .panel-close-mobile { position: fixed; z-index: 5; top: 10px; right: 10px; display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 1px solid var(--cc-line); border-radius: 50%; background: rgb(8, 16, 30); color: var(--cc-text); cursor: pointer; }
+    .panel-close-mobile svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
+    /* The cross takes the corner: «Donaciones» goes below it. */
+    .command-center-header { align-items: flex-end; padding-top: 14px; }
+}
+:root[data-iris-reduced-motion="true"] :is(.side-panel, .side-panel *, .panel-toggle-btn, .panel-toggle-btn *) { animation: none; transition: none; }
+@media (prefers-reduced-motion: reduce) { .side-panel, .side-panel *, .panel-toggle-btn, .panel-toggle-btn *, .panel-backdrop { animation: none !important; transition: none !important; } }

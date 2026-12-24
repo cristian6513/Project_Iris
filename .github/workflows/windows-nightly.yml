@@ -1,0 +1,96 @@
+name: Windows nightly
+
+# The tests CI always skips because their tool is missing there: the browser tests (Playwright),
+# the real 7-Zip, and the ones that need the pinned AI engine. Every download is pinned and checked
+# by hash (tests/browser/package-lock.json, scripts/archive_tool_sources.json,
+# scripts/runtime_sources.json and scripts/locks). A test that is still skipped fails the job.
+on:
+  # GitHub runs the schedule only from the default branch.
+  schedule:
+    - cron: "23 4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-nightly-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  browser:
+    name: Browser tests / Edge
+    runs-on: windows-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Node.js
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+
+      - name: Install locked web dependencies without lifecycle scripts
+        run: npm --prefix companion ci --ignore-scripts
+
+      # The runner's own Edge is the browser, so Playwright downloads none.
+      - name: Install locked Playwright without lifecycle scripts
+        run: npm --prefix tests/browser ci --ignore-scripts
+
+      - name: Run the browser tests
+        env:
+          IRIS_SITE_PLAYWRIGHT: ${{ github.workspace }}/tests/browser/node_modules/playwright
+          IRIS_SITE_BROWSER_CHANNEL: msedge
+        run: |
+          node --test --test-reporter=spec tests/js/os_window_focus.test.mjs tests/js/pagina_iris_demo_browser.test.mjs tests/js/pagina_iris_interactions.test.mjs tests/js/scroll_containment.test.mjs | Tee-Object -Variable report
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          if (-not ($report -match 'skipped 0$')) { throw 'A browser test was skipped: see its reason above.' }
+
+  engine:
+    name: AI engine and 7-Zip tests
+    runs-on: windows-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install uv and Python
+        uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
+        with:
+          version: "0.11.8"
+          python-version: "3.11"
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+
+      - name: Sync locked dependencies
+        run: uv sync --locked --extra dev
+
+      - name: Fetch the pinned 7-Zip
+        run: |
+          New-Item -ItemType Directory -Force artifacts/nightly/downloads | Out-Null
+          uv run --no-sync python -m scripts.build_archive_tool --output artifacts/nightly/archive-tool --cache-root artifacts/nightly/downloads --sources-cache artifacts/nightly/downloads
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          "IRIS_7ZIP=$PWD/artifacts/nightly/archive-tool/verification/7z.exe" >> $env:GITHUB_ENV
+
+      - name: Fetch the pinned AI engine
+        run: |
+          $found = uv run --no-sync python -m scripts.prepare_test_engine --output artifacts/nightly/engine --cache-root artifacts/nightly/downloads --uv (Get-Command uv).Source
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $found
+          $found >> $env:GITHUB_ENV
+
+      - name: Run the tests that need them
+        env:
+          PYTHONUTF8: "1"
+        run: |
+          uv run --no-sync pytest -q -rs tests/test_avatar_archives.py tests/test_engine_contract.py tests/test_engine_skill_policy.py tests/test_hermes_microphone_release.py tests/test_google_worker.py tests/test_google_worker_review.py | Tee-Object -Variable report
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          if ($report -match '\d+ skipped') { throw 'A test was skipped: see its reason above.' }

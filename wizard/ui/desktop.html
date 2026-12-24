@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Iris</title>
-  <link rel="stylesheet" href="/ui/desktop.css?v=2">
+  <link rel="stylesheet" href="/ui/desktop.css?v=3">
   <link rel="stylesheet" href="/ui/desktop_theme.css">
-  <script type="module" src="/ui/desktop.js?v=6"></script>
+  <script type="module" src="/ui/desktop.js?v=8"></script>
 </head>
 <body>
   <header class="shell-bar">
@@ -25,7 +25,7 @@
       <ol class="progress" aria-label="Inicio de Iris">
         <li data-phase="checking"><span class="step-number">01</span><span>Tu configuración</span><span class="step-status"></span></li>
         <li data-phase="hermes"><span class="step-number">02</span><span>Arrancando motores</span><span class="step-status"></span></li>
-        <li data-phase="iris"><span class="step-number">03</span><span>Organizando la habitación</span><span class="step-status"></span></li>
+        <li data-phase="iris" id="room-step"><span class="step-number">03</span><span>Organizando la habitación</span><span class="step-status" id="room-percent"></span></li>
       </ol>
       <div class="feedback" role="status" aria-live="polite">
         <p id="message">Comprobando tu configuración…</p>
@@ -33,7 +33,7 @@
       </div>
       <div class="actions">
         <button class="primary" id="retry" hidden>Volver a comprobar <span aria-hidden="true">↗</span></button>
-        <button class="primary" id="setup" hidden>Configurar Iris <span aria-hidden="true">↗</span></button>
+        <button class="primary" id="setup" hidden><span id="setup-label">Configurar Iris</span> <span aria-hidden="true">↗</span></button>
         <button class="primary" id="enter" hidden>Entrar a Iris <span aria-hidden="true">↗</span></button>
       </div>
     </section>

@@ -97,12 +97,12 @@ cargo test --manifest-path companion/src-tauri/Cargo.toml
 
 ### Referencia de candidato
 
-QA22 (informe interno no distribuido) se comprobó con su
+Cada candidato se comprueba con su
 exportación y las pruebas de distribución incluidas, sin excluirlas por un
 inventario atrasado. Una modificación posterior de `help.html` también exige
 regenerar la exportación y comprobar el contrato para esa fuente nueva. No
-sustituyas el paquete ni las evidencias del candidato ya congelado. La cadena
-de QA22 no acredita todavía la ejecución completa de `COMPILAR.cmd`.
+sustituyas el paquete ni las evidencias del candidato ya congelado. La ejecución completa de
+`COMPILAR.cmd` sigue sin comprobarse.
 
 ### Integración continua
 
@@ -111,7 +111,9 @@ de QA22 no acredita todavía la ejecución completa de `COMPILAR.cmd`.
 
 - Python 3.11 sobre Windows, que es la plataforma principal actual;
 - Python 3.13 sobre Linux, para comprobar el extremo más reciente declarado;
-- pruebas JavaScript y build web del Companion con Node 22;
+- las reglas `F` de Ruff (nombres sin usar o sin definir) en `core/` y `wizard/`;
+- pruebas JavaScript, pruebas de cada app (`apps/*/tests`), catálogo de apps al
+  día y build web del Companion con Node 22;
 - pruebas nativas del Companion con la versión Rust fijada en
   `rust-toolchain.toml`, y pruebas nativas de Desktop;
 - inspección del contenido distribuible para impedir que bytecode, `.env`,
@@ -122,9 +124,16 @@ El workflow usa permisos de solo lectura, lockfiles y acciones fijadas por
 commit. No recibe credenciales, no conecta un proveedor y no activa cámara,
 micrófono, GPU ni servicios externos. Por tanto, pasar CI es una compuerta de
 código reproducible, no reemplaza el smoke test físico de una release.
-La tarea JS actual de CI ejecuta `tests/js/*.test.mjs`; para comprobar también
-los módulos nuevos de apps se usa el comando ampliado de esta guía. No atribuyas
-a CI resultados de suites que su workflow aún no invoca.
+No atribuyas a CI resultados de suites que su workflow aún no invoca.
+
+`.github/workflows/windows-nightly.yml` corre cada noche, o a mano, lo que CI se
+salta por falta de herramientas: las pruebas de navegador (Playwright con Edge),
+las del 7-Zip real y las que necesitan el motor de IA fijado. Descarga cada
+pieza comprobando su hash, y falla si alguna prueba se sigue saltando. En un PC
+esas pruebas usan `IRIS_SITE_PLAYWRIGHT` e `IRIS_SITE_BROWSER_CHANNEL`,
+`IRIS_7ZIP`, `IRIS_RUNTIME_CACHE`, `IRIS_ENGINE_ROOT` e `IRIS_ENGINE_PYTHON`;
+`tests/test_engine_contract.py` también encuentra solo el motor de un IRIS
+instalado, si es el mismo que fija `scripts/runtime_sources.json`.
 El instalador Companion solo puede aparecer dentro del canal de release
 dedicado y debe coincidir con el SHA-256 de su manifiesto.
 
@@ -212,9 +221,60 @@ licencia, los assets redistribuibles y que el historial no contenga secretos.
 - [ ] Voz, cámara y LAN probados con consentimiento.
 - [ ] Companion firmado o marcado claramente como no firmado.
 - [ ] Artefactos y hashes generados desde un árbol limpio.
-- [ ] Licencias de dependencias y recursos revisadas.
+- [ ] Los pasos de [Próxima versión](#próxima-versión).
+- [ ] Licencias de dependencias y [recursos artísticos](art-credits.md) revisadas.
 
-### Orden de integración de un candidato
+## Próxima versión
+
+Pasos que **solo** hacen falta para la beta siguiente a la publicada. Al terminarla, borra de
+aquí lo que ya esté hecho. Qué versión está publicada: [Estado actual](../estado-actual.md).
+
+**Antes de compilar**
+
+- [ ] Regenerar la exportación web y `scripts/release_web_assets.json`.
+- [ ] Compilar también Desktop Companion: lleva su propia copia del avatar.
+- [ ] Si se añadió un modelo, una imagen o una animación de terceros, apuntarlo en
+      [Recursos artísticos](art-credits.md).
+
+**En la máquina virtual, con el instalador exacto**
+
+- [ ] Instalar en un Windows limpio y actualizar desde la beta publicada.
+- [ ] Desinstalar **sin marcar** la casilla. Antes, `verificar-instalacion.ps1 -Fase preparar-datos`;
+      después, `-Fase desinstalado`. El perfil y los datos de las ventanas deben seguir ahí.
+- [ ] Repetirlo con la casilla **marcada** y `-Fase desinstalado -BorreMisDatos`. Deben
+      desaparecer el perfil y las carpetas `os.iris.desktop` y `os.iris.desktop-companion`, y
+      quedarse los datos del motor de IA.
+- [ ] Cerrar el motor de IA a la fuerza y ver que Iris lo abre sola y lo dice.
+
+**Al publicar**
+
+- [ ] Actualizar la beta en el [README](../../README.md) y en [Estado actual](../estado-actual.md).
+      `tests/js/docs_current.test.mjs` falla si no dicen la misma.
+- [ ] Mover en Estado actual lo de «Solo en el código» a «Publicado».
+- [ ] En [Instalación](getting-started.md#desinstalar), quitar las dos notas que distinguen la
+      versión publicada de la próxima.
+- [ ] Desde el árbol del que salió la versión:
+      `node scripts/module_versions.mjs --write <versión>`.
+
+**En la web, el mismo día**
+
+- [ ] Regenerar el avatar de la demo con `python pagina-iris/demo/tools/build_web_avatar.py`.
+      Hasta entonces falla a propósito la prueba que compara la demo con `iris.vrm`.
+- [ ] En `pagina-iris/privacidad/index.html`, apartado «Cómo borrarlo todo», cambiar dos frases
+      que describen el desinstalador anterior:
+  1. La casilla pasa de «Borrar también mi perfil de Iris» a «Borrar también mi perfil de Iris y
+     los datos de sus ventanas».
+  2. «Borra a mano lo que el desinstalador conserva» ya no debe pedir que se borren
+     `%LOCALAPPDATA%\os.iris.desktop` ni `%LOCALAPPDATA%\os.iris.desktop-companion` si se marcó la
+     casilla. Quedan `%LOCALAPPDATA%\hermes` y, si acaso, el modelo de voz a texto.
+- [ ] Desplegar la web y la demo juntas.
+
+**Después de subir el código**
+
+- [ ] Mirar la primera ejecución nocturna de `.github/workflows/windows-nightly.yml` (4:23 UTC).
+      Empieza sola cuando el archivo está en la rama principal.
+
+## Orden de integración de un candidato
 
 1. Cerrar los cambios previstos y las revisiones de esa fuente. Las pruebas de
    mutación deben usar copias aisladas y no solaparse con una exportación/build
@@ -236,10 +296,10 @@ autorización de la tarea; esta lista no los ejecuta ni los autoriza por sí mis
 
 ### Sustitución revisada de Edge-TTS en Hermes
 
-El runtime de Hermes 0.21.6/revisión `818c13be1dc4fd28987e1e881a9408224afd4535`
-usa Edge-TTS 7.3.1 en lugar del 7.2.7 fijado upstream. El código, pyproject y
-uv.lock de Hermes conservan sus hashes originales; solo cambia el bloque
-correspondiente del lock Windows de distribución.
+**Hoy no se usa:** desde Hermes 1.0.0, `dependency_overrides` está vacío en
+`scripts/runtime_sources.json`. El mecanismo se conserva por si hace falta otra vez. Con
+Hermes 0.21.6 sustituía Edge-TTS 7.2.7 por 7.3.1 sin tocar el código, el pyproject ni el
+uv.lock de Hermes: solo cambiaba ese bloque del lock Windows de distribución.
 
 `scripts/runtime_dependency_overrides.py` valida la declaración exacta de
 `scripts/runtime_sources.json`: runtime, revisión, Python, versiones y hashes.
@@ -251,7 +311,8 @@ de Hermes, Python u otra versión de Edge requiere revisar esta excepción.
 
 La prueba debe usar la herramienta TTS de Hermes y su Python privado, generar
 un archivo MP3 y Ogg/Opus decodificables y no depender de enviar mensajes a
-una cuenta real. Ver el cierre de QA13 (informe interno no distribuido).
+una cuenta real. Así se comprobó la única vez que hizo falta, en octubre de 2026 con Hermes
+0.21.6: informe de entonces (informe interno no distribuido).
 
 ## Registros de diseño
 

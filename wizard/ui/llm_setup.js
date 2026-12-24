@@ -8,7 +8,7 @@
  */
 (function () {
     const AUTH_LABELS = Object.freeze({
-        api: 'API key', 'api+oauth': 'API key', 'api-optional': 'API key opcional', oauth: 'OAuth',
+        api: 'Con clave', 'api+oauth': 'Con clave', 'api-optional': 'Clave opcional', oauth: 'Con tu cuenta',
         none: 'Local, sin clave', aws: 'Credenciales de AWS', external: 'CLI externa', entra: 'Microsoft Entra',
     });
 
@@ -57,6 +57,18 @@
         return !state.known || view(state, requested) === 'change';
     }
 
+    // «Siguiente» with the provider section unsaved: what is pending, or '' to go on. `form` is what the
+    // person has on screen ({provider, touched}); touched: they changed it since «Cambiar proveedor».
+    function pending(state, requested = '', form = {}) {
+        if (!state.known) return '';  // cannot tell: the summary says it, as before
+        const shown = view(state, requested);
+        if (shown === 'summary') return '';
+        if (shown === 'add') return form.provider ? 'add' : '';
+        if (state.primary && state.primary.ready === true) return form.touched ? 'change' : '';
+        if (!form.provider) return 'none';
+        return state.primary && !form.touched ? 'not-ready' : 'unsaved';
+    }
+
     // The Gateway refuses to start without a ready main provider: say so before trying.
     function gatewayGate(state, engine = 'ok') {
         if (engine === 'missing') return { allowed: false, reason: 'Primero prepara el motor de IA (arriba).' };
@@ -82,6 +94,6 @@
     }
 
     globalThis.IrisLlmSetup = Object.freeze({
-        EMPTY, normalize, view, formOwnsProvider, gatewayGate, authLabel, listedProviders,
+        EMPTY, normalize, view, formOwnsProvider, pending, gatewayGate, authLabel, listedProviders,
     });
 })();

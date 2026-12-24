@@ -15,7 +15,6 @@ export function normalizeRoomText(root = document, irisVersion = '') {
         '#btn-inspector .btn-label': 'Habitación', '#btn-hermes-voice .btn-label': 'Hablar',
         '#btn-memory .btn-label': 'Memoria', '#panel-camera .module-title': 'Visión',
         '#panel-chat .module-title': 'Chat', '#panel-brain .module-title': 'Estado de Iris',
-        '#reasoning-pill .reasoning-pill-icon': 'Medio',
     };
     for (const [selector, label] of Object.entries(labels)) {
         const node = root.querySelector(selector);

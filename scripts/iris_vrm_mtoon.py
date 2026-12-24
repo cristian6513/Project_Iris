@@ -34,9 +34,10 @@ RECIPES = [
     ("Material.001", {"shade": [0.72, 0.52, 0.52], "toony": 0.85, "shift": 0.25}),
     # Eyes, sclera and mouth read as flat painted parts.
     ("iris_texture.001", {"shade": [0.95, 0.95, 0.95], "toony": 0.9, "shift": 0.0}),
-    ("esclera", {"shade": [0.95, 0.95, 0.95], "toony": 0.9, "shift": 0.0}),
-    ("IRIS_Boca_Original", {"shade": [0.85, 0.8, 0.8], "toony": 0.9, "shift": 0.1}),
-    ("IRIS_Labio_Interior_Rosado", {"shade": [0.85, 0.8, 0.8], "toony": 0.9, "shift": 0.1}),
+    ("esclera", {"shade": [0.90, 0.87, 0.94], "toony": 0.9, "shift": 0.0}),
+    # Her face shades exactly like the body's skin, so the join at the neck never shows (v15).
+    ("IRIS_Cara", {"shade": [0.72, 0.52, 0.52], "toony": 0.85, "shift": 0.25}),
+    ("IRIS_Boca", {"shade": [0.80, 0.66, 0.68], "toony": 0.9, "shift": 0.1}),
     ("cabello_base", {"shade": [0.42, 0.38, 0.52], "rim": [0.06, 0.04, 0.12]}),
     # Transmission and iridescence have no MToon equivalent: their glow stays (emission)
     # and a coloured rim stands in for the iridescent edge.

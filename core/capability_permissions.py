@@ -19,22 +19,26 @@ An ``allow`` decision never starts a sensor and never bypasses Hermes' guards.
 from __future__ import annotations
 
 import json
+import logging
 import os
 import re
 import shlex
-import tempfile
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 from datetime import UTC
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any, Callable, Iterator
 
+from core import permission_recovery
 from core.config import get_iris_home
 from core.file_lock import interprocess_file_lock
 from core.hermes_compatibility import parse_hermes_version
 from core.hermes_mcp import list_mcp_catalog
 from core.hermes_runtime import resolve_hermes_cli, run_hermes_cli
+from core.permission_recovery import DamagedPermissions, PermissionsUnavailable
 from core.runtime_descriptor import get_runtime
 
+logger = logging.getLogger("IRIS.permissions")
 POLICY_SCHEMA = "iris.capability-policy/v1"
 SNAPSHOT_SCHEMA = "iris.capability-center/v1"
 ALLOWED_MODES = frozenset({"deny", "ask", "allow"})
@@ -157,7 +161,8 @@ CAPABILITY_DEFINITIONS: tuple[dict[str, Any], ...] = (
         "note": (
             "Bloquear apaga esas herramientas también para escribir: el motor de IA no separa leer de "
             "escribir. También para las acciones de Iris que las usan: fotos y capturas que pide, música, "
-            "ventanas, apps y tareas en segundo plano. La terminal tiene su propio permiso."
+            "ventanas, apps y tareas en segundo plano. Si «Terminal y código» sigue en Permitir, Iris "
+            "todavía puede leer archivos con órdenes de la consola."
         ),
     },
     {
@@ -174,7 +179,8 @@ CAPABILITY_DEFINITIONS: tuple[dict[str, Any], ...] = (
         "note": (
             "Aunque lo permitas, el motor de IA pide permiso antes de escribir en algunos archivos delicados. "
             "Bloquear apaga sus herramientas de archivos, también para leer, y las acciones de Iris que las "
-            "usan. La terminal tiene su propio permiso."
+            "usan. Si «Terminal y código» sigue en Permitir, Iris todavía puede crear, cambiar o borrar "
+            "archivos con órdenes de la consola: para impedirlo, bloquea también ese permiso."
         ),
     },
     {
@@ -205,9 +211,12 @@ CAPABILITY_DEFINITIONS: tuple[dict[str, Any], ...] = (
         "engine_toolsets": ["terminal", "code_execution"],
         "description": "El motor de IA ejecuta órdenes en la terminal y código en tu equipo.",
         "note": (
-            "Aunque lo permitas, el motor de IA pide permiso antes de órdenes peligrosas y bloquea siempre las "
-            "más destructivas. Bloquear apaga la terminal y el código, y también las acciones de Iris: fotos y "
-            "capturas que pide, música, ventanas, apps y tareas en segundo plano, porque las ejecuta con la terminal."
+            "Aunque lo permitas, el motor de IA revisa las órdenes peligrosas: puede preguntarte o dejarlas "
+            "pasar si le parecen seguras, incluso si borran carpetas, y bloquea siempre las más destructivas. "
+            "Bloquear apaga la terminal y el código, "
+            "y también las acciones de Iris: fotos y capturas que pide, música, ventanas, apps y tareas en "
+            "segundo plano, porque las ejecuta con la terminal. Permitida, también sirve para leer y "
+            "cambiar archivos, aunque bloquees los permisos de archivos."
         ),
     },
     {
@@ -442,18 +451,26 @@ CAPABILITY_DEFINITIONS: tuple[dict[str, Any], ...] = (
         "modes": NO_ASK_MODES,
         "hermes_tools": [CLOUD_CONNECTORS_TOOLSET],
         "engine_toolsets": [CLOUD_CONNECTORS_TOOLSET],
+        # What «Permitir» gives today (engine 1.0.0): every tool of every app linked in the Nous
+        # account, read and write, through Tool Search and ``manage_connections``. The engine asks
+        # nothing before a connector call, so these texts say so (study conectores-nous-todos-20261217).
         "description": (
-            "El motor de IA usa apps como Gmail, Google Drive, Notion o Slack a través de la nube de Nous."
+            "El motor de IA usa apps como Gmail, Google Drive, Notion o Slack a través de la nube de Nous: "
+            "puede leer y también enviar, cambiar o borrar."
         ),
         "note": (
             "Bloquear: no puede conectar cuentas ni usar esas apps. Permitir: vinculas tus cuentas en el "
-            "portal de Nous, con una cuenta de Nous. Tus datos y los accesos a esas cuentas pasan por Nous, "
-            "no se quedan en este equipo. «Correo y Calendario en el chat» tiene su propio permiso."
+            "portal de Nous, con una cuenta de Nous, y el motor de IA puede leer, enviar, cambiar o borrar en "
+            "ellas sin preguntarte antes. Tus datos y los accesos a esas cuentas pasan por Nous, no se quedan "
+            "en este equipo. Incluye Gmail y Google Calendar si los vinculas en Nous, aunque «Correo y "
+            "Calendario en el chat» esté en Preguntar."
         ),
         # Shown when the person picks «Permitir» (face/js/capability_center.js).
         "allow_notice": (
-            "El motor de IA podrá usar las apps que vincules en tu cuenta de Nous. Tus datos y los accesos "
-            "a esas cuentas pasan por los servidores de Nous, no por IRIS. Puedes volver a Bloquear cuando quieras."
+            "El motor de IA podrá usar las apps que vincules en tu cuenta de Nous: leer, y también enviar, "
+            "cambiar o borrar, sin preguntarte antes. Lo que lea en esas apps (un correo, una página) puede "
+            "intentar engañarlo para que haga algo que no pediste. Tus datos y los accesos a esas cuentas "
+            "pasan por los servidores de Nous, no por IRIS. Puedes volver a Bloquear cuando quieras."
         ),
     },
     {
@@ -624,7 +641,13 @@ def _hermes_version_label(output: Any) -> str:
 
 
 class CapabilityPermissionStore:
-    """Atomic, bounded and secret-free local permission ledger."""
+    """Atomic, bounded and secret-free local permission ledger.
+
+    A file that is damaged or that cannot be read is never taken for an empty one
+    (``core.permission_recovery``).
+    """
+
+    _protected: set[Path] = set()  # files whose copy this process has already compared once
 
     def __init__(self, path: Path | None = None) -> None:
         self.path = path or (get_iris_home() / "capability_permissions.json")
@@ -634,18 +657,66 @@ class CapabilityPermissionStore:
     def _blank() -> dict[str, Any]:
         return {"schema": POLICY_SCHEMA, "policies": {}, "audit": [], "action_grants": {}}
 
-    def _read_unlocked(self) -> dict[str, Any]:
+    @contextmanager
+    def _locked(self) -> Iterator[None]:
         try:
-            raw = json.loads(self.path.read_text(encoding="utf-8"))
-        except (FileNotFoundError, OSError, UnicodeError, json.JSONDecodeError):
-            return self._blank()
-        if not isinstance(raw, dict):
-            return self._blank()
+            with interprocess_file_lock(self.lock_path):
+                yield
+        finally:
+            permission_recovery.tell(self.path.parent)  # outside the lock: the Bandeja has its own
+
+    def _read_unlocked(self) -> dict[str, Any]:
+        """The person's choices. With ``unreadable``, the file could not be read and must not be written."""
+        try:
+            document = self._valid(permission_recovery.read(self.path))
+        except FileNotFoundError:
+            saved = permission_recovery.read_copy(self.path)
+            return self._blank() if saved is None else self._recover(self._valid(saved), damaged=False)
+        except DamagedPermissions:
+            saved = permission_recovery.read_copy(self.path)
+            return self._recover(None if saved is None else self._valid(saved), damaged=True)
+        except OSError:
+            saved = permission_recovery.read_copy(self.path)
+            return {**(self._cautious() if saved is None else self._valid(saved)), "unreadable": True}
+        if self.path not in self._protected:
+            self._protected.add(self.path)
+            permission_recovery.protect(self.path, document)  # a profile from before the copy existed
+        return document
+
+    def _read_for_change(self) -> dict[str, Any]:
+        """The choices about to be written again; raises PermissionsUnavailable before losing any."""
+        document = self._read_unlocked()
+        if document.get("unreadable"):
+            raise PermissionsUnavailable()
+        return document
+
+    @classmethod
+    def _cautious(cls) -> dict[str, Any]:
+        """Nothing is known of what the person chose: ask, or block where nothing can ask."""
+        now = _now_iso()
+        modes = {item["id"]: capability_modes(item["id"]) for item in CAPABILITY_DEFINITIONS}
+        return {**cls._blank(), "review": now, "policies": {
+            capability_id: {"mode": "ask" if "ask" in offered else "deny", "updated_at": now}
+            for capability_id, offered in modes.items() if offered}}
+
+    def _recover(self, saved: dict[str, Any] | None, *, damaged: bool) -> dict[str, Any]:
+        document = self._cautious() if saved is None else saved
+        try:
+            kept = permission_recovery.set_aside(self.path) if damaged else ""
+            self._append_audit(document, kind="permissions_recovered", verdict="ask" if saved is None else "copy",
+                               detail=kept or "Faltaba el archivo de permisos.")
+            self._write_unlocked(document)
+        except OSError:
+            logger.warning("The permissions could not be recovered yet", exc_info=True)
+            permission_recovery.rest(self.path)
+            return {**document, "unreadable": True}
+        permission_recovery.recovered(self.path, kept=kept, cautious=bool(document.get("review")))
+        return document
+
+    @staticmethod
+    def _valid(raw: dict[str, Any]) -> dict[str, Any]:
         policies: dict[str, dict[str, str]] = {}
-        raw_policies = raw.get("policies")
-        if not isinstance(raw_policies, dict):
-            raw_policies = {}
-        for capability_id, value in raw_policies.items():
+        for capability_id, value in raw["policies"].items():
             if capability_id not in _CAPABILITIES_BY_ID or not isinstance(value, dict):
                 continue
             mode = str(value.get("mode") or "").lower()
@@ -677,29 +748,14 @@ class CapabilityPermissionStore:
                     and row.get("capability") in _CAPABILITIES_BY_ID):
                 grants[key] = {name: _clean_text(row.get(name), 160) for name in
                                ("app", "action", "capability", "label", "updated_at")}
-        return {"schema": POLICY_SCHEMA, "policies": policies, "audit": audit, "action_grants": grants}
+        document = {"schema": POLICY_SCHEMA, "policies": policies, "audit": audit, "action_grants": grants}
+        if raw.get("review"):  # the cautious values of _cautious(), until the person chooses in Permisos
+            document["review"] = _clean_text(raw["review"], 64)
+        return document
 
     def _write_unlocked(self, document: dict[str, Any]) -> None:
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        payload = json.dumps(document, ensure_ascii=False, indent=2)
-        temp_path: Path | None = None
-        try:
-            with tempfile.NamedTemporaryFile(
-                mode="w",
-                encoding="utf-8",
-                dir=self.path.parent,
-                prefix=f".{self.path.name}.",
-                suffix=".tmp",
-                delete=False,
-            ) as handle:
-                temp_path = Path(handle.name)
-                handle.write(payload)
-                handle.flush()
-                os.fsync(handle.fileno())
-            os.replace(temp_path, self.path)
-        finally:
-            if temp_path and temp_path.exists():
-                temp_path.unlink(missing_ok=True)
+        permission_recovery.protect(self.path, document)  # first: a power cut can catch one of the two, not both
+        permission_recovery.write(self.path, document)
 
     @staticmethod
     def _append_audit(
@@ -723,7 +779,7 @@ class CapabilityPermissionStore:
         document["audit"] = rows[-160:]
 
     def snapshot(self) -> dict[str, Any]:
-        with interprocess_file_lock(self.lock_path):
+        with self._locked():
             document = self._read_unlocked()
         policies = document["policies"]
         capabilities = []
@@ -749,11 +805,13 @@ class CapabilityPermissionStore:
             "counts": counts,
             "audit": list(reversed(document["audit"][-80:])),
             "presets": ["strict", "balanced", "collaborative"],
+            "notice": (permission_recovery.UNREADABLE if document.get("unreadable")
+                       else permission_recovery.REVIEW if document.get("review") else ""),
             "action_grants": [{"id": key, **row} for key, row in document["action_grants"].items()],
         }
 
     def action_grants(self, app: str, action: str) -> dict[str, dict]:
-        with interprocess_file_lock(self.lock_path):
+        with self._locked():
             rows = self._read_unlocked()["action_grants"]
         return {key: row for key, row in rows.items() if row["app"] == app and row["action"] == action}
 
@@ -762,8 +820,10 @@ class CapabilityPermissionStore:
         """Remember a reviewed operation/scope, never change the global policy."""
         if not re.fullmatch(r"[0-9a-f]{64}", key) or capability not in _CAPABILITIES_BY_ID:
             raise ValueError("Permiso recordado no válido.")
-        with interprocess_file_lock(self.lock_path):
+        with self._locked():
             document = self._read_unlocked()
+            if document.get("unreadable"):
+                return False  # nothing is remembered; the answer of this time stands
             saved = document["policies"].get(capability, {})
             current = (saved.get("mode") or DEFAULT_POLICIES[capability], saved.get("updated_at") or "")
             if current != expected or current[0] != "ask":
@@ -779,8 +839,8 @@ class CapabilityPermissionStore:
         return True
 
     def forget_action(self, key: str) -> dict:
-        with interprocess_file_lock(self.lock_path):
-            document = self._read_unlocked()
+        with self._locked():
+            document = self._read_for_change()
             document["action_grants"].pop(key, None)
             self._write_unlocked(document)
         return self.snapshot()
@@ -789,8 +849,9 @@ class CapabilityPermissionStore:
         capability_id = str(capability_id or "").strip()
         mode = str(mode or "").strip().lower()
         _check_mode(capability_id, mode)
-        with interprocess_file_lock(self.lock_path):
-            document = self._read_unlocked()
+        with self._locked():
+            document = self._read_for_change()
+            document.pop("review", None)
             previous = (
                 document["policies"].get(capability_id, {}).get("mode")
                 or DEFAULT_POLICIES[capability_id]
@@ -815,8 +876,9 @@ class CapabilityPermissionStore:
         if not ids or mode not in ALLOWED_MODES:
             raise ValueError("Sección o modo de permiso no válido.")
         now = _now_iso()
-        with interprocess_file_lock(self.lock_path):
-            document = self._read_unlocked()
+        with self._locked():
+            document = self._read_for_change()
+            document.pop("review", None)
             for capability in ids:
                 document["policies"][capability] = {"mode": mode, "updated_at": now}
             document["action_grants"] = {key: row for key, row in document["action_grants"].items()
@@ -844,8 +906,10 @@ class CapabilityPermissionStore:
         capability_id = str(capability_id or "").strip()
         mode = str(mode or "").strip().lower()
         _check_mode(capability_id, mode)
-        with interprocess_file_lock(self.lock_path):
+        with self._locked():
             document = self._read_unlocked()
+            if document.get("unreadable"):
+                return False  # nothing is remembered; the answer of this time stands
             saved = document["policies"].get(capability_id, {})
             current = (saved.get("mode") or DEFAULT_POLICIES[capability_id], saved.get("updated_at") or "")
             if current != tuple(expected):
@@ -868,8 +932,9 @@ class CapabilityPermissionStore:
         if preset not in PRESETS:
             raise ValueError("Preset de permisos desconocido.")
         now = _now_iso()
-        with interprocess_file_lock(self.lock_path):
-            document = self._read_unlocked()
+        with self._locked():
+            document = self._read_for_change()
+            document.pop("review", None)
             document["policies"] = {
                 capability_id: {"mode": mode, "updated_at": now}
                 for capability_id, mode in PRESETS[preset].items()
@@ -892,8 +957,11 @@ class CapabilityPermissionStore:
         verdict: str = "",
         detail: str = "",
     ) -> None:
-        with interprocess_file_lock(self.lock_path):
+        with self._locked():
             document = self._read_unlocked()
+            if document.get("unreadable"):
+                logger.warning("A permission event was not recorded: the file cannot be read now")
+                return
             self._append_audit(
                 document,
                 kind=kind,
@@ -904,8 +972,8 @@ class CapabilityPermissionStore:
             self._write_unlocked(document)
 
     def clear_audit(self) -> dict[str, Any]:
-        with interprocess_file_lock(self.lock_path):
-            document = self._read_unlocked()
+        with self._locked():
+            document = self._read_for_change()
             document["audit"] = []
             self._write_unlocked(document)
         return self.snapshot()

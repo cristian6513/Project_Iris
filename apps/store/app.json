@@ -4,7 +4,7 @@
   "id": "store",
   "name": "Iris Store",
   "version": "1.0.0",
-  "description": "Instala apps y plugins del motor de IA",
+  "description": "Apps nuevas para tu escritorio y complementos para la IA",
   "icon": "download",
   "accent": "magenta",
   "presentation": "window",
