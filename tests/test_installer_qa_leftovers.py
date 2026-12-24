@@ -43,7 +43,7 @@ def pc(tmp_path):
 def _run(pc, phase: str, *arguments: str) -> dict:
     env = {**os.environ, "USERPROFILE": str(pc.user), "LOCALAPPDATA": str(pc.local), "APPDATA": str(pc.roaming),
            "IRIS_HOME": str(pc.iris), "HERMES_HOME": str(pc.engine)}
-    env.pop("PSModulePath", None)  # Windows PowerShell finds its own modules
+    env.pop("PSMODULEPATH", None)  # os.environ keeps names in capitals; without it, it finds its own modules
     run = subprocess.run([POWERSHELL, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", str(SCRIPT),
                           "-Fase", phase, "-Carpeta", str(pc.root), "-CarpetaQa", str(pc.user / "qa"), *arguments],
                          cwd=pc.reports, env=env, capture_output=True, timeout=180)
@@ -78,7 +78,7 @@ def test_the_folders_of_the_script_never_depend_on_them_existing(tmp_path, known
     script.write_text(f'$ErrorActionPreference = "Stop"\n$CarpetaQa = ""\n{lines}\n"$StartMenu|$Desktop|$QaFolder"\n',
                       "utf-8-sig")
     env = {**os.environ, "USERPROFILE": "C:\\Usuario", "APPDATA": "C:\\Usuario\\Roaming"}
-    env.pop("PSModulePath", None)
+    env.pop("PSMODULEPATH", None)
     run = subprocess.run([POWERSHELL, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", str(script)],
                          env=env, capture_output=True, text=True, timeout=60)
     assert run.returncode == 0, run.stderr

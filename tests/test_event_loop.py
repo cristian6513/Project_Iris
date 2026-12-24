@@ -161,6 +161,7 @@ def test_other_errors_are_still_reported():
     assert reported == ["otro", "sin excepción"]
 
 
+@windows  # elsewhere event_loop.run is asyncio.run, and SO_LINGER is not two shorts
 def test_survives_many_real_cut_connections(caplog):
     """Real RSTs: before the fix a handful of these already left the server deaf."""
     async def check():

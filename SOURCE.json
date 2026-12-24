@@ -25,6 +25,12 @@
   },
   "installer_acceptance": false,
   "payload_files": 1993,
-  "content_tree_sha256": "2b96eb0474cd194ce63c0bc645f48fdda05436f622a690b76d978d6d619bf72a",
-  "content_tree_definition": "Sorted Git blob paths and SHA-256 values, excluding SOURCE.json"
+  "content_tree_sha256": "0bb3b19375fe59f1cda3088565dffdaad9124fa9ad0033d6b639afba65d98476",
+  "content_tree_definition": "Sorted Git blob paths and SHA-256 values, excluding SOURCE.json",
+  "tests_corrected_after_freeze": [
+    "tests/test_event_loop.py",
+    "tests/test_f03b_vision_snapshot.py",
+    "tests/test_installer_qa_identity.py",
+    "tests/test_installer_qa_leftovers.py"
+  ]
 }
