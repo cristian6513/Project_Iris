@@ -120,6 +120,7 @@ from core.hermes_mcp import _engine_version as hermes_engine_version
 from core.install_confirmation import InstallConfirmation
 from core.workspace_sync import get_hermes_home
 from core.app_extensions import AppExtensions
+from core.included_games import IncludedGames
 from core.widget_catalog import APP_IDS as BUNDLED_APP_IDS, ICON_NAMES
 from core.theme_fonts import create_theme_fonts_router
 from core.calendar_api import create_calendar_router
@@ -598,10 +599,12 @@ def _forget_installed_app(home: Path, app_id: str) -> bool:
 
 # One Windows box at a time for every Store install and plugin enable (core.install_confirmation).
 _install_confirmation = InstallConfirmation()
+# The games that come with IRIS. No route installs one without the Windows box: see run_included_games.
+_included_games = IncludedGames(get_iris_home, _app_extensions)
 # F17: apps installed from a file (Iris Store); bundled IDs and icons come from the build's catalog.
 app.include_router(create_app_packages_router(get_iris_home, bundled_ids=BUNDLED_APP_IDS, icon_names=ICON_NAMES,
                                               forget_app=_forget_installed_app, extensions=_app_extensions,
-                                              confirmation=_install_confirmation))
+                                              confirmation=_install_confirmation, included=_included_games))
 
 
 def _engine_plugins_changed() -> None:
@@ -922,6 +925,8 @@ async def _handle_face_message(websocket: WebSocket, message: Any) -> None:
             },
         })
         logger.debug("Surface state updated: %s visible=%s", record.surface_id, record.visible)
+    elif msg_type == "room_shown":
+        _room_shown.set()
     elif msg_type == "surface_activity":
         _surface_registry.mark_interaction(websocket)
         _note_iris_interaction(websocket, offer_notice=True)
@@ -3322,6 +3327,33 @@ async def refresh_app_references() -> None:
         raise
     except Exception as exc:  # an unreadable store: the Store reports it when it is opened
         logger.warning("Installed apps could not be checked at start: %s", exc)
+
+
+# Iris' first image is on screen: her window says so (`room_shown`, face/js/app.js).
+_room_shown = asyncio.Event()
+GAMES_AFTER_ROOM_S = 3.0
+GAMES_WITHOUT_ROOM_S = 120.0  # no window, or a room that could not be drawn
+
+
+async def run_included_games() -> None:
+    """Install or update the games that come with IRIS, once, at Core's start (started by core.agent).
+
+    A start with nothing to do reads one small table. Otherwise it waits until Iris is on screen, so
+    neither Core's start nor the first image is slower; the desktop shows the games when they end.
+    """
+    async def room_shown() -> None:
+        try:
+            await asyncio.wait_for(_room_shown.wait(), GAMES_WITHOUT_ROOM_S)
+        except TimeoutError:
+            return
+        await asyncio.sleep(GAMES_AFTER_ROOM_S)
+
+    try:
+        await _included_games.run(room_shown, changed=lambda: broadcast_to_face("desktop_apps_changed", {}))
+    except asyncio.CancelledError:
+        raise
+    except Exception as exc:  # an unreadable store or folder: IRIS goes on without them
+        logger.warning("The games that come with IRIS could not be checked: %s", exc)
 
 
 async def run_app_notices() -> None:

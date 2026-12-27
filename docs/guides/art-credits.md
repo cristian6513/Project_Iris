@@ -9,8 +9,12 @@ salvo lo que aparece en esta tabla.
 | --- | --- | --- | --- |
 | Silla gamer | `chair-v1.glb` | Generada con Tripo AI | Plan de pago con uso comercial |
 | 35 gestos de Iris | `face/animations/` | Generados con Tripo AI y ajustados para Iris | Plan de pago con uso comercial |
+| Tres efectos del jefe de Iris corre | `jefe-laser.png`, `jefe-nucleo.png` y `jefe-pulso.png`, en `games/iris-corre/ui/sprites/` | Generados con ImageGen y preparados para el juego | Arte del proyecto, hecho con IA |
 | Tipografías Syne, Outfit y JetBrains Mono | Archivos `.woff2` | Sus autores | SIL Open Font License 1.1 |
 | Modelo que detecta la cara en la cámara | `face_landmarker.task` | Google (MediaPipe) | Apache 2.0 |
+
+La música de Iris corre, «Salto de Neón», está hecha con código. No usa grabaciones ni muestras de
+otras personas.
 
 ## Licencias
 

@@ -10,8 +10,8 @@ import pytest
 from fastapi import FastAPI
 from starlette.testclient import TestClient
 
-from core.app_packages import (MAX_ENTRIES, MAX_UI_FILE_BYTES, PACKAGE_SPEC, AppPackageStore, PackageError, check_package,
-                               create_app_packages_router, installed_catalog, read_folder, read_zip)
+from core.app_packages import (MAX_ENTRIES, MAX_UI_FILE_BYTES, PACKAGE_SPEC, AppPackageStore, PackageError, PackageStoreError,
+                               check_package, create_app_packages_router, installed_catalog, open_store, read_folder, read_zip)
 from core.desktop_widgets import create_desktop_widgets_router, forget_app
 from core.install_confirmation import InstallConfirmation
 from core.profile_sqlite import profile_store_path
@@ -317,3 +317,80 @@ def test_the_file_route_only_serves_names_of_an_installation(tmp_path, path):
     base = installed['entry'].rsplit('/', 1)[0]
     assert api.get(f'{base}/{path}').status_code == 404
     assert api.get('/api/app-packages/files/ins_nope/main.js').status_code == 404
+
+
+def _connections(monkeypatch):
+    """Counts the real openings of the store's database."""
+    opened = []
+    original = AppPackageStore._connect
+    monkeypatch.setattr(AppPackageStore, '_connect', lambda self: (opened.append(self), original(self))[1])
+    return opened
+
+
+def test_a_window_with_many_files_reads_the_store_once_and_an_update_ends_the_old_address(tmp_path, monkeypatch):
+    api = client(tmp_path)
+    many = {f'ui/part{number}.js': f'export const n = {number};\n'.encode() for number in range(30)}
+    _, first = install(api, make_zip(files(**many)))
+    opened = _connections(monkeypatch)
+    base = first['entry'].rsplit('/', 1)[0]
+    assert {api.get(f'{base}/part{number}.js').text for number in range(30)} == {data.decode() for data in many.values()}
+    assert len(opened) == 1, 'one opening of the database for the whole window'
+    assert api.get(f'{base}/nada.js').status_code == 404 and len(opened) == 1
+    # A change of the store by anybody is seen by the next request, without telling this router.
+    _, second = install(client(tmp_path), make_zip(files({**MANIFEST, 'version': '0.2.0'})))
+    assert api.get(first['entry']).status_code == 404 and api.get(second['entry']).status_code == 200
+    assert api.delete('/api/app-packages/demo', headers=ORIGIN).status_code == 200
+    assert api.get(second['entry']).status_code == 404
+
+
+def test_the_memory_kept_for_apps_is_bounded(tmp_path, monkeypatch):
+    from core.app_packages import _Served
+    api = client(tmp_path)
+    installed = [install(api, make_zip(files({**MANIFEST, 'id': name, 'widgets': []}, **{'ui/widget.js': None, 'ui/widget.css': None})))[1]
+                 for name in ('uno', 'dos', 'tres')]
+    monkeypatch.setattr(_Served, 'MAX_BYTES', 1)
+    served, store = _Served(), AppPackageStore(profile_store_path(PACKAGE_SPEC, tmp_path), root=tmp_path)
+    for entry in installed:
+        assert served.file(store, entry['entry'].split('/')[4], 'main.js') == MAIN.encode()
+        assert len(served.items) == 1, 'only the app in use stays, however large'
+
+
+@pytest.mark.parametrize('failure', [OSError(13, 'Permission denied', 'C:/Users/somebody/secret'), PackageStoreError('ocupado')])
+def test_a_passing_failure_is_tried_again_and_its_cause_is_logged(tmp_path, monkeypatch, caplog, failure):
+    api = client(tmp_path)
+    _, installed = install(api, make_zip(files()))
+    original, fails = AppPackageStore.interface, [failure]
+
+    def once(self, installation):
+        if fails:
+            raise fails.pop()
+        return original(self, installation)
+    monkeypatch.setattr(AppPackageStore, 'interface', once)
+    with caplog.at_level('INFO', logger='IRIS.app_packages'):
+        assert api.get(installed['entry']).status_code == 200
+        assert 'segundo intento para main.js' in caplog.text
+        monkeypatch.setattr(AppPackageStore, 'interface', lambda self, installation: (_ for _ in ()).throw(failure))
+        assert api.get(installed['entry'].replace('main.js', 'timer.js')).status_code == 200, 'control: already in memory'
+        install(api, make_zip(files({**MANIFEST, 'version': '0.2.0'})))
+        fresh = api.get('/api/app-packages').json()['apps'][0]
+        assert api.get(fresh['entry']).status_code == 503
+    assert 'no se pudo servir main.js' in caplog.text and type(failure).__name__ in caplog.text
+    assert 'secret' not in caplog.text
+
+
+def test_opening_the_store_again_writes_nothing_and_a_replaced_store_is_still_noticed(tmp_path, monkeypatch):
+    api = client(tmp_path)
+    install(api, make_zip(files()))
+    database = profile_store_path(PACKAGE_SPEC, tmp_path)
+    before = database.stat().st_mtime_ns
+    opened = _connections(monkeypatch)
+    for _ in range(3):
+        assert open_store(tmp_path).get('demo')['version'] == '0.1.0'
+    assert len(opened) == 3 and database.stat().st_mtime_ns == before
+    # The profile's store is replaced by another one while IRIS runs (a restored copy).
+    other = tmp_path / 'other'
+    install(client(other), make_zip(files({**MANIFEST, 'version': '9.0.0'})))
+    database.write_bytes(profile_store_path(PACKAGE_SPEC, other).read_bytes())
+    with pytest.raises(PackageStoreError):
+        open_store(tmp_path).get('demo')
+    assert open_store(tmp_path).get('demo')['version'] == '9.0.0', 'the next opening is whole again'

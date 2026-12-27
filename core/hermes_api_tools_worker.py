@@ -10,7 +10,8 @@ and a skill index wide enough for Iris' own skills while the profile set neither
 that still name a Gemini model Google retired to Gemini 3.8 Flash (``keep_supported_gemini``).
 ``--connectors-only`` runs just the connectors step, the cap, the index width and the Gemini step:
 Iris calls it before the gateway and Wake's ``hermes serve`` start. Every answer carries
-``retired_models`` (``retired_models_report``) for Core's notice.
+``retired_models`` (``retired_models_report``) for Core's notice, and a refusal says ``why`` in one
+word (or an exception's class name) for Core's log: never text from the profile.
 """
 
 from __future__ import annotations
@@ -917,7 +918,7 @@ def repair(blocked: list[str], wanted: list[str] | None = None) -> dict:
     config_path, ledger, dependencies = _profile_files(home)
     forbidden = {tool for name in blocked for tool in resolve_toolset(name)}
     if not forbidden:
-        return {"ok": False}
+        return {"ok": False, "why": "toolsets"}
     wanted = list(wanted or ())
     if MCP_ALL_SERVERS in wanted and config_path.exists():
         # Core verifies again when an enabled package's mcp.json changes, not only config.yaml.
@@ -935,7 +936,7 @@ def repair(blocked: list[str], wanted: list[str] | None = None) -> dict:
     loaded = _loaded_plugin_mcp_servers() if MCP_ALL_SERVERS in wanted else frozenset()
     applied = apply_blocks(config_path, ledger, dependencies, wanted, loaded)
     if applied is None:
-        return {"ok": False}
+        return {"ok": False, "why": "blocks"}
 
     # The api_server agent gets only ``enabled_toolsets``: Hermes drops a blocked name from it,
     # but a composite that merely contains blocked tools ("debugging" holds "file") keeps them.
@@ -977,10 +978,10 @@ def repair(blocked: list[str], wanted: list[str] | None = None) -> dict:
             after = _hashes(dependencies)
             if before == after:
                 return ({"ok": held, "files": after, "blocked": sorted(applied), "connectors": connectors}
-                        if held else {"ok": False})
+                        if held else {"ok": False, "why": "held"})
             continue
         if managed:
-            return {"ok": False}
+            return {"ok": False, "why": "managed"}
         # Preserve safe explicit entries (including MCP names). Expand only a
         # composite that actually contributes a forbidden tool. The official
         # reverse mapper retains the supported categories, not the aggregate.
@@ -1001,13 +1002,13 @@ def repair(blocked: list[str], wanted: list[str] | None = None) -> dict:
             safe.add(computer_use)
         safe.difference_update(blocked)
         if any(set(resolve_toolset(name)).intersection(forbidden) for name in safe):
-            return {"ok": False}
+            return {"ok": False, "why": "composite"}
         replacement = copy.deepcopy(raw)
         platforms = replacement.get("platform_toolsets")
         if platforms is None:
             platforms = replacement["platform_toolsets"] = {}
         if not isinstance(platforms, dict):
-            return {"ok": False}
+            return {"ok": False, "why": "config"}
         platforms["api_server"] = sorted(safe)
         if _hashes(dependencies) != before:
             continue  # Keep a model/channel edit made during the resolution.
@@ -1019,7 +1020,7 @@ def repair(blocked: list[str], wanted: list[str] | None = None) -> dict:
         # Computer use is a convenience, not a block: it never makes the repair fail.
         if verified_before == verified_after and not remaining.intersection(forbidden) and held:
             return {"ok": True, "files": verified_after, "blocked": sorted(applied), "connectors": connectors}
-    return {"ok": False}
+    return {"ok": False, "why": "changed"}  # somebody kept writing the profile's config meanwhile
 
 
 def main() -> int:
@@ -1041,9 +1042,9 @@ def main() -> int:
     try:
         payload = (connectors_only(args.permission_blocks) if args.connectors_only
                    else repair(args.blocked, args.permission_blocks))
-    except Exception:
+    except Exception as exc:
         # Parsing errors can quote secret-bearing YAML; never return their text.
-        payload = {"ok": False}
+        payload = {"ok": False, "why": type(exc).__name__}
     try:  # what Core tells the person about retired Gemini models (core/retired_models.py)
         payload["retired_models"] = retired_models_report(Path(os.environ["HERMES_HOME"]).resolve())
     except Exception:

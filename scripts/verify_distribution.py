@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import ast
 import hashlib
 import json
 import stat
@@ -116,6 +117,34 @@ def _tar_reader(archive: tarfile.TarFile) -> tuple[list[str], Callable[[str], by
     return list(members), read
 
 
+def _verify_games(names: list[str], read: Callable[[str], bytes], prefix: str) -> None:
+    """The games that come with IRIS are, byte for byte, the ones its code carries the fingerprint of.
+
+    The pins are read from the archive's own core/included_games.py, the code that will install them.
+    """
+    root = prefix + "games/" if prefix else next(
+        (name[: name.index("/share/iris-os/games/") + 21] for name in names if "/share/iris-os/games/" in name), "")
+    module = prefix + "core/included_games.py"
+    files: dict[str, dict[str, bytes]] = {}
+    for name in names:
+        if root and name.startswith(root):
+            game, _, local = name[len(root):].partition("/")
+            if local == "app.json" or local.startswith(("ui/", "backend/", "skill/")):
+                files.setdefault(game, {})[local] = read(name)
+    if module not in names:
+        if files:
+            raise DistributionError("Hay apps incluidas sin el código que las instala")
+        return
+    pins = next((ast.literal_eval(node.value) for node in ast.parse(read(module)).body
+                 if isinstance(node, ast.AnnAssign) and getattr(node.target, "id", "") == "GAMES"), None)
+    if not pins or set(pins) != set(files):
+        raise DistributionError("Las apps incluidas del paquete no son las que declara core/included_games.py")
+    for game, contents in files.items():
+        lines = "".join(f"{name}\0{hashlib.sha256(data).hexdigest()}\n" for name, data in sorted(contents.items()))
+        if hashlib.sha256(lines.encode("utf-8")).hexdigest() != pins[game]:
+            raise DistributionError(f"La app incluida {game} no coincide con su huella en core/included_games.py")
+
+
 def _verify_members(
     names: list[str], read: Callable[[str], bytes], contract: dict, *, sdist: bool,
     web_contract: dict | None | object = _DEFAULT_WEB_CONTRACT,
@@ -134,6 +163,7 @@ def _verify_members(
         if len(roots) != 1:
             raise DistributionError("El sdist debe tener una única raíz")
         prefix = next(iter(roots)) + "/"
+    _verify_games(names, read, prefix)
     asset_prefix = prefix + "face/animations/"
     for name in names:
         if "/face/animations/" in f"/{name.casefold()}" and not name.startswith(asset_prefix):

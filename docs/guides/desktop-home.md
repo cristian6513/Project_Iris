@@ -9,6 +9,8 @@ y arrastre e iconos del tamaño del dock (informe interno no distribuido).
 Un perfil nuevo muestra en Inicio **Chat, Calendario, Correo, IRIS Player, Theme Studio e
 Iris Store**. En Aplicaciones, el grupo **Avanzado** reúne las herramientas para revisar o
 ajustar el motor de IA. Un perfil que ya usabas conserva sus accesos.
+El grupo **Juegos** tiene los [tres que vienen con IRIS](iris-store.md#los-juegos-y-lectores-de-iris);
+**Ir a Juegos**, debajo del buscador, te lleva a él.
 
 Las apps instaladas desde un
 archivo con [Iris Store](iris-store.md) aparecen en el cajón como las demás.
@@ -145,7 +147,7 @@ válido. El código o mensaje técnico queda en **Detalles del problema**.
 No se anuncian cambios guardados antes de la confirmación del servidor.
 
 Las apps incluidas con Iris no se pueden desinstalar desde este administrador.
-Las que instalaste desde archivo aparecen como **Instalada desde archivo** y
-ofrecen **Desinstalar en Iris Store**, con confirmación. La
+Los juegos que trae IRIS aparecen como **Viene con IRIS** y las que instalaste desde
+archivo como **Instalada desde archivo**. Las dos ofrecen **Desinstalar en Iris Store**, con confirmación. La
 [Iris Store](iris-store.md) incorpora o retira apps y widgets sin recargar normalmente el
 escritorio. Ocultar un icono y desinstalar una app son acciones distintas.

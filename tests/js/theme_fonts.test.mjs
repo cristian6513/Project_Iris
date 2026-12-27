@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { ThemeFonts, validFont, fontSettings } from '../../face/js/os_fonts.js';
 import { decodeThemeFile, encodeThemeFile, normalizeStoredTheme } from '../../face/js/os_theme_file.js';
 
@@ -40,4 +41,15 @@ test('missing or undecodable fonts keep an included fallback and can be retried 
     okay=true;h.runtime.retry({textFont:ID});await flush();assert.match(h.values['--font-main'],/IrisFont_/);h.runtime.dispose();
     const bad=setup(undefined,class{async load(){throw Error('decoding failed')}});bad.runtime.apply({textFont:ID});await flush();
     assert.match(bad.values['--font-main'],/IrisOutfit/);assert.equal(bad.faces.size,0);bad.runtime.dispose();
+});
+
+test('one file serves every weight and a damaged one is explained in Spanish',async()=>{
+    const seen=[];const make=(load)=>new ThemeFonts({root:null,overlayRoot:null,fonts:{add(){},delete(){}},FontFaceImpl:class{constructor(...args){seen.push(args)}load(){return load(this)}}});
+    await make(async face=>face).decode('Prueba',buffer());assert.deepEqual(seen[0][2],{weight:'100 900'});
+    await assert.rejects(make(async()=>{throw new Error('Invalid font data in ArrayBuffer.')}).decode('Prueba',buffer()),/dañado/);
+});
+test('no text of the desktop or IRIS Player is tied to the included fonts',()=>{
+    const read=name=>readFileSync(new URL(`../../face/css/${name}`,import.meta.url),'utf8');
+    assert.doesNotMatch(read('iris_player.css'),/font-family:\s*["']/);
+    assert.match(read('styles.css'),/\.hermes-workbench \{\s*font-family: var\(--font-main\)/);
 });

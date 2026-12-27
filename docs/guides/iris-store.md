@@ -12,6 +12,9 @@ La Iris Store tiene dos pestañas:
 En los dos casos Iris revisa lo que va a instalar, te lo muestra y no hace nada hasta que lo
 aceptas en una ventana de Windows.
 
+Tres juegos y dos lectores ya vienen con IRIS y no hay que instalarlos. Están en **Aplicaciones**;
+véase [Los juegos y lectores de IRIS](#los-juegos-y-lectores-de-iris).
+
 ¿Buscas instrucciones para enseñarle a Iris una tarea nueva? Eso son las habilidades, y están en
 otra app: **Aplicaciones › Avanzado › Habilidades de IA** (antes «IRIS Marketplace»).
 
@@ -82,15 +85,38 @@ a cargar. El resto del escritorio no se toca.
 
 ## Desinstalar
 
-En **Iris Store › Instaladas desde archivo › Desinstalar**, o desde **Administrar
-aplicaciones**, donde la app aparece como «Instalada desde archivo». Iris pregunta antes.
+En **Iris Store › Apps instaladas › Desinstalar**, o desde **Administrar
+aplicaciones**, donde la app aparece como «Instalada desde archivo» (o «Viene con IRIS», si es
+uno de sus juegos). Iris pregunta antes.
 Si además borras sus datos, la pregunta sale en una ventana de Windows, como al instalar:
 así ninguna app puede borrar otra sin ti.
 Al momento se cierran sus ventanas y se quitan la app, sus estilos, sus widgets y su
-acceso del inicio. Las apps incluidas con Iris no se desinstalan.
+acceso del inicio. Las apps fijas de Iris, como Chat o Calendario, no se desinstalan. Sus juegos sí.
 
 Desinstalar también cancela los recordatorios futuros
 de esa app. Los avisos que ya llegaron siguen legibles en la Bandeja.
+
+## Los juegos y lectores de IRIS
+
+IRIS trae tres juegos, **Iris Chess**, **Huerto de Iris** e **Iris corre**, y dos lectores,
+**Lector de documentos** y **Lector PDF**. Son apps como las demás de la Store, con la misma carpeta
+de datos, pero no hay que descargar nada y funcionan sin internet. Pedirle a Iris un resumen o un
+cuestionario sí usa tu proveedor de IA.
+
+- **Dónde están:** los juegos, en **Aplicaciones › Juegos**; los lectores, con las demás
+  aplicaciones. La primera vez que abres IRIS tardan un momento en
+  aparecer: se instalan cuando Iris ya está en pantalla, y mientras tanto pone «Preparando los juegos…».
+- **Si ya los tenías:** una versión igual o más nueva se queda como está. Una más vieja se
+  actualiza y conserva tus datos.
+- **Si los quitas:** no vuelven solos, tampoco al actualizar IRIS. Para tenerlos otra vez abre
+  **Iris Store › Vienen con IRIS** y pulsa **Recuperar**. Se abre la ventana de Windows de siempre.
+- **Si uno no se pudo instalar:** los demás siguen. IRIS lo intenta otra vez la próxima vez que lo
+  abras, y en ese mismo apartado puedes pulsar **Instalar**.
+
+Hay un caso en que una de estas apps vuelve una vez: si la desinstalaste en IRIS 0.9.15 o anterior
+borrando también sus datos, no quedó nada que lo recuerde. Desinstálala otra vez y ya no volverá.
+
+Las fuentes y las instrucciones para cambiarlos están en [games/](../../games/README.md).
 
 ## Plugins del motor de IA
 
@@ -172,7 +198,8 @@ Las carpetas ocultas (`.git`) y los restos de macOS (`__MACOSX`) se ignoran.
 
 La inspección del SDK 2 muestra los componentes y operaciones antes de confirmar.
 Desinstalar conserva los datos por defecto; para eliminarlos marca **Eliminar
-también sus datos al desinstalar** y acepta en la ventana de Windows. Una skill ajena o editada se conserva con aviso.
+también sus datos al desinstalar** y acepta en la ventana de Windows. Una carpeta de skill que no es
+de la app se conserva, y la Store lo dice.
 Consulta el [contrato y ejemplo completo](community-apps-python.md).
 
 ## Dónde se guarda
@@ -186,6 +213,19 @@ perfil tiene sus propias apps.
 
 Los plugins no están en ese almacén: su código vive en la carpeta de plugins del motor de IA, e
 IRIS lleva la cuenta de los que instaló.
+
+## Las guías de las apps
+
+La guía de una app es su skill: lo que la IA lee para saber usarla. La pone la app y la
+cambia solo su actualización:
+
+- IRIS le pone el candado del motor de IA (`locked` en `skills/.usage.json`). Ni el repaso
+  automático del motor ni una petición en el chat pueden cambiarla. Lo mismo vale para las
+  skills que administra IRIS (`iris-os`, `iris-apps` y la de crear apps).
+- Si la guía ya había cambiado, la actualización pone la nueva y guarda la anterior en
+  `guias-cambiadas/<skill>/<fecha>/`, dentro de tu perfil de Iris. La Store lo dice.
+- Desinstalar la app quita su guía y el candado.
+- Si IRIS se cierra a mitad de un cambio, lo termina la próxima vez que se abre.
 
 ## Lo que Iris sabe de cada app
 

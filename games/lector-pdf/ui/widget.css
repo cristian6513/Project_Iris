@@ -1,0 +1,17 @@
+/* Widget «Seguir leyendo» de Lector PDF. Prefijo .lpw- y tokens del tema; acento ámbar. */
+.lpw-root [hidden] { display: none !important; }
+.lpw-root {
+  --lpw-text: var(--os-text, currentColor);
+  --lpw-muted: color-mix(in srgb, var(--lpw-text) 72%, transparent);
+  display: flex; flex-direction: column; gap: 4px; padding: 8px;
+  font-family: var(--font-body, system-ui, sans-serif); color: var(--lpw-text);
+}
+.lpw-title { font-weight: 700; font-size: 13px; }
+.lpw-name { font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: color-mix(in srgb, #f5a524 40%, var(--lpw-text)); }
+.lpw-meta { font-size: 12px; color: var(--lpw-muted); }
+.lpw-extra { font-size: 12px; color: color-mix(in srgb, #3fbf4f 45%, var(--lpw-text)); font-weight: 600; }
+.lpw-row { display: flex; gap: 6px; margin-top: 2px; }
+.lpw-btn { font: inherit; font-size: 12px; cursor: pointer; padding: 4px 12px; border-radius: 8px; border: 1px solid #d98a0b; background: transparent; color: inherit; }
+.lpw-primary { background: #f5a524; color: #1d1300; font-weight: 650; }
+.lpw-primary:hover { background: #ffb940; }
+.lpw-root button:focus-visible { outline: 2px solid #f5a524; outline-offset: 2px; }

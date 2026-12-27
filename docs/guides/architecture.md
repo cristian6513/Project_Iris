@@ -33,6 +33,7 @@ flowchart LR
 | Wizard | `wizard/` | Detección, instalación, reparación y configuración. |
 | Core | `core/` | Ciclo de IRIS, bridge de Hermes, memoria, voz, API y WebSocket. |
 | Face | `face/` | IRIS OS, avatar, temas, apps y superficies web. |
+| Apps incluidas | `games/` | Fuentes de los tres juegos y los dos lectores que vienen con IRIS como paquetes de Iris Store. |
 | Apps propias | `apps/` | Manifiestos, módulos y plantillas F09; catálogo/exportación para Face. |
 | Desktop | `desktop/` | Ventana principal Windows, arranque del runtime privado e instalador versionado. |
 | Companion | `companion/` | Ventana flotante empaquetada con Tauri. |
@@ -183,6 +184,13 @@ Iris, usando `-I -S -B`. El backend usa biblioteca estándar y sus módulos prop
 no hereda claves de proveedores ni instala dependencias. Las operaciones están
 declaradas y sus argumentos/resultados se validan. Esta separación no es un
 sandbox del sistema operativo: el código conserva los permisos del usuario.
+
+Los juegos y lectores de `games/` son paquetes de este mismo tipo que viajan con IRIS. Al arrancar,
+`core/included_games.py` instala o actualiza los que falten, sin la ventana de Windows. Solo lo
+hace con los archivos de la propia carpeta de IRIS y si su huella es la que está escrita en el
+código. Ninguna ruta HTTP llega a esa vía: por HTTP cada uno se prepara para revisarlo y se instala
+tras **Aceptar** en la ventana, como cualquier app. Una marca en `packages.sqlite3` recuerda los
+que la persona ya tuvo, para no volver a poner uno que quitó.
 
 Actualizar o desinstalar recoge el worker y sus acciones/skill administradas,
 además de las superficies. Los datos se conservan por defecto y su eliminación

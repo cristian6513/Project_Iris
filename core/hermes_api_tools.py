@@ -20,6 +20,7 @@ import json
 import logging
 import subprocess
 import threading
+import time
 from pathlib import Path
 
 from core.hermes_runtime import (
@@ -146,13 +147,17 @@ def ensure_connectors_policy(profile: str | None = None) -> str:
         return "failed"
 
 
-def ensure_api_tools(profile: str | None = None) -> bool:
-    """False means no verified policy: the caller must not start a chat turn or a run."""
+# Refusals that asking again cannot change: the profile's config or the engine say so.
+_FINAL_REFUSALS = frozenset({"toolsets", "blocks", "held", "managed", "composite", "config", ""})
+
+
+def _verify(profile: str | None) -> tuple[bool, str, bool]:
+    """(verified, reason for the log, worth another try)."""
     try:
         home, repo = _profile_home(profile), get_hermes_repo().resolve()
         prefix = hermes_python_prefix()
         if not prefix:
-            return False
+            return False, "", False  # no engine here (the wizard has not run): nothing went wrong
         blocks = _permission_blocks(home)
         env = hermes_subprocess_env()
         env["HERMES_HOME"] = str(home)
@@ -166,18 +171,44 @@ def ensure_api_tools(profile: str | None = None) -> bool:
                 and cached[0] == environment
                 and all(_hash_file(Path(path)) == digest for path, digest in cached[1].items())
             ):
-                return True
+                return True, "", False
             returncode, payload = _run_worker(repo, prefix, env, blocks=blocks)
             _note_retired_models(payload, profile)
             hashes = payload.get("files")
             if returncode or payload.get("ok") is not True or not isinstance(hashes, dict):
-                return False
+                if not payload:
+                    return False, f"la comprobación terminó sin respuesta (código {returncode})", True
+                why = payload.get("why")
+                why = why if isinstance(why, str) and why.isidentifier() else ""
+                return False, f"el motor de IA no la aceptó ({why or 'sin detalle'})", why not in _FINAL_REFUSALS
             # A write after verification is not accepted as the worker's result.
             if str(home / "config.yaml") not in hashes or any(
                 _hash_file(Path(path)) != digest for path, digest in hashes.items()
             ):
-                return False
+                return False, "la configuración cambió mientras se comprobaba", True
             _verified[key] = (environment, hashes)
+            return True, "", False
+    except subprocess.TimeoutExpired:
+        return False, "la comprobación tardó demasiado", False
+    except (OSError, ValueError, TypeError, subprocess.SubprocessError) as exc:
+        detail = f" ({exc.strerror})" if isinstance(exc, OSError) and exc.strerror else ""
+        return False, type(exc).__name__ + detail, isinstance(exc, OSError)
+
+
+def ensure_api_tools(profile: str | None = None) -> bool:
+    """False means no verified policy: the caller must not start a chat turn or a run.
+
+    A failure that may pass (the engine's Python did not answer, somebody was writing the config)
+    is tried once more; the reason of the last one goes to the log, without profile text.
+    """
+    for last in (False, True):
+        verified, reason, again = _verify(profile)
+        if verified:
             return True
-    except (OSError, ValueError, TypeError, subprocess.SubprocessError):
-        return False
+        if last or not again:
+            if reason:
+                logger.warning("No se verificaron las herramientas del chat: %s.", reason)
+            return False
+        logger.info("Herramientas del chat: segundo intento, %s.", reason)
+        time.sleep(0.2)
+    return False

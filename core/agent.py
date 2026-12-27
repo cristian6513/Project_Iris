@@ -1175,6 +1175,11 @@ async def _run_agent_services() -> None:
 
     app_references_task = asyncio.create_task(refresh_app_references(), name="Iris-app-references")
 
+    # The games that come with IRIS: installed or updated once Iris is on screen, never before.
+    from core.websocket_server import run_included_games
+
+    included_games_task = asyncio.create_task(run_included_games(), name="Iris-included-games")
+
     # F10: Google connections. Dormant: no login and no read until the person asks in Conexiones.
     from core.websocket_server import run_google_connections
 
@@ -1330,6 +1335,7 @@ async def _run_agent_services() -> None:
         app_notices_task.cancel()  # notices are stored; the next start shows what fell due
         cron_task.cancel()  # every result seen is recorded; the next start delivers the rest
         app_references_task.cancel()  # rewritten from the installed apps at the next start
+        included_games_task.cancel()  # a game being installed ends first; the rest, at the next start
         google_task.cancel()
         nous_task.cancel()  # what it read was only in memory
         engine_task.cancel()  # the engine outlives Core; only its supervision ends

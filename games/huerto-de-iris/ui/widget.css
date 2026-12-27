@@ -1,0 +1,35 @@
+/* Widget de Huerto de Iris. Prefijo .hiw- y tokens del tema. */
+.hiw-root [hidden] { display: none !important; }
+.hiw-root {
+  --hiw-accent: var(--iris-os-accent, #2ee6ff);
+  display: flex; flex-direction: column; gap: 6px; padding: 8px;
+  font-family: var(--font-body, system-ui, sans-serif);
+  color: var(--os-text, currentColor);
+}
+.hiw-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.hiw-title { font-weight: 700; font-size: 13px; }
+.hiw-coins { font-size: 11px; color: var(--os-muted, color-mix(in srgb, currentColor 72%, transparent)); }
+.hiw-cells { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; }
+.hiw-cell {
+  aspect-ratio: 1; min-width: 0; padding: 0; cursor: pointer; border-radius: 6px;
+  border: 1px solid color-mix(in srgb, var(--os-line, #4a5a70) 70%, transparent);
+  background:
+    radial-gradient(circle at 50% 55%, var(--hiw-crop, transparent) 0 28%, transparent 30%),
+    color-mix(in srgb, #7a5236 45%, var(--os-panel, #0b1020));
+}
+.hiw-cell[data-stage="vacia"] { background: color-mix(in srgb, #7a5236 30%, var(--os-panel, #0b1020)); }
+.hiw-cell[data-stage="semilla"], .hiw-cell[data-stage="brote"] {
+  background: radial-gradient(circle at 50% 60%, var(--hiw-crop) 0 12%, transparent 14%), color-mix(in srgb, #7a5236 45%, var(--os-panel, #0b1020));
+}
+.hiw-cell[data-stage="lista"] { border-color: var(--hiw-crop, var(--hiw-accent)); box-shadow: 0 0 8px color-mix(in srgb, var(--hiw-crop, var(--hiw-accent)) 60%, transparent); }
+.hiw-status { color: color-mix(in srgb, var(--hiw-accent) var(--hiw-status-mix, 40%), currentColor); font-size: 13px; font-weight: 600; }
+.hiw-meta { font-size: 11px; color: var(--os-muted, color-mix(in srgb, currentColor 72%, transparent)); }
+.hiw-open {
+  align-self: start; font: inherit; font-size: 12px; cursor: pointer; padding: 4px 10px; border-radius: 8px;
+  color: inherit;
+  border: 1px solid color-mix(in srgb, var(--hiw-accent) 40%, transparent);
+  background: color-mix(in srgb, var(--hiw-accent) 10%, transparent);
+}
+.hiw-open:hover { background: color-mix(in srgb, var(--hiw-accent) 22%, transparent); }
+.hiw-root button:focus-visible { outline: 2px solid var(--iris-os-accent-2, #ff3fd1); outline-offset: 2px; }
+

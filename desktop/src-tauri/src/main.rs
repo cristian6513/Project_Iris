@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod history_guard;
 mod launcher;
 mod media_permission;
 mod runtime;
@@ -204,11 +205,16 @@ fn main() {
                 | tauri_plugin_window_state::StateFlags::MAXIMIZED).build())
         .setup(move |app| {
             let error_state = setup_state.clone();
+            let guard_state = setup_state.clone();
             let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
                 .title("Iris OS").theme(Some(tauri::Theme::Dark)).inner_size(1280.0, 840.0).min_inner_size(800.0, 600.0)
                 .background_color(tauri::window::Color(16, 17, 16, 255))
-                .on_navigation(|url| {
-                    let allowed = is_local_url(url) || url == &fallback_url();
+                .on_navigation(move |url| {
+                    if url == &fallback_url() {
+                        return history_guard::splash_allowed(
+                            guard_state.launcher_port.load(Ordering::SeqCst), guard_state.error.lock().unwrap().is_some());
+                    }
+                    let allowed = is_local_url(url);
                     if !allowed { open_external(url); }
                     allowed
                 })
@@ -227,7 +233,11 @@ fn main() {
             #[cfg(windows)]
             {
                 let launcher_port = setup_state.launcher_port.clone();
-                window.with_webview(move |webview| { let _ = media_permission::install(&webview, launcher_port); })?;
+                window.with_webview(move |webview| {
+                    let _ = media_permission::install(&webview, launcher_port);
+                    // The side button of a mouse must not take the window back to the splash.
+                    let _ = history_guard::install(&webview);
+                })?;
             }
             #[cfg(not(windows))]
             let _ = window;

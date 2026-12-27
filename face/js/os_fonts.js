@@ -1,5 +1,6 @@
 /** Fixed stacks and profile-local IDs, never CSS supplied by a theme file. */
-export const FONT_MAX_BYTES = 2_000_000;
+export const FONT_MAX_BYTES = 10_000_000;
+export const FONT_ACCEPT = '.ttf,.otf,.woff2,font/ttf,font/otf,font/woff2';
 export const FONT_ID = /^font_[a-f0-9]{64}$/;
 export const FONT_CHOICES = Object.freeze({ outfit: { label: 'Outfit · incluida', stack: 'IrisOutfit, system-ui, sans-serif' },
     syne: { label: 'Syne · incluida', stack: 'IrisSyne, system-ui, sans-serif' },
@@ -15,9 +16,11 @@ export function fontSettings(value, strict = false) {
     return result;
 }
 export function checkFontBytes(buffer) {
-    const view = new Uint8Array(buffer);
-    if (view.length < 48 || view.length > FONT_MAX_BYTES || String.fromCharCode(...view.slice(0, 4)) !== 'wOF2')
-        throw new Error('Selecciona una fuente WOFF2 de hasta 2 MB.');
+    const view = new Uint8Array(buffer), start = String.fromCharCode(...view.slice(0, 4));
+    if (start.startsWith('PK')) throw new Error('Es un archivo .zip: ábrelo, saca el archivo .ttf u .otf y elige ese.');
+    if (start === 'ttcf') throw new Error('Ese archivo reúne varias fuentes. Elige un .ttf o un .otf con una sola.');
+    if (view.length > FONT_MAX_BYTES) throw new Error('Pesa más de 10 MB. Elige una más ligera.');
+    if (view.length < 48 || !['\0\x01\0\0', 'true', 'OTTO', 'wOF2'].includes(start)) throw new Error('Elige un archivo TTF, OTF o WOFF2.');
     return buffer;
 }
 
@@ -31,9 +34,12 @@ export class ThemeFonts {
     async decode(family, buffer) {
         checkFontBytes(buffer);
         if (!this.FontFaceImpl || !this.fonts) throw new Error('Esta ventana no puede cargar fuentes propias. Usa una fuente incluida.');
-        const face = new this.FontFaceImpl(family, buffer);
+        // One file serves every weight: without this the browser thickens it by itself and it looks blurred.
+        // A variable font also uses its real weights.
+        const face = new this.FontFaceImpl(family, buffer, { weight: '100 900' });
         let timer;
-        try { return await Promise.race([face.load(), new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('La fuente tardó demasiado en abrirse. Elige otra.')), 10_000); })]); }
+        const loading = Promise.resolve(face.load()).catch(() => { throw new Error('El archivo está dañado o no contiene una letra que IRIS pueda leer.'); });
+        try { return await Promise.race([loading, new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('La fuente tardó demasiado en abrirse. Elige otra.')), 10_000); })]); }
         finally { clearTimeout(timer); }
     }
     async load(id) {

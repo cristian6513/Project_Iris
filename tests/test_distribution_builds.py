@@ -175,6 +175,14 @@ def test_installed_wheel_resources_outside_checkout(distributions, index):
         clean,
     )
     contract = load_contract()
+    # The games that come with IRIS, byte for byte: core/included_games.py installs no other.
+    games = {
+        name: hashlib.sha256((ROOT / name).read_bytes()).hexdigest()
+        for names in tomllib.loads((ROOT / "pyproject.toml").read_text("utf-8"))["tool"]["setuptools"][
+            "data-files"].values()
+        for name in names if name.startswith("games/")
+    }
+    assert len(games) > 50
     smoke = clean / "smoke.py"
     smoke.write_text(
         "import hashlib, importlib.resources, json, pathlib, shutil, sys\n"
@@ -203,6 +211,8 @@ def test_installed_wheel_resources_outside_checkout(distributions, index):
         "for name in ('README.md', 'community-apps-python.md'):\n"
         "    assert (resources / name).is_file()\n"
         "assert (root / 'core/app_builder.py').is_file()\n"
+        f"for name, sha256 in {games!r}.items():\n"
+        "    assert hashlib.sha256((resources.parent / name).read_bytes()).hexdigest() == sha256, name\n"
         "web = json.loads((root / 'face/web-assets.json').read_text('utf-8'))\n"
         "for item in web['files']:\n"
         "    payload = (root / item['path']).read_bytes()\n"

@@ -68,11 +68,11 @@ import { askIrisSender } from './app_ask_iris.js?v=3';
 import { EmotionClassifier } from './emotion_classifier.js';
 import { SpeechAnimator } from './speech_animator.js?v=5';
 import { MicroLife } from './micro_life.js?v=14';
-import { HermesActivityCanvas, refreshAppCatalog } from './hermes_activity.js?v=166';
+import { HermesActivityCanvas, refreshAppCatalog } from './hermes_activity.js?v=168';
 import { EngineStatus } from './engine_status.js?v=3';
 import { errorText } from './error_text.js?v=1';
 import { isEngineWakePhrase, wakeListeningLabel, wakeSayText } from './wake_settings_state.js?v=2';
-import { loadInstalledApps } from './os_app_sources.js?v=10';
+import { loadInstalledApps } from './os_app_sources.js?v=11';
 import { openChatSurface } from './open_chat_surface.js?v=1';
 import { SnapshotPrompt, SnapshotRequests } from './vision_snapshot.js?v=4';
 import { ScreenSnapshotRequests } from './screen_snapshot.js?v=2';
@@ -735,6 +735,7 @@ class IrisApp {
             camera: this.camera,
             renderer: this.renderer,
             initialTheme: this.config.visual_theme_selected ? this.config.visual_theme : '',
+            irisVersion: () => this.config?.iris_version || '',
             onOpen: () => this._enterWorkbenchFocusMode(),
             onClose: () => this._exitWorkbenchFocusMode(),
             onOpenChat: () => openChatSurface(this),
@@ -822,6 +823,7 @@ class IrisApp {
             this.announcer?.connection(connected);
             this.manualVoice?.setConnected(connected);
             if (connected) void this.animationLibrary?.refresh();
+            if (connected) this.activityCanvas?.catchUpInstalledApps?.();
             if (!connected) {
                 this.animationDirector?.resetActivity();
                 this.roomRoutines?.connectionLost();
@@ -2116,6 +2118,8 @@ class IrisApp {
                         confirms_background_approvals: true,
                     },
                 }));
+                // Core leaves for after the first image what would slow it (core/included_games.py).
+                void this._firstFrameShown?.then(() => this.ws.send('room_shown', {}));
                 this._loadVisionAssistantState();
                 this.panel?.modelSelector?.handleEvent('hello', payload);
                 this.engineStatus?.retryOver();  // what this reconnection missed
@@ -2314,6 +2318,11 @@ class IrisApp {
                 // Its line goes to the chat here; Core then sends it to every window under this id.
                 if (payload.accepted === true) this.panel?.firstSight?.(payload.request_id);
                 this.askIris?.acknowledge(payload);
+                break;
+
+            case 'desktop_apps_changed':
+                // Core installed or updated the games that come with IRIS (core/included_games.py).
+                void this.activityCanvas?.refreshInstalledApps?.();
                 break;
 
             case 'inbox_changed':

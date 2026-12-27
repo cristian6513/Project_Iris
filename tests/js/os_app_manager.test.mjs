@@ -74,6 +74,8 @@ test('F17: an app installed or removed from Iris Store shows up in the manager w
         app.refresh();
         assert.deepEqual(names(), ['Calendario', 'Enfoque'], 'the same layout, a new catalog revision: redrawn');
         assert.ok(root.all().some((node) => node.textContent === 'Instalada desde archivo · versión 0.1.0'));
+        installed.set('enfoque', { version: '0.1.0', included: true }); revision++; app.refresh();
+        assert.ok(root.all().some((node) => node.textContent === 'Viene con IRIS · versión 0.1.0'));
         root.querySelectorAll().find((node) => node.dataset.managerKey === 'store:enfoque').events.click();
         assert.deepEqual(opened, ['store']);
     } finally {

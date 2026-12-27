@@ -1,0 +1,10 @@
+Lector de documentos
+Copyright (c) 2026 Cristian Betancourt. Licencia MIT (ver LICENSE).
+
+Todo el código, los textos, los iconos SVG, los estilos y el documento de
+ejemplo son originales. No incluye bibliotecas, fuentes, imágenes ni textos
+de terceros. Los archivos de tests/fixtures los genera tests/make_fixtures.py
+con contenido propio.
+
+Word, Excel y PowerPoint son marcas de Microsoft; LibreOffice es marca de The
+Document Foundation. Se nombran solo para indicar qué formatos se pueden leer.

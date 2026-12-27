@@ -294,6 +294,13 @@ La marca de la consulta se guarda en el almacenamiento local del navegador. Si e
 bloqueado o lleno, Iris conserva el intervalo en memoria mientras permanece abierta
 la habitación. Un error del canal conserva el aviso de una versión ya detectada.
 
+## Reportar un problema
+
+El botón de Ajustes y Diagnóstico abre en el navegador el formulario público de Google del
+proyecto (`face/js/problem_report.js`). La dirección lleva solo la versión de IRIS y si Windows es 10 u 11.
+IRIS no envía nada: no adjunta errores, registros, rutas ni conversaciones. La respuesta sale cuando la
+persona pulsa Enviar, y la guarda Google.
+
 ## Datos locales
 
 `~/.iris/` puede contener configuración, memoria, certificados y estado. El

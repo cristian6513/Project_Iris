@@ -322,10 +322,11 @@ esos textos para que Iris entienda qué hace cada operación. No pongas órdenes
 ellos: la ficha los muestra entre «» como texto del autor y le dice a Iris que no
 los siga.
 
-Iris registra el propietario y perfil de la skill. No sobrescribe una skill
-ajena con el mismo nombre ni una copia administrada que hayas editado. Una
-actualización con conflicto se rechaza; al desinstalar se conserva la copia
-editada y se avisa de que sus acciones ya no están disponibles.
+Iris registra el propietario y perfil de la skill, y le pone el candado del motor de
+IA: solo tu app la cambia, con cada actualización. No sobrescribe una skill ajena con el
+mismo nombre: la conserva y explica cómo seguir. Si la copia instalada había cambiado,
+Iris guarda la que había en `guias-cambiadas/` del perfil, pone la tuya y lo dice; al
+desinstalar hace la misma copia. Lo que tu app deba recordar va en sus datos, no en la skill.
 
 ## Validar, distribuir y retirar
 
@@ -360,7 +361,7 @@ Desinstalar retira la app, sus acciones, worker y skill administrada. Conserva
 los datos por defecto; puedes marcar **Eliminar también sus datos al desinstalar**.
 Entonces Core pide «Aceptar» en una ventana de Windows
 (`DELETE /api/app-packages/<id>?keep_data=false` responde 409 si no lo recibe).
-Una carpeta modificada o con enlaces se conserva con aviso. Reinstalar recupera
+Una carpeta de datos cambiada por fuera o con enlaces se conserva con aviso. Reinstalar recupera
 los datos conservados. Los componentes Python nunca se sirven como archivos web.
 
 El almacén de paquetes usa el formato 2 para proteger su ciclo de vida: una versión de

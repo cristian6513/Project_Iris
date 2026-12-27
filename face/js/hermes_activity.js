@@ -1,18 +1,21 @@
 import { desktopStatus } from './os_desktop_status.js?v=4';
 import { errorText } from './error_text.js?v=1';
-import { ThemeFonts } from './os_fonts.js?v=2';
-import { FontStudio } from './os_font_studio.js?v=3';
+import { ThemeFonts } from './os_fonts.js?v=3';
+import { FontStudio } from './os_font_studio.js?v=4';
 import { publishDesktopTheme } from './desktop_host.js';
-import { DesktopWidgets } from './os_widgets.js?v=18';
-import { ThemeHomePreview } from './os_theme_home_preview.js?v=19';
+import { DesktopWidgets } from './os_widgets.js?v=19';
+import { ThemeHomePreview } from './os_theme_home_preview.js?v=21';
+import { CardColumns } from './card_columns.js?v=1';
+import { connectReportButtons, reportCard, reportFormReady, REPORT_FORM } from './problem_report.js?v=1';
+import { PHOTO_ACCEPT, homeBackgroundLight, prepareThemeImage } from './theme_background.js?v=1';
 import { TransitionStudio } from './os_transition_studio.js?v=1';
 import { TransitionPlayer } from './os_transition_player.js?v=1';
 import { themeTransitions } from './os_transition_format.js?v=1';
-import { decodeThemeFile, encodeThemeFile, normalizeStoredTheme, managedThemeImage, THEME_FILE_MAX_BYTES } from './os_theme_file.js?v=4';
-import { DesktopHome, HomePreferences } from './os_desktop_home.js?v=11';
+import { decodeThemeFile, encodeThemeFile, normalizeStoredTheme, managedThemeImage, THEME_FILE_MAX_BYTES } from './os_theme_file.js?v=5';
+import { DesktopHome, HomePreferences } from './os_desktop_home.js?v=13';
 import { OS_ICON_PATHS, osIconSvg } from './os_icons.js?v=3';
 // F17: bundled apps plus the ones installed from Iris Store, read once when the desktop loads.
-import { OS_APP_CATALOG, OS_APP_MODULES, OS_APP_STYLES, OS_WIDGET_CATALOG, INSTALLED_APPS, reloadInstalledApps } from './os_app_sources.js?v=10';
+import { OS_APP_CATALOG, OS_APP_MODULES, OS_APP_STYLES, OS_WIDGET_CATALOG, INSTALLED_APPS, INCLUDED_GAMES, reloadInstalledApps } from './os_app_sources.js?v=11';
 import { createAppHost } from './os_app_host.js?v=5';
 import { createAppRegistry } from './os_app_registry.js?v=6';
 import { OS_THEME_DEFAULT, OS_THEME_PRESETS } from './os_theme.js?v=4';
@@ -292,6 +295,7 @@ export class HermesActivityCanvas {
         getCameraStream = null,
         onVisionSettingsChanged = null,
         onPrepareNotificationConversation = null,
+        irisVersion = () => '',
     } = {}) {
         this.room = room;
         this.camera = camera;
@@ -306,6 +310,7 @@ export class HermesActivityCanvas {
         this.getCameraStream = getCameraStream;
         this.onVisionSettingsChanged = onVisionSettingsChanged;
         this.onPrepareNotificationConversation = onPrepareNotificationConversation;
+        this.irisVersion = irisVersion;
 
         this.state = 'idle';
         this.currentTool = '';
@@ -1062,7 +1067,7 @@ export class HermesActivityCanvas {
                         </div>
                         <div class="os-status-line os-doctor-status">Doctor listo para ejecutar.</div>
                         <div class="os-doctor-layout">
-                            <section class="os-doctor-hero">
+                            <section class="os-doctor-hero" data-card-wide>
                                 <span class="os-orb"></span>
                                 <div>
                                     <span class="os-panel-kicker">Informe de salud</span>
@@ -1074,12 +1079,12 @@ export class HermesActivityCanvas {
                                     <span>avisos</span>
                                 </div>
                             </section>
-                            <section class="os-compatibility-ribbon" data-state="standby" aria-label="Compatibilidad de IRIS con el motor de IA">
+                            <section class="os-compatibility-ribbon" data-card-wide data-state="standby" aria-label="Compatibilidad de IRIS con el motor de IA">
                                 <div class="os-compatibility-mark">IRIS<br><span>×</span><br>HERMES</div>
                                 <div>
                                     <span>Compatibilidad del motor de IA</span>
                                     <strong class="os-compatibility-label">Pendiente de revisión</strong>
-                                    <p class="os-compatibility-detail">Doctor verificará plataforma, instalación y versión antes de activar funciones avanzadas.</p>
+                                    <p class="os-compatibility-detail">Diagnóstico verificará plataforma, instalación y versión antes de activar funciones avanzadas.</p>
                                 </div>
                                 <div class="os-compatibility-version">
                                     <span>Base IRIS</span>
@@ -1122,6 +1127,7 @@ export class HermesActivityCanvas {
                                 <header><span>Recomendaciones</span><strong class="os-doctor-rec-count">0</strong></header>
                                 <div class="os-doctor-recommendations"></div>
                             </section>
+                            ${reportCard('doctor-report')}
                         </div>
                     </div>
                 </div>
@@ -1135,7 +1141,7 @@ export class HermesActivityCanvas {
                             </div>
                         </header>
                         <div class="os-theme-main">
-                        <section class="os-theme-presets os-theme-card">
+                        <section class="os-theme-presets os-theme-card" data-card-wide>
                             <header><span>Temas incluidos</span></header>
                             <div class="os-theme-preset-grid">
                                 <button class="os-theme-preset-card" type="button" data-os-theme-preset="iris" data-theme-art="cyber"><strong>Cyber</strong><span>Neón y futurista</span></button>
@@ -1145,8 +1151,17 @@ export class HermesActivityCanvas {
                                 <button class="os-theme-preset-card is-custom" type="button" data-os-theme-action="custom"><i>+</i><strong>Personalizado</strong><span>Crea el tuyo</span></button>
                             </div>
                         </section>
-                        <section class="os-theme-card os-transition-studio"></section>
-                        <section class="os-theme-card os-font-studio"></section>
+                        <section class="os-theme-card os-theme-backgrounds">
+                            <header><span>Fondo</span></header>
+                            <div class="os-theme-background-grid">
+                                <button type="button" data-os-theme-background="city" data-theme-art="cyber"><strong>Cyberpunk</strong><span>Minimal</span></button>
+                                <button type="button" data-os-theme-background="hacker" data-theme-art="hacker"><strong>Hacker</strong><span>Matrix</span></button>
+                                <button type="button" data-os-theme-background="classic" data-theme-art="classic"><strong>Dark Classic</strong><span>Limpio</span></button>
+                                <button type="button" data-os-theme-background="sakura" data-theme-art="sakura"><strong>Sakura</strong><span>De ensueño</span></button>
+                            </div>
+                            <button class="os-theme-browse" type="button" data-os-theme-action="browse">Usar una foto tuya</button>
+                            <small>PNG, JPG, GIF o WebP. Si pesa mucho, IRIS la reduce.</small>
+                        </section>
                         <section class="os-theme-card os-theme-tuning">
                             <header><span>Color y brillo</span></header>
                             <label class="os-theme-color-row"><i style="--dot:#00e5ff"></i><span>Color principal</span><input type="color" data-os-theme-field="accent" value="#73f7ff"><b class="os-theme-value" data-os-theme-readout="accent">#73F7FF</b></label>
@@ -1158,24 +1173,30 @@ export class HermesActivityCanvas {
                             <label class="os-theme-range-row"><span>Intensidad del neón</span><input type="range" min="0" max="100" data-os-theme-field="neonIntensity" value="85"><b data-os-theme-readout="neonIntensity">85%</b></label>
                             <label class="os-theme-range-row"><span>Oscurecer fondo</span><input type="range" min="0" max="95" data-os-theme-field="backgroundDim" value="70"><b data-os-theme-readout="backgroundDim">70%</b></label>
                         </section>
-                        <section class="os-theme-card os-theme-backgrounds">
-                            <header><span>Fondo</span></header>
-                            <div class="os-theme-background-grid">
-                                <button type="button" data-os-theme-background="city" data-theme-art="cyber"><strong>Cyberpunk</strong><span>Minimal</span></button>
-                                <button type="button" data-os-theme-background="hacker" data-theme-art="hacker"><strong>Hacker</strong><span>Matrix</span></button>
-                                <button type="button" data-os-theme-background="classic" data-theme-art="classic"><strong>Dark Classic</strong><span>Clean</span></button>
-                                <button type="button" data-os-theme-background="sakura" data-theme-art="sakura"><strong>Sakura</strong><span>Dream</span></button>
-                            </div>
-                            <button class="os-theme-browse" type="button" data-os-theme-action="browse">Buscar más fondos</button>
-                            <small>Sube una imagen desde tu equipo.</small>
-                        </section>
+                        <aside class="os-theme-live os-theme-card">
+                            <header><span>Vista previa de Inicio</span>${osIcon('desktop')}</header>
+                            <div class="os-theme-home-preview"></div>
+                            <p>El fondo, los colores y tu perfil cambian al instante.</p>
+                            <div class="os-theme-home-actions"><button type="button" data-os-theme-action="refresh-preview">Actualizar vista previa</button></div>
+                        </aside>
+                        <aside class="os-theme-options os-theme-card">
+                            <header><span>Opciones de interfaz</span></header>
+                            <label><div>${osIcon('desktop')}<span><strong>Modo compacto</strong><small>Reduce el espaciado para ver más contenido.</small></span></div><input type="checkbox" data-os-theme-field="compactMode"></label>
+                            <label><div>${osIcon('tools')}<span><strong>Brillo animado</strong><small>Activa animaciones sutiles en la interfaz.</small></span></div><input type="checkbox" data-os-theme-field="animatedGlow"></label>
+                            <label><div>${osIcon('activity')}<span><strong>Reducir movimiento</strong><small>Minimiza animaciones y efectos.</small></span></div><input type="checkbox" data-os-theme-field="reducedMotion"></label>
+                            <label><div>${osIcon('desktop')}<span><strong>Cursor del sistema</strong><small>Usa el puntero de Windows dentro de Iris.</small></span></div><input type="checkbox" data-os-theme-field="systemCursor"></label>
+                            <label><div>${osIcon('doctor')}<span><strong>Paneles transparentes</strong><small>Aplica transparencia a los paneles.</small></span></div><input type="checkbox" data-os-theme-field="transparentCards"></label>
+                            <label class="os-theme-range-row"><span>Intensidad del fondo animado</span><input type="range" min="0" max="100" data-os-theme-field="liveIntensity" value="70"><b data-os-theme-readout="liveIntensity">70%</b></label>
+                        </aside>
+                        <section class="os-theme-card os-font-studio"></section>
+                        <section class="os-theme-card os-transition-studio"></section>
                         <section class="os-theme-card os-theme-profile-editor">
                             <header><span>Perfil</span></header>
                             <div class="os-theme-profile-row">
                                 <div class="os-theme-avatar-preview"><span></span></div>
                                 <div>
                                     <strong>Foto del perfil</strong>
-                                    <small>JPG, PNG o GIF. Máx. 2MB.</small>
+                                    <small>PNG, JPG, GIF o WebP. Si pesa mucho, IRIS la reduce.</small>
                                     <button type="button" data-os-theme-action="profile-photo">Cambiar foto</button>
                                     <small>Insignia del perfil</small>
                                     <button type="button" data-os-theme-profile="halo">Seleccionar insignia</button>
@@ -1200,23 +1221,6 @@ export class HermesActivityCanvas {
                             <p>Comparte colores, opciones y transiciones en JSON. Las imágenes y fuentes propias se añaden por separado.</p>
                             <div><button type="button" data-os-theme-action="export">Exportar tema</button><button type="button" data-os-theme-action="import">Importar tema</button></div>
                         </section>
-                        </div>
-                        <div class="os-theme-side">
-                        <aside class="os-theme-options os-theme-card">
-                            <header><span>Opciones de interfaz</span></header>
-                            <label><div>${osIcon('desktop')}<span><strong>Modo compacto</strong><small>Reduce el espaciado para ver más contenido.</small></span></div><input type="checkbox" data-os-theme-field="compactMode"></label>
-                            <label><div>${osIcon('tools')}<span><strong>Brillo animado</strong><small>Activa animaciones sutiles en la interfaz.</small></span></div><input type="checkbox" data-os-theme-field="animatedGlow"></label>
-                            <label><div>${osIcon('activity')}<span><strong>Reducir movimiento</strong><small>Minimiza animaciones y efectos.</small></span></div><input type="checkbox" data-os-theme-field="reducedMotion"></label>
-                            <label><div>${osIcon('desktop')}<span><strong>Cursor del sistema</strong><small>Usa el puntero de Windows dentro de Iris.</small></span></div><input type="checkbox" data-os-theme-field="systemCursor"></label>
-                            <label><div>${osIcon('doctor')}<span><strong>Paneles transparentes</strong><small>Aplica transparencia a los paneles.</small></span></div><input type="checkbox" data-os-theme-field="transparentCards"></label>
-                            <label class="os-theme-range-row"><span>Intensidad del fondo animado</span><input type="range" min="0" max="100" data-os-theme-field="liveIntensity" value="70"><b data-os-theme-readout="liveIntensity">70%</b></label>
-                        </aside>
-                        <aside class="os-theme-live os-theme-card">
-                            <header><span>Vista previa de Inicio</span>${osIcon('desktop')}</header>
-                            <div class="os-theme-home-preview"></div>
-                            <p>El fondo, los colores y tu perfil cambian al instante.</p>
-                            <div class="os-theme-home-actions"><button type="button" data-os-theme-action="refresh-preview">Actualizar vista previa</button></div>
-                        </aside>
                         </div>
                     </div>
                 </div>
@@ -1355,9 +1359,10 @@ ${this._moduleViewsHtml()}
                             <button type="button" data-settings-jump="settings-performance">Rendimiento</button>
                             <button type="button" data-settings-jump="settings-connections">Cuentas</button>
                              <button type="button" data-settings-jump="settings-apps">Aplicaciones</button>
-                            <button type="button" data-settings-jump="settings-companion">Companion</button>
                             <button type="button" data-settings-jump="settings-voice">Activación por voz</button>
                             <button type="button" data-settings-jump="settings-stt">Idioma al hablar</button>
+                            <button type="button" data-settings-jump="settings-companion">Companion</button>
+                            ${reportFormReady(REPORT_FORM) ? '<button type="button" data-settings-jump="settings-report">Reportar un problema</button>' : ''}
                         </nav>
                         <div class="os-advanced-grid">
                             <section class="os-theme-card os-system-update-zone" id="settings-system">
@@ -1389,6 +1394,7 @@ ${this._moduleViewsHtml()}
                                     <p>Hermes Agent conserva su copyright y licencia MIT. Los avisos de cada componente incluido se consultan desde <strong>Licencias</strong> en la cabecera del asistente de configuración.</p>
                                 </details>
                             </section>
+                            ${reportCard('settings-report')}
                             <section class="os-theme-card os-connections-entry" id="settings-connections">
                                 <header><span>Cuentas conectadas</span><strong class="os-update-pill">Google</strong></header>
                                 <p>Conecta Google para que Calendario y Correo lean tus datos. Las cuentas, sus permisos y su desconexión se administran en Conexiones.</p>
@@ -1406,10 +1412,59 @@ ${this._moduleViewsHtml()}
                                 <p>Recupera los iconos ocultos o añade accesos a tu inicio. Ocultar no detiene las funciones de una app.</p>
                                 <div class="os-update-actions"><button type="button" data-settings-personalize>Personalizar inicio</button><button type="button" data-settings-open-app="app-manager">Administrar aplicaciones</button></div>
                             </section>
-                            <section class="os-theme-card os-companion-settings" id="settings-companion" data-companion-settings-state="standby">
+                            <section class="os-theme-card os-voice-settings" id="settings-voice" data-voice-settings-state="off">
+                                <header><span>Activación por voz</span><strong class="os-update-pill" data-voice-settings-pill>Apagada</strong></header>
+                                <p>El motor de voz detecta la frase localmente y toma el micrófono solo después de una activación explícita.</p>
+                                <label class="os-voice-switch-row">
+                                    <span><strong>Restaurar escucha al iniciar</strong><small>Apagada por defecto. Esta preferencia no inicia una captura al guardarla.</small></span>
+                                    <input type="checkbox" data-voice-field="enabled">
+                                </label>
+                                <label class="os-voice-phrase-field">
+                                    <span>Frase de activación</span>
+                                    <select data-voice-field="mode">
+                                        <option value="hey_hermes">Hey Hermes · la frase del motor de voz</option>
+                                        <option value="custom">Hey + nombre personalizado</option>
+                                        <option value="keep" data-voice-custom-option hidden>Conservar frase personalizada</option>
+                                    </select>
+                                    <small>«Hey Hermes» es la frase que trae el motor de voz. Si prefieres otra, elige «Hey + nombre personalizado».</small>
+                                </label>
+                                <label class="os-voice-phrase-field" data-voice-custom-name-row hidden>
+                                    <span>Nombre de activación</span>
+                                    <div class="os-voice-name-editor">
+                                        <span aria-hidden="true">Hey</span>
+                                        <input type="text" maxlength="64" autocomplete="off" placeholder="Nombre del asistente o perfil" aria-label="Nombre después de Hey" data-voice-field="phrase">
+                                    </div>
+                                    <small>Si no lo cambias, se usa el nombre sugerido. El motor intentará usar Sherpa; guardar no abre el micrófono.</small>
+                                </label>
+                                <label class="os-voice-phrase-field">
+                                    <span>Sensibilidad <output data-voice-sensitivity-value>60%</output></span>
+                                    <input type="range" min="0" max="1" step="0.05" value="0.6" aria-label="Sensibilidad de la frase de activación" data-voice-field="sensitivity">
+                                    <small>Más alta = más estricta y menos activaciones accidentales. El cambio se aplica localmente.</small>
+                                </label>
+                                <div class="os-voice-engine-state">
+                                    <span data-voice-engine>Comprobando el motor de voz…</span>
+                                    <small data-voice-engine-detail>El primer uso puede instalar el motor local elegido.</small>
+                                </div>
+                                <div class="os-update-actions">
+                                    <button type="button" data-voice-action="toggle">Activar ahora</button>
+                                    <button type="button" data-voice-action="save">Guardar</button>
+                                </div>
+                                <div class="os-status-line os-voice-save-status">Sin cambios pendientes.</div>
+                            </section>
+                            <section class="os-theme-card os-stt-settings" id="settings-stt" style="display:grid; gap:10px;">
+                                <header><span>Idioma al hablar</span><strong class="os-update-pill" data-stt-settings-pill>…</strong></header>
+                                <p>El idioma en que se transcribe lo que le dices a Iris por micrófono: aquí, en el Companion y al llamarla con la frase de activación.</p>
+                                <label class="os-voice-phrase-field">
+                                    <span>Idioma</span>
+                                    <select data-stt-field="language" aria-describedby="settings-stt-note"></select>
+                                    <small id="settings-stt-note" data-stt-language-note></small>
+                                </label>
+                                <div class="os-status-line os-stt-save-status" role="status" aria-live="polite">Comprobando…</div>
+                            </section>
+                            <section class="os-theme-card os-companion-settings" id="settings-companion" data-card-wide data-companion-settings-state="standby">
                                 <header><span>Desktop Companion</span><strong class="os-update-pill" data-companion-settings-pill>Opcional</strong></header>
                                 <p>Configura la presencia flotante instalada. Guardar no abre, instala ni añade el Companion al inicio.</p>
-                                <div class="os-companion-signal" aria-label="Contrato de privacidad del Desktop Companion">
+                                <div class="os-companion-signal" aria-label="Privacidad del Desktop Companion">
                                     <span><i></i><b>MIC</b><small>Solo escucha autorizada</small></span>
                                     <span><i></i><b>CAM</b><small>Clic + concesión exclusiva</small></span>
                                     <span><i></i><b>DATOS</b><small>No envía vídeo ni audio</small></span>
@@ -1475,55 +1530,6 @@ ${this._moduleViewsHtml()}
                                 </div>
                                 <div class="os-status-line os-companion-save-status" role="status" aria-live="polite">Guardar no abre ni cambia el estado de cámara o micrófono.</div>
                             </section>
-                            <section class="os-theme-card os-voice-settings" id="settings-voice" data-voice-settings-state="off">
-                                <header><span>Activación por voz</span><strong class="os-update-pill" data-voice-settings-pill>Apagada</strong></header>
-                                <p>El motor de voz detecta la frase localmente y toma el micrófono solo después de una activación explícita.</p>
-                                <label class="os-voice-switch-row">
-                                    <span><strong>Restaurar escucha al iniciar</strong><small>Apagada por defecto. Esta preferencia no inicia una captura al guardarla.</small></span>
-                                    <input type="checkbox" data-voice-field="enabled">
-                                </label>
-                                <label class="os-voice-phrase-field">
-                                    <span>Frase de activación</span>
-                                    <select data-voice-field="mode">
-                                        <option value="hey_hermes">Hey Hermes · la frase del motor de voz</option>
-                                        <option value="custom">Hey + nombre personalizado</option>
-                                        <option value="keep" data-voice-custom-option hidden>Conservar frase personalizada</option>
-                                    </select>
-                                    <small>«Hey Hermes» es la frase que trae el motor de voz. Si prefieres otra, elige «Hey + nombre personalizado».</small>
-                                </label>
-                                <label class="os-voice-phrase-field" data-voice-custom-name-row hidden>
-                                    <span>Nombre de activación</span>
-                                    <div class="os-voice-name-editor">
-                                        <span aria-hidden="true">Hey</span>
-                                        <input type="text" maxlength="64" autocomplete="off" placeholder="Nombre del asistente o perfil" aria-label="Nombre después de Hey" data-voice-field="phrase">
-                                    </div>
-                                    <small>Si no lo cambias, se usa el nombre sugerido. El motor intentará usar Sherpa; guardar no abre el micrófono.</small>
-                                </label>
-                                <label class="os-voice-phrase-field">
-                                    <span>Sensibilidad <output data-voice-sensitivity-value>60%</output></span>
-                                    <input type="range" min="0" max="1" step="0.05" value="0.6" aria-label="Sensibilidad de la frase de activación" data-voice-field="sensitivity">
-                                    <small>Más alta = más estricta y menos activaciones accidentales. El cambio se aplica localmente.</small>
-                                </label>
-                                <div class="os-voice-engine-state">
-                                    <span data-voice-engine>Comprobando el motor de voz…</span>
-                                    <small data-voice-engine-detail>El primer uso puede instalar el motor local elegido.</small>
-                                </div>
-                                <div class="os-update-actions">
-                                    <button type="button" data-voice-action="toggle">Activar ahora</button>
-                                    <button type="button" data-voice-action="save">Guardar</button>
-                                </div>
-                                <div class="os-status-line os-voice-save-status">Sin cambios pendientes.</div>
-                            </section>
-                            <section class="os-theme-card os-stt-settings" id="settings-stt" style="display:grid; gap:10px;">
-                                <header><span>Idioma al hablar</span><strong class="os-update-pill" data-stt-settings-pill>…</strong></header>
-                                <p>El idioma en que se transcribe lo que le dices a Iris por micrófono: aquí, en el Companion y al llamarla con la frase de activación.</p>
-                                <label class="os-voice-phrase-field">
-                                    <span>Idioma</span>
-                                    <select data-stt-field="language" aria-describedby="settings-stt-note"></select>
-                                    <small id="settings-stt-note" data-stt-language-note></small>
-                                </label>
-                                <div class="os-status-line os-stt-save-status" role="status" aria-live="polite">Comprobando…</div>
-                            </section>
                         </div>
                     </div>
                 </div>
@@ -1556,7 +1562,7 @@ ${this._moduleViewsHtml()}
         this._desktopHome = new DesktopHome({
             root: this.panel.querySelector('.os-widgets'), drawer: this.panel.querySelector('.os-home-launcher'),
             model: this._homePreferences, widgets: this._widgets, registry: OS_APPS, icon: osIcon,
-            openApp: (id) => this._openOsApp(id),
+            openApp: (id) => this._openOsApp(id), includedGames: () => INCLUDED_GAMES,
             showHome: () => { this._toggleDesktopLauncher(false); this._setDesktopMode('home'); },
         });
         this._themeHomePreview = new ThemeHomePreview({
@@ -1583,6 +1589,10 @@ ${this._moduleViewsHtml()}
         this._modelsTab = 'selector';
         this._renderSettings = new RenderSettings(this.panel.querySelector('.os-render-settings'));
         new TextSizeControl(this.panel.querySelector('.os-text-size-settings'));
+        const release = String(this.irisVersion() || '').trim();
+        if (release) this.panel.querySelector('.os-about > summary').textContent = `Acerca de IRIS OS · versión ${release}`;
+        connectReportButtons(this.panel, { version: () => this.irisVersion() });
+        for (const cards of ['.os-theme-main', '.os-advanced-grid', '.os-doctor-layout']) new CardColumns(this.panel.querySelector(cards));
         const modelsTabs = this.panel.querySelector('.models-tabs');
         modelsTabs?.addEventListener('click', (event) => {
             const tab = event.target?.closest?.('[data-models-tab]');
@@ -2798,6 +2808,9 @@ ${this._moduleViewsHtml()}
         this.panel.style.setProperty('--iris-blur-intensity', blurIntensity);
         this.panel.style.setProperty('--iris-neon-intensity', neonIntensity);
         this.panel.style.setProperty('--iris-background-dim', backgroundDim);
+        const ownBackground = !!this._cssImageUrl(theme.backgroundUrl, 'background');
+        this.panel.style.setProperty('--iris-home-light', String(homeBackgroundLight(theme.backgroundDim, ownBackground)));
+        this.panel.dataset.ownBackground = ownBackground ? 'true' : 'false';
         this.panel.style.setProperty('--iris-live-intensity', liveIntensity);
         this.panel.style.setProperty('--iris-accent-glow', accentGlow);
         this.panel.style.setProperty('--iris-border-glow', borderGlow);
@@ -3878,6 +3891,12 @@ ${this._moduleViewsHtml()}
         return { ok: true, added, removed, updated };
     }
 
+    /** The connection is up: read again what the start could not read, or the games Core was still
+     * installing then. A page that opened later than their notice (`desktop_apps_changed`) needs it. */
+    catchUpInstalledApps() {
+        if (INCLUDED_GAMES.unread || INCLUDED_GAMES.working) void this.refreshInstalledApps();
+    }
+
     /** F17: whether an installed app is running now: a window, a loaded instance or a widget. */
     _appInUse(id) {
         return this._osWindows.has(id) || this._appHost?.state(id) === 'ready'
@@ -4043,7 +4062,15 @@ ${this._moduleViewsHtml()}
         try {
             await this._appHost.ensure(id);
         } catch (error) {
-            if (error?.name !== 'AppDisposedError') this._renderAppStatus(view, id, 'error');
+            if (error?.name === 'AppDisposedError') return null;
+            // An installed app may keep the address of the version it had before an update: Core has
+            // no files there. Read the list again and open the one installed now.
+            if (INSTALLED.has(id)) {
+                const changed = await this.refreshInstalledApps();
+                if (changed.ok && changed.updated.includes(id)) return this._showModuleApp(id);
+                if (changed.ok && changed.removed.includes(id)) return null;
+            }
+            this._renderAppStatus(view, id, 'error');
             return null;
         }
         // Closing the window while it loaded does not reopen it: the app mounts in its view,
@@ -4714,11 +4741,11 @@ ${this._moduleViewsHtml()}
             return;
         }
         if (action === 'browse') {
-            this._pickThemeImage('backgroundUrl', { maxBytes: 3_200_000 });
+            this._pickThemeImage('backgroundUrl');
             return;
         }
         if (action === 'profile-photo') {
-            this._pickThemeImage('profileUrl', { maxBytes: 2_200_000 });
+            this._pickThemeImage('profileUrl');
             return;
         }
         if (action === 'export') {
@@ -4736,24 +4763,16 @@ ${this._moduleViewsHtml()}
         target?.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
     }
 
-    _pickThemeImage(field = '', { maxBytes = 2_200_000 } = {}) {
+    _pickThemeImage(field = '') {
         if (!Object.prototype.hasOwnProperty.call(OS_THEME_DEFAULT, field)) return;
         const input = document.createElement('input');
         input.type = 'file';
-        input.accept = 'image/png,image/jpeg,image/gif,image/webp';
+        input.accept = PHOTO_ACCEPT;
         input.addEventListener('change', async () => {
-            const file = input.files?.[0];
-            if (!file) return;
-            if (!String(file.type || '').startsWith('image/')) {
-                await irisAlert({ title: 'Imagen no válida', icon: 'warning', message: 'Selecciona una imagen válida.' });
-                return;
-            }
-            if (file.size > maxBytes) {
-                await irisAlert({ title: 'Imagen demasiado grande', icon: 'warning',
-                    message: `La imagen supera ${(maxBytes / 1_000_000).toFixed(1)} MB.` });
-                return;
-            }
+            const chosen = input.files?.[0];
+            if (!chosen) return;
             try {
+                const file = await prepareThemeImage(chosen, field);
                 const form = new FormData();
                 form.append('file', file, file.name);
                 form.append('kind', field === 'profileUrl' ? 'profile' : 'background');
@@ -7214,7 +7233,7 @@ ${this._moduleViewsHtml()}
             : 'Pendiente de revisión');
         setText('.os-compatibility-detail', report
             ? (compatibilitySummary.headline || 'IRIS no pudo completar la evaluación de compatibilidad.')
-            : 'Doctor verificará plataforma, instalación y versión antes de activar funciones avanzadas.');
+            : 'Diagnóstico verificará plataforma, instalación y versión antes de activar funciones avanzadas.');
         setText('.os-compatibility-minimum', report
             ? `≥ ${compatibilityVersion.minimum || compatibilitySummary.minimum_version || '—'}`
             : '—');

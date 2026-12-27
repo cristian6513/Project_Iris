@@ -128,10 +128,12 @@ No atribuyas a CI resultados de suites que su workflow aún no invoca.
 
 `.github/workflows/windows-nightly.yml` corre cada noche, o a mano, lo que CI se
 salta por falta de herramientas: las pruebas de navegador (Playwright con Edge),
-las del 7-Zip real y las que necesitan el motor de IA fijado. Descarga cada
+las del 7-Zip real y las que necesitan el motor de IA fijado, y también la
+cuenta larga del ajedrez, que tarda minutos. Descarga cada
 pieza comprobando su hash, y falla si alguna prueba se sigue saltando. En un PC
 esas pruebas usan `IRIS_SITE_PLAYWRIGHT` e `IRIS_SITE_BROWSER_CHANNEL`,
 `IRIS_7ZIP`, `IRIS_RUNTIME_CACHE`, `IRIS_ENGINE_ROOT` e `IRIS_ENGINE_PYTHON`;
+la cuenta larga del ajedrez usa `PERFT_COMPLETO=1`;
 `tests/test_engine_contract.py` también encuentra solo el motor de un IRIS
 instalado, si es el mismo que fija `scripts/runtime_sources.json`.
 El instalador Companion solo puede aparecer dentro del canal de release
@@ -251,8 +253,6 @@ aquí lo que ya esté hecho. Qué versión está publicada: [Estado actual](../e
 - [ ] Actualizar la beta en el [README](../../README.md) y en [Estado actual](../estado-actual.md).
       `tests/js/docs_current.test.mjs` falla si no dicen la misma.
 - [ ] Mover en Estado actual lo de «Solo en el código» a «Publicado».
-- [ ] En [Instalación](getting-started.md#desinstalar), quitar las dos notas que distinguen la
-      versión publicada de la próxima.
 - [ ] Desde el árbol del que salió la versión:
       `node scripts/module_versions.mjs --write <versión>`.
 
@@ -260,13 +260,6 @@ aquí lo que ya esté hecho. Qué versión está publicada: [Estado actual](../e
 
 - [ ] Regenerar el avatar de la demo con `python pagina-iris/demo/tools/build_web_avatar.py`.
       Hasta entonces falla a propósito la prueba que compara la demo con `iris.vrm`.
-- [ ] En `pagina-iris/privacidad/index.html`, apartado «Cómo borrarlo todo», cambiar dos frases
-      que describen el desinstalador anterior:
-  1. La casilla pasa de «Borrar también mi perfil de Iris» a «Borrar también mi perfil de Iris y
-     los datos de sus ventanas».
-  2. «Borra a mano lo que el desinstalador conserva» ya no debe pedir que se borren
-     `%LOCALAPPDATA%\os.iris.desktop` ni `%LOCALAPPDATA%\os.iris.desktop-companion` si se marcó la
-     casilla. Quedan `%LOCALAPPDATA%\hermes` y, si acaso, el modelo de voz a texto.
 - [ ] Desplegar la web y la demo juntas.
 
 **Después de subir el código**

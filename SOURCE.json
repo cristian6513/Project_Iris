@@ -1,13 +1,13 @@
 {
   "schema": 1,
   "component": "main",
-  "candidate": "QA36",
-  "version": "0.9.15",
+  "candidate": "QA37",
+  "version": "0.9.16",
   "source_base_commit": "49951db0042405b7a60a0c4dd3d7896bdd920784",
   "source_has_uncommitted_changes": true,
-  "frozen_source_tree_sha256": "9d710a3d953abc97bec29c0eb9f164efc54762782be411527cc4a927992437f8",
-  "build_tree_sha256": "d5e1866748a6835c79fab23c7b2bf8249f1c4a166b434295ecaa7a070ff71014",
-  "public_base_commit": "427a3ea2aa5f834dadb906c1422c89cf0549a990",
+  "frozen_source_tree_sha256": "e2fa238e3ff7ed2d3165098e41c51ef608a5c3c6dd30a30c1b26dbb7f774917d",
+  "build_tree_sha256": "e51ce9a8eaf1d62d420c179acb7e786a2f08d5f7ff3ec2f0f122bb3ab1e17519",
+  "public_base_commit": "b12cd61a4c97ae83084cb30138bb833347251e9d",
   "public_adaptations": [
     "Release version metadata",
     "Public Markdown references and release documentation",
@@ -16,21 +16,15 @@
     "Factory animation manifest uses the same 95 clips as the shipped package"
   ],
   "qa_artifacts": {
-    "candidate": "QA36",
-    "version": "0.9.15",
-    "build_id": "fdcedd6c",
-    "installer_sha256": "0cd2e199cd2870724458b891c1726cdb8c7508567dfb28c0551e7b96309cdb88",
-    "package_sha256": "b9914262bffb259ae971278470ce1455af3c4f6508d22556eacac952ded24061",
-    "staging_sha256": "fdcedd6cb957f63e21b55ecb9fdb85317b6269873be64d2b276f9b24ef7fec69"
+    "candidate": "QA37",
+    "version": "0.9.16",
+    "build_id": "11e1e522",
+    "installer_sha256": "6101d86be3c9b5df84b57473b3095d6b2695518d083ff01ac7af460b20a1af89",
+    "package_sha256": "56018b59a164e5cb0d9a587a3a3dc1270e959edd3b7717d04cc18b2aab5c928b",
+    "staging_sha256": "11e1e522d35f7e93d3892e7d40cb50592739c21581a31aae73da8b07694c0b47"
   },
   "installer_acceptance": false,
-  "payload_files": 1993,
-  "content_tree_sha256": "0bb3b19375fe59f1cda3088565dffdaad9124fa9ad0033d6b639afba65d98476",
-  "content_tree_definition": "Sorted Git blob paths and SHA-256 values, excluding SOURCE.json",
-  "tests_corrected_after_freeze": [
-    "tests/test_event_loop.py",
-    "tests/test_f03b_vision_snapshot.py",
-    "tests/test_installer_qa_identity.py",
-    "tests/test_installer_qa_leftovers.py"
-  ]
+  "payload_files": 2251,
+  "content_tree_sha256": "b2362d6b37467654528671dec9b35fe4bf6352aed03eb8d3041cf6034b3c8303",
+  "content_tree_definition": "Sorted Git blob paths and SHA-256 values, excluding SOURCE.json"
 }

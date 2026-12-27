@@ -91,6 +91,8 @@ def test_the_nightly_job_runs_what_ci_skips_and_a_skip_fails_it() -> None:
                  "tests/test_hermes_microphone_release.py",
                  "tests/test_google_worker.py", "tests/test_google_worker_review.py"):
         assert name in workflow and (ROOT / name).is_file(), name
+    assert 'PERFT_COMPLETO: "1"' in workflow and "PERFT_COMPLETO" in (
+        ROOT / "games/iris-chess/tests/test_chess.py").read_text(encoding="utf-8")
     assert workflow.count("was skipped: see its reason above") == 2
     # Every browser test that needs Playwright is in the list.
     for test in (ROOT / "tests/js").glob("*.test.mjs"):

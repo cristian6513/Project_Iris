@@ -83,6 +83,10 @@ paquete. Las de las dependencias de desarrollo se consultan en sus paquetes.
 
 ## Extras y recursos aportados
 
+- Lector PDF, que viene con IRIS, incluye PDF.js 5.4.624 (Mozilla, Apache 2.0) y pdf-lib 1.17.1 (MIT).
+  Sus licencias no salen en la lista del Manual: están completas en
+  [`games/lector-pdf/LICENCIAS-TERCEROS.md`](../../games/lector-pdf/LICENCIAS-TERCEROS.md), y en una
+  instalación, en `share/iris-os/games/lector-pdf/`.
 - Los extras opcionales de voz (A08.5) se descargan después de instalar y viven
   en el perfil. Sus licencias están en los `dist-info` de su entorno aislado.
 - El avatar de IRIS (`face/animations/iris.vrm`) **no** está bajo la licencia MIT:

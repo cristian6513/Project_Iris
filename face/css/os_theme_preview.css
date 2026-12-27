@@ -4,7 +4,12 @@
     display: grid; grid-template-rows: auto minmax(138px, 1fr) auto; gap: 10px; padding: 12px;
     min-height: 250px; border-radius: 13px; overflow: hidden;
     color: var(--os-text, #edf3fc); border: 1px solid color-mix(in srgb, var(--iris-os-accent) 25%, transparent);
-    background: linear-gradient(rgba(0,0,0,calc(.2 + .45 * var(--iris-background-dim, .8))), rgba(0,0,0,.42)), var(--iris-os-bg-image) center / cover;
+    position: relative; isolation: isolate;
+}
+/* The same background and light as the real Inicio. */
+.os-theme-home-preview .os-theme-home-frame::before {
+    content: ""; position: absolute; inset: 0; z-index: -1;
+    background: var(--iris-os-bg-image) center / cover; filter: brightness(var(--iris-home-light, 1));
 }
 .os-theme-home-preview .os-theme-home-header { display: flex; align-items: center; gap: 7px; padding: 5px 7px; border-radius: 7px;
     background: rgba(3,8,18,.7); border: 1px solid color-mix(in srgb, var(--iris-os-accent) 18%, transparent); }
@@ -34,7 +39,7 @@
     background: rgba(3,8,18,.82); border: 1px solid color-mix(in srgb, var(--iris-os-accent) 24%, transparent); }
 .os-theme-home-preview .os-theme-home-dock-label { font-size: 8px; }
 .os-theme-home-preview .os-theme-home-status { margin: 8px 0; font-size: 11px; line-height: 1.5; color: var(--os-text, #edf3fc); }
-.os-theme-home-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.os-theme-home-actions { margin-top: 10px; display: flex; gap: 8px; flex-wrap: wrap; }
 .os-theme-home-actions button { min-height: 38px; padding: 8px 12px; border-radius: 9px;
     border: 1px solid color-mix(in srgb, var(--iris-os-accent) 28%, transparent);
     background: color-mix(in srgb, var(--iris-os-accent) 7%, rgba(2,7,17,.5));

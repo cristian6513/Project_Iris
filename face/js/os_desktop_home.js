@@ -145,24 +145,25 @@ export function hidingDescription(id) {
         : 'Solo oculta el icono; la app sigue funcionando.';
 }
 
-export function drawerApps(registry, layout, filter = '') {
+export function drawerApps(registry, layout, filter = '', gameIds = []) {
     const text = (value) => String(value).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('es');
     const query = text(filter.trim()), hidden = new Set(layout?.hidden_apps || []);
-    const apps = [CHAT_APP, ...registry.launcher()].filter((app) => !hidden.has(app.id) && text(`${app.name} ${app.description}`).includes(query));
+    const apps = [CHAT_APP, ...registry.launcher()].filter((app) => !hidden.has(app.id) && text(`${app.name} ${app.description}${gameIds.includes(app.id) ? ' juegos' : ''}`).includes(query));
     return query ? apps.sort((a, b) => Number(text(b.name).includes(query)) - Number(text(a.name).includes(query))) : apps;
 }
 
-/** The drawer in two groups: everyday apps and, when nobody is searching, the technical ones apart. */
-export function drawerGroups(apps, searching = false) {
-    if (searching) return { everyday: apps, advanced: [] };
-    const technical = (app) => ADVANCED_APPS.includes(app.id);
-    return { everyday: apps.filter((app) => !technical(app)), advanced: apps.filter(technical) };
+/** The drawer in groups: everyday apps and, when nobody is searching, IRIS' games and the technical apps apart. */
+export function drawerGroups(apps, searching = false, gameIds = []) {
+    if (searching) return { everyday: apps, games: [], advanced: [] };
+    const technical = (app) => ADVANCED_APPS.includes(app.id), game = (app) => gameIds.includes(app.id);
+    return { everyday: apps.filter((app) => !technical(app) && !game(app)), games: apps.filter(game), advanced: apps.filter(technical) };
 }
 
 /** The existing widget list becomes the shared home grid; widget instances are never cloned. */
 export class DesktopHome {
-    constructor({ root, drawer, model, widgets, registry, icon, openApp, showHome = () => {}, documentLike = document }) {
-        Object.assign(this, { root, drawer, model, widgets, registry, icon, openApp, showHome, document: documentLike });
+    constructor({ root, drawer, model, widgets, registry, icon, openApp, showHome = () => {},
+        includedGames = () => ({ games: [] }), documentLike = document }) {
+        Object.assign(this, { root, drawer, model, widgets, registry, icon, openApp, showHome, includedGames, document: documentLike });
         this.widgets.list.tabIndex = 0; this.widgets.list.setAttribute('aria-label', 'Accesos y widgets del inicio');
         this.shortcutNodes = new Map(); this.editing = false; this.filter = ''; this.menu = null;
         this.root.classList.add('os-home-personalized');
@@ -245,13 +246,42 @@ export class DesktopHome {
     renderDrawer() {
         const focus = this.focusKey();
         const query = this.filter.trim();
-        const apps = drawerApps(this.registry, this.model.layout, query);
-        const { everyday, advanced } = drawerGroups(apps, !!query);
+        const included = this.includedGames().games.filter((game) => game.kind !== 'app'), gameIds = included.map((game) => game.id);
+        const apps = drawerApps(this.registry, this.model.layout, query, gameIds);
+        const { everyday, games, advanced } = drawerGroups(apps, !!query, gameIds);
         this.grid.replaceChildren(...everyday.map((app) => this.tile(app)));
+        const coming = !query && included.some((game) => game.state === 'coming');
+        if (games.length || coming) {
+            const group = this.gamesGroup(games, included, coming);
+            this.grid.append(group);
+            // The group is below the daily apps, out of sight when the drawer opens.
+            if (everyday.length) this.grid.prepend(this.button('Ir a Juegos', () => {
+                group.scrollIntoView({ block: 'start' });
+                group.querySelector('[data-home-open]')?.focus({ preventScroll: true });
+            }, 'os-drawer-link os-drawer-games-jump'));
+        }
         if (advanced.length) this.grid.append(this.advancedGroup(advanced));
         if (!apps.length) this.grid.append(this.node('p', 'os-home-empty', query ? 'No hay aplicaciones que coincidan.' : 'No hay iconos visibles. Puedes recuperarlos en Aplicaciones.'));
         this.grid.append(this.button('Administrar aplicaciones', () => this.openApp('app-manager'), 'os-drawer-manage'));
         if (focus.startsWith('drawer:') || focus.startsWith('options:drawer:')) this.restoreFocus(focus);
+    }
+    /** The games that come with IRIS. Whoever removed them all sees no section: Iris Store keeps them at hand. */
+    gamesGroup(apps, included, coming) {
+        const group = this.node('section', 'os-drawer-games');
+        const heading = this.node('header');
+        heading.append(this.node('h3', '', 'Juegos'), this.node('small', '', 'Vienen con IRIS y funcionan sin internet'));
+        const grid = this.node('div', 'os-drawer-games-grid');
+        grid.append(...apps.map((app) => this.tile(app)));
+        group.setAttribute('aria-label', 'Juegos');
+        group.append(heading, grid);
+        if (coming) {
+            const note = this.node('p', 'os-drawer-games-note', 'Preparando los juegos…');
+            note.setAttribute('role', 'status');
+            group.append(note);
+        } else if (included.some((game) => game.state !== 'installed')) {
+            group.append(this.button('Recuperar otros juegos en Iris Store', () => this.openApp('store'), 'os-drawer-link os-drawer-games-more'));
+        }
+        return group;
     }
     /** Closed until the person opens it; this PC remembers the choice. */
     advancedGroup(apps) {

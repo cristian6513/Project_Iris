@@ -45,7 +45,7 @@ def test_face_shell_loads_responsive_overrides_and_resets_desktop_transform() ->
     html = (ROOT / "face" / "index.html").read_text(encoding="utf-8")
     responsive = (ROOT / "face" / "css" / "iris_os_responsive.css").read_text(encoding="utf-8")
 
-    assert 'href="css/iris_os_responsive.css?v=7"' in html
+    assert 'href="css/iris_os_responsive.css?v=8"' in html
     assert "@media (max-width: 920px)" in responsive
     assert "transform: none" in responsive
     assert ".os-right-rail" in responsive

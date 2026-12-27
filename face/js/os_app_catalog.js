@@ -576,12 +576,12 @@ export const OS_APP_CATALOG = [
 
 // Modules of the apps with their own code (ui.module or ui.entry), as static imports chosen by the build.
 export const OS_APP_MODULES = Object.freeze({
-    "app-manager": () => import("./os_app_manager.js?v=27cc5bdf89"),
+    "app-manager": () => import("./os_app_manager.js?v=f7f118ba4b"),
     "automations": () => import("./automation_app.js?v=99e8f7f579"),
     "calendar": () => import("../apps/calendar/main.js?v=83580218a6"),
     "conexiones": () => import("../apps/conexiones/main.js?v=4301e002c5"),
     "mail": () => import("../apps/mail/main.js?v=8d31fadc1f"),
-    "store": () => import("../apps/store/main.js?v=3740f01a1d"),
+    "store": () => import("../apps/store/main.js?v=8f7ea0557b"),
 });
 
 // Stylesheets of the apps with their own folder (ui.style), as modules exporting the CSS text.
@@ -589,7 +589,7 @@ export const OS_APP_STYLES = Object.freeze({
     "calendar": () => import("../apps/calendar/style.css.js?v=4e050c3b1f"),
     "conexiones": () => import("../apps/conexiones/style.css.js?v=6868b8ecd6"),
     "mail": () => import("../apps/mail/style.css.js?v=a330d52c1b"),
-    "store": () => import("../apps/store/style.css.js?v=f3207bd2f6"),
+    "store": () => import("../apps/store/style.css.js?v=c2c2d94610"),
 });
 
 // F12: widget metadata and local imports derived from the same reviewed app.json.

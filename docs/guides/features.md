@@ -46,7 +46,8 @@ El registro F09 agrupa las apps propias y sus ciclos de carga/visibilidad;
 `apps/` contiene los manifiestos y las plantillas. La [Iris Store](iris-store.md)
 instala apps de interfaz y widgets. El [SDK 2](community-apps-python.md) añade Python en
 proceso propio, acciones y una skill opcional para Hermes. No hay catálogo remoto de apps ni
-sandbox de Windows para ese código. La Store también instala
+sandbox de Windows para ese código. Tres [juegos y dos lectores](iris-store.md#los-juegos-y-lectores-de-iris) de ese mismo tipo
+vienen con IRIS. La Store también instala
 [plugins del motor de IA](iris-store.md#plugins-del-motor-de-ia) desde su catálogo oficial. Los modales integrados y las apps
 siguen el tema, y desde el 22 de diciembre de 2026 también el
 [Centro de control](room.md) de la habitación. La barra de ventanas muestra la activa y un botón **+N** para las

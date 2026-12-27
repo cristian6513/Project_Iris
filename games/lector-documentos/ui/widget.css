@@ -1,0 +1,17 @@
+/* Widget «Seguir leyendo» de Lector de documentos. Prefijo .ldw- y tokens del tema; acento cian. */
+.ldw-root [hidden] { display: none !important; }
+.ldw-root {
+  --ldw-text: var(--os-text, currentColor);
+  --ldw-muted: color-mix(in srgb, var(--ldw-text) 72%, transparent);
+  display: flex; flex-direction: column; gap: 4px; padding: 8px;
+  font-family: var(--font-body, system-ui, sans-serif); color: var(--ldw-text);
+}
+.ldw-title { font-weight: 700; font-size: 13px; }
+.ldw-name { font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: color-mix(in srgb, #22c3dd 40%, var(--ldw-text)); }
+.ldw-meta { font-size: 12px; color: var(--ldw-muted); }
+.ldw-extra { font-size: 12px; color: color-mix(in srgb, #3fbf4f 45%, var(--ldw-text)); font-weight: 600; }
+.ldw-row { display: flex; gap: 6px; margin-top: 2px; }
+.ldw-btn { font: inherit; font-size: 12px; cursor: pointer; padding: 4px 12px; border-radius: 8px; border: 1px solid #1598ad; background: transparent; color: inherit; }
+.ldw-primary { background: #22c3dd; color: #00252c; font-weight: 650; }
+.ldw-primary:hover { background: #4fd6ea; }
+.ldw-root button:focus-visible { outline: 2px solid #22c3dd; outline-offset: 2px; }

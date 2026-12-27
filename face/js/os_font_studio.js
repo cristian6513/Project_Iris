@@ -1,4 +1,4 @@
-import { FONT_CHOICES, FONT_MAX_BYTES, FONT_ID, fontSettings, checkFontBytes } from './os_fonts.js?v=2';
+import { FONT_CHOICES, FONT_MAX_BYTES, FONT_ACCEPT, FONT_ID, fontSettings, checkFontBytes } from './os_fonts.js?v=3';
 import { irisConfirm } from './iris_dialog.js?v=9';
 
 export class FontStudio {
@@ -23,14 +23,15 @@ export class FontStudio {
     }
     async prepare(file) {
         if (this.busy || !file || !this.visible) return;
-        if (file.size > FONT_MAX_BYTES) { this.notice = 'Selecciona una fuente WOFF2 de hasta 2 MB.'; this.render(); return; }
         this.cancelPreview(); const sequence = ++this.sequence; this.busy = true; this.notice = ''; this.render();
         try {
-            const buffer = checkFontBytes(await file.arrayBuffer());
+            // Only the first bytes of a file that is too big: they are enough to say what it is.
+            const part = file.size > FONT_MAX_BYTES ? file.slice(0, FONT_MAX_BYTES + 1) : file;
+            const buffer = checkFontBytes(await part.arrayBuffer().catch(() => { throw new Error('No pude leer el archivo. Si está en OneDrive, descárgalo primero en tu equipo.'); }));
             const face = await this.runtime.decode(`IrisFontPreview_${sequence}`, buffer);
             if (sequence !== this.sequence || !this.visible) return;
             this.runtime.fonts.add(face); this.runtime.preview = face;
-            this.staged = { buffer, label: file.name.replace(/\.woff2$/i, '').slice(0, 60) || 'Fuente propia', family: face.family };
+            this.staged = { buffer, label: file.name.replace(/\.(ttf|otf|woff2)$/i, '').slice(0, 60) || 'Fuente propia', family: face.family };
         } catch (error) { if (sequence === this.sequence) this.notice = `No pude abrir esa fuente. ${error.message}`; }
         finally { if (sequence === this.sequence) { this.busy = false; this.render(); } }
     }
@@ -80,7 +81,7 @@ export class FontStudio {
         if (signature === this.signature) return; this.signature = signature;
         const focus = this.document.activeElement?.dataset?.fontFocus || this.pendingFocus;
         if (this.busy) this.pendingFocus = focus; else this.pendingFocus = '';
-        const head = this.node('h3', 'Tipografía'); const hint = this.node('p', 'Elige el texto y los títulos de Iris OS. Prueba tus archivos WOFF2 antes de aplicarlos. No se instalan en Windows.');
+        const head = this.node('h3', 'Tipografía'); const hint = this.node('p', 'Elige la letra del texto y de los títulos. También puedes añadir una tuya: la ves antes de aplicarla y no se instala en Windows.');
         const fields = this.node('div'); fields.className = 'os-font-fields';
         for (const [slot, label] of [['textFont', 'Texto'], ['titleFont', 'Títulos']]) {
             const row = this.node('label', label), select = this.node('select'); select.setAttribute('aria-label', `Fuente de ${label.toLowerCase()}`); select.dataset.fontFocus = slot;
@@ -91,10 +92,10 @@ export class FontStudio {
         const sample = this.node('div'); sample.className = 'os-font-sample';
         sample.append(this.node('strong', 'Tu espacio, a tu manera'), this.node('p', 'Buenos días. ¿Qué hacemos hoy? · ÁÉÍÓÚ · ñ · 0123456789'));
         const actions = this.node('div'); actions.className = 'os-font-actions';
-        const input = this.node('input'); input.type = 'file'; input.accept = '.woff2,font/woff2'; input.hidden = true; input.onchange = () => void this.prepare(input.files?.[0]);
-        const add = this.button('Añadir fuente WOFF2', () => input.click()); add.dataset.fontFocus = 'add';
+        const input = this.node('input'); input.type = 'file'; input.accept = FONT_ACCEPT; input.hidden = true; input.onchange = () => void this.prepare(input.files?.[0]);
+        const add = this.button('Añadir una fuente tuya', () => input.click()); add.dataset.fontFocus = 'add';
         const refresh = this.button('Volver a leer', () => this.read()); refresh.dataset.fontFocus = 'refresh'; actions.append(add, refresh, input);
-        const status = this.node('p', this.runtimeStatus || this.notice || (this.busy ? 'Preparando tipografía…' : 'Hasta 8 fuentes · 2 MB por archivo.')); status.setAttribute('role', 'status');
+        const status = this.node('p', this.runtimeStatus || this.notice || (this.busy ? 'Preparando tipografía…' : 'TTF, OTF o WOFF2. Hasta 8 fuentes de 10 MB.')); status.setAttribute('role', 'status');
         this.root.replaceChildren(head, hint, fields, sample, actions, status);
         if (this.runtimeStatus) actions.append(this.button('Reintentar carga', () => this.runtime.retry(this.getTheme())));
         if (this.staged) {

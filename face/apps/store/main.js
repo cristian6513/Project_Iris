@@ -124,7 +124,7 @@ export function listText(label, names) {
 export function createApp(context = {}) {
     let root = null, disposed = false, generation = 0, focusPart = '';
     // `desktopFailed`: the last change Core saved but the running desktop could not take yet.
-    const state = { busy: '', error: '', notice: '', review: null, installed: [], loaded: false, changed: false, desktopFailed: null, removeData: new Set(),
+    const state = { busy: '', error: '', notice: '', review: null, installed: [], games: [], loaded: false, changed: false, desktopFailed: null, removeData: new Set(),
         tab: 'apps', plugins: null, pluginsLoaded: false, pluginBusy: '', pluginError: '', pluginNotice: '', job: null };
     // Keys typed for a plugin, until «Guardar»: never rendered from Core, never sent anywhere else.
     const envDrafts = new Map();
@@ -141,7 +141,7 @@ export function createApp(context = {}) {
     async function loadInstalled() {
         try {
             const data = await request('');
-            set({ installed: Array.isArray(data?.apps) ? data.apps : [], loaded: true });
+            set({ installed: Array.isArray(data?.apps) ? data.apps : [], games: Array.isArray(data?.included?.games) ? data.included.games : [], loaded: true });
         } catch (error) {
             set({ loaded: true, error: error.message });
         }
@@ -192,8 +192,27 @@ export function createApp(context = {}) {
         else set({ busy: '', desktopFailed: { done, focus }, notice: `${done} Pero el escritorio no se pudo actualizar.` }, 'retry-desktop');
     }
 
-    async function install() {
-        const review = state.review;
+    /**
+     * Have again a game that comes with IRIS (core/included_games.py). Core reads it from IRIS'
+     * own folder, so there is no file to choose and no review to read: only the Windows dialog.
+     */
+    async function recover(game) {
+        if (state.busy) return;
+        const mine = ++generation;
+        set({ busy: `Preparando «${game.name}»…`, error: '', notice: '', review: null });
+        let review;
+        try {
+            review = await request(`/inspect/${encodeURIComponent(game.id)}`, { method: 'POST' });
+        } catch (error) {
+            if (mine === generation) set({ busy: '', error: error.message }, 'error');
+            return;
+        }
+        if (mine !== generation || disposed) return;
+        state.busy = '';
+        await install(review);
+    }
+
+    async function install(review = state.review) {
         if (!review || state.busy) return;
         const update = !!review.app.current;
         const running = update && !!context.appInUse?.(review.app.id);
@@ -214,9 +233,10 @@ export function createApp(context = {}) {
         const { id, name, widgets = [] } = data.installed.manifest;
         state.removeData.delete(id);
         set({ review: null });
-        await applyToDesktop(update
+        await applyToDesktop((update
             ? `«${name}» se actualizó${running ? ' y se reinició con la nueva versión' : ''}.`
-            : `«${name}» ya está en Aplicaciones.${widgets.length ? ' Sus widgets están en Personalizar → Widgets.' : ''}`, `open-${id}`);
+            : `«${name}» ya está en Aplicaciones.${widgets.length ? ' Sus widgets están en Personalizar → Widgets.' : ''}`)
+            + (data.warnings?.length ? ' ' + data.warnings.join(' ') : ''), `open-${id}`);
     }
 
     async function uninstall(app) {
@@ -245,6 +265,7 @@ export function createApp(context = {}) {
         state.removeData.delete(app.id);
         await applyToDesktop(`«${app.manifest.name}» se desinstaló.`
             + (data.warnings?.length ? ' ' + data.warnings.join(' ') : '')
+            + (state.games.some((game) => game.id === app.id) ? ' Para tenerla de vuelta, está abajo, en «Vienen con IRIS».' : '')
             + (data.desktop_cleaned ? '' : ' Si quedó un widget, aparece como no disponible y puedes quitarlo.'), 'pick-zip');
     }
 
@@ -609,16 +630,16 @@ export function createApp(context = {}) {
 
     function installedList() {
         const section = el('section', 'installed');
-        section.append(el('h3', 'installed-title', 'Instaladas desde archivo'));
+        section.append(el('h3', 'installed-title', 'Apps instaladas'));
         if (!state.loaded) { section.append(el('p', 'installed-loading', 'Leyendo…')); return section; }
-        if (!state.installed.length) { section.append(el('p', 'installed-empty', 'Todavía no has instalado apps desde un archivo.')); return section; }
+        if (!state.installed.length) { section.append(el('p', 'installed-empty', 'Todavía no hay apps instaladas.')); return section; }
         const list = el('ul', 'installed-list');
         for (const app of state.installed) {
             const row = el('li', `installed-${app.id}`);
             row.classList.add(`${CSS}-row`);
             const text = el('div', 'row-text');
             const date = Number.isNaN(Date.parse(app.installed_at)) ? '' : ` · ${new Date(app.installed_at).toLocaleDateString('es', { day: 'numeric', month: 'short', year: 'numeric' })}`;
-            text.append(el('strong', 'row-name', app.manifest.name), el('small', 'row-meta', `Versión ${app.version} · ${formatSize(app.size)}${date}`));
+            text.append(el('strong', 'row-name', app.manifest.name), el('small', 'row-meta', `${app.included ? 'Viene con IRIS · v' : 'V'}ersión ${app.version} · ${formatSize(app.size)}${date}`));
             if (app.manifest.extension?.python) {
                 const label = el('label', 'remove-data');
                 const input = el('input', `remove-data-${app.id}`);
@@ -632,6 +653,35 @@ export function createApp(context = {}) {
             else actions.append(el('small', 'row-reload', 'Recarga el escritorio para usarla'));
             actions.append(button(`uninstall-${app.id}`, 'Desinstalar', () => void uninstall(app)));
             row.append(icon(app.manifest.icon), text, actions);
+            list.append(row);
+        }
+        section.append(list);
+        return section;
+    }
+
+    /** The games of this IRIS that are not installed, with one button to have each again. */
+    function gamesList() {
+        const away = state.games.filter((game) => game.state !== 'installed');
+        if (!away.length) return null;
+        const section = el('section', 'games');
+        section.append(el('h3', 'games-title', 'Vienen con IRIS'));
+        if (away.some((game) => game.state === 'coming')) {
+            section.append(el('p', 'games-note', 'IRIS lo está preparando todo. En un momento estará en Aplicaciones.'));
+            return section;
+        }
+        section.append(el('p', 'games-note', 'Juegos y lectores que quitaste o que faltan. No hace falta internet ni ningún archivo.'));
+        const list = el('ul', 'games-list');
+        for (const game of away) {
+            const row = el('li', `game-${game.id}`);
+            row.classList.add(`${CSS}-row`);
+            const text = el('div', 'row-text');
+            text.append(el('strong', 'row-name', game.name), el('small', 'row-meta', game.state === 'removed'
+                ? game.description : 'No se pudo instalar automáticamente. Puedes ponerla tú.'));
+            const actions = el('div', 'row-actions');
+            const action = button(`recover-${game.id}`, game.state === 'removed' ? 'Recuperar' : 'Instalar', () => void recover(game));
+            action.setAttribute('aria-label', `${action.textContent} ${game.name}`);
+            actions.append(action);
+            row.append(icon(game.icon), text, actions);
             list.append(row);
         }
         section.append(list);
@@ -677,6 +727,8 @@ export function createApp(context = {}) {
         } else if (state.changed) wrap.append(button('reload', 'Recargar el escritorio', reload, { primary: true }));
         if (state.review) wrap.append(reviewCard(state.review));
         wrap.append(installedList());
+        const games = state.loaded ? gamesList() : null;
+        if (games) wrap.append(games);
         root.replaceChildren(wrap);
         for (const node of wrap.querySelectorAll?.('button') || []) {
             node.disabled = !!state.busy && node.dataset.part !== 'cancel' && !node.dataset.part.startsWith('tab-');

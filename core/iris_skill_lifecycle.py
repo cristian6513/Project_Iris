@@ -2,7 +2,8 @@
 
 The repository copy is source material; Hermes discovers local skills only
 under ``<HERMES_HOME>/skills``.  This module performs an atomic, bounded sync
-without overwriting a foreign skill that happens to use the same directory.
+without overwriting a foreign skill that happens to use the same directory. Every skill it keeps
+is locked in the engine (``core.engine_skill_lock``), so the engine's own review never rewrites it.
 """
 
 from __future__ import annotations
@@ -18,6 +19,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from core.engine_skill_lock import set_skill_locks
 from core.workspace_sync import get_hermes_home
 
 _SKILL_NAME = "iris-os"
@@ -280,6 +282,7 @@ def _sync_skill(source: Path | None, destination: Path) -> dict[str, Any]:
             "detail": f"Ya existe una skill {name} no administrada.",
         }
     if destination.is_dir() and _bundle_digest(destination) == source_digest:
+        set_skill_locks(skills_root, [name])
         return {"ok": True, "status": "current", "detail": f"La skill {name} ya está actualizada."}
 
     skills_root.mkdir(parents=True, exist_ok=True)
@@ -312,6 +315,7 @@ def _sync_skill(source: Path | None, destination: Path) -> dict[str, Any]:
         if backup.exists() and destination.exists():
             shutil.rmtree(backup, ignore_errors=True)
 
+    set_skill_locks(skills_root, [name])
     return {"ok": True, "status": "installed", "detail": f"Skill {name} instalada para Iris."}
 
 

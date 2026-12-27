@@ -17,7 +17,7 @@ from core.request_security import is_loopback_host, is_trusted_local_origin
 from core.profile_sqlite import ProfileSqliteStore, StoreSpec, profile_store_path
 from core.profile_paths import ProfilePathError
 
-MAX_FONT_BYTES = 2_000_000
+MAX_FONT_BYTES = 10_000_000  # TTF and OTF are not compressed; the Japanese ones pass 5 MB
 MAX_FONTS = 8
 FONT_ID = re.compile(r'^font_[a-f0-9]{64}$')
 
@@ -41,11 +41,39 @@ FONT_SPEC = StoreSpec(folder=('apps', 'theme-fonts'), filename='fonts.sqlite3', 
     version_error=FontStoreError, busy_error=FontStoreError)
 
 
-def validate_font(data: bytes) -> None:
-    # WOFF2 only in this first version. The browser's font sanitizer must decode a
-    # preview before upload; Core independently bounds the compressed/decompressed header.
-    if not 48 <= len(data) <= MAX_FONT_BYTES or data[:4] != b'wOF2':
-        raise ValueError('Selecciona una fuente WOFF2 de hasta 2 MB.')
+WRONG_FILE = 'Elige una fuente TTF, OTF o WOFF2 de hasta 10 MB.'
+MEDIA_TYPES = {b'\x00\x01\x00\x00': 'font/ttf', b'true': 'font/ttf', b'OTTO': 'font/otf', b'wOF2': 'font/woff2'}
+
+
+def validate_font(data: bytes) -> str:
+    """The browser's font sanitizer decodes a preview before the upload; Core checks on its own the
+    limits and the table of contents. Returns the media type."""
+    kind = MEDIA_TYPES.get(data[:4])
+    if kind is None or not 48 <= len(data) <= MAX_FONT_BYTES:
+        raise ValueError(WRONG_FILE)
+    if kind == 'font/woff2':
+        _validate_woff2(data)
+    else:
+        _validate_sfnt(data)
+    return kind
+
+
+def _validate_sfnt(data: bytes) -> None:
+    count = int.from_bytes(data[4:6], 'big')
+    start = 12 + 16 * count
+    if not 1 <= count <= 256 or start > len(data):
+        raise ValueError('La cabecera de la fuente no es válida.')
+    tables = set()
+    for position in range(12, start, 16):
+        tag, _, offset, length = struct.unpack('>4sIII', data[position:position + 16])
+        if length and (offset < start or offset + length > len(data)):
+            raise ValueError('La fuente está incompleta o dañada.')
+        tables.add(tag)
+    if not {b'cmap', b'head'} <= tables:
+        raise ValueError('La fuente no tiene letras que IRIS pueda usar.')
+
+
+def _validate_woff2(data: bytes) -> None:
     flavor, length, tables, reserved, sfnt, compressed = struct.unpack('>IIHHII', data[4:24])
     if flavor not in (0x00010000, 0x4F54544F) or length != len(data) or not 1 <= tables <= 256 or reserved:
         raise ValueError('La cabecera de la fuente WOFF2 no es válida.')
@@ -82,7 +110,8 @@ class FontStore(ProfileSqliteStore):
             row = conn.execute('SELECT data FROM fonts WHERE id=?', (key,)).fetchone()
             if not row:
                 return None
-            data = bytes(row[0]); validate_font(data)
+            data = bytes(row[0])
+            validate_font(data)
             if 'font_' + hashlib.sha256(data).hexdigest() != key:
                 raise FontStoreError('La fuente guardada cambió.')
             return data
@@ -132,7 +161,7 @@ def create_theme_fonts_router(home: Callable[[], Path]):
             data = bytearray()
             async for chunk in request.stream():
                 if len(data) + len(chunk) > MAX_FONT_BYTES:
-                    raise HTTPException(413, 'Selecciona una fuente WOFF2 de hasta 2 MB.')
+                    raise HTTPException(413, WRONG_FILE)
                 data.extend(chunk)
             data = bytes(data)
             validate_font(data)
@@ -149,7 +178,7 @@ def create_theme_fonts_router(home: Callable[[], Path]):
             current = store(); data = current.get(key) if current else None
             if data is None:
                 raise HTTPException(404, 'La fuente ya no está en este perfil. Elige otra en Theme Studio.')
-            return Response(data, media_type='font/woff2', headers={'X-Content-Type-Options': 'nosniff'})
+            return Response(data, media_type=MEDIA_TYPES[data[:4]], headers={'X-Content-Type-Options': 'nosniff'})
         except (FontStoreError, ValueError, OSError, sqlite3.Error):
             return failure(None)
 

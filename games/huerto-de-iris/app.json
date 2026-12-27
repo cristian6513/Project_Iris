@@ -1,0 +1,157 @@
+{
+  "schema": "iris.app-manifest/v1",
+  "sdkVersion": 2,
+  "id": "huerto-de-iris",
+  "name": "Huerto de Iris",
+  "version": "0.3.1",
+  "description": "Siete plantas, metas y copias de tu partida; Iris te ayuda a cuidar el huerto",
+  "icon": "sparkle",
+  "accent": "amber",
+  "presentation": "window",
+  "window": {
+    "width": 1040,
+    "height": 720
+  },
+  "launcher": {
+    "visible": true,
+    "order": 911
+  },
+  "ui": {
+    "entry": "main.js",
+    "style": "style.css"
+  },
+  "widgets": [
+    {
+      "id": "huerto-de-iris.resumen",
+      "name": "Huerto de Iris",
+      "entry": "widget.js",
+      "style": "widget.css",
+      "size": "compact",
+      "configVersion": 1,
+      "preview": {
+        "layout": "summary",
+        "title": "Huerto de Iris",
+        "subtitle": "Ejemplo · 2 listas para cosechar",
+        "items": [
+          {
+            "label": "Lunabaya",
+            "detail": "Lista"
+          },
+          {
+            "label": "Nubecilla",
+            "detail": "Faltan 12 min"
+          }
+        ]
+      }
+    }
+  ],
+  "extension": {
+    "schema": "iris.app-extension/v1",
+    "python": "main.py",
+    "skill": true,
+    "operations": [
+      {
+        "action": "get_state",
+        "label": "Ver el huerto: parcelas, semillas, cesta y monedas",
+        "effect": "read",
+        "arguments": {},
+        "audience": "all"
+      },
+      {
+        "action": "plant",
+        "label": "Sembrar una semilla que ya tienes en una parcela vacía",
+        "effect": "local",
+        "arguments": {
+          "plot": "integer",
+          "crop": "string",
+          "by": "string"
+        },
+        "audience": "all"
+      },
+      {
+        "action": "water",
+        "label": "Regar una parcela (0 = todas) para que crezca más rápido",
+        "effect": "local",
+        "arguments": {
+          "plot": "integer",
+          "by": "string"
+        },
+        "audience": "all"
+      },
+      {
+        "action": "harvest",
+        "label": "Cosechar una parcela lista (0 = todo lo listo)",
+        "effect": "local",
+        "arguments": {
+          "plot": "integer",
+          "by": "string"
+        },
+        "audience": "all"
+      },
+      {
+        "action": "iris_cuidar",
+        "label": "Cuidado diario de Iris: acelera lo que crece y regala semillas (una vez al día)",
+        "effect": "local",
+        "arguments": {
+          "nota": "string"
+        },
+        "audience": "iris"
+      },
+      {
+        "action": "dejar_nota",
+        "label": "Dejar una sugerencia corta de Iris en el huerto",
+        "effect": "local",
+        "arguments": {
+          "texto": "string"
+        },
+        "audience": "iris"
+      },
+      {
+        "action": "buy_seeds",
+        "label": "Comprar semillas con monedas",
+        "effect": "local",
+        "arguments": {
+          "crop": "string",
+          "amount": "integer"
+        },
+        "audience": "ui"
+      },
+      {
+        "action": "sell",
+        "label": "Vender cosechas de la cesta",
+        "effect": "local",
+        "arguments": {
+          "crop": "string",
+          "amount": "integer"
+        },
+        "audience": "ui"
+      },
+      {
+        "action": "buy_upgrade",
+        "label": "Comprar una mejora con cosechas",
+        "effect": "local",
+        "arguments": {
+          "upgrade": "string"
+        },
+        "audience": "ui"
+      },
+      {
+        "action": "reset",
+        "label": "Empezar un huerto nuevo",
+        "effect": "local",
+        "arguments": {},
+        "audience": "ui"
+      },
+      {
+        "action": "gestionar_datos",
+        "label": "Gestionar copias de seguridad y datos personales",
+        "effect": "local",
+        "arguments": {
+          "command": "string",
+          "data": "object"
+        },
+        "audience": "ui"
+      }
+    ]
+  }
+}

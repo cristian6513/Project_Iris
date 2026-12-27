@@ -54,6 +54,7 @@ class InstallRequest:
     python: bool
     skill: bool
     app_open: bool = False
+    included: bool = False  # it comes with IRIS (core.included_games)
 
 
 @dataclass(frozen=True, slots=True)
@@ -141,7 +142,8 @@ def dialog_text(request: InstallRequest | PluginRequest | UninstallRequest) -> s
         lines.append("También añade una skill para que Iris sepa usarla.")
     if request.app_open:
         lines.append("Está abierta: se reiniciará y perderás lo que no hayas guardado en ella.")
-    lines += ["", "Instala solo apps de personas en las que confíes.",
+    lines += ["", "Esta app viene con IRIS: no se descarga nada." if request.included
+              else "Instala solo apps de personas en las que confíes.",
               "Si no lo pediste tú en Iris Store, pulsa Cancelar."]
     return "\n".join(lines)
 

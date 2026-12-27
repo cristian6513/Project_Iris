@@ -6,13 +6,18 @@ import json
 import os
 from pathlib import Path
 import re
+import secrets
 import stat
+import time
+from datetime import datetime
 
 import yaml
 
 from core.profile_paths import _plain_directory, validate_profile_home
 
 MAX_COMPONENT_BYTES = 1024 * 1024
+# In IRIS' profile, outside the engine's skills: a guide found changed, before the new one replaces it.
+KEPT_GUIDES = 'guias-cambiadas'
 PART = re.compile(r'[a-z0-9][a-z0-9_-]{0,63}')
 
 
@@ -159,8 +164,70 @@ def decode_files(files):
     return None if files is None else {key: base64.b64decode(value, validate=True) for key, value in files.items()}
 
 
+def is_app_guide(files: dict[str, bytes], app_id: str) -> bool:
+    """Whether a folder found at an app's guide holds one: its SKILL.md still names that app.
+
+    An empty folder counts (there is nothing in it to lose). Anything else of that name is
+    somebody's own and stays where it is.
+    """
+    if not files:
+        return True
+    lines = files.get('SKILL.md', b'').decode('utf-8', 'replace').replace('\ufeff', '').splitlines()
+    if not lines or lines[0].strip() != '---' or '---' not in [line.strip() for line in lines[1:]]:
+        return False
+    end = [line.strip() for line in lines].index('---', 1)
+    try:
+        fields = yaml.safe_load('\n'.join(lines[1:end]))
+        name = fields.get('name') if isinstance(fields, dict) else None
+    except yaml.YAMLError:  # an edit may have broken the header: its name line is enough
+        name = next((line.partition(':')[2].strip().strip('"\'') for line in lines[1:end] if line.startswith('name:')), None)
+    return name == f'iris-app-{app_id}'
+
+
+def keep_guide_copy(profile: Path, name: str, files: dict[str, bytes]) -> Path:
+    """Save a changed guide in ``<IRIS profile>/guias-cambiadas/<name>/<date>`` and return that folder.
+
+    The same content is saved once, so an operation tried again after a cut adds nothing. The copy
+    gets its name only when it is complete.
+    """
+    root = profile / KEPT_GUIDES / name
+    _plain_directory(root, profile)
+    if root.exists():
+        for saved in sorted(root.iterdir()):
+            if saved.is_dir() and not saved.name.startswith('.'):
+                try:
+                    if read_tree(saved, profile) == files:
+                        return saved
+                except (OSError, ValueError):
+                    continue
+    moment = datetime.now().strftime('%Y-%m-%d %H.%M.%S')
+    staged = root / f'.{secrets.token_hex(8)}'
+    write_tree(staged, files, profile)
+    for number in range(1, 100):
+        target = root / (moment if number == 1 else f'{moment} ({number})')
+        if not target.exists():
+            return staged.rename(target)
+    raise OSError('No se pudo guardar la copia de la guía.')
+
+
+def _rename(source: Path, target: Path):
+    # Windows refuses while somebody reads a file inside; the engine opens guides for an instant.
+    for attempt in range(8):
+        try:
+            source.rename(target)
+            return
+        except PermissionError:
+            if attempt == 7:
+                raise
+            time.sleep(0.05)
+
+
 class SkillChange:
-    """Journaled rename. DB installation identity decides recovery after a crash."""
+    """Journaled rename. DB installation identity decides recovery after a crash.
+
+    ``old`` is what the folder really holds when the change starts, also when that is not what the
+    installed version brought: whoever creates the change saves a copy first (``keep_guide_copy``).
+    """
     def __init__(self, home: Path, app_id: str, old, new, token: str):
         if not re.fullmatch(r'[a-z][a-z0-9-]{1,31}', app_id) or not re.fullmatch(r'ins_[0-9a-f]{32}', token):
             raise ValueError('Propietario de skill no válido.')
@@ -172,9 +239,8 @@ class SkillChange:
         self.old, self.new = old, new
 
     def preflight(self):
-        actual = read_tree(self.folder, self.home)
-        if actual != self.old:
-            raise ValueError(f'La skill {self.name} existe o fue modificada por ti. Se conservó; resuelve el conflicto antes de actualizar.')
+        if read_tree(self.folder, self.home) != self.old:
+            raise ValueError('La guía de esta app cambió en este momento. Se conservó; vuelve a intentarlo.')
         for folder in (self.backup, self.staged):
             if read_tree(folder, self.home) is not None:
                 raise ValueError('Hay una operación de skill pendiente de recuperar.')
@@ -184,39 +250,38 @@ class SkillChange:
         if self.new is not None:
             write_tree(self.staged, self.new, self.home)
         if self.old is not None:
-            self.folder.rename(self.backup)
+            _rename(self.folder, self.backup)
         if self.new is not None:
-            self.staged.rename(self.folder)
+            _rename(self.staged, self.folder)
 
-    def recover(self, committed: bool):
-        target = self.new if committed else self.old
-        actual = read_tree(self.folder, self.home)
-        backup = read_tree(self.backup, self.home)
-        staged = read_tree(self.staged, self.home)
-        if actual != target:
-            allowed = self.old if committed else self.new
-            if actual is not None:
-                if actual != allowed:
-                    raise ValueError('La skill cambió durante la recuperación; se conservó.')
-                remove_tree(self.folder, actual, self.home)
+    def _from_this_change(self, files: dict[str, bytes]) -> bool:
+        """Every file is one the journal holds, whole or cut short while it was written or deleted."""
+        return all(any(source is not None and name in source and source[name].startswith(data)
+                       for source in (self.old, self.new)) for name, data in files.items())
+
+    def _clear(self, folder: Path, keep):
+        files = read_tree(folder, self.home)
+        if files is None:
+            return
+        if not self._from_this_change(files):
+            if keep is None:
+                raise ValueError('La skill cambió durante la recuperación; se conservó.')
+            keep(files)
+        remove_tree(folder, files, self.home)
+
+    def recover(self, committed: bool, keep=None):
+        """Finish the change or undo it, from any point where it was cut.
+
+        ``keep`` receives files that belong to neither version (something wrote there meanwhile)
+        before they are removed; without it they are a conflict and everything stays.
+        """
+        target, prepared = (self.new, self.staged) if committed else (self.old, self.backup)
+        if read_tree(self.folder, self.home) != target:
+            self._clear(self.folder, keep)
             if target is not None:
-                if not committed and backup == target:
-                    self.backup.rename(self.folder)
-                    backup = None
-                elif committed and staged == target:
-                    self.staged.rename(self.folder)
-                    staged = None
+                if read_tree(prepared, self.home) == target:
+                    _rename(prepared, self.folder)
                 else:
                     write_tree(self.folder, target, self.home)
-        if backup is not None:
-            if backup != self.old:
-                raise ValueError('La copia de recuperación fue modificada; se conservó.')
-            remove_tree(self.backup, backup, self.home)
-        if staged is not None:
-            # A crash can interrupt write_tree before every staged file is
-            # complete. The journal owns precisely these names and byte prefixes;
-            # anything else is a conflict and is retained.
-            if self.new is None or any(name not in self.new or not self.new[name].startswith(data)
-                                       for name, data in staged.items()):
-                raise ValueError('La copia preparada fue modificada; se conservó.')
-            remove_tree(self.staged, staged, self.home)
+        self._clear(self.backup, keep)
+        self._clear(self.staged, keep)

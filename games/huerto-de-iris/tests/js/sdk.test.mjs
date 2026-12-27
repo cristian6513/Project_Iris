@@ -1,0 +1,53 @@
+// node --test tests/js — medición de Core y reglas de askIris (copia de las pruebas de Iris Chess 0.3.0).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { pyJson, sdkJsonBytes, askProblem, clip } from '../../ui/sdk.js';
+
+const PY = process.env.PYTHON || 'python3';
+const SAMPLES = [
+  {},
+  { a: 1, b: [1, 2, { c: 'x' }], d: null, e: true, f: false },
+  { texto: 'ñandú «comillas» — guion', emoji: '😀👍🏽', ctrl: '\u0000\u0001\u001f\u007f\t\n\r\b\f', q: '"\\/' },
+  { fen: 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq e6 0 2', ply: 2, f: 1.5, neg: -3, big: 1e21, small: 1e-7, x: 0.0001, y: 123456.789, z: 1.5e16, w: 2.5e-5, h: 1e16, k: -0.5 },
+  ['ñ', '😀', '', ' '],
+  'solo texto',
+  12,
+];
+
+test('pyJson = json.dumps(ensure_ascii=True) de Python, mismos bytes', () => {
+  const py = execFileSync(PY, ['-c', `
+import json, sys
+for line in sys.stdin:
+    v = json.loads(line)
+    print(json.dumps(v, ensure_ascii=True, allow_nan=False))
+`], { input: SAMPLES.map((v) => JSON.stringify(v)).join('\n') + '\n' }).toString().trim().split(/\r?\n/); // Windows: print() escribe CRLF
+  SAMPLES.forEach((v, i) => {
+    assert.equal(pyJson(v), py[i], JSON.stringify(v));
+    assert.equal(sdkJsonBytes(v), Buffer.byteLength(py[i], 'utf8'));
+  });
+});
+
+test('ñ cuenta 6 bytes y 😀 cuenta 12 (como dicen los documentos)', () => {
+  assert.equal(sdkJsonBytes('ñ') - sdkJsonBytes(''), 6);
+  assert.equal(sdkJsonBytes('😀') - sdkJsonBytes(''), 12);
+});
+
+test('askProblem: 1–300 caracteres, sin «/» inicial, data ≤ 4096 bytes', () => {
+  assert.equal(askProblem({ text: 'Te toca' }), null);
+  assert.match(askProblem({ text: '' }), /1 a 300/);
+  assert.match(askProblem({ text: 'x'.repeat(301) }), /1 a 300/);
+  assert.equal(askProblem({ text: 'x'.repeat(300) }), null);
+  assert.match(askProblem({ text: '/nuevo' }), /\//);
+  assert.match(askProblem({ text: 5 }), /texto/);
+  assert.match(askProblem({ text: 'ok', data: { s: 'ñ'.repeat(700) } }), /4096/); // 700×6 > 4096
+  assert.equal(askProblem({ text: 'ok', data: { s: 'n'.repeat(4000) } }), null);
+  assert.match(askProblem({ text: 'ok', data: { n: NaN } }), /JSON/);
+});
+
+test('clip no parte emojis y respeta .length', () => {
+  const s = clip('😀'.repeat(200), 300);
+  assert.ok(s.length <= 300);
+  assert.ok(!/[\ud800-\udbff]…$/.test(s));
+  assert.equal(clip('corto', 300), 'corto');
+});

@@ -303,6 +303,167 @@ face = [
 "share/iris-os/builder/sdk2/skill" = [
     "examples/apps/contador/skill/SKILL.md",
 ]
+# The games and readers that come with IRIS (core/included_games.py), without their tests.
+"share/iris-os/games/iris-chess" = [
+    "games/iris-chess/app.json",
+    "games/iris-chess/LICENSE",
+    "games/iris-chess/NOTICE.md",
+]
+"share/iris-os/games/iris-chess/ui" = [
+    "games/iris-chess/ui/board3d.js",
+    "games/iris-chess/ui/main.js",
+    "games/iris-chess/ui/math.js",
+    "games/iris-chess/ui/model.js",
+    "games/iris-chess/ui/pieces.js",
+    "games/iris-chess/ui/sdk.js",
+    "games/iris-chess/ui/style.css",
+    "games/iris-chess/ui/widget.css",
+    "games/iris-chess/ui/widget.js",
+]
+"share/iris-os/games/iris-chess/backend" = [
+    "games/iris-chess/backend/ai.py",
+    "games/iris-chess/backend/chess.py",
+    "games/iris-chess/backend/main.py",
+]
+"share/iris-os/games/iris-chess/skill" = [
+    "games/iris-chess/skill/SKILL.md",
+]
+"share/iris-os/games/huerto-de-iris" = [
+    "games/huerto-de-iris/app.json",
+    "games/huerto-de-iris/LICENSE",
+    "games/huerto-de-iris/NOTICE.md",
+]
+"share/iris-os/games/huerto-de-iris/ui" = [
+    "games/huerto-de-iris/ui/data-tools.js",
+    "games/huerto-de-iris/ui/main.js",
+    "games/huerto-de-iris/ui/model.js",
+    "games/huerto-de-iris/ui/plants.js",
+    "games/huerto-de-iris/ui/sdk.js",
+    "games/huerto-de-iris/ui/style.css",
+    "games/huerto-de-iris/ui/widget.css",
+    "games/huerto-de-iris/ui/widget.js",
+]
+"share/iris-os/games/huerto-de-iris/backend" = [
+    "games/huerto-de-iris/backend/data_tools.py",
+    "games/huerto-de-iris/backend/main.py",
+]
+"share/iris-os/games/huerto-de-iris/skill" = [
+    "games/huerto-de-iris/skill/SKILL.md",
+]
+"share/iris-os/games/iris-corre" = [
+    "games/iris-corre/app.json",
+    "games/iris-corre/LICENSE",
+    "games/iris-corre/NOTICE",
+]
+"share/iris-os/games/iris-corre/ui/audio" = [
+    "games/iris-corre/ui/audio/salto-de-neon.json",
+]
+"share/iris-os/games/iris-corre/ui" = [
+    "games/iris-corre/ui/boss_fx.js",
+    "games/iris-corre/ui/game.js",
+    "games/iris-corre/ui/main.js",
+    "games/iris-corre/ui/sound.js",
+    "games/iris-corre/ui/sprites.js",
+    "games/iris-corre/ui/style.css",
+    "games/iris-corre/ui/theme.js",
+]
+"share/iris-os/games/iris-corre/ui/sprites" = [
+    "games/iris-corre/ui/sprites/chip.png",
+    "games/iris-corre/ui/sprites/dron.png",
+    "games/iris-corre/ui/sprites/escudo.png",
+    "games/iris-corre/ui/sprites/fondo-ciudad.png",
+    "games/iris-corre/ui/sprites/fondo-metro-alto.png",
+    "games/iris-corre/ui/sprites/fondo-metro-suelo.png",
+    "games/iris-corre/ui/sprites/fondo-servidor-alto.webp",
+    "games/iris-corre/ui/sprites/fondo-servidor-suelo.png",
+    "games/iris-corre/ui/sprites/fondo-suelo.png",
+    "games/iris-corre/ui/sprites/fondo-tejados-alto.png",
+    "games/iris-corre/ui/sprites/fondo-tejados-suelo.png",
+    "games/iris-corre/ui/sprites/iris-hurt.png",
+    "games/iris-corre/ui/sprites/iris-idle.png",
+    "games/iris-corre/ui/sprites/iris-jump.png",
+    "games/iris-corre/ui/sprites/iris-run.png",
+    "games/iris-corre/ui/sprites/jefe-laser.png",
+    "games/iris-corre/ui/sprites/jefe-nucleo.png",
+    "games/iris-corre/ui/sprites/jefe-pulso.png",
+    "games/iris-corre/ui/sprites/jefe.png",
+    "games/iris-corre/ui/sprites/pu-alas.png",
+    "games/iris-corre/ui/sprites/pu-iman.png",
+    "games/iris-corre/ui/sprites/pu-reloj.png",
+    "games/iris-corre/ui/sprites/saltarin.png",
+    "games/iris-corre/ui/sprites/virus.png",
+    "games/iris-corre/ui/sprites/volador.png",
+]
+"share/iris-os/games/iris-corre/backend" = [
+    "games/iris-corre/backend/main.py",
+]
+"share/iris-os/games/lector-documentos" = [
+    "games/lector-documentos/app.json",
+    "games/lector-documentos/LICENSE",
+    "games/lector-documentos/NOTICE",
+]
+"share/iris-os/games/lector-documentos/ui" = [
+    "games/lector-documentos/ui/contents.js",
+    "games/lector-documentos/ui/data-tools.js",
+    "games/lector-documentos/ui/files.js",
+    "games/lector-documentos/ui/icons.js",
+    "games/lector-documentos/ui/main.js",
+    "games/lector-documentos/ui/model.js",
+    "games/lector-documentos/ui/reading-focus.js",
+    "games/lector-documentos/ui/render.js",
+    "games/lector-documentos/ui/sample.js",
+    "games/lector-documentos/ui/sdk.js",
+    "games/lector-documentos/ui/style.css",
+    "games/lector-documentos/ui/widget.css",
+    "games/lector-documentos/ui/widget.js",
+]
+"share/iris-os/games/lector-documentos/ui/formats" = [
+    "games/lector-documentos/ui/formats/common.js",
+    "games/lector-documentos/ui/formats/detect.js",
+    "games/lector-documentos/ui/formats/odf.js",
+    "games/lector-documentos/ui/formats/ooxml.js",
+    "games/lector-documentos/ui/formats/plain.js",
+    "games/lector-documentos/ui/formats/xml.js",
+    "games/lector-documentos/ui/formats/zip.js",
+]
+"share/iris-os/games/lector-documentos/backend" = [
+    "games/lector-documentos/backend/data_tools.py",
+    "games/lector-documentos/backend/main.py",
+]
+"share/iris-os/games/lector-documentos/skill" = [
+    "games/lector-documentos/skill/SKILL.md",
+]
+"share/iris-os/games/lector-pdf" = [
+    "games/lector-pdf/app.json",
+    "games/lector-pdf/LICENSE",
+    "games/lector-pdf/LICENCIAS-TERCEROS.md",
+    "games/lector-pdf/NOTICE",
+]
+"share/iris-os/games/lector-pdf/ui" = [
+    "games/lector-pdf/ui/data-tools.js",
+    "games/lector-pdf/ui/files.js",
+    "games/lector-pdf/ui/icons.js",
+    "games/lector-pdf/ui/main.js",
+    "games/lector-pdf/ui/model.js",
+    "games/lector-pdf/ui/pdf-lib.min.js",
+    "games/lector-pdf/ui/pdf.min.js",
+    "games/lector-pdf/ui/pdf.worker.min.js",
+    "games/lector-pdf/ui/reading-focus.js",
+    "games/lector-pdf/ui/sample.js",
+    "games/lector-pdf/ui/save.js",
+    "games/lector-pdf/ui/sdk.js",
+    "games/lector-pdf/ui/style.css",
+    "games/lector-pdf/ui/widget.css",
+    "games/lector-pdf/ui/widget.js",
+    "games/lector-pdf/ui/worker-provenance.json",
+]
+"share/iris-os/games/lector-pdf/backend" = [
+    "games/lector-pdf/backend/data_tools.py",
+    "games/lector-pdf/backend/main.py",
+]
+"share/iris-os/games/lector-pdf/skill" = [
+    "games/lector-pdf/skill/SKILL.md",
+]
 
 [tool.ruff]
 target-version = "py311"

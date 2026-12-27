@@ -633,3 +633,51 @@ test('plugins: long lists are cut at eight names', () => {
     assert.equal(listText('Herramientas', names), 'Herramientas: t0, t1, t2, t3, t4, t5, t6, t7… (10)');
     assert.equal(listText('Herramientas', ['a']), 'Herramientas: a');
 });
+
+test('what Core has to say about an install (a guide it replaced) is shown with the result', async () => {
+    const warning = 'La guía de esta app había cambiado; IRIS puso la nueva y guardó la que había en la carpeta «x».';
+    core({ 'POST /api/app-packages/install': async () => ({ ok: true, json: async () => ({ installed: INSTALLED, warnings: [warning] }) }) });
+    const { root } = await mounted({ refreshApps: async () => ({ ok: true, added: [], removed: [], updated: ['demo'] }) });
+    await chooseZip(root);
+    await root.find('install').click(); await settle();
+    assert.match(root.text(), /ya está en Aplicaciones\./);
+    assert.ok(root.text().includes(warning));
+});
+
+const CHESS = { id: 'iris-chess', name: 'Iris Chess', version: '0.4.1', description: 'Ajedrez 3D', icon: 'sparkle', accent: 'cyan' };
+
+test('a game of IRIS the person removed comes back with one button and the Windows dialog', async () => {
+    let state = 'removed';
+    const reply = (status, data) => ({ ok: status < 300, status, json: async () => data });
+    const installed = { ...INSTALLED, id: CHESS.id, version: CHESS.version, included: true, manifest: { ...CHESS, widgets: [] } };
+    const answers = [reply(409, { error: { message: 'No se instaló.' } }), reply(200, { installed })];
+    const calls = core({
+        'GET /api/app-packages': () => reply(200, { apps: state === 'installed' ? [installed] : [], included: { working: false, games: [{ ...CHESS, state }] } }),
+        'POST /api/app-packages/inspect/iris-chess': () => reply(200, { token: 'g'.repeat(43), app: { ...APP, ...CHESS, widgets: [] } }),
+        'POST /api/app-packages/install': () => { const answer = answers.shift(); if (answer.ok) state = 'installed'; return answer; },
+    });
+    const { root } = await mounted({ refreshApps: async () => ({ ok: true }) });
+    assert.equal(root.find('recover-iris-chess').textContent, 'Recuperar');
+    await root.find('recover-iris-chess').click(); await settle();
+    assert.equal(root.find('error').textContent, 'No se instaló.');
+    assert.equal(root.find('review'), undefined, 'no review to read: it came with IRIS');
+    await root.find('recover-iris-chess').click(); await settle(); await settle();
+    assert.equal(JSON.parse(calls.filter((call) => call.url.endsWith('/install')).at(-1).init.body).token, 'g'.repeat(43));
+    assert.match(root.find('status').textContent, /«Iris Chess» ya está en Aplicaciones/);
+    assert.equal(root.find('games'), undefined, 'nothing left to recover');
+    assert.match(root.find('row-meta').textContent, /^Viene con IRIS · versión 0\.4\.1/);
+});
+
+test('games being prepared, or that could not be installed, say so', async () => {
+    const included = (state) => core({ 'GET /api/app-packages': () => ({ ok: true, json: async () => ({ apps: [], included: { games: [{ ...CHESS, state }] } }) }) });
+    included('coming');
+    let { root } = await mounted();
+    assert.match(root.find('games-note').textContent, /preparando/);
+    assert.equal(root.find('recover-iris-chess'), undefined);
+    included('missing');
+    ({ root } = await mounted());
+    assert.equal(root.find('recover-iris-chess').textContent, 'Instalar');
+    included('installed');
+    ({ root } = await mounted());
+    assert.equal(root.find('games'), undefined);
+});

@@ -1,0 +1,365 @@
+{
+ "run": {
+  "frames": 9,
+  "w": 128,
+  "h": 140,
+  "ms": [
+   120,
+   120,
+   120,
+   120,
+   120,
+   120,
+   120,
+   120,
+   120
+  ],
+  "scale": 0.3035,
+  "source": "g2"
+ },
+ "jump": {
+  "frames": 4,
+  "w": 128,
+  "h": 140,
+  "ms": [
+   150,
+   150,
+   150,
+   150
+  ],
+  "scale": 0.2082,
+  "source": "g1"
+ },
+ "idle": {
+  "frames": 6,
+  "w": 128,
+  "h": 140,
+  "ms": [
+   240,
+   240,
+   240,
+   240,
+   240,
+   240
+  ],
+  "scale": 0.2435,
+  "source": "g3"
+ },
+ "hurt": {
+  "frames": 6,
+  "w": 128,
+  "h": 140,
+  "ms": [
+   170,
+   170,
+   170,
+   170,
+   170,
+   170
+  ],
+  "scale": 0.1938,
+  "source": "g4"
+ },
+ "virus": {
+  "frames": 6,
+  "cell": 96,
+  "ms": [
+   190,
+   190,
+   190,
+   190,
+   190,
+   190
+  ],
+  "source": "GIF 512x512 de Cristian (01M6PR17…), recorte común 57,46–451,453 para que el latido no se mueva",
+  "dibujo_mundo": 56,
+  "choque_radio": 12
+ },
+ "fondo": {
+  "source": "PNG 2172x724 de Cristian (01M6PRB1…)",
+  "recorte": "0,0–2172,640",
+  "escala": "2036x600, 128 colores sin tramado",
+  "capas": {
+   "fondo-ciudad.png": "filas 0–424",
+   "fondo-suelo.png": "filas 424–600"
+  },
+  "suelo_y_mundo": 241
+ },
+ "chip": {
+  "size": [
+   418,
+   627
+  ],
+  "frames": 6,
+  "ms": 180,
+  "union": [
+   57,
+   173,
+   361,
+   480
+  ],
+  "crop": [
+   54,
+   171,
+   365,
+   482
+  ],
+  "cell": 64,
+  "bytes": 49680,
+  "source": "GIF de Cristian (01M6PSVN97…), microchip morado/cian",
+  "dibujo_mundo": 30
+ },
+ "escudo": {
+  "size": [
+   512,
+   512
+  ],
+  "frames": 6,
+  "ms": 180,
+  "union": [
+   62,
+   57,
+   448,
+   454
+  ],
+  "crop": [
+   54,
+   55,
+   455,
+   456
+  ],
+  "cell": 64,
+  "bytes": 40874,
+  "source": "GIF de Cristian (01M6PSVN9A…), escudo cian/azul",
+  "dibujo_mundo": 24,
+  "hud_px": 20
+ },
+ "v030": {
+  "virus.png": {
+   "source": "virus.png de 0.2.1 (GIF de Cristian)",
+   "flip": true,
+   "bytes": 81392
+  },
+  "volador.png": {
+   "source": "098d4c7eddaee9e2bd8db05e827000dee55919d1c3c4197614e4892f3a976189.gif",
+   "frames": 6,
+   "ms": [
+    120,
+    120,
+    120,
+    120,
+    120,
+    120
+   ],
+   "crop": [
+    63,
+    131,
+    396,
+    464
+   ],
+   "cell": [
+    96,
+    96
+   ],
+   "scale": 0.2823,
+   "bytes": 79377,
+   "flip": false
+  },
+  "saltarin.png": {
+   "source": "94886e189a8f6de0e092e5d4f9ff242f58b2d1f1d0d3b54be253a9e1e61c8b76.gif",
+   "frames": 6,
+   "ms": [
+    140,
+    140,
+    140,
+    140,
+    140,
+    140
+   ],
+   "crop": [
+    37,
+    171,
+    381,
+    498
+   ],
+   "cell": [
+    112,
+    80
+   ],
+   "scale": 0.2385,
+   "bytes": 49652,
+   "flip": false
+  },
+  "dron.png": {
+   "source": "38fd928de96ed8c8089a1b28ecebc9c314c843a47ac8b91b44be3ee82ab323b5.gif",
+   "frames": 6,
+   "ms": [
+    110,
+    110,
+    110,
+    110,
+    110,
+    110
+   ],
+   "crop": [
+    42,
+    98,
+    468,
+    426
+   ],
+   "cell": [
+    112,
+    80
+   ],
+   "scale": 0.2378,
+   "bytes": 70766,
+   "flip": false
+  },
+  "jefe.png": {
+   "source": "ed267c954fec79a533f90ca3532cdd65a13c7ac32fde27482aa50f9b8012003f.gif",
+   "frames": 6,
+   "ms": [
+    140,
+    140,
+    140,
+    140,
+    140,
+    140
+   ],
+   "crop": [
+    23,
+    18,
+    486,
+    483
+   ],
+   "cell": [
+    192,
+    192
+   ],
+   "scale": 0.4086,
+   "bytes": 65530,
+   "flip": false
+  },
+  "pu-iman.png": {
+   "source": "0809019066d769c1bf2dc7ba40d9a6932376d3cde27928c3efc9475e6d8c5143.png",
+   "crop": [
+    366,
+    283,
+    917,
+    948
+   ],
+   "size": 64,
+   "bytes": 7002
+  },
+  "pu-reloj.png": {
+   "source": "f1ce30468ec8326274e38d4795bacac16b57be2fd8523b1b64d0d0169e597698.png",
+   "crop": [
+    261,
+    237,
+    992,
+    1038
+   ],
+   "size": 64,
+   "bytes": 7972
+  },
+  "pu-alas.png": {
+   "source": "5bc1e6bbe1c6897ac613ded822558c1bf90f88e0d51a92e44b5d0d2dd172a06f.png",
+   "crop": [
+    118,
+    349,
+    1136,
+    901
+   ],
+   "size": 64,
+   "bytes": 4164
+  },
+  "fondo-tejados": {
+   "source": "51dd17d4a04489204ae5ef184ca82bb511d09fcd9596f558bce41703dca8a8a7.png",
+   "crop_top": 74,
+   "scale": 0.9234,
+   "pies_fila_original": 596,
+   "capa_fila_original": 572,
+   "capas": {
+    "alto": {
+     "file": "fondo-tejados-alto.png",
+     "w": 1878,
+     "h": 460,
+     "y": 0,
+     "speed": 0.3,
+     "bytes": 187864,
+     "periodo": 1878,
+     "error_union": 31.69
+    },
+    "suelo": {
+     "file": "fondo-tejados-suelo.png",
+     "w": 1839,
+     "h": 140,
+     "y": 230,
+     "speed": 1.0,
+     "bytes": 18442,
+     "periodo": 1839,
+     "error_union": 2.05
+    }
+   }
+  },
+  "fondo-metro": {
+   "source": "bab929e2a60a9b653d56f358bf8b5386921a22cd58aba381e0e279173102c95a.png",
+   "crop_top": 155,
+   "scale": 1.0547,
+   "pies_fila_original": 612,
+   "capa_fila_original": 540,
+   "capas": {
+    "alto": {
+     "file": "fondo-metro-alto.png",
+     "w": 2126,
+     "h": 406,
+     "y": 0,
+     "speed": 0.3,
+     "bytes": 176857,
+     "periodo": 2126,
+     "error_union": 18.66
+    },
+    "suelo": {
+     "file": "fondo-metro-suelo.png",
+     "w": 2151,
+     "h": 194,
+     "y": 203,
+     "speed": 1.0,
+     "bytes": 95349,
+     "periodo": 2151,
+     "error_union": 10.06
+    }
+   }
+  },
+  "fondo-servidor": {
+   "source": "cd616b2bd51f18a965fc7e8f5f375470ecce74e81407af56048b9b29de4c73c4.png",
+   "crop_top": 175,
+   "scale": 1.093,
+   "pies_fila_original": 616,
+   "capa_fila_original": 588,
+   "capas": {
+    "alto": {
+     "file": "fondo-servidor-alto.webp",
+     "w": 2089,
+     "h": 450,
+     "y": 0,
+     "speed": 0.3,
+     "bytes": 229704,
+     "periodo": 2089,
+     "error_union": 23.01
+    },
+    "suelo": {
+     "file": "fondo-servidor-suelo.png",
+     "w": 2127,
+     "h": 150,
+     "y": 225,
+     "speed": 1.0,
+     "bytes": 56103,
+     "periodo": 2127,
+     "error_union": 10.58
+    }
+   }
+  },
+  "nota": "Generado con corre-src/v030/build_assets.py (fuera del paquete). Enemigos y jefe: recorte común a los 6 cuadros, Lanczos, alfa < 28 → 0. Iconos: ya traían transparencia (sin fondo blanco ni halo claro). Fondos: recorte superior y escala para que los pies (fila original) caigan en y = 241 del mundo; capa alta (parallax 0,3) y capa de suelo (1); cada capa se cierra en su mejor periodo con una mezcla de 128 columnas; 64 colores. El GIF animado de tejados (715 × 353) no se usa: menos resolución, no se repite en horizontal y 6 cuadros de fondo completo pasarían el límite de 2 MiB de la interfaz."
+ }
+}

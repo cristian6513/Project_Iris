@@ -41,7 +41,7 @@ export function createApp(context) {
             const row = node('section', '', 'os-home-manager-row');
             // F17: Core's package store says which apps came from a file; only those can be uninstalled, in Iris Store.
             const installed = context.installedApps?.get?.(app.id);
-            row.append(node('h3', app.name), node('p', installed ? `Instalada desde archivo · versión ${installed.version}`
+            row.append(node('h3', app.name), node('p', installed ? `${installed.included ? 'Viene con IRIS' : 'Instalada desde archivo'} · versión ${installed.version}`
                 : 'Incluida con Iris · No se desinstala desde aquí', 'os-home-manager-origin'));
             if (installed) {
                 row.append(button('Desinstalar en Iris Store', `store:${app.id}`, () => openApp('store')));

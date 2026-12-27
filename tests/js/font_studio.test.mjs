@@ -30,7 +30,19 @@ test('invalid data or an obsolete decoder never creates a preview face',async()=
     let finish;const h=setup({decode:()=>new Promise(r=>finish=r)});h.studio.visible=true;
     const reading=h.studio.prepare(file());await flush();h.studio.setVisibility(false);finish({family:'old'});await reading;
     assert.equal(h.faces.size,0);assert.equal(h.studio.staged,null);
-    h.studio.visible=true;await h.studio.prepare({...file(),size:2000001});assert.match(h.root.text(),/2 MB/);assert.equal(h.saved(),0);
+    h.studio.visible=true;await h.studio.prepare({name:'grande.ttf',size:10000001,slice:(a,b)=>new Blob([new Uint8Array([0,1,0,0]),new Uint8Array(b-4)])});assert.match(h.root.text(),/10 MB\. Elige una más ligera/);assert.equal(h.saved(),0);
+});
+test('a TTF or OTF is previewed with its name; a zip, a collection or an unread file says what to do',async()=>{
+    const start=(...codes)=>{const v=new Uint8Array(60);v.set(codes);return v.buffer};
+    for(const [name,buffer] of [['Nunito-Bold.ttf',start(0,1,0,0)],['Nunito-Bold.OTF',start(79,84,84,79)]]){
+        const h=setup();h.studio.visible=true;await h.studio.prepare({name,size:60,arrayBuffer:async()=>buffer});
+        assert.equal(h.studio.staged.label,'Nunito-Bold');assert.equal(h.studio.staged.buffer,buffer);
+    }
+    for(const [arrayBuffer,said] of [[async()=>start(80,75,3,4),/\.zip: ábrelo/],[async()=>start(116,116,99,102),/varias fuentes/],
+        [async()=>start(119,79,70,70),/TTF, OTF o WOFF2/],[async()=>{throw new Error('NotReadableError')},/OneDrive/]]){
+        const h=setup();h.studio.visible=true;await h.studio.prepare({name:'letra',size:60,arrayBuffer});
+        assert.match(h.studio.notice,said);assert.equal(h.studio.staged,null);assert.equal(h.faces.size,0);
+    }
 });
 test('explicit save uploads exact bytes once, and a failed preference commit leaves selection unchanged',async()=>{
     const h=setup({commit:false});h.studio.visible=true;await h.studio.prepare(file());const buffer=h.studio.staged.buffer;

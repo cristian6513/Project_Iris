@@ -1,0 +1,54 @@
+{
+  "schema": "iris.app-manifest/v1",
+  "sdkVersion": 2,
+  "id": "iris-corre",
+  "name": "Iris corre",
+  "version": "0.4.4",
+  "description": "Corre con Iris: salta, agáchate y derrota al jefe virus. Sin conexión.",
+  "icon": "sparkle",
+  "accent": "magenta",
+  "presentation": "window",
+  "window": {
+    "width": 960,
+    "height": 520
+  },
+  "launcher": {
+    "visible": true,
+    "order": 917
+  },
+  "ui": {
+    "entry": "main.js",
+    "style": "style.css"
+  },
+  "extension": {
+    "schema": "iris.app-extension/v1",
+    "python": "main.py",
+    "operations": [
+      {
+        "action": "get_state",
+        "label": "Ver el récord, las partidas y el ajuste de sonido",
+        "effect": "read",
+        "arguments": {},
+        "audience": "ui"
+      },
+      {
+        "action": "guardar_partida",
+        "label": "Guardar los puntos de una partida terminada",
+        "effect": "local",
+        "arguments": {
+          "puntos": "integer"
+        },
+        "audience": "ui"
+      },
+      {
+        "action": "ajustes",
+        "label": "Activar o desactivar el sonido",
+        "effect": "local",
+        "arguments": {
+          "sonido": "boolean"
+        },
+        "audience": "ui"
+      }
+    ]
+  }
+}

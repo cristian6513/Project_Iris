@@ -23,6 +23,11 @@
 /scripts/third-party/*.txt text eol=lf
 /face/vendor/qrcode/*.txt text eol=lf
 /pagina-iris/fonts/*.txt text eol=lf
+# The games and readers that come with IRIS: core/included_games.py pins their bytes, so they are the same on every PC.
+/games/**/LICENSE text eol=lf
+/games/**/NOTICE text eol=lf
+/games/**/*.html text eol=lf
+/games/**/tests/fixtures/** -text
 # Lockfiles are hashed by the runtime pins and the license inventories.
 /scripts/locks/*.txt text eol=lf
 /uv.lock text eol=lf

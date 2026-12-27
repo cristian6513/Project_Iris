@@ -1,0 +1,196 @@
+{
+  "schema": "iris.app-manifest/v1",
+  "sdkVersion": 2,
+  "id": "lector-documentos",
+  "name": "Lector de documentos",
+  "version": "0.3.2",
+  "description": "Lee documentos, hojas y presentaciones con índice y copias de tu progreso",
+  "icon": "notes",
+  "accent": "cyan",
+  "presentation": "window",
+  "window": {
+    "width": 1180,
+    "height": 780
+  },
+  "launcher": {
+    "visible": true,
+    "order": 914
+  },
+  "ui": {
+    "entry": "main.js",
+    "style": "style.css"
+  },
+  "widgets": [
+    {
+      "id": "lector-documentos.seguir",
+      "name": "Seguir leyendo",
+      "entry": "widget.js",
+      "style": "widget.css",
+      "size": "compact",
+      "configVersion": 1,
+      "preview": {
+        "layout": "summary",
+        "title": "Seguir leyendo",
+        "subtitle": "Ejemplo · informe.docx",
+        "items": [
+          {
+            "label": "Vas por",
+            "detail": "Diapositiva 4 de 12"
+          },
+          {
+            "label": "Resumen de Iris",
+            "detail": "Listo"
+          }
+        ]
+      }
+    }
+  ],
+  "extension": {
+    "schema": "iris.app-extension/v1",
+    "python": "main.py",
+    "skill": true,
+    "operations": [
+      {
+        "action": "get_state",
+        "label": "Ver documentos recientes, textos disponibles para Iris y pedidos pendientes",
+        "effect": "read",
+        "arguments": {},
+        "audience": "all"
+      },
+      {
+        "action": "abrir_documento",
+        "label": "Anotar un documento abierto en recientes",
+        "effect": "local",
+        "arguments": {
+          "doc": "string",
+          "nombre": "string",
+          "formato": "string",
+          "tipo": "string",
+          "secciones": "integer",
+          "tamano": "integer"
+        },
+        "audience": "ui"
+      },
+      {
+        "action": "guardar_progreso",
+        "label": "Guardar por dónde vas en un documento",
+        "effect": "local",
+        "arguments": {
+          "doc": "string",
+          "posicion": "integer",
+          "hoja": "string",
+          "zoom": "number"
+        },
+        "audience": "ui"
+      },
+      {
+        "action": "olvidar_documento",
+        "label": "Quitar un documento de recientes y borrar su texto guardado",
+        "effect": "local",
+        "arguments": {
+          "doc": "string"
+        },
+        "audience": "ui"
+      },
+      {
+        "action": "subir_texto",
+        "label": "Guardar por partes el texto de un documento para que Iris lo lea",
+        "effect": "local",
+        "arguments": {
+          "doc": "string",
+          "nombre": "string",
+          "formato": "string",
+          "detalle": "string",
+          "parte": "integer",
+          "total": "integer",
+          "etiqueta": "string",
+          "texto": "string",
+          "recortado": "boolean"
+        },
+        "audience": "ui"
+      },
+      {
+        "action": "leer_texto",
+        "label": "Leer una parte del texto compartido con Iris",
+        "effect": "read",
+        "arguments": {
+          "doc": "string",
+          "parte": "integer"
+        },
+        "audience": "iris"
+      },
+      {
+        "action": "nuevo_pedido",
+        "label": "Anotar un pedido enviado a Iris",
+        "effect": "local",
+        "arguments": {
+          "pedido": "string",
+          "tipo": "string",
+          "doc": "string",
+          "detalle": "string",
+          "donde": "string"
+        },
+        "audience": "ui"
+      },
+      {
+        "action": "guardar_respuesta",
+        "label": "Guardar un resumen o una explicación para mostrarlo en Lector de documentos",
+        "effect": "local",
+        "arguments": {
+          "pedido": "string",
+          "tipo": "string",
+          "texto": "string"
+        },
+        "audience": "iris"
+      },
+      {
+        "action": "guardar_quiz",
+        "label": "Guardar preguntas de opción múltiple sobre un documento",
+        "effect": "local",
+        "arguments": {
+          "pedido": "string",
+          "tema": "string",
+          "preguntas": "array"
+        },
+        "audience": "iris"
+      },
+      {
+        "action": "ver_pedido",
+        "label": "Ver la respuesta de Iris a un pedido",
+        "effect": "read",
+        "arguments": {
+          "pedido": "string"
+        },
+        "audience": "ui"
+      },
+      {
+        "action": "borrar_pedido",
+        "label": "Borrar una respuesta de Iris",
+        "effect": "local",
+        "arguments": {
+          "pedido": "string"
+        },
+        "audience": "ui"
+      },
+      {
+        "action": "ajustes",
+        "label": "Cambiar ajustes de lectura",
+        "effect": "local",
+        "arguments": {
+          "cambios": "object"
+        },
+        "audience": "ui"
+      },
+      {
+        "action": "gestionar_datos",
+        "label": "Gestionar copias de seguridad y datos personales",
+        "effect": "local",
+        "arguments": {
+          "command": "string",
+          "data": "object"
+        },
+        "audience": "ui"
+      }
+    ]
+  }
+}

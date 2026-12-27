@@ -7,7 +7,7 @@
     min-height: 0;
     overflow: hidden;
     color: rgba(236, 249, 255, 0.92);
-    font-family: "Outfit", sans-serif;
+    font-family: var(--font-main, "Outfit", sans-serif);
 }
 
 /* Player is a complete application surface; the generic window padding would
@@ -110,7 +110,7 @@
 }
 
 .iris-player-brand > div > span {
-    font-family: "Syne", sans-serif;
+    font-family: var(--font-display, "Syne", sans-serif);
     font-size: 17px;
     font-weight: 800;
     letter-spacing: -0.03em;
@@ -356,7 +356,7 @@
     color: rgba(255,255,255,.78);
     background:
         linear-gradient(135deg, hsl(var(--player-cover-hue) 78% 42% / .78), hsl(calc(var(--player-cover-hue) + 105deg) 82% 18% / .92));
-    font-family: "Syne", sans-serif;
+    font-family: var(--font-display, "Syne", sans-serif);
     font-size: 10px;
 }
 
@@ -530,7 +530,7 @@
     position: relative;
     z-index: 2;
     color: rgba(255,255,255,.88);
-    font-family: "Syne", sans-serif;
+    font-family: var(--font-display, "Syne", sans-serif);
     font-size: clamp(34px, 6cqw, 68px);
     font-weight: 800;
     letter-spacing: -.08em;
@@ -553,7 +553,7 @@
 .iris-player-now strong {
     max-width: 460px;
     overflow: hidden;
-    font-family: "Syne", sans-serif;
+    font-family: var(--font-display, "Syne", sans-serif);
     font-size: clamp(18px, 3cqw, 25px);
     letter-spacing: -.035em;
     text-overflow: ellipsis;
@@ -781,7 +781,7 @@
 
 .iris-player-empty > strong {
     margin-top: 5px;
-    font-family: "Syne", sans-serif;
+    font-family: var(--font-display, "Syne", sans-serif);
     font-size: clamp(20px, 4cqw, 31px);
     letter-spacing: -.04em;
 }
@@ -894,7 +894,7 @@
     border-radius: 50%;
     color: var(--player-cyan);
     background: radial-gradient(circle, color-mix(in srgb, var(--player-cyan) 15%, transparent), rgba(0,0,0,.6));
-    font-family: "Syne", sans-serif;
+    font-family: var(--font-display, "Syne", sans-serif);
     font-size: 8px;
     box-shadow: 0 0 15px color-mix(in srgb, var(--player-cyan) 13%, transparent);
 }

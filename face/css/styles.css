@@ -1557,7 +1557,7 @@ body.drag-hover::after {
     border-radius: 16px;
     box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(212, 160, 23, 0.05);
     color: #f0f0f4;
-    font-family: 'Outfit', system-ui, sans-serif;
+    font-family: var(--iris-ui-font, 'Outfit', system-ui, sans-serif);
     overflow: hidden;
 }
 
@@ -1574,7 +1574,7 @@ body.drag-hover::after {
     gap: 12px;
 }
 .memory-title h2 {
-    font-family: 'Syne', sans-serif;
+    font-family: var(--iris-ui-title-font, 'Syne', sans-serif);
     font-size: 18px;
     font-weight: 700;
     letter-spacing: 0.02em;
@@ -5538,7 +5538,7 @@ body.IRIS-workbench-focus .workbench-shell::after {
 
 .os-doctor-layout {
     display: grid;
-    grid-template-columns: minmax(0, 1.02fr) minmax(320px, 0.98fr);
+    grid-template-columns: minmax(0, 1fr);
     gap: 12px;
     align-items: start;
 }
@@ -5721,9 +5721,8 @@ body.IRIS-workbench-focus .workbench-shell::after {
 .os-compatibility-ribbon[data-state="error"] .os-compatibility-version strong { color: #ff9ca9; }
 
 .os-doctor-metrics {
-    grid-column: 1;
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(min-content, 1fr));
     gap: 10px;
     padding: 12px;
     border-radius: 16px;
@@ -5755,7 +5754,6 @@ body.IRIS-workbench-focus .workbench-shell::after {
 }
 
 .os-doctor-actions {
-    grid-column: 2;
     display: flex;
     flex-wrap: wrap;
     gap: 10px;
@@ -5804,15 +5802,12 @@ body.IRIS-workbench-focus .workbench-shell::after {
 }
 
 .os-doctor-check-panel {
-    grid-column: 2;
-    grid-row: 3 / span 2;
     min-height: 0;
     max-height: 390px;
     overflow: auto;
 }
 
 .os-doctor-recommendation-panel {
-    grid-column: 1;
     min-height: 0;
     max-height: 220px;
     overflow: auto;
@@ -5906,7 +5901,6 @@ body.IRIS-workbench-focus .workbench-shell::after {
 }
 
 .os-gateway-manager {
-    grid-column: 1;
     display: grid;
     gap: 12px;
     min-height: 0;
@@ -5989,7 +5983,7 @@ body.IRIS-workbench-focus .workbench-shell::after {
 
 .os-gateway-grid {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(min-content, 1fr));
     gap: 10px;
 }
 
@@ -8707,12 +8701,9 @@ body.IRIS-workbench-focus .workbench-shell::after {
     max-width: 100%;
     min-height: 100%;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(288px, 306px);
-    grid-template-areas:
-        "hero hero"
-        "main side";
+    grid-template-columns: minmax(0, 1fr);
     gap: 12px;
-    align-items: start;
+    align-content: start;
     padding: 18px 18px 16px;
     overflow-x: hidden;
     background:
@@ -8720,33 +8711,22 @@ body.IRIS-workbench-focus .workbench-shell::after {
         linear-gradient(180deg, rgba(0, 0, 0, 0.08), transparent 22%);
 }
 
-.os-theme-hero { grid-area: hero; }
-.os-theme-main { grid-area: main; }
-.os-theme-side { grid-area: side; }
-
 .os-theme-main {
     min-width: 0;
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 1fr);
     gap: 12px;
     align-items: start;
 }
 
-.os-theme-side {
-    min-width: 0;
-    display: grid;
-    gap: 12px;
-    align-items: start;
+/* Cards of different heights without holes: card_columns.js gives each one its column and rows. */
+.os-theme-main.is-card-columns, .os-advanced-grid.is-card-columns, .os-doctor-layout.is-card-columns {
+    grid-template-columns: repeat(var(--card-columns, 2), minmax(0, 1fr)) !important;
+    grid-auto-rows: 1px;
+    grid-auto-flow: row;
+    gap: 0 12px;
 }
-
-.os-theme-main > *,
-.os-theme-side > * {
-    grid-area: auto;
-}
-
-.os-theme-presets {
-    grid-column: 1 / -1;
-}
+.is-card-columns > * { align-content: start; }
 
 .os-theme-hero {
     display: flex;
@@ -8816,6 +8796,8 @@ body.IRIS-workbench-focus .workbench-shell::after {
     font: 900 0.68rem/1 var(--font-display);
     text-transform: uppercase;
 }
+
+.os-theme-presets, .os-theme-backgrounds { container-type: inline-size; }
 
 .os-theme-preset-grid {
     display: grid;
@@ -9050,12 +9032,40 @@ body.IRIS-workbench-focus .workbench-shell::after {
     margin-top: 5px;
 }
 
+.os-theme-profile-row small { display: block; }
+.os-theme-profile-row button + small { margin-top: 12px; }
+.os-theme-backgrounds > small { display: block; }
+.os-theme-status-preview button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
+.os-theme-status-preview button .os-icon { width: 16px; height: 16px; }
+.os-companion-setting-row select {
+    height: 32px;
+    padding: 0 10px;
+    border-radius: 10px;
+    border: 1px solid color-mix(in srgb, var(--iris-os-accent) 18%, rgba(255, 255, 255, 0.08));
+    background: rgba(0, 6, 14, 0.92);
+    color: rgba(245, 252, 255, 0.92);
+    font: 800 0.68rem/1 var(--font-body);
+}
+/* Labels in narrow boxes: the wide title font did not fit («Comprobaciones», «Programadas»). */
+.os-doctor-metrics span, .os-gateway-grid span { font: 800 0.62rem/1.2 var(--font-body); letter-spacing: 0.02em; }
+/* In a tall window the sections stay together at the top. */
+.os-section { align-content: start; }
+.os-compatibility-mark { font: 800 0.56rem/1.15 var(--font-body); letter-spacing: 0.05em; }
+.os-gateway-manager > p { margin: 0; color: rgba(220, 240, 248, 0.72); font-size: 0.74rem; line-height: 1.45; }
+/* The window signs keep their shape with any font of the person. */
+.os-window-titlebar button[data-window-action] { font-family: IrisSyne, system-ui, sans-serif; }
+.os-section-head > div > strong { display: block; margin-top: 6px; font-size: 1.05rem; }
+.os-section-head > div > p { margin: 5px 0 0; color: rgba(220, 240, 248, 0.72); font-size: 0.78rem; }
+.os-about { margin-top: 14px; }
+.os-about > summary { color: var(--iris-os-accent); font: 700 0.72rem/1.5 var(--font-body); cursor: pointer; }
+
 .os-theme-profile-row button,
 .os-theme-status-preview button,
 .os-theme-reset-zone button,
 .os-theme-export-zone button,
 .os-system-update-zone button,
 .os-connections-entry button,
+.os-report-card button,
 .os-home-apps-entry button,
 .os-companion-settings button,
 .os-render-settings button,
@@ -9153,8 +9163,7 @@ body.IRIS-workbench-focus .workbench-shell::after {
 
 .os-advanced-grid {
     display: grid;
-    grid-template-columns: minmax(0, 1.2fr) minmax(280px, 1fr);
-    grid-auto-flow: dense;
+    grid-template-columns: minmax(0, 1fr);
     gap: 12px;
     align-items: start;
 }
@@ -9211,12 +9220,14 @@ body.IRIS-workbench-focus .workbench-shell::after {
 }
 
 .os-companion-signal::before {
-    content: "LOCAL PRIVACY BUS";
+    content: "PRIVACIDAD LOCAL";
     position: absolute;
+    z-index: 1;
     top: -7px;
-    right: 10px;
-    padding: 0 5px;
-    background: rgba(3, 9, 18, 0.96);
+    right: 14px;
+    padding: 2px 6px;
+    border-radius: 5px;
+    background: rgb(3, 9, 18);
     color: color-mix(in srgb, var(--iris-os-accent) 72%, white);
     font: 900 0.46rem/1 var(--font-display);
     letter-spacing: 0.1em;
@@ -9397,6 +9408,8 @@ body.IRIS-workbench-focus .workbench-shell::after {
 .os-companion-telemetry span { color: rgba(195, 221, 231, 0.62); }
 .os-companion-telemetry strong { color: rgba(226, 241, 247, 0.7); }
 .os-companion-telemetry strong { justify-self: end; padding-left: 5px; }
+/* Four in a row are narrow for the wide title font: name and state share the line only if they fit. */
+.os-companion-telemetry span, .os-companion-telemetry strong { font: 800 0.68rem/1.2 var(--font-body); letter-spacing: 0.05em; }
 .os-companion-telemetry small {
     grid-column: 1 / -1;
     overflow: hidden;
@@ -9861,49 +9874,19 @@ body.IRIS-workbench-focus .workbench-shell::after {
 }
 
 @media (max-width: 1220px) {
-    .os-theme-studio {
-        grid-template-columns: 1fr;
-        grid-template-areas:
-            "hero"
-            "main"
-            "side";
-    }
-
-    .os-theme-main {
-        grid-template-columns: 1fr;
-    }
-
-    .os-advanced-grid {
-        grid-template-columns: 1fr;
-    }
-
     .os-update-components {
         grid-template-columns: 1fr;
     }
-
-    .os-theme-preset-grid,
-    .os-theme-background-grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
 }
+
+/* By the width of their own card, not the monitor's. */
+@container (max-width: 520px) { .os-theme-preset-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@container (max-width: 460px) { .os-theme-background-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@container (max-width: 340px) { .os-theme-preset-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 .os-theme-preset-card.active::before,
 .os-theme-background-grid button.active::before {
-    content: "";
-}
-
-.os-theme-preset-card.active strong::after,
-.os-theme-background-grid button.active strong::after {
-    content: "";
-    position: absolute;
-    top: -47px;
-    right: -30px;
-    width: 8px;
-    height: 4px;
-    border-left: 2px solid #041016;
-    border-bottom: 2px solid #041016;
-    transform: rotate(-45deg);
-    z-index: 3;
+    font: 900 0.72rem/1 "Segoe UI Symbol", system-ui, sans-serif;
 }
 
 .os-theme-background-grid button {
@@ -10004,6 +9987,7 @@ body.IRIS-workbench-focus .workbench-shell::after {
 
 /* Theme propagation pass: shared OS chrome should follow Sakura/Hacker/etc. */
 .hermes-workbench {
+    font-family: var(--font-main); /* texts without a font of their own follow Theme Studio */
     --iris-ready-color: color-mix(in srgb, var(--iris-os-accent) 72%, #5cffad);
 }
 
@@ -10019,9 +10003,20 @@ body.IRIS-workbench-focus .workbench-shell::after {
         brightness(calc(1 - var(--iris-background-dim) * 0.34));
 }
 
+/* Inicio shows the wallpaper itself: «Oscurecer fondo» sets its light (theme_background.js). */
 .hermes-workbench[data-active-tab="desktop"] .workbench-shell::after {
-    filter: none !important;
+    filter: brightness(var(--iris-home-light, 1)) !important;
 }
+
+/* Over a photo of the person, which can be bright, the bar and the menu carry their own shade. */
+.hermes-workbench[data-active-tab="desktop"][data-own-background="true"] :is(.workbench-header, .os-profile-panel, .workbench-tabs) {
+    background: rgba(3, 9, 18, 0.62);
+}
+/* Sakura is the bright one of the included backgrounds. */
+.hermes-workbench[data-active-tab="desktop"][data-os-bg="sakura"][data-own-background="false"] :is(.workbench-header, .os-profile-panel, .workbench-tabs) { background: rgba(9, 5, 24, 0.5); }
+.hermes-workbench[data-active-tab="desktop"][data-os-bg="sakura"] .workbench-tabs button:not(.active) { color: rgba(236, 240, 250, 0.84); }
+.hermes-workbench[data-active-tab="desktop"][data-own-background="true"] .workbench-tabs button:not(.active) { color: rgba(228, 242, 249, 0.86); }
+.hermes-workbench[data-active-tab="desktop"][data-own-background="true"] .os-home-gesture-hint { color: #f2f8fc; text-shadow: 0 1px 3px #000, 0 0 8px rgba(0, 0, 0, 0.8); }
 
 .os-top-status {
     background:

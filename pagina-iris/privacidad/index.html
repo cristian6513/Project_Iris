@@ -56,7 +56,7 @@
                     <p class="kicker">IRIS OS / Privacidad</p>
                     <h1 class="app-title" id="titulo">Qué se queda en tu PC y qué sale de él.</h1>
 
-                    <p class="legal-date"><strong>Vigente desde el <time datetime="2026-12-21">21 de diciembre de 2026</time>.</strong> Describe la beta actual.</p>
+                    <p class="legal-date"><strong>Vigente desde el <time datetime="2026-12-27">27 de diciembre de 2026</time>.</strong> Describe la beta actual.</p>
 
                     <p class="lede">IRIS OS funciona en tu equipo y guarda ahí tus datos. El proyecto no tiene servidores que los reciban. Pero varias funciones usan servicios de otras empresas, y esas empresas reciben lo que necesitan para trabajar.</p>
 
@@ -131,6 +131,10 @@
                         <p>Con IRIS abierta, el programa consulta en GitHub si hay una versión nueva: al poco de arrancar y, después, cada 12 horas como máximo. No envía datos de tu perfil, pero GitHub ve tu dirección IP. La descarga y la instalación solo empiezan si tú lo pides.</p>
                         <p>El motor de IA también consulta listas públicas de modelos, de Nous Research y de models.dev, y si hay novedades de sus plugins. Las voces, los modelos y los plugins que elijas se descargan de los sitios que los publican, como Hugging Face o GitHub.</p>
 
+                        <h3>Si reportas un problema</h3>
+                        <p>El botón <strong>Reportar un problema</strong> abre un formulario de Google en tu navegador. IRIS solo escribe ahí su versión y la de Windows, y puedes cambiarlas. Se envía lo que tú escribas, cuando pulsas Enviar. No necesitas una cuenta y el correo es opcional.</p>
+                        <p>Google guarda las respuestas y las lee quien hace IRIS, solo para corregir el programa. Para borrar la tuya, escribe al correo de <a href="#contacto">Contacto</a>.</p>
+
                         <h3>Estadísticas</h3>
                         <p>IRIS no envía estadísticas de uso. El motor de IA tiene una opción para compartir las suyas: viene apagada e IRIS no la enciende.</p>
 
@@ -174,8 +178,8 @@
                         <p>Para quitar IRIS OS y sus datos:</p>
                         <ol class="legal-steps">
                             <li><span><strong>Retira los accesos.</strong> En la app Conexiones, desconecta Google y marca «Revocar también el acceso en Google» y «Borrar los datos que Iris guardó de esta cuenta». Si usaste conectores de Nous, desvincúlalos en el portal de Nous.</span></li>
-                            <li><span><strong>Desinstala IRIS OS</strong> desde la configuración de Windows y marca «Borrar también mi perfil de Iris». Si no lo marcas, la carpeta <code>.iris</code> se queda para una reinstalación.</span></li>
-                            <li><span><strong>Borra a mano lo que el desinstalador conserva:</strong> <code>%LOCALAPPDATA%\os.iris.desktop</code>, <code>%LOCALAPPDATA%\os.iris.desktop-companion</code> y <code>%LOCALAPPDATA%\hermes</code>. Esta última es del motor de IA y otro programa podría usarla: no la borres si es tu caso. El modelo de voz a texto puede quedar en <code>%USERPROFILE%\.cache\huggingface</code>; no contiene datos tuyos.</span></li>
+                            <li><span><strong>Desinstala IRIS OS</strong> desde la configuración de Windows y marca «Borrar también mi perfil de Iris y los datos de sus ventanas». Si no lo marcas, tus datos se quedan para una reinstalación.</span></li>
+                            <li><span><strong>Borra a mano lo que el desinstalador conserva:</strong> la carpeta <code>%LOCALAPPDATA%\hermes</code>. Es del motor de IA y otro programa podría usarla: no la borres si es tu caso. El modelo de voz a texto puede quedar en <code>%USERPROFILE%\.cache\huggingface</code>; no contiene datos tuyos.</span></li>
                             <li><span><strong>Borra lo que tengan otras empresas</strong> desde tu cuenta en cada una: proveedor de IA, voz, Google, Nous, Telegram. Anula también las claves que creaste para IRIS.</span></li>
                         </ol>
                         <p>Para esta web, borra los datos del sitio en tu navegador.</p>

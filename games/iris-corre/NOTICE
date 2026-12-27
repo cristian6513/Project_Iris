@@ -1,0 +1,7 @@
+Iris corre — © 2026 Cristian Betancourt. Licencia MIT (ver LICENSE).
+
+Los sprites de Iris (ui/sprites/iris-*.png) se derivaron de GIF animados creados por
+Cristian Betancourt de su propio personaje Iris. El virus (ui/sprites/virus.png), el chip (chip.png),
+el escudo (escudo.png), los enemigos de 0.3.0 (volador.png, saltarin.png, dron.png), el jefe (jefe.png),
+los iconos de poder (pu-*.png) y los fondos (ui/sprites/fondo-*.png) se derivaron de imágenes creadas por
+Cristian Betancourt. Los tres efectos gráficos nuevos del jefe se generaron con ImageGen. Los efectos de sonido se generan con código propio. «Salto de Neón» es música generada para el juego y aportada por Cristian Betancourt. No se cargan dependencias externas.

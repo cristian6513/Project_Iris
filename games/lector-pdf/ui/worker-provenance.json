@@ -1,0 +1,9 @@
+{
+  "library": "PDF.js",
+  "version": "5.4.624",
+  "license": "Apache-2.0",
+  "uncompressedBytes": 1034058,
+  "uncompressedSha256": "d81e0661375b0601106bf8eda3d5d6ee1fcacab7ab833047abcc96524d09b25c",
+  "encoding": "gzip-base64",
+  "upstreamCodeModified": false
+}
