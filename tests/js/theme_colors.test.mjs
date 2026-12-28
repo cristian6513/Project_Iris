@@ -84,14 +84,14 @@ function fixedColours(path, { inScope = () => true, skipSelector = () => false, 
 const sameColour = (token, ...rgb) => rgbOf(token).every((c, i) => c === rgb[i]);
 
 test('IRIS OS apps take their accents from the theme', () => {
-    // Rules that only apply inside the IRIS OS desktop (.hermes-workbench); the room, the
-    // Command Center and the loader keep their own palette.
+    // Rules that only apply inside the IRIS OS desktop (.hermes-workbench); the room
+    // and the loader keep their own palette.
     const inScope = (s) => /\.os-|\.workbench|\.hermes-workbench|\.cap-|\.capability-center|\.mission-columns/.test(s);
     const allowed = (name, token) => ['--iris-os-accent', '--iris-os-accent-2', '--workbench-accent'].includes(name)
         // Errors and «Restaurar» keep their warning pink in every theme.
         || sameColour(token, 255, 142, 215) || sameColour(token, 255, 74, 163);
     assert.deepEqual(fixedColours('face/css/styles.css', { inScope, allowed }), []);
-    for (const sheet of ['inbox', 'automations', 'notifications', 'iris_player', 'async_agents', 'iris_os_responsive']) {
+    for (const sheet of ['inbox', 'automations', 'notifications', 'iris_player', 'async_agents', 'iris_os_responsive', 'command_center']) {
         assert.deepEqual(fixedColours(`face/css/${sheet}.css`), [], sheet);
     }
     // Shared tokens (Capability Center, Notification Center, Modelos) are remapped to the theme.
@@ -115,12 +115,12 @@ test('the theme reaches <html>, so dialogs and overlays outside the desktop foll
     const previous = globalThis.document;
     globalThis.document = { documentElement: html };
     try {
-        const apply = new Function('OS_THEME_DEFAULT', 'publishDesktopTheme', 'normalizeStoredTheme', `return ({${block}})`)(
-            { accent: '#73f7ff', accent2: '#ff74d4', readyColor: '#5cffad' }, (theme) => published.push(theme), normalizeStoredTheme,
+        const apply = new Function('OS_THEME_DEFAULT', 'publishDesktopTheme', 'normalizeStoredTheme', 'homeBackgroundLight', `return ({${block}})`)(
+            { accent: '#73f7ff', accent2: '#ff74d4', readyColor: '#5cffad' }, (theme) => published.push(theme), normalizeStoredTheme, () => 1,
         )._applyOsTheme;
         const activity = {
             panel, _osTheme: { accent: '#ff8ed7', accent2: '#c78bff', readyColor: '#ff8ed7', reducedMotion: true },
-            _themeBackgroundValue: () => 'none', _themeProfileValue: () => 'none', _saveOsTheme: () => true,
+            _themeBackgroundValue: () => 'none', _themeProfileValue: () => 'none', _cssImageUrl: () => '', _saveOsTheme: () => true,
         };
         assert.equal(apply.call(activity), true);
     } finally {

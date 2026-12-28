@@ -1,7 +1,7 @@
 /** Theme JSON v1: visual preferences only. Imported image references never reach CSS. */
 import { OS_THEME_DEFAULT } from './os_theme.js?v=4';
 import { themeTransitions } from './os_transition_format.js?v=1';
-import { validFont, FONT_ID } from './os_fonts.js?v=2';
+import { validFont, FONT_ID } from './os_fonts.js?v=3';
 
 export const THEME_FILE_MAX_BYTES = 600_000;
 const own = (value, key) => Object.prototype.hasOwnProperty.call(value, key);

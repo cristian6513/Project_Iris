@@ -5,20 +5,19 @@ El catálogo incluye sus plataformas y extensiones; ya no depende de una lista
 fija de casillas en el navegador. La cantidad depende del motor y las extensiones
 instaladas; algunas entradas son servicios técnicos y no chats personales.
 
-Mensajería es **opcional**. En la fuente posterior a `qa11`, el Gateway se
-presenta después de ella y exige un proveedor principal listo antes de arrancar
-o reiniciar. Guardar un canal no concede esa preparación ni inicia Hermes.
-Consulta [Estado actual](../estado-actual.md) para el candidato que lo contiene.
+Mensajería es **opcional**. El arranque del motor se presenta después de ella y exige
+un proveedor principal listo. Guardar un canal no concede esa preparación ni inicia Hermes.
+Qué falta por comprobar está en [Estado actual](../estado-actual.md).
 
 ## Configurar un canal
 
-1. Abre **Hermes → Canales** en el wizard. Usa **Actualizar catálogo** después
+1. En el paso **Inteligencia artificial** del asistente despliega **Mensajería · opcional**. Usa **Actualizar catálogo** después
    de instalar o actualizar una extensión de Hermes.
 2. Abre el canal y completa los campos publicados por Hermes. La guía del canal
    explica cómo obtener sus credenciales y qué componentes adicionales necesita.
 3. Marca **Activar este canal** y pulsa **Guardar canal**. El guardado modifica
    la configuración nativa de Hermes; no hace falta terminar todo el wizard.
-4. Pulsa **Reiniciar Hermes para aplicar** cuando puedas interrumpir la sesión
+4. Pulsa **Reiniciar IRIS para aplicar** cuando puedas interrumpir la sesión
    actual. Después actualiza el catálogo y usa **Comprobar estado**.
 
 Un campo vacío conserva lo que ya está guardado. Para eliminarlo, utiliza
@@ -40,7 +39,7 @@ El panel nuevo muestra la configuración que realmente tiene Hermes.
 
 ## Campos obligatorios, recomendados y opcionales
 
-La fuente posterior a QA16 muestra **Obligatorio** u **Opcional** según lo que
+Cada campo muestra **Obligatorio** u **Opcional** según lo que
 declara el catálogo de Hermes. Si no aporta ese dato, indica **Según configuración**.
 En Telegram, **Usuarios autorizados** se marca **Recomendado** para facilitar el
 primer uso, sin convertirlo en un requisito del backend.
@@ -93,7 +92,7 @@ motivo. No se puede activar ni recibir valores nuevos; sí se puede desactivar
 o borrar lo que tuviera guardado de una instalación anterior. El backend aplica
 la misma regla aunque se omita la interfaz.
 
-Con Hermes 0.21.6 en Windows (igual que con 0.21.4), la versión instalada deja fuera estos canales:
+La versión instalada en Windows deja fuera estos canales:
 
 | Canal | Motivo |
 | --- | --- |
@@ -104,7 +103,7 @@ Con Hermes 0.21.6 en Windows (igual que con 0.21.4), la versión instalada deja 
 
 Telegram, Discord, Slack, WhatsApp Cloud API, Signal (con su puente REST),
 correo, SMS, Mattermost y el resto del catálogo se configuran normalmente.
-Hermes 0.21.6 retiró el canal de Home Assistant; ya no aparece en el catálogo.
+Hermes retiró el canal de Home Assistant; ya no aparece en el catálogo.
 En desarrollo, Hermes puede instalar componentes al iniciar un canal; esos
 canales se muestran disponibles con esa advertencia.
 

@@ -18,9 +18,11 @@ import uuid
 from core import app_references
 from core.app_actions import AppActionRegistry, AppOperation, OperationRejected
 from core.app_extension_contract import CALLERS, bounded_json, callable_by, validate_arguments
-from core.app_extension_files import (SkillChange, decode_files, encode_files, read_tree, write_tree,
-                                      _plain_directory, validate_profile_home, plain_bytes, remove_tree)
+from core.app_extension_files import (SkillChange, decode_files, encode_files, is_app_guide, keep_guide_copy,
+                                      read_tree, write_tree, _plain_directory, validate_profile_home,
+                                      plain_bytes, remove_tree)
 from core.app_manifest import validate_app_manifest
+from core.engine_skill_lock import set_skill_locks
 from core.profile_sqlite import StoreLock
 
 logger = logging.getLogger(__name__)
@@ -211,15 +213,43 @@ class AppExtensions:
             self.profile = current
         return current
 
+    def _keep(self, name):
+        """What SkillChange.recover does with a guide of neither version: a copy, then it goes on."""
+        return lambda files: keep_guide_copy(self.profile, name, files)
+
+    def _recover(self, store, changes=None):
+        """Finish what a cut left halfway. One app that cannot be recovered never stops the others:
+        its journal stays for the next time, and its ID is returned."""
+        pending = set()
+        for change in store.changes() if changes is None else changes:
+            app_id = change['app']
+            try:
+                mutation = SkillChange(Path(change['home']), app_id, decode_files(change['old']),
+                                       decode_files(change['new']), change['token'])
+                active = store.get(app_id)
+                mutation.recover((active['installation'] if active else None) == change['next'], self._keep(mutation.name))
+                store.journal(app_id, None)
+            except (ValueError, OSError) as exc:
+                pending.add(app_id)
+                logger.warning('No se pudo terminar el último cambio de la guía de «%s»: %s', app_id,
+                               exc.strerror if isinstance(exc, OSError) else exc)
+                continue
+            if active is None:
+                set_skill_locks(mutation.home / 'skills', [mutation.name], locked=False)
+        return pending
+
     @staticmethod
-    def _recover(store):
-        for change in store.changes():
-            mutation = SkillChange(Path(change['home']), change['app'], decode_files(change['old']),
-                                   decode_files(change['new']), change['token'])
-            active = store.get(change['app'])
-            committed = (active['installation'] if active else None) == change['next']
-            mutation.recover(committed)
-            store.journal(change['app'], None)
+    def _lock_guides(homes):
+        """The engine never rewrites the guides that came with the apps (core.engine_skill_lock).
+
+        With every reconcile, so the apps installed by an earlier IRIS are covered too; it reads
+        one file's date when nothing changed.
+        """
+        folders = {}
+        for app_id, home in homes.items():
+            folders.setdefault(home, []).append('iris-app-' + app_id)
+        for home, names in folders.items():
+            set_skill_locks(Path(home) / 'skills', names)
 
     async def _reconcile(self):
         from core.app_packages import open_store
@@ -232,10 +262,14 @@ class AppExtensions:
                 lock = StoreLock.for_folder(store.path.parent, store.SPEC)
                 lock.acquire()
                 try:
-                    self._recover(store)
-                    return store.list()
+                    changes, rows, homes = store.overview()
+                    if changes:
+                        self._recover(store, changes)
+                        _, rows, homes = store.overview()
                 finally:
                     lock.release()
+                self._lock_guides(homes)
+                return rows
             rows = await _thread_to_the_end(listing)
         wanted = {row['id']: row for row in rows if row['manifest'].get('extension')}
         for app_id, (installation, _) in list(self.registered.items()):
@@ -302,6 +336,24 @@ class AppExtensions:
         async with self.lock:
             await self._reconcile()
 
+    def _guide_change(self, home, app_id, old, new, token):
+        """The change of an app's guide, and the copy saved when the guide was not the installed one.
+
+        The engine used to rewrite guides on its own, and an uninstall then left them behind: neither
+        may stop an update or a new install. What is in the folder is saved in IRIS' profile and
+        replaced. A folder that is not a guide of this app (or holds links) is refused with ValueError
+        and stays as it is.
+        """
+        mutation = SkillChange(home, app_id, old, new, token)
+        actual = read_tree(mutation.folder, mutation.home)
+        if actual == old:
+            return mutation, None
+        if actual is not None and old is None and not is_app_guide(actual, app_id):
+            raise ValueError(f'La carpeta skills/{mutation.name} del motor de IA ya existe y no es de esta app. '
+                             'Se conservó; muévela a otro sitio y vuelve a intentarlo.')
+        kept = keep_guide_copy(self.profile, mutation.name, actual) if actual and actual != new else None
+        return SkillChange(home, app_id, actual, new, token), kept
+
     def _change(self, store, app_id, package=None, expected=None, keep_data=True):
         from core.app_packages import PackageError
         token = 'ins_' + secrets.token_hex(16)
@@ -311,7 +363,9 @@ class AppExtensions:
         journaled = False
         warnings = []
         try:
-            self._recover(store)
+            if app_id in self._recover(store):
+                raise PackageError('El último cambio de esta app quedó a medias y no se pudo terminar. '
+                                   'Cierra y abre IRIS, y vuelve a intentarlo.', 'component_conflict')
             old = store.get(app_id)
             if (package is not None or expected is not None) and (old['installation'] if old else None) != expected:
                 raise PackageError('La app cambió mientras la revisabas. Vuelve a elegir el archivo.', 'changed')
@@ -321,18 +375,23 @@ class AppExtensions:
                 old_home = store.skill_home(app_id) if old_skill is not None else None
                 new_home = str(validate_profile_home(self.hermes_home())) if new_skill is not None else old_home
                 if old_home and new_home != old_home:
-                    raise PackageError('Esta app administra una skill en otro perfil de Hermes. Conserva ese perfil al actualizar.', 'skill_conflict')
-                mutation = SkillChange(Path(new_home), app_id, old_skill, new_skill, token)
+                    raise PackageError('Esta app administra una skill en otro perfil del motor de IA. Conserva ese perfil al actualizar.', 'skill_conflict')
                 try:
+                    mutation, kept = self._guide_change(Path(new_home), app_id, old_skill, new_skill, token)
                     mutation.preflight()
                 except ValueError:
                     if package is not None:
                         raise
-                    warnings.append('La skill fue modificada por ti y se conservó. Sus acciones ya no están disponibles.')
-                    mutation = None
+                    warnings.append(f'La guía de la app (skills/iris-app-{app_id}, en el motor de IA) contiene archivos '
+                                    'que no son suyos y se conservó.')
+                    mutation = kept = None
+                if kept is not None:
+                    warnings.append('La guía de esta app había cambiado desde que se instaló; suele cambiarla la propia IA. '
+                                    + ('IRIS puso la nueva' if new_skill is not None else 'IRIS la quitó')
+                                    + f' y guardó la que había en la carpeta «{kept}».')
                 if mutation is not None:
                     store.journal(app_id, {'app': app_id, 'home': str(mutation.home), 'token': token,
-                                          'old': encode_files(old_skill), 'new': encode_files(new_skill),
+                                          'old': encode_files(mutation.old), 'new': encode_files(new_skill),
                                           'next': token if package else None})
                     journaled = True
                     mutation.apply()
@@ -342,8 +401,9 @@ class AppExtensions:
             else:
                 answer = store.uninstall(app_id)
             if mutation is not None:
-                mutation.recover(True)
+                mutation.recover(True, self._keep(mutation.name))
                 store.journal(app_id, None)
+                set_skill_locks(mutation.home / 'skills', [mutation.name], locked=new_skill is not None)
             if package is None and answer and not keep_data:
                 try:
                     self._remove_data(app_id)
@@ -356,7 +416,7 @@ class AppExtensions:
             if mutation is not None and journaled:
                 active = store.get(app_id)
                 committed = (active['installation'] if active else None) == (token if package else None)
-                mutation.recover(committed)
+                mutation.recover(committed, self._keep(mutation.name))
                 store.journal(app_id, None)
             raise
         finally:

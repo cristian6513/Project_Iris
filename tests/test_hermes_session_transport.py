@@ -758,3 +758,143 @@ def test_a_lost_turn_refusal_before_the_stream_is_named_too(tmp_path):
     reply = run(bridge)
     assert reply["_model_turn"]["error"] == "lost_turn" and reply["_provider_error"]["kind"] == "lost_turn"
     assert bridge._is_available is True
+
+
+# ── Hermes notices instead of a reply (core/hermes_notices.py, 2026-12-04) ───────
+
+NO_REPLY_9B = (
+    "⚠️ No reply: qwen3.5-9b didn't produce a reply this time, even after retries. "
+    "Send `continue` to try again, or switch models with /model."
+)
+
+
+def _with_content(bridge: HermesBridge, content: str) -> bytes:
+    """The recorded locked turn, its answer replaced by ``content`` (as Hermes sends it)."""
+    raw = recorded("locked_completed.sse", session_id=bridge.session_id)
+    return raw.replace(b"respuesta de fake-b/beta-1 [[T-1]]", json.dumps(content, ensure_ascii=False)[1:-1].encode())
+
+
+def _sse(*events: tuple[str, dict]) -> bytes:
+    return b"".join(
+        f"event: {name}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n".encode() for name, data in events
+    )
+
+
+def test_a_completed_run_whose_reply_is_a_no_reply_notice_is_a_failed_turn_in_iris_words(tmp_path, caplog):
+    # resultado-9b.json, turn «recordar»: a local model only reasoned; Hermes retried 3 times and
+    # closed the run as completed with its CLI notice as the text. Iris spoke it in English.
+    hermes = FakeHermes()
+    bridge = make_bridge(tmp_path, hermes)
+    hermes.raw_stream = _with_content(bridge, NO_REPLY_9B)
+    bridge.model_selection.store.set_selection(None, bridge.session_id, "fake-b", "beta-1")
+    published = []
+    bridge.on_model_turn = published.append
+
+    with caplog.at_level("WARNING", logger="IRIS.hermes_bridge"):
+        reply = run(bridge)
+
+    assert reply["texto_hablado"] == (
+        "No me salió la respuesta esta vez. ¿Me lo repites o probamos con otro modelo?"
+    )
+    assert reply["emocion"] == "pensativa"
+    assert reply["_provider_error"]["raw"] == NO_REPLY_9B
+    turn = reply["_model_turn"]
+    assert turn["status"] == "failed" and turn["confirmed"] is False
+    assert turn["error"] == "no devolvió ningún texto, ni después de varios intentos"
+    assert (turn["notice"], turn["retryable"]) == ("empty_response_exhausted", True)
+    assert published == [turn]
+    stored = ConversationModelStore(tmp_path / "models.json").entry(None, bridge.session_id)["last"]
+    assert stored["status"] == "failed" and stored["notice"] == "empty_response_exhausted"
+    assert NO_REPLY_9B in caplog.text, "the original stays in the log"
+    for shown in (reply["texto_hablado"], turn["error"]):
+        assert "/model" not in shown and "continue" not in shown and "Hermes" not in shown
+
+
+def test_a_failed_run_names_its_cause_from_the_stream_exit_reason(tmp_path):
+    notice = ("⚠️ No reply: the turn stopped while a tool result was still pending and the model "
+              "produced no follow-up text. Send `continue` to let it summarize.")
+    flags = {"completed": False, "partial": False, "interrupted": False, "turn_exit_reason": "pending_tool_result"}
+    raw = _sse(
+        ("run.started", {"run_id": "run_1"}),
+        ("assistant.completed", {"content": notice, **flags}),
+        ("run.failed", flags),
+        ("done", {}),
+    )
+    reply = run(make_bridge(tmp_path, FakeHermes(raw_stream=raw)))
+    turn = reply["_model_turn"]
+    assert turn["status"] == "failed" and turn["notice"] == "pending_tool_result"
+    assert turn["error"] == "se detuvo después de usar una herramienta"
+    assert "dime que siga" in reply["texto_hablado"]
+    assert "continue" not in turn["error"] and "panel" not in reply["texto_hablado"]
+
+
+def test_a_failed_run_without_a_notice_keeps_hermes_detail(tmp_path):
+    raw = _sse(
+        ("run.started", {"run_id": "run_1"}),
+        ("assistant.completed", {"content": "Provider timed out", "completed": False}),
+        ("run.failed", {"completed": False}),
+        ("done", {}),
+    )
+    reply = run(make_bridge(tmp_path, FakeHermes(raw_stream=raw)))
+    assert reply["_model_turn"]["error"] == "Provider timed out"
+    assert "notice" not in reply["_model_turn"]
+    assert reply["_provider_error"]["kind"] == "turn_failed"
+
+
+def test_a_stopped_turn_never_speaks_hermes_interrupt_text(tmp_path):
+    # The recorded stop carries "Operation interrupted: waiting for model response (1.5s elapsed)."
+    reply = run(make_bridge(tmp_path, FakeHermes("stopped_cancelled.sse")))
+    assert reply["texto_hablado"] == "Detuve la respuesta."
+    assert reply["_model_turn"]["status"] == "cancelled" and "notice" not in reply["_model_turn"]
+
+
+def test_a_complete_reply_before_an_appended_notice_is_kept(tmp_path):
+    answer = {"texto_hablado": "Listo, lo apunté.", "emocion": "feliz", "animacion_virtual": "nod"}
+    content = json.dumps(answer, ensure_ascii=False) + (
+        "\n\n⚠️ No reply: streaming stopped early and only a partial response was recovered. "
+        "Send `continue` to resume from where it stopped."
+    )
+    hermes = FakeHermes()
+    bridge = make_bridge(tmp_path, hermes)
+    hermes.raw_stream = _with_content(bridge, content)
+    bridge.model_selection.store.set_selection(None, bridge.session_id, "fake-b", "beta-1")
+    reply = run(bridge)
+    assert reply["texto_hablado"] == "Listo, lo apunté."
+    assert reply["_model_turn"]["status"] == "completed" and reply["_model_turn"]["confirmed"] is True
+    assert "notice" not in reply["_model_turn"]
+
+
+def test_a_completed_run_with_no_text_is_an_empty_reply_not_an_oauth_problem(tmp_path, monkeypatch):
+    # Packaged Hermes 0.23.3 (2026-12-04): a session-API turn whose model only reasoned, without a
+    # tool call, ends quietly as completed with no text (no retries, no notice).
+    monkeypatch.setattr(bridge_module, "_diagnose_empty_response",
+                        lambda: pytest.fail("a completed empty turn is not a key/OAuth problem"))
+    hermes = FakeHermes()
+    bridge = make_bridge(tmp_path, hermes)
+    hermes.raw_stream = _with_content(bridge, "")
+    bridge.model_selection.store.set_selection(None, bridge.session_id, "fake-b", "beta-1")
+    reply = run(bridge)
+    assert reply["texto_hablado"].startswith("No me salió la respuesta esta vez.")
+    turn = reply["_model_turn"]
+    assert turn["status"] == "failed" and (turn["notice"], turn["retryable"]) == ("empty_reply", True)
+    assert turn["error"] == "no devolvió ningún texto"
+
+
+def test_a_provider_that_left_core_fails_the_turn_in_iris_words(tmp_path, caplog):
+    # Hermes 1.0.0 with a «Google (Gemini)» profile and no plugin (evaluation 2026-12-08).
+    text = ("Unknown provider 'gemini'.\n\nGoogle (Gemini & Google AI Ultra) moved out of core into the "
+            "'google' plugin: install it with `hermes plugins install google`.")
+    raw = _sse(
+        ("run.started", {"run_id": "run_1"}),
+        ("error", {"message": text}),
+        ("done", {}),
+    )
+    with caplog.at_level("WARNING", logger="IRIS.hermes_bridge"):
+        reply = run(make_bridge(tmp_path, FakeHermes(raw_stream=raw)))
+    turn = reply["_model_turn"]
+    assert turn["status"] == "failed" and turn["confirmed"] is False
+    assert turn["notice"] == "provider_left_core" and turn["retryable"] is False
+    assert reply["texto_hablado"].startswith("No pude cargar Google (Gemini) en el motor de IA.")
+    for shown in (reply["texto_hablado"], turn["error"]):
+        assert "hermes" not in shown.lower() and "`" not in shown and "plugin" not in shown
+    assert "hermes plugins install google" in caplog.text

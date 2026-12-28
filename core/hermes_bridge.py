@@ -44,6 +44,7 @@ Default port: ``8642`` (Hermes own default), configurable via
 from __future__ import annotations
 
 import asyncio
+import contextvars
 import json
 import logging
 import os
@@ -52,40 +53,64 @@ import time
 import urllib.parse
 import uuid
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any, Awaitable, Callable
 
 import httpx
 
-from core import conversation_days
+from core import ai_retries, conversation_days
 from core.animations import format_animation_catalog_for_prompt
 from core.config import IRISConfig
 from core.emotions import IRIS_EMOTIONS
-from core.hermes_lost_turn import LOST_TURN, SPOKEN as LOST_TURN_SPOKEN, is_lost_turn_error
+from core.engine_supervisor import spoken_state
+from core.hermes_lost_turn import (
+    ENGINE_LOST, ENGINE_LOST_SPOKEN, LOST_TURN, SPOKEN as LOST_TURN_SPOKEN, is_lost_turn_error,
+)
+from core.hermes_notices import (
+    HermesNotice, empty_reply_notice, find_notice, is_interrupted_text, left_core_provider_notice, notice_reply,
+    provider_failure_notice,
+)
 from core.hermes_runtime import keep_unusable_tools_off
 from core.model_selection import ModelSelectionService, normalize_inventory, parse_runtime
 from core.request_security import is_loopback_url, is_safe_service_url
 from core.response_text import iris_response_envelope
+from core.safe_errors import log_failure
 
 logger = logging.getLogger("IRIS.hermes_bridge")
+
+# How Core asks the person about the engine's computer-use approvals in this turn (core.computer_use):
+# ``await asker(request) -> "once" | "deny"``. Core sets it only for a person's local chat turn; with
+# none set, such an approval is answered "deny" at once instead of waiting out the engine's timeout.
+APPROVAL_ASKER: contextvars.ContextVar[Callable[[dict[str, Any]], Any] | None] = contextvars.ContextVar(
+    "iris_approval_asker", default=None)
 
 # Session-stream tool events -> the status ``Agent._on_tool_progress`` shows.
 _SESSION_TOOL_STATUS = {"tool.started": "running", "tool.completed": "completed", "tool.failed": "failed"}
 # Hermes' 4xx codes for a model selection it cannot route (``_runtime_lock_error``).
 _SELECTION_ERROR_CODES = frozenset({"missing_model", "model_lock_unavailable", "model_lock_persistence_failed"})
+# The engine's connection broke: it is not running, or it ended during the request.
+_ENGINE_GONE = (httpx.NetworkError, httpx.RemoteProtocolError)
 # How long a Gateway locality check and a remote route's reported default stay valid.
 _GATEWAY_LOCAL_TTL = 60.0
 _ROUTE_DEFAULT_TTL = 30.0
 
 
 def _local_gateway_matches(pid: Any) -> bool:
-    """True when this machine's Hermes home records ``pid`` as its running Gateway."""
+    """True when this machine's Hermes home records ``pid`` as its running Gateway.
+
+    Either of its files is enough: ``gateway_state.json`` keeps the folder of its first start, so
+    in a profile that was moved or restored only ``gateway.pid``, new at every start, names this one.
+    """
     if not isinstance(pid, int) or isinstance(pid, bool) or pid <= 0:
         return False
-    try:
-        from core.workspace_sync import get_hermes_home
+    from core.workspace_sync import get_hermes_home
 
-        home = get_hermes_home()
-        state = json.loads((home / "gateway_state.json").read_text(encoding="utf-8"))
+    home = get_hermes_home()
+    return any(_records_gateway(home / name, pid, home) for name in ("gateway_state.json", "gateway.pid"))
+
+
+def _records_gateway(path: Path, pid: int, home: Path) -> bool:
+    try:
+        state = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return False
     if not isinstance(state, dict) or state.get("pid") != pid:
@@ -349,27 +374,27 @@ def _diagnose_empty_response() -> str:
         # Build the message
         if not provider or provider == "auto":
             return (
-                "No tienes proveedor de IA configurado en Hermes. "
-                "Abre el wizard, paso 4, y elige uno (OpenRouter es el "
-                "más fácil para empezar)."
+                "Todavía no tienes un proveedor de IA. Abre Configuración, "
+                "ve al paso «Inteligencia artificial» y elige uno. OpenRouter "
+                "es el más fácil para empezar."
             )
 
         # If neither API key NOR OAuth — nothing's configured.
         if env_var and not has_key and not has_oauth:
             return (
-                f"Tu proveedor configurado es {provider} con modelo "
-                f"{model or 'desconocido'}, pero no encuentro credenciales: "
-                f"ni la variable {env_var} en ~/.hermes/.env ni un perfil "
-                f"OAuth en auth.json. Pega tu API key en el wizard (paso 5) "
-                f"o haz clic en \"Autenticar con OAuth\"."
+                f"Tu proveedor es {provider} con el modelo "
+                f"{model or 'desconocido'}, pero no encuentro su clave ({env_var}) ni una "
+                f"cuenta conectada. Abre Configuración, ve al paso "
+                f"«Inteligencia artificial» y pulsa «Conectar cuenta» o "
+                f"pega tu clave."
             )
 
         if not env_var and not has_oauth:
             return (
-                f"Tu proveedor es {provider} con modelo "
-                f"{model or 'desconocido'} y requiere OAuth, pero no veo "
-                f"un perfil guardado. Vuelve al wizard y haz clic en "
-                f"\"Autenticar con OAuth\"."
+                f"Tu proveedor es {provider} con el modelo "
+                f"{model or 'desconocido'} y necesita que conectes tu cuenta. "
+                f"Abre Configuración, ve al paso «Inteligencia artificial» y "
+                f"pulsa «Conectar cuenta»."
             )
 
         # Auth IS configured (OAuth or API key) — empty body means
@@ -378,28 +403,28 @@ def _diagnose_empty_response() -> str:
         # user sees Anthropic / OpenAI's verbatim message instead of
         # a generic guess. We tail ``IRIS/logs/hermes-gateway.log``
         # because Hermes streams its upstream errors there.
-        which = "OAuth" if has_oauth and not has_key else (
-            "API key" if has_key and not has_oauth else "OAuth y API key"
+        which = "tu cuenta" if has_oauth and not has_key else (
+            "tu clave" if has_key and not has_oauth else "tu cuenta y tu clave"
         )
         upstream_msg = _tail_gateway_error()
         if upstream_msg:
             return (
                 f"El proveedor {provider} (modelo {model or 'desconocido'}) "
-                f"está autenticado con {which}, pero rechazó la petición: "
+                f"está conectado con {which}, pero rechazó la petición: "
                 f"{upstream_msg}"
             )
         return (
             f"El proveedor {provider} (modelo {model or 'desconocido'}) "
-            f"está autenticado con {which}, pero devolvió una respuesta "
+            f"está conectado con {which}, pero devolvió una respuesta "
             f"vacía. Puede ser que tu cuenta esté sin créditos, un filtro "
             f"de seguridad o que el modelo no esté disponible para tu plan."
         )
     except Exception as exc:
         logger.debug("provider diagnosis failed: %s", exc)
         return (
-            "No pude leer la config de Hermes para diagnosticar. "
-            "Abre el wizard y revisa que tengas un proveedor con su "
-            "API key."
+            "No pude leer la configuración del motor de IA para revisarla. "
+            "Abre Configuración, ve al paso «Inteligencia artificial» y "
+            "comprueba que tu proveedor tenga tu cuenta conectada o su clave."
         )
 
 
@@ -535,7 +560,7 @@ def _named_profile_route(profile: str) -> tuple[str | None, str, str]:
     if not normalized or normalized == "default":
         return None, "", ""
     if not _HERMES_PROFILE_RE.fullmatch(normalized):
-        return None, "", "Hermes detectó un nombre de perfil no válido; la orden no se ejecutó."
+        return None, "", "Iris detectó un nombre de perfil no válido; la orden no se ejecutó."
 
     try:
         from core.workspace_sync import get_hermes_home
@@ -544,7 +569,7 @@ def _named_profile_route(profile: str) -> tuple[str | None, str, str]:
         profile_home = home / "profiles" / normalized
         if not profile_home.is_dir():
             return None, "", (
-                f"Hermes detectó el perfil ‘{normalized}’, pero ese perfil no existe en este equipo."
+                f"Iris detectó el perfil ‘{normalized}’, pero ese perfil no existe en este equipo."
             )
 
         multiplex: bool | None = None
@@ -563,20 +588,20 @@ def _named_profile_route(profile: str) -> tuple[str | None, str, str]:
             multiplex = bool(document.get("multiplex_profiles") or gateway.get("multiplex_profiles"))
         if not multiplex:
             return None, "", (
-                f"Hermes detectó el perfil ‘{normalized}’, pero el gateway multi‑perfil no está activo; "
+                f"Iris detectó el perfil ‘{normalized}’, pero el motor de IA no tiene activados varios perfiles; "
                 "la orden no se ejecutó en el perfil predeterminado."
             )
 
         api_key = _read_api_server_key_from_file(profile_home / ".env")
         if not api_key:
             return None, "", (
-                f"El perfil ‘{normalized}’ no tiene API_SERVER_KEY propia; Hermes bloqueó el cambio seguro."
+                f"El perfil ‘{normalized}’ no tiene su propia clave de acceso (API_SERVER_KEY); por seguridad, el cambio se bloqueó."
             )
         return normalized, api_key, ""
     except Exception as exc:
         logger.debug("Hermes profile route probe failed for %s: %s", normalized, exc)
         return None, "", (
-            f"No pude validar el perfil ‘{normalized}’ de Hermes; la orden no se ejecutó."
+            f"No pude validar el perfil ‘{normalized}’; la orden no se ejecutó."
         )
 
 
@@ -600,6 +625,8 @@ class HermesBridge:
         # Called with that summary when a turn ends, cancelled turns included
         # (the agent broadcasts it; ``_think`` may never return on a barge-in).
         self.on_model_turn: Callable[[dict[str, Any]], None] | None = None
+        # Called with what to say each time Hermes tries again because the AI service failed.
+        self.on_ai_retry: Callable[[str], Awaitable[None]] | None = None
         # Bumped on every explicit conversation switch (Wake, Continuity):
         # a reply that arrives later belongs to the conversation it started in.
         self._conversation_generation = 0
@@ -684,9 +711,25 @@ class HermesBridge:
             trust_env=False,
         )
 
+        from core.local_ports import port_closed
+
+        url = httpx.URL(self.base_url)
+        if await port_closed(url.host, url.port or 80):
+            logger.info("Hermes is not listening at %s yet", self.base_url)
+            self._is_available = False
+            return
         await self._check_availability()
-        if self._is_available and not await self._prepare_turn_tools(self.route_context()):
+
+    async def warm_up(self) -> None:
+        """Do now, while nobody waits, what the first message would wait for (audit 2026-12-23, N05):
+        the chat's tool policy and the default model of a Gateway that is not this PC's, whose first
+        model list takes seconds. Nothing goes to the AI and every turn still checks both: a failure
+        here costs that turn's wait, nothing else.
+        """
+        route = self.route_context()
+        if not await self._prepare_turn_tools(route):
             logger.warning("La política de herramientas del chat de Iris no pudo prepararse.")
+        await self.default_model(route)
 
     @property
     def session_id(self) -> str:
@@ -812,8 +855,12 @@ class HermesBridge:
             "token": route["token"],
         }
 
-    async def restore_session(self, session_id: str) -> bool:
-        """Restore a saved pointer only when Hermes still owns the session."""
+    async def restore_session(self, session_id: str) -> bool | None:
+        """Restore a saved pointer only when Hermes still owns the session.
+
+        ``None`` when Hermes did not say: just started, it can take longer than this to answer, and
+        that is no reason to leave the conversation.
+        """
         if self._client is None or not self._is_available:
             return False
         clean_id = str(session_id or "").strip()
@@ -825,11 +872,13 @@ class HermesBridge:
                     f"/api/sessions/{urllib.parse.quote(clean_id, safe='')}"
                 ),
                 headers=self._request_headers(),
-                timeout=8.0,
+                timeout=20.0,
             )
         except Exception as exc:
             logger.debug("Could not validate saved Hermes session %s: %s", clean_id, exc)
-            return False
+            return None
+        if response.status_code >= 500:
+            return None
         if response.status_code != 200:
             return False
         try:
@@ -936,6 +985,7 @@ class HermesBridge:
                     ", ".join(models) or "(none)",
                 )
                 self._is_available = True
+                self._gateway_local = None  # may be another process than the one checked before
                 await self._probe_request_capabilities()
             else:
                 logger.warning(
@@ -1192,10 +1242,9 @@ class HermesBridge:
                 self._is_available = False
                 return self._fallback_response(user_message)
 
-        except httpx.ConnectError:
-            logger.error("Lost connection to Hermes api-server.")
-            self._is_available = False
-            return self._fallback_response(user_message)
+        except _ENGINE_GONE as exc:
+            logger.error("Lost connection to Hermes api-server: %s", type(exc).__name__)
+            return self._engine_lost_response(exc)
         except Exception as e:
             logger.error("Error communicating with Hermes: %s", e)
             return self._fallback_response(user_message)
@@ -1378,10 +1427,9 @@ class HermesBridge:
                         "Stream stats: %d chunks parsed, 0 content captured.",
                         chunk_count,
                     )
-        except httpx.ConnectError:
-            logger.error("Lost connection to Hermes mid-stream.")
-            self._is_available = False
-            return self._fallback_response("")
+        except _ENGINE_GONE as exc:
+            logger.error("Lost connection to Hermes mid-stream: %s", type(exc).__name__)
+            return self._engine_lost_response(exc)
         except Exception as e:
             logger.error("Hermes streaming error: %s", e)
             return self._fallback_response("")
@@ -1439,7 +1487,7 @@ class HermesBridge:
             return ""
         _code, message = self._hermes_error(response)
         logger.error("Hermes refused to create session %s (%d): %s", session_id, response.status_code, message)
-        return message or f"Hermes no pudo abrir la conversación ({response.status_code})."
+        return message or f"El motor de IA no pudo abrir la conversación ({response.status_code})."
 
     def route_context(self) -> dict[str, Any]:
         """The active conversation with its route and credential, captured now.
@@ -1529,6 +1577,66 @@ class HermesBridge:
         except Exception as exc:
             logger.debug("tool.progress callback raised: %s", exc)
 
+    def _start_approval(self, turn: dict[str, Any], data: dict[str, Any], tasks: list[asyncio.Task]) -> None:
+        """An ``approval.request`` in this turn's stream: asked to the person, then answered once.
+
+        Computer-use steps go to core.computer_use and a dangerous command to core.background_tasks.
+        Unanswered, the engine waited its five minutes with the chat in silence (2026-12-22).
+        """
+        from core.background_tasks import chat_approval
+        from core.computer_use import approval_from_event
+
+        request = approval_from_event(data) or chat_approval(data)
+        if request is None:
+            logger.warning("The engine asked for an approval IRIS cannot answer (run=%s)",
+                           str(data.get("run_id") or "—")[:80])
+            return
+        tasks.append(asyncio.create_task(self._answer_approval(turn, request, APPROVAL_ASKER.get()),
+                                         name="iris-computer-use-approval"))
+
+    async def _answer_approval(self, turn: dict[str, Any], request: dict[str, Any], asker: Any) -> None:
+        """Ask the person (when Core set an asker for this turn), then answer the engine once."""
+        choice = "deny"
+        if asker is not None:
+            try:
+                choice = await asker(request)
+            except asyncio.CancelledError:
+                raise
+            except Exception:
+                logger.warning("Asking about an engine approval failed; answering no", exc_info=True)
+                choice = "deny"
+        await self._respond_approval(turn, request, choice if choice in ("once", "deny") else "deny")
+
+    async def _respond_approval(self, turn: dict[str, Any], request: dict[str, Any], choice: str) -> bool:
+        """``POST /v1/runs/{id}/approval``; under the engine's session authority it needs the generation."""
+        from core.computer_use import approval_body, generation_from_run
+
+        if self._client is None:
+            return False
+        run = urllib.parse.quote(request["run_id"], safe="")
+        headers = self._turn_headers(turn)
+        if request.get("generation") is None:
+            try:
+                status = await self._client.get(self._turn_path(turn, f"/v1/runs/{run}"), headers=headers,
+                                                timeout=8.0)
+                generation = generation_from_run(status.json() if status.status_code == 200 else None,
+                                                 request["request_id"])
+            except Exception as exc:
+                logger.debug("Reading the run before an approval answer failed: %s", exc)
+                generation = None
+            if generation is not None:
+                request = {**request, "generation": generation}
+        try:
+            response = await self._client.post(self._turn_path(turn, f"/v1/runs/{run}/approval"),
+                                               json=approval_body(request, choice), headers=headers, timeout=8.0)
+        except Exception as exc:
+            logger.warning("The approval answer did not reach the engine: %s", exc)
+            return False
+        ok = 200 <= response.status_code < 300
+        logger.info("Engine approval (%s): answered %s (HTTP %d)", request.get("action") or "command", choice,
+                    response.status_code)
+        return ok
+
     def _failed_turn_response(self, content: str) -> dict[str, Any]:
         """What IRIS says when Hermes ends the turn as failed (``run.failed``)."""
         text = (content or "").strip()
@@ -1560,6 +1668,18 @@ class HermesBridge:
             "_provider_error": {"kind": LOST_TURN, "raw": ""},
         }
 
+    def _engine_lost_response(self, exc: httpx.TransportError) -> dict[str, Any]:
+        """The engine ended: before it got the message (``ConnectError``) or halfway through the reply."""
+        self._is_available = False
+        if isinstance(exc, httpx.ConnectError):
+            return self._fallback_response("")
+        return {
+            "texto_hablado": ENGINE_LOST_SPOKEN,
+            "emocion": "triste",
+            "animacion_virtual": "pensar",
+            "_provider_error": {"kind": ENGINE_LOST, "raw": ""},
+        }
+
     @staticmethod
     def _selection_refused_response(message: str) -> dict[str, Any]:
         return {
@@ -1580,9 +1700,17 @@ class HermesBridge:
         runtime: dict[str, Any] | None,
         status: str,
         error: str,
+        notice: HermesNotice | None = None,
     ) -> dict[str, Any]:
-        """Store a turn's outcome under the conversation it ran in (thread-safe)."""
+        """Store a turn's outcome under the conversation it ran in (thread-safe).
+
+        A turn that ended with a Hermes notice instead of a reply says which
+        (``notice``, Hermes' cause) and whether sending it again may help
+        (``retryable``), so the panel can offer that.
+        """
         outcome = ModelSelectionService.outcome(plan, runtime, status=status, error=error)
+        if notice is not None:
+            outcome.update(notice=notice.kind, retryable=notice.retryable)
         public = {**outcome, "session_id": session_id, "profile": turn["profile"] or "default"}
         try:
             self.model_selection.store.record_outcome(turn["profile"], session_id, outcome)
@@ -1610,9 +1738,10 @@ class HermesBridge:
         response: dict[str, Any],
         *,
         session_id: str | None = None,
+        notice: HermesNotice | None = None,
     ) -> dict[str, Any]:
         public = await asyncio.to_thread(
-            self._store_turn, plan, turn, session_id or turn["session_id"], runtime, status, error,
+            self._store_turn, plan, turn, session_id or turn["session_id"], runtime, status, error, notice,
         )
         self._publish_turn(public)
         response["_model_turn"] = public
@@ -1680,6 +1809,10 @@ class HermesBridge:
                 )
                 pid = response.json().get("pid") if response.status_code == 200 else None
                 local = await asyncio.to_thread(_local_gateway_matches, pid)
+            except httpx.TransportError as exc:
+                # No answer, usually because it is still starting: not a fact to remember.
+                logger.debug("Gateway locality check failed: %s", exc)
+                return False
             except Exception as exc:
                 logger.debug("Gateway locality check failed: %s", exc)
         self._gateway_local = (time.monotonic(), local)
@@ -1709,10 +1842,28 @@ class HermesBridge:
 
     async def _send_session_turn(self, *args: Any, **kwargs: Any) -> dict[str, Any]:
         """A session turn, remembered as running until it ends however it ends."""
+        retries = asyncio.create_task(self._follow_retries(self.route_context()), name="Iris-ai-retries")
         try:
             return await self._session_turn(*args, **kwargs)
         finally:
+            retries.cancel()
             self._running_plan = None
+
+    async def _follow_retries(self, turn: dict[str, Any]) -> None:
+        """Tell ``on_ai_retry`` that the AI service fails while Hermes tries again (core.ai_retries)."""
+        if self.on_ai_retry is None:
+            return
+        try:
+            from core.hermes_api_tools import _profile_home
+
+            log = ai_retries.log_path(await asyncio.to_thread(_profile_home, turn["profile"]))
+            start = await asyncio.to_thread(ai_retries.size, log)
+            if await self.gateway_is_local():
+                await ai_retries.follow(turn["session_id"], log, start, self.on_ai_retry)
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:  # only a notice: the turn goes on
+            logger.debug("Could not follow the retries: %s", type(exc).__name__)
 
     async def next_turn_plan(self) -> tuple[str, str, str]:
         """(conversation token, provider, model) the next turn would be sent with."""
@@ -1794,6 +1945,10 @@ class HermesBridge:
         chunks: list[str] = []
         final_content: str | None = None
         effective_id = ""
+        # Hermes' cause for a turn that did not finish (only sent then).
+        exit_reason = ""
+        # Computer-use approvals being answered; whatever is still open when the stream ends is cancelled.
+        approvals: list[asyncio.Task] = []
         try:
             if not await self._prepare_turn_tools(turn):
                 return await self._finish_session_turn(
@@ -1876,15 +2031,19 @@ class HermesBridge:
                             chunks.append(delta)
                     elif name in _SESSION_TOOL_STATUS:
                         self._forward_tool_event(progress_callback, name, data)
+                    elif name == "approval.request":
+                        self._start_approval(turn, data, approvals)
                     elif name == "assistant.completed":
                         if isinstance(data.get("content"), str):
                             final_content = data["content"]
                         runtime = parse_runtime(data.get("runtime")) or runtime
                         effective_id = str(data.get("session_id") or "") or effective_id
+                        exit_reason = str(data.get("turn_exit_reason") or "")[:120] or exit_reason
                     elif name in ("run.completed", "run.failed", "run.cancelled"):
                         status = name[len("run."):]
                         runtime = parse_runtime(data.get("runtime")) or runtime
                         effective_id = str(data.get("session_id") or "") or effective_id
+                        exit_reason = str(data.get("turn_exit_reason") or "")[:120] or exit_reason
                     elif name == "error":
                         error = str(data.get("message") or "")[:400]
                     elif name == "done":
@@ -1895,18 +2054,22 @@ class HermesBridge:
             # confirmed answer as this turn's result), then keep cancelling.
             self._publish_turn(self._store_turn(plan, turn, session_id, runtime, "cancelled", ""))
             raise
-        except httpx.ConnectError:
-            logger.error("Lost connection to Hermes mid-stream.")
-            self._is_available = False
+        except _ENGINE_GONE as exc:
+            logger.error("Lost connection to Hermes mid-stream: %s", type(exc).__name__)
             return await self._finish_session_turn(
-                plan, turn, runtime, "failed", "Se perdió la conexión con Hermes.",
-                self._fallback_response(""),
+                plan, turn, runtime, "failed", ENGINE_LOST, self._engine_lost_response(exc),
             )
         except Exception as exc:
-            logger.error("Hermes session streaming error: %s", exc)
+            log_failure(logger, "AI engine reply interrupted", exc)
             return await self._finish_session_turn(
-                plan, turn, runtime, "failed", str(exc), self._fallback_response(""),
+                plan, turn, runtime, "failed",
+                "El motor de IA tardó demasiado en responder." if isinstance(exc, httpx.TimeoutException)
+                else "El motor de IA no terminó la respuesta.",
+                self._fallback_response(""),
             )
+        finally:
+            for task in approvals:
+                task.cancel()  # its dialog closes; the run no longer waits for it
 
         turn_session = self._adopt_session_id(effective_id, turn=turn) if effective_id else session_id
         content = final_content if final_content is not None else "".join(chunks)
@@ -1924,12 +2087,33 @@ class HermesBridge:
             # not even be resolved (no agent ran, the lock stays "accepted"); its
             # text is a diagnostic, not an answer from the selected model.
             status = ""
-        if status == "completed":
+        # A Hermes notice in place of the reply ("⚠️ No reply: … Send `continue`
+        # … /model."): its CLI hints mean nothing in IRIS. Logged as written.
+        notice = find_notice(content, exit_reason=exit_reason)
+        if notice is None and status == "completed" and not content.strip():
+            # The model said nothing and Hermes closed the run quietly: not a
+            # missing key or OAuth (``_diagnose_empty_response`` guessed that).
+            notice = empty_reply_notice()
+        if notice is not None:
+            logger.warning(
+                "Hermes ended the turn with a notice instead of a reply (%s, run=%s, exit=%s%s): %s",
+                notice.kind, status or "unfinished", exit_reason or "—",
+                f", error={error[:200]}" if error else "", notice.raw[:400] or "(no text)",
+            )
+        if status == "completed" and notice is not None:
+            recovered = self._reply_before_notice(notice)
+            if recovered is not None:
+                reply = recovered
+            else:
+                # Hermes counts an empty reply as advisory and closes the run as
+                # completed; for Iris the model did not answer (2026-12-04).
+                status, error, reply = "failed", notice.error, notice_reply(notice)
+        elif status == "completed":
             reply = self._parse_iris_response(content)
         elif status == "cancelled":
             reply = (
                 self._parse_iris_response(content)
-                if content.strip()
+                if content.strip() and notice is None and not is_interrupted_text(content)
                 else {"texto_hablado": "Detuve la respuesta.", "emocion": "neutral", "animacion_virtual": "idle"}
             )
         else:
@@ -1940,19 +2124,37 @@ class HermesBridge:
                 # Hermes refused to run it behind a turn it lost when its gateway restarted
                 # (``unknown_execution``): say so, never blame the model (QA31, 2026-11-28).
                 error, reply = LOST_TURN, self._lost_turn_response()
+            elif notice is not None:
+                # The panel shows ``error`` after «no respondió:»: Iris's words, not Hermes' CLI hints.
+                error, reply = notice.error, notice_reply(notice)
+            elif (moved := left_core_provider_notice(f"{error}\n{content}")) is not None:
+                # Hermes 1.0: the provider left core for a plugin this build lacks (or could not load);
+                # its hint is a terminal command (`hermes plugins install …`), never shown as written.
+                logger.warning("The turn's provider left Hermes core: %s", moved.raw[:400])
+                notice, error, reply = moved, moved.error, notice_reply(moved)
+            elif (told := provider_failure_notice(error) or provider_failure_notice(content)) is not None:
+                # No internet, a wrong key, no credit...: what happened and what to do, in Spanish.
+                logger.warning("The turn's provider failed (%s): %s", told.kind, told.raw[:400])
+                notice, error, reply = told, told.error, notice_reply(told)
             else:
-                error = error or content.strip()[:400] or "Hermes no terminó la respuesta."
+                error = error or content.strip()[:400] or "El motor de IA no terminó la respuesta."
                 reply = self._failed_turn_response(content)
         return await self._finish_session_turn(
             plan, turn, runtime, status, error, reply, session_id=turn_session,
+            notice=notice if status == "failed" and error != LOST_TURN else None,
         )
+
+    @staticmethod
+    def _reply_before_notice(notice: HermesNotice) -> dict[str, Any] | None:
+        """A complete Iris reply Hermes delivered before appending its notice."""
+        return iris_response_envelope(notice.leading) if notice.leading else None
 
     async def model_inventory(
         self, *, refresh: bool = False, route: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         """Hermes' authenticated model inventory for ``route`` (the active route if omitted)."""
         if self._client is None or not self._is_available:
-            raise RuntimeError("Hermes no está disponible.")
+            raise RuntimeError("El motor de IA no está disponible.")
         route = route or self.route_context()
         response = await self._client.get(
             self._turn_path(route, "/api/model/options"),
@@ -1962,7 +2164,7 @@ class HermesBridge:
         )
         if response.status_code != 200:
             _code, message = self._hermes_error(response)
-            raise RuntimeError(message or f"Hermes devolvió {response.status_code}.")
+            raise RuntimeError(message or f"El motor de IA devolvió un error ({response.status_code}).")
         return normalize_inventory(response.json())
 
     async def app_model_inventory(self, *, refresh: bool = False) -> dict[str, Any]:
@@ -2058,6 +2260,26 @@ class HermesBridge:
         if content.startswith("Error code:"):
             return self._parse_provider_error(content)
 
+        # Hermes 1.0: a provider that left core for a plugin this build lacks (Hermes'
+        # whole reply is its "Unknown provider" error; a model's answer never starts so).
+        moved = left_core_provider_notice(content) if content.lstrip().startswith("Unknown provider") else None
+        if moved is not None:
+            logger.warning("The turn's provider left Hermes core: %s", moved.raw[:400])
+            return notice_reply(moved)
+
+        # A Hermes notice instead of the answer ("⚠️ No reply: … /model."),
+        # e.g. a local model that only reasoned (2026-12-04). The session
+        # route handles it with the turn's status; this serves the others.
+        notice = find_notice(content)
+        if notice is not None:
+            recovered = self._reply_before_notice(notice)
+            if recovered is not None:
+                return recovered
+            logger.warning(
+                "Hermes replied with a notice instead of an answer (%s): %s", notice.kind, notice.raw[:400],
+            )
+            return notice_reply(notice)
+
         # Hermes may append a failed-write diagnostic after the model's JSON.
         # The same read-only decoder serves history/background presentation.
         # It recovers the envelope and turns that diagnostic into an honest,
@@ -2102,7 +2324,8 @@ class HermesBridge:
         if code == 401:
             spoken = (
                 "El proveedor rechazó mis credenciales. "
-                "Pega tu API key en el wizard o entra con OAuth."
+                "Abre Configuración, ve a «Inteligencia artificial» y "
+                "vuelve a conectar tu cuenta o pega otra clave."
             )
             emotion = "triste"
         elif code == 403:
@@ -2114,7 +2337,7 @@ class HermesBridge:
         elif code == 404:
             spoken = (
                 "El modelo no existe o cambió de nombre. "
-                "Elige otro en el wizard."
+                "Elige otro en Configuración, «Inteligencia artificial»."
             )
             emotion = "pensativa"
         elif code == 429:
@@ -2126,13 +2349,14 @@ class HermesBridge:
         elif 500 <= code < 600:
             spoken = (
                 f"El proveedor tuvo un fallo interno (código {code}). "
-                "Probá de nuevo en un minuto."
+                "Prueba de nuevo en un minuto."
             )
             emotion = "triste"
         else:
             spoken = (
-                f"Hermes me devolvió un error del proveedor "
-                f"({code or 'sin código'}). Revisa tu config."
+                f"Tu proveedor de IA devolvió un error "
+                f"({code or 'sin código'}). Revisa su configuración en Configuración, "
+                f"paso «Inteligencia artificial»."
             )
             emotion = "triste"
 
@@ -2155,8 +2379,8 @@ class HermesBridge:
         )
         return {
             "texto_hablado": (
-                "Hermes recibio la imagen, pero el modelo actual no acepto vision. "
-                "Prueba con un modelo multimodal o configura el modelo auxiliar de vision."
+                "Recibí la imagen, pero el modelo que uso ahora no puede ver imágenes. "
+                "Prueba con un modelo que sí pueda, o elige un modelo de visión en la app Modelos."
             ),
             "emocion": "pensativa",
             "animacion_virtual": "pensar",
@@ -2170,9 +2394,9 @@ class HermesBridge:
     def _fallback_response(self, user_message: str) -> dict[str, Any]:
         """Generate a fallback response when Hermes is unavailable."""
         return {
-            "texto_hablado": (
-                "Lo siento, no puedo conectarme con mi cerebro en este momento. "
-                "Verifica que Hermes esté ejecutándose con `hermes gateway`."
+            "texto_hablado": spoken_state() or (
+                "Lo siento, ahora no puedo conectarme con el motor de IA. "
+                "Si acabas de abrir Iris, espera un momento; si sigue así, abre Diagnóstico en IRIS OS."
             ),
             "emocion": "triste",
             "animacion_virtual": "pensar",

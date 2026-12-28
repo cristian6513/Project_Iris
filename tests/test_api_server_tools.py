@@ -144,6 +144,60 @@ def test_file_changed_after_worker_verification_is_not_accepted(worker, monkeypa
     assert not keep_unusable_tools_off()
 
 
+@pytest.mark.parametrize("first", ["silence", "ValueError", "changed", "edit"])
+def test_a_failure_that_may_pass_is_tried_once_more(worker, monkeypatch, caplog, first):
+    home, calls = worker
+    original, seen = policy.subprocess.run, []
+
+    def flaky(args, **kwargs):
+        seen.append(True)
+        if len(seen) > 1:
+            return original(args, **kwargs)
+        if first == "silence":
+            return subprocess.CompletedProcess(args, 1, "", "Traceback: key=super-private")
+        if first == "edit":  # somebody saves the config while it is being checked
+            result = original(args, **kwargs)
+            (home / "config.yaml").write_text("model: other\n", "utf-8")
+            return result
+        return subprocess.CompletedProcess(args, 1, "IRIS_API_TOOLS=" + json.dumps({"ok": False, "why": first}), "")
+
+    monkeypatch.setattr(policy.subprocess, "run", flaky)
+    monkeypatch.setattr(policy.time, "sleep", lambda _s: None)
+    with caplog.at_level("INFO"):
+        assert keep_unusable_tools_off()
+    assert len(seen) == 2 and "segundo intento" in caplog.text
+    assert "private" not in caplog.text
+
+
+@pytest.mark.parametrize("answer, said, tries", [
+    ({"ok": False, "why": "managed"}, "managed", 1), ({"ok": False}, "sin detalle", 1),
+    ({"ok": False, "why": "key: value\nsecret"}, "sin detalle", 1), ({"ok": False, "why": "YAMLError"}, "YAMLError", 2),
+])
+def test_the_reason_reaches_the_log_and_a_final_refusal_is_not_repeated(worker, monkeypatch, caplog, answer, said, tries):
+    seen = []
+
+    def refused(args, **kwargs):
+        seen.append(True)
+        return subprocess.CompletedProcess(args, 1, "IRIS_API_TOOLS=" + json.dumps(answer), "")
+
+    monkeypatch.setattr(policy.subprocess, "run", refused)
+    monkeypatch.setattr(policy.time, "sleep", lambda _s: None)
+    assert not keep_unusable_tools_off()
+    assert len(seen) == tries and said in caplog.text and "secret" not in caplog.text
+
+
+def test_a_check_that_took_too_long_is_not_made_twice(worker, monkeypatch, caplog):
+    seen = []
+
+    def slow(args, **kwargs):
+        seen.append(True)
+        raise subprocess.TimeoutExpired(args, 60)
+
+    monkeypatch.setattr(policy.subprocess, "run", slow)
+    assert not keep_unusable_tools_off()
+    assert len(seen) == 1 and "tardó demasiado" in caplog.text
+
+
 def test_offer_rules_out_untracked_delegation():
     offer = LaunchOffers().open(
         epoch=1, route_token="t", profile="", session_id="s", request="hola"

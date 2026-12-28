@@ -119,10 +119,27 @@ test('stopped before she lands she never moved, and she is whole', () => {
 test('stopped once out of sight she is all there, where she landed', () => {
     const { effect, person, seen, run } = jump();
     run(TELEPORT.leave + 0.05);
+    assert.equal(seen.settle, 0, 'not yet: that waits for the landing pose');
     assert.deepEqual(effect.cancel(), { landed: true });
     assert.equal(seen.land, 1);
     assert.equal(person.root.visible, true);
     assert.equal(person.root.position.x, 5);
+    // Shown at once in her new place: her hair and clothes start again from there.
+    assert.equal(seen.settle, 1);
+    run(1);
+    assert.equal(seen.settle, 1, 'nothing is left waiting');
+});
+
+test('her springs settle once per landing, however the jump ends', () => {
+    const before = jump();
+    before.run(0.2);
+    before.effect.cancel();
+    assert.equal(before.seen.settle, 0, 'she never moved');
+    const appearing = jump();
+    appearing.run(TELEPORT.leave + TELEPORT.gone + 0.1);
+    assert.equal(appearing.seen.settle, 1);
+    appearing.effect.cancel();
+    assert.equal(appearing.seen.settle, 1, 'already settled on arriving');
 });
 
 test('every jump draws its line, not just the first', () => {

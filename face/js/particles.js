@@ -5,8 +5,10 @@
  * that react to IRIS's emotional state with:
  * - Emotion-driven colors and intensity
  * - Fire/sparkle effects for strong emotions
- * - Aura rings for active states
  * - Breathing glow pulse
+ *
+ * There used to be a gold «aura» ring for strong moods. It sat at the room's centre, at mid-leg height
+ * and never followed her, and its scale left it squashed into a thin spinning oval: removed 2026-12-07.
  */
 
 import * as THREE from 'three';
@@ -109,7 +111,6 @@ export class ParticleSystem {
         this._anchor = new THREE.Vector3();
         this.points = null;
         this.pointsSecondary = null;
-        this.auraRing = null;
         this.geometry = null;
         this.velocities = null;
         this.basePositions = null;
@@ -121,7 +122,6 @@ export class ParticleSystem {
 
     init() {
         this._createMainParticles();
-        this._createAuraRing();
         this._createSparkles();
     }
 
@@ -171,8 +171,11 @@ export class ParticleSystem {
         this.geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
         this.geometry.setAttribute('size', new THREE.BufferAttribute(sizes, 1));
 
+        // The same soft dot as the sparkles: without a map the dust drifting near the camera drew as
+        // flat gold squares (emotion VFX previews, 2026-12-08). The dot's fall-off makes it smaller.
         const material = new THREE.PointsMaterial({
-            size: 0.04,
+            size: 0.05,
+            map: createSparkleTexture(),
             vertexColors: true,
             transparent: true,
             opacity: 0.6,
@@ -183,23 +186,6 @@ export class ParticleSystem {
 
         this.points = new THREE.Points(this.geometry, material);
         this.scene.add(this.points);
-    }
-
-    _createAuraRing() {
-        // Vertical aura ring around avatar
-        const ringGeo = new THREE.RingGeometry(0.8, 1.2, 64);
-        const ringMat = new THREE.MeshBasicMaterial({
-            color: GOLD,
-            transparent: true,
-            opacity: 0,
-            side: THREE.DoubleSide,
-            blending: THREE.AdditiveBlending,
-        });
-        this.auraRing = new THREE.Mesh(ringGeo, ringMat);
-        this.auraRing.rotation.x = -Math.PI / 2;
-        this.auraRing.position.y = -0.5;
-        this.auraRing.scale.set(0.1, 0.1, 0.1);
-        this.scene.add(this.auraRing);
     }
 
     _createSparkles() {
@@ -389,29 +375,8 @@ export class ParticleSystem {
             this.points.rotation.y = elapsed * 0.02;
         }
 
-        // Update aura ring
-        this._updateAuraRing(elapsed);
-
         // Update sparkles
         this._updateSparkles(delta, elapsed);
-    }
-
-    _updateAuraRing(elapsed) {
-        if (!this.auraRing) return;
-
-        // Show aura when mood is active or speaking
-        const showAura = this.moodIntensity > 1.2 || this.isSpeaking;
-        const targetOpacity = showAura ? 0.15 + Math.sin(elapsed * 3) * 0.05 : 0;
-        const targetScale = showAura ? 1 + Math.sin(elapsed * 2) * 0.1 : 0.1;
-
-        this.auraRing.material.opacity = THREE.MathUtils.lerp(
-            this.auraRing.material.opacity, targetOpacity, 0.1
-        );
-        this.auraRing.scale.x = THREE.MathUtils.lerp(this.auraRing.scale.x, targetScale, 0.1);
-        this.auraRing.scale.z = THREE.MathUtils.lerp(this.auraRing.scale.z, targetScale, 0.1);
-
-        // Rotate aura slowly
-        this.auraRing.rotation.z = elapsed * 0.3;
     }
 
     _updateSparkles(delta, elapsed) {

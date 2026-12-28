@@ -394,5 +394,5 @@ async def synchronize_animation_upload(personality=None) -> dict:
         logger.exception("Animation committed; Hermes synchronization pending")
         return {
             "sync_status": "pending",
-            "warnings": ["Animación guardada; la sincronización con Hermes sigue pendiente."],
+            "warnings": ["Animación guardada; todavía falta pasarla al motor de IA."],
         }

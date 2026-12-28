@@ -710,12 +710,12 @@ Function un.onInit
 FunctionEnd
 
 Function un.DataPage
-  !insertmacro MUI_HEADER_TEXT "Tus datos" "La desinstalación conserva tu perfil salvo que pidas lo contrario."
+  !insertmacro MUI_HEADER_TEXT "Tus datos" "La desinstalación los conserva salvo que pidas lo contrario."
   nsDialogs::Create 1018
   Pop $0
-  ${NSD_CreateLabel} 0 0 100% 48u "Se quitan ${PRODUCT}, todas sus versiones y el Companion instalado por Iris. Tu perfil de Iris (configuración, memoria, avatares y extras) se conserva para una reinstalación.$\r$\n$\r$\nLos datos de Hermes (%LOCALAPPDATA%\hermes) nunca se borran: Hermes Agent y otras aplicaciones también los usan."
+  ${NSD_CreateLabel} 0 0 100% 92u "Se quitan ${PRODUCT}, todas sus versiones y el Companion instalado por Iris.$\r$\n$\r$\nSe quedan en este PC, por si vuelves a instalarlo:$\r$\n• Tu perfil de Iris: configuración, memoria, avatares y extras.$\r$\n• Los datos de las ventanas de Iris y del Companion: caché, preferencias, registro y posición. Pueden ocupar cientos de MB.$\r$\n$\r$\nLos datos del motor de IA nunca se borran: otras aplicaciones también los usan."
   Pop $0
-  ${NSD_CreateCheckbox} 0 56u 100% 12u "Borrar también mi perfil de Iris"
+  ${NSD_CreateCheckbox} 0 98u 100% 12u "Borrar también mi perfil de Iris y los datos de sus ventanas"
   Pop $DeleteCheck
   ${NSD_SetState} $DeleteCheck ${BST_UNCHECKED}
   nsDialogs::Show
@@ -724,13 +724,16 @@ FunctionEnd
 Function un.DataLeave
   ${NSD_GetState} $DeleteCheck $DeleteData
   ${If} $DeleteData == ${BST_CHECKED}
-    StrCpy $R1 "profile"
-    StrCpy $1 ""
-    ${If} $VersionPython != ""
-      StrCpy $R0 $VersionPython
-      Call un.RunVersionPython
+    ${If} $VersionPython == ""
+      ; Solo el Python de una versión íntegra comprueba enlaces y rutas antes de borrar.
+      MessageBox MB_ICONINFORMATION|MB_OK "No se encontró una versión íntegra de ${PRODUCT} para borrar tus datos con seguridad: se conservarán."
+      ${NSD_Uncheck} $DeleteCheck
+      Abort
     ${EndIf}
-    MessageBox MB_ICONEXCLAMATION|MB_YESNO|MB_DEFBUTTON2 "Se borrará tu perfil de Iris y no se podrá deshacer:$\r$\n$1$\r$\n$\r$\n¿Borrarlo?" IDYES delete_confirmed
+    StrCpy $R1 "profile"
+    StrCpy $R0 $VersionPython
+    Call un.RunVersionPython
+    MessageBox MB_ICONEXCLAMATION|MB_YESNO|MB_DEFBUTTON2 "Se borrarán estos datos de Iris y no se podrá deshacer:$\r$\n$1$\r$\n$\r$\n¿Borrarlos?" IDYES delete_confirmed
     ${NSD_Uncheck} $DeleteCheck
     Abort
     delete_confirmed:
@@ -766,6 +769,13 @@ Section "Uninstall"
       MessageBox MB_ICONSTOP|MB_OK "No se pudo cerrar ${PRODUCT}; no se borró nada.$\r$\n$1" /SD IDOK
       SetErrorLevel 4
       Abort
+    ${ElseIf} $DeleteData == ${BST_CHECKED}
+      ; La versión que se ejecutó puede ser anterior a este desinstalador y no borrar los datos de
+      ; las ventanas: entonces se dice dónde quedan (aquí nunca se borran).
+      ${If} ${FileExists} "$LOCALAPPDATA\os.iris.desktop\EBWebView\*.*"
+      ${OrIf} ${FileExists} "$LOCALAPPDATA\os.iris.desktop-companion\EBWebView\*.*"
+        MessageBox MB_ICONINFORMATION|MB_OK "Los datos de las ventanas de Iris (caché y preferencias) siguen en las carpetas os.iris.desktop y os.iris.desktop-companion de $LOCALAPPDATA. Puedes borrarlas a mano." /SD IDOK
+      ${EndIf}
     ${EndIf}
     SetOutPath "$TEMP"
     DetailPrint "Quitando los archivos de ${PRODUCT}…"
@@ -773,7 +783,7 @@ Section "Uninstall"
     RMDir /r "$INSTDIR"
   ${Else}
     ; Sin una versión íntegra no se pueden quitar los enlaces con seguridad: la carpeta se deja.
-    MessageBox MB_ICONEXCLAMATION|MB_OKCANCEL "No se encontró una versión íntegra de ${PRODUCT} para cerrarla con seguridad. Se quitarán los accesos y la entrada de Aplicaciones, pero la carpeta $INSTDIR se conservará: revísala y bórrala a mano." /SD IDOK IDOK no_python_continue
+    MessageBox MB_ICONEXCLAMATION|MB_OKCANCEL "No se encontró una versión íntegra de ${PRODUCT} para cerrarla con seguridad. Se quitarán los accesos y la entrada de Aplicaciones, pero la carpeta $INSTDIR se conservará: revísala y bórrala a mano. Tu perfil y los datos de las ventanas también se conservan." /SD IDOK IDOK no_python_continue
     Abort
     no_python_continue:
     SetOutPath "$TEMP"

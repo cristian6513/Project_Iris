@@ -4,7 +4,7 @@
   "id": "conexiones",
   "name": "Conexiones",
   "version": "0.1.0",
-  "description": "Cuentas de Google para Calendario y Correo",
+  "description": "Tus cuentas para Calendario y Correo",
   "icon": "link",
   "accent": "cyan",
   "presentation": "window",

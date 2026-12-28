@@ -1,0 +1,280 @@
+/* Iris Chess. Prefijo .ic- para no tocar el escritorio. Usa tokens del tema. */
+.ic-root {
+  --ic-accent: var(--iris-os-accent, #2ee6ff);
+  --ic-accent-2: var(--iris-os-accent-2, #ff3fd1);
+  --ic-text: var(--os-text, #e8eef7);
+  --ic-muted: var(--os-muted, color-mix(in srgb, var(--ic-text) 55%, transparent));
+  --ic-panel: var(--os-panel, color-mix(in srgb, #0b1020 70%, transparent));
+  --ic-line: var(--os-line, color-mix(in srgb, var(--ic-accent) 30%, transparent));
+  --ic-font: var(--font-body, system-ui, sans-serif);
+  container: ic / inline-size; overflow: hidden auto;
+  display: flex; flex-direction: column; height: 100%; gap: 10px;
+  padding: 12px; box-sizing: border-box; color: var(--ic-text); font-family: var(--ic-font);
+  background: transparent;
+}
+.ic-root * { box-sizing: border-box; }
+.ic-top {
+  position: relative; z-index: 4;
+  display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+}
+.ic-spacer { flex: 1; }
+.ic-brand { display: flex; align-items: center; gap: 8px; font-weight: 700; letter-spacing: 0.02em; padding-bottom: 4px; }
+.ic-brand svg { width: 22px; height: 22px; }
+.ic-badge {
+  font-size: 12px; padding: 3px 10px; border-radius: 999px; align-self: center;
+  border: 1px solid color-mix(in srgb, var(--ic-accent) 50%, transparent);
+  color: var(--ic-accent);
+}
+.ic-badge[data-who="ia"] {
+  border-color: var(--ic-accent-2); color: var(--ic-accent-2);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--ic-accent-2) 35%, transparent);
+}
+.ic-group {
+  display: flex; flex-direction: column; gap: 4px;
+  padding: 6px 8px; border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--ic-line) 70%, transparent);
+  background: color-mix(in srgb, var(--ic-panel) 55%, transparent);
+}
+.ic-group-label {
+  font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--ic-muted);
+}
+.ic-group-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: flex-end; }
+.ic-field { display: flex; flex-direction: column; gap: 2px; font-size: 12px; }
+.ic-field-label { color: var(--ic-muted); font-size: 11px; }
+.ic-root button, .ic-root select {
+  font: inherit; color: inherit; cursor: pointer;
+  background: color-mix(in srgb, var(--ic-accent) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--ic-accent) 35%, transparent);
+  border-radius: 8px; padding: 6px 12px;
+}
+/*
+ * Desplegables (0.3.2). Fondo y texto son una PAREJA FIJA de colores sólidos
+ * propios, sin tokens del host: en 0.3.1 el fondo salía de un color propio y
+ * el texto de --os-text, y cuando el tema se detectaba mal (panel de cristal
+ * blanco translúcido) quedaba texto blanco sobre rosa claro. Ahora, aunque
+ * falten las variables de IRIS o el tema se lea mal, el contraste está
+ * garantizado (≥ 12:1). appearance: none quita el control nativo de Windows;
+ * la flecha son dos degradados (sin imágenes, válido con CSP estricta).
+ * main.js pone data-theme="dark|light"; sin él, oscuro.
+ */
+.ic-root select {
+  -webkit-appearance: none; appearance: none;
+  color-scheme: dark;
+  background-color: #1e1626;
+  color: #f4eefa;
+  -webkit-text-fill-color: #f4eefa;
+  opacity: 1;
+  border: 1px solid color-mix(in srgb, var(--ic-accent) 45%, #5b4a6e);
+  background-image:
+    linear-gradient(45deg, transparent 50%, #f4eefa 50%),
+    linear-gradient(135deg, #f4eefa 50%, transparent 50%);
+  background-position: calc(100% - 15px) 55%, calc(100% - 10px) 55%;
+  background-size: 5px 5px, 5px 5px;
+  background-repeat: no-repeat;
+  padding-right: 28px;
+  min-width: 7.5em;
+}
+.ic-root[data-theme="light"] select {
+  color-scheme: light;
+  background-color: #ffffff;
+  color: #1d1626;
+  -webkit-text-fill-color: #1d1626;
+  border-color: color-mix(in srgb, var(--ic-accent) 45%, #8d7f9e);
+  background-image:
+    linear-gradient(45deg, transparent 50%, #1d1626 50%),
+    linear-gradient(135deg, #1d1626 50%, transparent 50%);
+}
+.ic-root select:hover:not(:disabled) { background-color: #2a1f35; }
+.ic-root[data-theme="light"] select:hover:not(:disabled) { background-color: #f3eef8; }
+.ic-root select option, .ic-root select optgroup {
+  background-color: #1e1626;
+  color: #f4eefa;
+}
+.ic-root select option:checked { background-color: #3d2c4f; color: #ffffff; }
+.ic-root[data-theme="light"] select option,
+.ic-root[data-theme="light"] select optgroup {
+  background-color: #ffffff;
+  color: #1d1626;
+}
+.ic-root[data-theme="light"] select option:checked { background-color: #e6dcf2; color: #1d1626; }
+.ic-root button:hover:not(:disabled) { background: color-mix(in srgb, var(--ic-accent) 22%, transparent); }
+.ic-root button:disabled { opacity: 0.45; cursor: default; }
+.ic-root button:focus-visible, .ic-root select:focus-visible {
+  outline: 2px solid var(--ic-accent-2); outline-offset: 2px;
+}
+.ic-root button.ic-primary {
+  border-color: var(--ic-accent);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--ic-accent) 25%, transparent), color-mix(in srgb, var(--ic-accent-2) 18%, transparent));
+  font-weight: 600;
+}
+.ic-body { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 290px; gap: 12px; }
+/* Mide la ventana de la app (contenedor), no la pantalla: con @media una ventana
+   estrecha en un monitor ancho dejaba el tablero en 50 px. */
+@container ic (max-width: 700px) {
+  .ic-body { display: flex; flex-direction: column; flex: none; }
+  .ic-canvas { --ic-wheel: scroll; } /* la rueda baja por la app; el tamaño ya se ajusta al ancho */
+  .ic-body > .ic-stage { flex: none; min-height: 0; height: clamp(230px, 88cqw, 520px); }
+  .ic-body > .ic-side { flex: none; }
+  .ic-log { max-height: 220px; }
+  .ic-over { min-width: 0; width: calc(100% - 24px); }
+  .ic-top > .ic-spacer { display: none; }
+  .ic-panel { left: 0; right: 0; min-width: 0; }
+}
+.ic-stage {
+  position: relative; min-height: 320px; border-radius: 12px; overflow: hidden;
+  border: 1px solid var(--ic-line);
+  background: color-mix(in srgb, var(--ic-panel) 80%, transparent);
+}
+.ic-stage[data-ia="1"] { border-color: var(--ic-accent-2); box-shadow: 0 0 0 1px color-mix(in srgb, var(--ic-accent-2) 40%, transparent); }
+.ic-canvas { width: 100%; height: 100%; display: block; touch-action: none; }
+.ic-canvas:focus-visible { outline: 2px solid var(--ic-accent-2); outline-offset: -3px; border-radius: 12px; }
+.ic-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.ic-banner {
+  position: absolute; left: 12px; right: 12px; top: 12px; z-index: 2;
+  padding: 10px 14px; border-radius: 8px; font-size: 14px; text-align: center; font-weight: 600;
+  background: color-mix(in srgb, #0b0f1a 82%, transparent);
+  border: 1px solid color-mix(in srgb, var(--ic-accent-2) 55%, transparent);
+  color: #fff;
+}
+.ic-banner[hidden] { display: none !important; }
+.ic-banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 12px; }
+.ic-root button.ic-ask {
+  min-height: 0;
+  font-weight: 700; padding: 6px 14px; border-radius: 999px;
+  border: 1px solid var(--ic-accent-2);
+  background: color-mix(in srgb, var(--ic-accent-2) 28%, #0b0f1a);
+  color: #fff;
+}
+.ic-ask[hidden] { display: none !important; }
+.ic-root button.ic-ask:hover:not(:disabled) { background: color-mix(in srgb, var(--ic-accent-2) 45%, #0b0f1a); }
+.ic-root button.ic-ask:focus-visible { outline: 2px solid var(--ic-accent); outline-offset: 2px; }
+.ic-root button.ic-ask:disabled { opacity: 0.6; cursor: progress; }
+.ic-ask-status { font-size: 13px; font-weight: 500; }
+.ic-ask-status:empty { display: none; }
+.ic-ask-status[data-kind="sent"] { color: #7dffb0; }
+.ic-ask-status[data-kind="cancelled"] { color: #ffd27d; }
+.ic-ask-status[data-kind="error"] { color: #ff8a8a; }
+/* El estado vive en .ic-banner, que es oscuro en los dos temas: sin conexión va
+   en el blanco del banner y los colores de estado no cambian con el tema claro. */
+.ic-ask-status[data-kind="offline"] { color: inherit; }
+.ic-promo {
+  position: absolute; inset: 0; z-index: 3;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+  background: color-mix(in srgb, #0b0f1a 72%, transparent);
+  backdrop-filter: blur(4px);
+}
+.ic-promo[hidden] { display: none !important; }
+.ic-promo-title { font-size: 16px; font-weight: 600; }
+.ic-promo-row { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.ic-promo-btn { min-width: 88px; font-weight: 600; }
+.ic-promo-cancel { opacity: 0.85; }
+.ic-side {
+  display: flex; flex-direction: column; gap: 10px; min-height: 0;
+  padding: 10px; border-radius: 12px; border: 1px solid var(--ic-line);
+  background: color-mix(in srgb, var(--ic-panel) 70%, transparent);
+}
+.ic-side h2 { margin: 0; font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--ic-muted); }
+.ic-status { font-size: 15px; font-weight: 600; color: var(--ic-accent); }
+.ic-meta { font-size: 12px; color: var(--ic-muted); display: grid; gap: 4px; }
+.ic-log {
+  flex: 1; min-height: 80px; overflow: auto; font-size: 13px; line-height: 1.45;
+  font-variant-numeric: tabular-nums; padding: 8px;
+  border-radius: 8px; background: color-mix(in srgb, #000 18%, transparent);
+}
+.ic-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.ic-foot { font-size: 11px; color: var(--ic-muted); margin: 0; }
+.ic-notice {
+  padding: 8px 10px; border-radius: 8px; font-size: 13px;
+  border: 1px solid color-mix(in srgb, var(--ic-accent-2) 40%, transparent);
+  background: color-mix(in srgb, var(--ic-accent-2) 10%, transparent);
+}
+.ic-notice[hidden] { display: none !important; }
+.ic-notice[data-kind="error"] { border-color: #ff6b6b; }
+.ic-notice[data-kind="offline"], .ic-notice[data-kind="cancelled"] { border-color: var(--ic-line); }
+/* «Reiniciar partida»: confirmación en línea dentro del grupo PARTIDA. */
+.ic-confirm { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.ic-confirm[hidden], .ic-root button[hidden] { display: none !important; }
+.ic-confirm-text { font-size: 12px; }
+.ic-root button.ic-danger { border-color: #ff6b8a; font-weight: 600; }
+@media (prefers-reduced-motion: reduce) {
+  .ic-root button { transition: none; }
+}
+
+/* ── 0.4.0 ─────────────────────────────────────────────────────────────────────────── */
+/* La partida en curso, en una sola fila; «Nueva partida» y «Vista» se abren debajo. */
+.ic-top > .ic-group { flex-direction: row; align-items: center; gap: 8px; padding: 4px 6px; }
+.ic-top > .ic-group > .ic-group-label { display: none; }
+.ic-caret { margin-left: 6px; font-size: 10px; opacity: 0.8; }
+.ic-root button.ic-menu-btn.ic-open { border-color: var(--ic-accent-2); }
+.ic-panel {
+  position: absolute; top: calc(100% + 6px); right: 0; z-index: 5;
+  min-width: 280px; padding: 10px; border-radius: 12px;
+  background: color-mix(in srgb, #120d1a 94%, var(--ic-accent) 6%);
+  border: 1px solid color-mix(in srgb, var(--ic-accent) 40%, transparent);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
+}
+.ic-root[data-theme="light"] .ic-panel { background: #ffffff; }
+.ic-panel[hidden] { display: none !important; }
+.ic-panel .ic-group { border: 0; background: transparent; padding: 0; }
+.ic-panel .ic-group-row { flex-direction: column; align-items: stretch; gap: 8px; }
+.ic-panel .ic-field select { width: 100%; }
+.ic-root button.ic-topview[aria-pressed="true"] { border-color: var(--ic-accent-2); background: color-mix(in srgb, var(--ic-accent-2) 22%, transparent); }
+
+/* Coordenadas del tablero: las coloca board3d al dibujar. */
+.ic-coords { position: absolute; inset: 0; pointer-events: none; z-index: 1; }
+.ic-coord {
+  position: absolute; left: 0; top: 0; font-size: 11px; font-weight: 600; letter-spacing: 0.02em;
+  color: color-mix(in srgb, var(--ic-text) 80%, transparent);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+}
+.ic-coord[hidden] { display: none; }
+
+/* Iris: lo último que dijo con su jugada, o que está pensando. */
+.ic-iris {
+  display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--ic-accent-2) 55%, transparent);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--ic-accent-2) 16%, transparent), color-mix(in srgb, var(--ic-accent) 8%, transparent));
+}
+.ic-iris[hidden] { display: none !important; }
+.ic-iris-name { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--ic-accent-2); }
+.ic-iris-text { font-size: 14px; line-height: 1.4; }
+.ic-iris[data-thinking="1"] .ic-iris-text::after {
+  content: ''; display: inline-block; width: 1.2em; text-align: left;
+  animation: ic-dots 1.2s steps(4, end) infinite;
+}
+@keyframes ic-dots { 0% { content: ''; } 25% { content: '.'; } 50% { content: '..'; } 75% { content: '...'; } }
+
+/* Capturas y ventaja de material. */
+.ic-taken { display: grid; gap: 4px; font-size: 13px; }
+.ic-taken-row { display: flex; align-items: center; gap: 8px; min-height: 22px; }
+.ic-taken-who { min-width: 48px; color: var(--ic-muted); font-size: 12px; }
+.ic-taken-pieces { font-size: 17px; letter-spacing: -0.04em; color: var(--ic-text); font-family: 'Segoe UI Symbol', 'Noto Sans Symbols 2', system-ui, sans-serif; }
+.ic-taken-lead { font-size: 12px; font-weight: 700; color: var(--ic-accent); }
+
+/* Jugadas en dos columnas. */
+.ic-moves { display: grid; gap: 2px; }
+.ic-move-row { display: grid; grid-template-columns: 2.4em 1fr 1fr; align-items: center; padding: 1px 4px; border-radius: 6px; }
+.ic-move-row:nth-child(odd) { background: color-mix(in srgb, var(--ic-text) 4%, transparent); }
+.ic-move-n { color: var(--ic-muted); }
+.ic-move { padding: 1px 6px; border-radius: 5px; }
+.ic-move-last { background: color-mix(in srgb, var(--ic-accent) 26%, transparent); font-weight: 700; }
+.ic-move-note { margin: 2px 0 6px 2.4em; font-size: 12px; color: var(--ic-muted); }
+.ic-move-note-iris { color: var(--ic-accent-2); }
+.ic-moves-empty { color: var(--ic-muted); }
+
+/* Fin de la partida, sobre el tablero. */
+.ic-over {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 3;
+  min-width: 300px; padding: 18px 22px; border-radius: 16px; text-align: center;
+  background: color-mix(in srgb, #0b0f1a 90%, transparent);
+  border: 1px solid var(--ic-accent-2);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.5), 0 0 24px color-mix(in srgb, var(--ic-accent-2) 30%, transparent);
+  color: #fff;
+}
+.ic-over[hidden] { display: none !important; }
+.ic-over-title { font-size: 22px; font-weight: 800; letter-spacing: 0.01em; }
+.ic-over-text { margin: 6px 0 14px; font-size: 15px; opacity: 0.9; }
+.ic-over-row { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+@media (prefers-reduced-motion: reduce) {
+  .ic-iris[data-thinking="1"] .ic-iris-text::after { animation: none; content: '…'; }
+}

@@ -13,7 +13,7 @@ test('shows a neutral loading diagnosis before the first Hermes snapshot', () =>
 
     app._loaded = true;
     app.snapshot.mode = 'native';
-    assert.match(app._modeMarkup(), /Hermes nativo/);
+    assert.match(app._modeMarkup(), /Motor de IA conectado/);
 });
 
 // 2026-12-01: «Perfiles y sesiones» asks with IRIS OS' dialogs, not the browser's

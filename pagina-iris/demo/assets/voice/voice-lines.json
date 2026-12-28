@@ -1,0 +1,74 @@
+{
+ "schema": 1,
+ "source": "Tomas de Fish Audio de la voz de IRIS, grabadas por Cristian Betancourt",
+ "encoder": "ffmpeg version 8.1-full_build-www.gyan.dev Copyright (c) 2000-2026 the FFmpeg developers",
+ "settings": [
+  "-ac",
+  "1",
+  "-ar",
+  "24000",
+  "-c:a",
+  "libmp3lame",
+  "-b:a",
+  "48k"
+ ],
+ "lines": [
+  {
+   "id": "hola",
+   "label": "Hola",
+   "emotion": "feliz",
+   "take": "español.mp3",
+   "start": 0.0,
+   "end": 3.34,
+   "text": "Hola, soy Iris y vivo en tu escritorio.",
+   "file": "hola.mp3",
+   "take_sha256": "097555c8003922b3a6ee45eace2d9c511ccc4f3a0d3f6b2d90a0c7058fbab157",
+   "seconds": 3.34,
+   "bytes": 20640,
+   "sha256": "260a928072a53ac618f3f342173cec14c4cf073e451a90ba6847ef184c785714"
+  },
+  {
+   "id": "habitacion",
+   "label": "Mi habitación",
+   "emotion": "feliz",
+   "take": "esta es mi habitacion.mp3",
+   "start": 0.0,
+   "end": 1.45,
+   "text": "Esta es mi habitación.",
+   "file": "habitacion.mp3",
+   "take_sha256": "8864de5cb64a4b17a6506263378ec6f735835535bb2581d37c5acb3842c038b5",
+   "seconds": 1.45,
+   "bytes": 9264,
+   "sha256": "ac47ce5f38fc04f73b9188b1c99003a3d5048d12d44033071e9f65e82b2393c0"
+  },
+  {
+   "id": "ya-basta",
+   "label": "¡Ya basta!",
+   "emotion": "enojada",
+   "take": "oye ya basta.mp3",
+   "start": 0.0,
+   "end": 4.82,
+   "text": "¡Oye! ¡Ya basta! Mmm… bueno, así sí.",
+   "file": "ya-basta.mp3",
+   "take_sha256": "0d7aa95e1a1851ecec05dd6a3cfa6832968f01442d6051c95a609fb75b92e5cc",
+   "seconds": 4.82,
+   "bytes": 29424,
+   "sha256": "6b37c154888da7c5932fdf351ed84efeb5d1cd63efd10dae108248098c82fcad"
+  },
+  {
+   "id": "programa",
+   "label": "¿Solo un programa?",
+   "emotion": "enojada",
+   "take": "solo soy un programa.mp3",
+   "start": 0.0,
+   "end": 7.2,
+   "text": "¿Cómo que solo soy un programa? Un programa no te saluda, ni se pone roja. Retíralo.",
+   "file": "programa.mp3",
+   "take_sha256": "9f0f3cbfc4c8e79a5250225738c9623f7ca9476bf76a2ccdc49734f20a464d14",
+   "seconds": 7.2,
+   "bytes": 43680,
+   "sha256": "0d0105b25f2ccb59e6d910d20902ef6dfec1dacc2d9b84d190cce5891e098601"
+  }
+ ],
+ "bytes": 103008
+}

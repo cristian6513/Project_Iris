@@ -1,5 +1,4 @@
 .os-transition-studio { min-width: 0; container-type: inline-size; }
-.os-theme-main > .os-transition-studio { grid-column: 1 / -1; }
 .os-transition-studio .motion-overview { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(140px, 1fr); gap: 14px; align-items: center; }
 .os-transition-studio p { color: var(--os-muted); font: 400 .78rem/1.5 var(--font-main); margin: 10px 0; overflow-wrap: anywhere; }
 .os-transition-studio label { display: grid; gap: 6px; margin: 12px 0; color: var(--os-text); font: 500 .78rem/1.4 var(--font-main); }

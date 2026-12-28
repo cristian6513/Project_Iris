@@ -17,12 +17,12 @@ const stylesheets = [...html.matchAll(/<link\b[^>]*rel="stylesheet"[^>]*href="([
 test('stylesheets Vite leaves in place load after the bundle it puts in <head>', () => {
     const bodyStart = html.indexOf('<body');
     const absolute = stylesheets.filter(({ href }) => href.startsWith('/'));
-    assert.deepEqual(absolute.map(({ href }) => href.split('?')[0]), ['/face/css/os_shell.css', '/face/css/os_fonts.css']);
+    assert.deepEqual(absolute.map(({ href }) => href.split('?')[0]), ['/face/css/os_shell.css', '/face/css/os_fonts.css', '/face/css/text_size.css']);
     for (const link of absolute) {
         assert.ok(link.index > bodyStart, `${link.href} must be in <body>, after the bundled stylesheets`);
     }
     const lastRelative = Math.max(...stylesheets.filter(({ href }) => !href.startsWith('/')).map(({ index }) => index));
-    assert.ok(Math.min(...absolute.map(({ index }) => index)) > lastRelative, 'os_shell.css and os_fonts.css load last');
+    assert.ok(Math.min(...absolute.map(({ index }) => index)) > lastRelative, 'os_shell.css, os_fonts.css and text_size.css load last');
 });
 
 test('the rule that hides the rest of the desktop never hides the dock', () => {

@@ -169,7 +169,7 @@ def test_snapshot_degrades_without_opening_private_hermes_storage() -> None:
     assert partial["supports"]["resume_in_iris"] is False
     assert offline["mode"] == "offline"
     assert offline["success"] is False
-    assert "no fueron modificados" in offline["notice"]
+    assert "no cambiaron" in offline["notice"]
 
 
 def test_snapshot_enables_resume_only_with_messages_and_authenticated_continuity() -> None:
@@ -244,7 +244,7 @@ def test_live_snapshot_hides_transport_errors_when_gateway_is_offline() -> None:
 
     assert snapshot["mode"] == "partial"
     assert snapshot["error"] == ""
-    assert "Inicia el Gateway" in snapshot["notice"]
+    assert "Pulsa «Iniciar IRIS»" in snapshot["notice"]
     assert "urlopen" not in json.dumps(snapshot)
 
 

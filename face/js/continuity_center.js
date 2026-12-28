@@ -4,7 +4,7 @@ import {
     continuityTimeLabel,
     filterContinuitySessions,
     normalizeContinuitySnapshot,
-} from './continuity_state.js?v=4';
+} from './continuity_state.js?v=5';
 import { irisConfirm, irisForm } from './iris_dialog.js?v=9';
 
 const escapeHtml = (value = '') => String(value ?? '')
@@ -97,7 +97,7 @@ export class ContinuityCenterApp {
             this._ensureSelectedSession();
             this._loaded = true;
         } catch (error) {
-            this.error = error?.message || 'No pude leer la continuidad de Hermes.';
+            this.error = error?.message || 'No pude leer tus perfiles y sesiones.';
         } finally {
             this.loading = false;
             this.render();
@@ -115,8 +115,8 @@ export class ContinuityCenterApp {
     _profileMarkup() {
         if (!this.snapshot.profiles.length) {
             const reason = this.snapshot.profileScope === 'remote'
-                ? 'Este Gateway es remoto; IRIS no mostrará perfiles del CLI local.'
-                : 'Hermes CLI no respondió o todavía no está instalado.';
+                ? 'El motor de IA está en otro equipo; IRIS no mostrará los perfiles de este equipo.'
+                : 'El motor de IA no respondió o todavía no está listo.';
             return `<div class="continuity-empty"><strong>Sin perfiles visibles</strong><span>${reason}</span></div>`;
         }
         return this.snapshot.profiles.map((profile) => {
@@ -186,9 +186,9 @@ export class ContinuityCenterApp {
         const sessions = this._filteredSessions();
         if (!this.snapshot.supports.sessions) {
             const recovery = this.snapshot.apiReachable
-                ? 'Actualiza Hermes si necesitas una versión que anuncie esta capacidad.'
+                ? 'Esta versión del motor de IA no ofrece esta vista. Llegará con una actualización de Iris.'
                 : 'Pulsa «Iniciar IRIS» para habilitar esta vista.';
-            return `<div class="continuity-empty"><strong>Gateway sin Session API</strong><span>Continuity Center no leerá state.db como atajo. ${recovery}</span></div>`;
+            return `<div class="continuity-empty"><strong>Vista no disponible</strong><span>Iris no lee la base de datos de sesiones por su cuenta. ${recovery}</span></div>`;
         }
         if (!sessions.length) {
             const selectedProfile = this.snapshot.profiles.find(({ name }) => name === this.profile);
@@ -209,7 +209,7 @@ export class ContinuityCenterApp {
                         <strong>${escapeHtml(session.title)}</strong>
                         ${session.isCurrent ? '<em>AHORA</em>' : ''}
                         ${session.pinned ? '<em>FIJADA</em>' : ''}
-                        ${session.archived ? '<em>ARCHIVADA EN HERMES</em>' : ''}
+                        ${session.archived ? '<em>ARCHIVADA</em>' : ''}
                     </span>
                     <small>${escapeHtml(session.preview || 'Sin vista previa guardada')}</small>
                     <span class="continuity-session-meta">
@@ -220,7 +220,7 @@ export class ContinuityCenterApp {
                 </span>
             </button>`).join('');
         const more = this.snapshot.hasMore
-            ? '<div class="continuity-more">Hermes tiene más sesiones. Se muestran las 200 más recientes y las fijadas.</div>'
+            ? '<div class="continuity-more">Hay más sesiones. Se muestran las 200 más recientes y las fijadas.</div>'
             : '';
         return rows + more;
     }
@@ -232,7 +232,7 @@ export class ContinuityCenterApp {
                 <div class="continuity-detail-empty">
                     <span class="continuity-orbit-mini"><i></i><i></i><i></i></span>
                     <strong>Selecciona una sesión</strong>
-                    <p>IRIS mostrará únicamente metadatos seguros entregados por Hermes.</p>
+                    <p>IRIS mostrará solo datos seguros de la sesión, como el título y la fecha.</p>
                 </div>`;
         }
         const canUpdate = this.snapshot.supports.sessionUpdate;
@@ -242,15 +242,15 @@ export class ContinuityCenterApp {
         const canResume = this.snapshot.supports.resumeInIris && !session.archived;
         const isCurrent = session.isCurrent;
         const resumeCopy = session.archived
-            ? 'Hermes conserva esta sesión archivada. Restáurala en una superficie compatible antes de continuar.'
+            ? 'Esta sesión está archivada. Restáurala antes de continuar.'
             : canResume
-                ? 'IRIS reemplazará el chat visible y dirigirá los próximos turnos al transcript que conserva Hermes.'
+                ? 'IRIS reemplazará el chat visible y seguirá esta conversación donde quedó.'
                 : 'El Gateway debe anunciar historial de mensajes y continuidad autenticada para evitar mezclar conversaciones.';
         return `
             <div class="continuity-detail-head">
                 <span>${escapeHtml(session.profile)} / ${escapeHtml(session.source)}</span>
                 <strong>${escapeHtml(session.title)}</strong>
-                <p>${escapeHtml(session.preview || 'Hermes no guardó una vista previa para esta sesión.')}</p>
+                <p>${escapeHtml(session.preview || 'Esta sesión no tiene vista previa.')}</p>
             </div>
             <dl class="continuity-ledger">
                 <div><dt>Modelo</dt><dd>${escapeHtml(session.model || 'No registrado')}</dd></div>
@@ -275,13 +275,13 @@ export class ContinuityCenterApp {
         const sources = this.snapshot.profiles.map(({ name }) => `<option value="${escapeHtml(name)}">${escapeHtml(name)}</option>`).join('');
         return `
             <form class="continuity-create ${this.createOpen ? 'open' : ''}" data-continuity-create-form>
-                <header><strong>Nuevo perfil Hermes</strong><button type="button" data-continuity-create-close aria-label="Cerrar creación">x</button></header>
+                <header><strong>Nuevo perfil</strong><button type="button" data-continuity-create-close aria-label="Cerrar creación">x</button></header>
                 <label>Nombre<input name="name" required maxlength="64" pattern="[A-Za-z0-9][A-Za-z0-9_-]{0,63}" placeholder="trabajo"></label>
                 <label>Descripción<input name="description" maxlength="280" placeholder="Qué debe hacer este perfil"></label>
                 <label>Base<select name="clone_mode"><option value="blank">Perfil nuevo — requiere setup</option><option value="config">Config + identidad + skills + memoria + .env</option><option value="all">Estado completo (sin historial)</option></select></label>
                 <label>Perfil de origen<select name="clone_from">${sources}</select></label>
-                <p>Los modos clonados pueden copiar API keys, identidad y memoria. Hermes realiza la copia y excluye sesiones, state.db y backups; IRIS no abre esos archivos.</p>
-                <button type="submit">Crear con Hermes</button>
+                <p>Los modos clonados pueden copiar API keys, identidad y memoria. El motor de IA hace la copia y deja fuera sesiones, state.db y copias de seguridad; IRIS no abre esos archivos.</p>
+                <button type="submit">Crear perfil</button>
             </form>`;
     }
 
@@ -297,7 +297,7 @@ export class ContinuityCenterApp {
                 <header class="continuity-hero">
                     <div class="continuity-orbit" aria-hidden="true"><i></i><i></i><i></i><b></b></div>
                     <div class="continuity-title">
-                        <span>IRIS / HERMES CONTEXT FABRIC</span>
+                        <span>IRIS OS · CONTINUIDAD</span>
                         <strong>Perfiles y sesiones</strong>
                         <p>Cambia de propósito sin mezclar memoria, sesiones ni personalidad.</p>
                     </div>
@@ -314,12 +314,12 @@ export class ContinuityCenterApp {
                     </div>
                 </header>
                 <div class="continuity-notice ${this.error || this.snapshot.error ? 'error' : ''}">
-                    <strong>${escapeHtml(this.notice || this.error || this.snapshot.error || this.snapshot.notice || 'Preparando Continuity Center…')}</strong>
-                    <span>${escapeHtml(this.snapshot.hermesVersion || 'Hermes sin versión detectada')} · Perfil CLI: ${escapeHtml(this.snapshot.activeProfile)}${this.snapshot.gatewayProfile ? ` · Gateway: ${escapeHtml(this.snapshot.gatewayProfile)}` : ''}</span>
+                    <strong>${escapeHtml(this.notice || this.error || this.snapshot.error || this.snapshot.notice || 'Preparando Perfiles y sesiones…')}</strong>
+                    <span>${escapeHtml(this.snapshot.hermesVersion || 'Versión del motor de IA sin detectar')} · Perfil CLI: ${escapeHtml(this.snapshot.activeProfile)}${this.snapshot.gatewayProfile ? ` · Gateway: ${escapeHtml(this.snapshot.gatewayProfile)}` : ''}</span>
                 </div>
                 <div class="continuity-grid">
                     <aside class="continuity-profiles">
-                        <header><span>01</span><div><strong>Perfiles</strong><small>Aislamiento nativo de Hermes</small></div></header>
+                        <header><span>01</span><div><strong>Perfiles</strong><small>Cada perfil guarda lo suyo por separado</small></div></header>
                         <div class="continuity-profile-list">${this._profileMarkup()}</div>
                     </aside>
                     <main class="continuity-journey">
@@ -333,8 +333,8 @@ export class ContinuityCenterApp {
                 </div>
                 <footer class="continuity-doctrine">
                     <span>FUENTE DE VERDAD</span>
-                    <strong>Hermes conserva perfiles, memoria y sesiones.</strong>
-                    <p>IRIS organiza la experiencia y aplica el tema; no abre ni replica la base de datos de Hermes.</p>
+                    <strong>El motor de IA conserva perfiles, memoria y sesiones.</strong>
+                    <p>IRIS organiza la experiencia y aplica el tema; no abre ni copia esa base de datos.</p>
                 </footer>
                 ${this._createMarkup()}
             </section>`;
@@ -408,7 +408,7 @@ export class ContinuityCenterApp {
             confirmLabel: 'Usar al reiniciar',
         });
         if (!agreed) return;
-        this.notice = `Activando ${name} en Hermes…`;
+        this.notice = `Activando ${name}…`;
         this.render();
         try {
             const result = await this._request('/api/hermes/continuity/profiles/activate', {
@@ -430,7 +430,7 @@ export class ContinuityCenterApp {
             clone_mode: String(formData.get('clone_mode') || 'blank'),
             clone_from: String(formData.get('clone_from') || 'default'),
         };
-        this.notice = `Hermes está creando ${payload.name || 'el perfil'}…`;
+        this.notice = `Creando ${payload.name || 'el perfil'}…`;
         this.error = '';
         this.render();
         try {
@@ -439,7 +439,7 @@ export class ContinuityCenterApp {
                 body: JSON.stringify(payload),
             });
             this.createOpen = false;
-            this.notice = result.message || 'Perfil creado por Hermes.';
+            this.notice = result.message || 'Perfil creado.';
             await this.load(true);
         } catch (error) {
             this.error = error?.message || 'No pude crear el perfil.';
@@ -451,7 +451,7 @@ export class ContinuityCenterApp {
     async _copySessionId(id) {
         try {
             await navigator.clipboard.writeText(id);
-            this.notice = 'ID de sesión copiado. Hermes puede reanudarlo con --resume.';
+            this.notice = 'ID de sesión copiado. La consola del motor de IA puede reanudarla con --resume.';
         } catch {
             this.notice = `ID de sesión: ${id}`;
         }
@@ -465,7 +465,7 @@ export class ContinuityCenterApp {
             detail: {
                 sessionId: result?.session_id || requestedId,
                 requestedSessionId: requestedId,
-                title: result?.title || 'Sesión de Hermes',
+                title: result?.title || 'Sesión anterior',
                 messages: Array.isArray(result?.messages) ? result.messages : [],
             },
         }));
@@ -484,7 +484,7 @@ export class ContinuityCenterApp {
         if (!agreed || this.busyAction) return;
         this.busyAction = 'resume';
         this.error = '';
-        this.notice = `Hermes está abriendo ${session.title}…`;
+        this.notice = `Abriendo ${session.title}…`;
         this.render();
         try {
             const result = await this._request(`/api/hermes/continuity/sessions/${encodeURIComponent(session.id)}/resume`, {
@@ -492,7 +492,7 @@ export class ContinuityCenterApp {
                 body: JSON.stringify({ confirm: true }),
             });
             this._publishResumedSession(result);
-            this.notice = result.message || 'Conversación reanudada por Hermes.';
+            this.notice = result.message || 'Conversación reanudada.';
             await this.load(true);
         } catch (error) {
             this.error = error?.message || 'No pude reanudar la conversación.';
@@ -514,7 +514,7 @@ export class ContinuityCenterApp {
         const title = String(answer.title ?? '');
         this.busyAction = 'create';
         this.error = '';
-        this.notice = 'Hermes está creando una conversación limpia…';
+        this.notice = 'Creando una conversación nueva…';
         this.render();
         try {
             const result = await this._request('/api/hermes/continuity/sessions', {
@@ -547,7 +547,7 @@ export class ContinuityCenterApp {
         const title = String(answer.title ?? '');
         this.busyAction = 'fork';
         this.error = '';
-        this.notice = `Hermes está ramificando ${session.title}…`;
+        this.notice = `Creando una copia de ${session.title} para seguir por otro camino…`;
         this.render();
         try {
             const result = await this._request(`/api/hermes/continuity/sessions/${encodeURIComponent(session.id)}/fork`, {
@@ -584,7 +584,7 @@ export class ContinuityCenterApp {
         } else {
             return;
         }
-        this.notice = 'Hermes está actualizando la sesión…';
+        this.notice = 'Actualizando la sesión…';
         this.error = '';
         this.render();
         try {
@@ -592,7 +592,7 @@ export class ContinuityCenterApp {
                 method: 'PATCH',
                 body: JSON.stringify(body),
             });
-            this.notice = result.message || 'Sesión actualizada por Hermes.';
+            this.notice = result.message || 'Sesión actualizada.';
             await this.load(true);
         } catch (error) {
             this.error = error?.message || 'No pude actualizar la sesión.';

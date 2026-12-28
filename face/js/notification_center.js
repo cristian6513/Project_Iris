@@ -215,7 +215,7 @@ export class NotificationCenterApp {
         } else if (action === 'enable_return' || action === 'disable_return') {
             if (action === 'disable_return' || await irisConfirm({
                 title: 'Resumen al regresar', icon: 'info',
-                message: 'Si quedan avisos de Vision sin resumir, verás un resumen silencioso al regresar. Respeta disponibilidad y presupuesto, y puede acompañarse de un saludo en un solo avatar. No activa cámara, voz ni Hermes.',
+                message: 'Si quedan avisos de Vision sin resumir, verás un resumen silencioso al regresar. Respeta disponibilidad y presupuesto, y puede acompañarse de un saludo en un solo avatar. No activa la cámara, la voz ni el motor de IA.',
                 question: '¿Habilitarlo?', confirmLabel: 'Habilitar',
             })) {
                 return this._mutation('/preferences', { action });
@@ -231,7 +231,7 @@ export class NotificationCenterApp {
         } else if (action === 'conversation') {
             if (await irisConfirm({
                 title: 'Borrador para el chat', icon: 'notes',
-                message: 'Se preparará un borrador editable en el chat, sin datos de la cámara. Solo se enviará a IRIS/Hermes cuando pulses Enviar.',
+                message: 'Se preparará un borrador editable en el chat, sin datos de la cámara. Solo se enviará a Iris cuando pulses Enviar.',
                 question: '¿Prepararlo?', confirmLabel: 'Preparar borrador',
             })) {
                 return this._request('/conversation', { id: button.dataset.id, confirm: true });
@@ -347,7 +347,7 @@ export class NotificationCenterApp {
                             <p>${muted ? 'Nuevas sugerencias silenciadas hasta ' + escape(clock(this.state.preferences.mutedUntil)) + '.' : 'Las nuevas sugerencias respetan tu presupuesto y disponibilidad.'}</p>
                             <button data-notify-action="${muted ? 'unmute' : 'mute'}" ${this.busy || !this.loaded ? 'disabled' : ''}>${muted ? 'Quitar silencio temporal' : 'Silenciar nuevas sugerencias · 30 min'}</button>
                             ${this.state.preferences.disabledKinds.map(kind => `<button data-notify-action="enable_kind" data-kind="${kind}" ${disabled}>Habilitar: ${kind === 'long_session' ? 'sesión larga' : 'poco movimiento de cabeza'}</button>`).join('')}
-                            <small>Silenciar no pausa la cámara ni borra avisos. Los pospuestos vuelven aquí al vencer el plazo; no crean tareas de Hermes.</small>
+                            <small>Silenciar no pausa la cámara ni borra avisos. Los pospuestos vuelven aquí al vencer el plazo; no crean tareas para Iris.</small>
                         </section>
                         <section><span class="notify-kicker">AL REGRESAR</span>
                             <h3>Retoma a tu ritmo</h3>

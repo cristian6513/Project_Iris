@@ -55,17 +55,17 @@ class VisionModelError(RuntimeError):
 
 
 MESSAGES = {
-    "vision_unavailable": "Hermes no tiene un modelo de visión disponible en este perfil.",
+    "vision_unavailable": "No hay un modelo de visión disponible en este perfil.",
     "route_changed": "El modelo de visión de este perfil cambió; revisa el destino antes de enviar la imagen.",
     "analysis_failed": "El modelo de visión no pudo analizar la imagen.",
     "custom_endpoint": (
-        "Este perfil usa un endpoint de visión configurado fuera de Iris; cámbialo desde Hermes."
+        "Este perfil usa un modelo de visión configurado fuera de Iris; cámbialo en la consola del motor de IA."
     ),
     "invalid_selection": "Elige un proveedor y un modelo válidos.",
-    "unsupported_runtime": "Esta versión de Hermes no ofrece el modelo de visión auxiliar.",
+    "unsupported_runtime": "Esta versión del motor de IA no ofrece un modelo de visión aparte.",
     "invalid_request": "Iris envió una solicitud de visión no válida.",
-    "no_output": "Hermes no respondió a la consulta de visión.",
-    "error": "Hermes no pudo completar la consulta de visión.",
+    "no_output": "El motor de IA no respondió a la consulta de visión.",
+    "error": "El motor de IA no pudo completar la consulta de visión.",
 }
 
 

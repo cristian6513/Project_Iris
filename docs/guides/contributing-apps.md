@@ -12,7 +12,7 @@ Cada app tiene **una sola carpeta de fuente** con su ficha, interfaz, backend op
 pruebas y documentación. Las integradas viven en `apps/<id>/`; las externas, en una
 carpeta propia fuera de `apps/`. Hay dos caminos de distribución:
 
-- **Instalación desde archivo:** la [Iris Store](iris-store.md) acepta interfaz y widgets. El [SDK 2 de apps externas](community-apps-python.md), incluido en QA15 y QA16, añade Python, acciones y skills opcionales; usa una carpeta propia fuera de `apps/` y el ejemplo Contador. QA14 sigue limitado a interfaz y widgets.
+- **Instalación desde archivo:** la [Iris Store](iris-store.md) acepta interfaz y widgets. El [SDK 2 de apps externas](community-apps-python.md) añade Python, acciones y skills opcionales; usa una carpeta propia fuera de `apps/` y el ejemplo Contador.
 - **Integración revisada:** las apps con servicio Python se aportan mediante pull request y requieren revisión y activación por los mantenedores para distribuirse con Iris. Declarar el servicio en la ficha no lo activa.
 
 El [plan de ampliación](../iris_store_python_skills_plan_2026-10-23.md) conserva el alcance. Las secciones de `create_router(context)` y `operations(context)` de esta guía describen la **integración revisada dentro de Core**. No son el contrato de los workers externos (`handle`) del SDK 2.
@@ -26,12 +26,10 @@ Calendario y el [Player local](../../apps/player/README.md). Player muestra app,
 widget y skill sin cuentas externas y con un solo propietario del audio.
 Declararlo no concede permisos ni activa un servicio Python.
 
-> **Estado.** El kit F09 y su ampliación SDK 2 están en fuente y en los candidatos QA15/QA16. Eso no acredita una app concreta ni una release pública. Consulta el [estado actual](../estado-actual.md) y valida cada paquete con el contrato y el worker de la versión que lo vaya a ejecutar.
+> **Estado.** La beta vigente incluye el kit y el SDK 2; eso no acredita una app concreta. Consulta el [estado actual](../estado-actual.md) y valida cada paquete con el contrato y el worker de la versión que lo vaya a ejecutar.
 
-La ampliación del 28 de octubre añade `audience`, avisos, «Avisar a Iris» y datos
-en `openApp` desde ventanas. Está incluida en el candidato QA18, con pruebas del
-runtime aislado aprobadas y QA instalada pendiente. No está en QA15–QA17.
-La [guía SDK 2](community-apps-python.md) explica
+El SDK 2 también permite `audience`, avisos, «Avisar a Iris» y datos en `openApp` desde
+ventanas. La [guía SDK 2](community-apps-python.md) explica
 qué API usar para cada caso y cómo probarla sin dar por compatible un instalador anterior.
 
 ## 1. Elige tu punto de partida
@@ -97,7 +95,7 @@ Pruebas previstas y funciones que quedan fuera:
 - **Teclado.** Todo se usa con teclado y el foco es visible. Si redibujas una lista, devuelve el foco al elemento que lo tenía, como hace la plantilla.
 - **Tamaño y movimiento.** La ventana puede ser estrecha o estar maximizada. Respeta «reducir movimiento».
 - **Texto seguro.** Usa `textContent`, nunca `innerHTML` con datos.
-- **No rediseñes lo que no es tuyo.** Una app nueva no toca el Command Center, el chat ni el escritorio.
+- **No rediseñes lo que no es tuyo.** Una app nueva no toca el Centro de control, su chat ni el escritorio.
 
 ## 4. Ciclo de vida
 
@@ -149,7 +147,7 @@ El servicio define `operations(context)` con objetos `AppOperation` de [`core/ap
 
 **Lo que hace Core con cada petición:**
 - La valida.
-- Aplica Capability Center: «Acciones de apps de IRIS OS» pregunta por defecto. La persona puede cambiarlo, así que la política efectiva siempre la evalúa Core.
+- Aplica Permisos: «Acciones de apps de IRIS OS» pregunta por defecto. La persona puede cambiarlo, así que la política efectiva siempre la evalúa Core.
 - Pide confirmación en IRIS OS con tu `label`.
 - La ejecuta una sola vez.
 

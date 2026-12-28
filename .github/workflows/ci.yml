@@ -57,6 +57,11 @@ jobs:
       - name: Sync locked dependencies
         run: uv sync --locked --extra dev
 
+      # Only the rules that find real mistakes (unused or undefined names), not style.
+      - name: Check Core and Wizard with Ruff
+        if: runner.os == 'Linux'
+        run: uv run --no-sync ruff check --select F core wizard
+
       - name: Install Node.js for local web resources
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
@@ -110,6 +115,12 @@ jobs:
 
       - name: Run JavaScript tests
         run: node --test tests/js/*.test.mjs
+
+      - name: Run the tests of each app
+        run: node --test apps/*/tests/*.test.mjs
+
+      - name: Check that the app catalog is up to date
+        run: node scripts/build_app_catalog.mjs --check
 
       - name: Build Companion web assets
         run: npm --prefix companion run build

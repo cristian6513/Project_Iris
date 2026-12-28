@@ -1,0 +1,21 @@
+Lector PDF
+Copyright (c) 2026 Cristian Betancourt. Licencia MIT (ver LICENSE).
+
+El código propio, los textos, los iconos SVG, los estilos y el PDF de ejemplo
+(generado por la propia app y por tests/fixtures/make-sample.mjs) son
+originales. No incluye fuentes, imágenes ni textos de terceros.
+
+Incluye estas bibliotecas de terceros:
+
+- PDF.js 5.4.624 (pdfjs-dist), Mozilla Foundation y colaboradores,
+  Apache License 2.0. ui/pdf.min.js y ui/pdf.worker.min.js. pdf.min.js se
+  volvió a minificar con esbuild para reducir tamaño. Cambio hecho por
+  Lector PDF (Apache-2.0, sección 4b): en PDFDocumentProxy.getPage el
+  límite de página usa el número de páginas del propio documento
+  (this._numPages) en vez del PagesMapper global, que en 5.4.624 es
+  estático y se pisa al abrir un segundo PDF a la vez (unir).
+- pdf-lib 1.17.1, Andrew Dillon, MIT. ui/pdf-lib.min.js, que a su vez
+  incluye @pdf-lib/standard-fonts 1.0.0 (MIT), @pdf-lib/upng 1.0.1 (MIT),
+  pako 1.0.11 (MIT y Zlib) y tslib 1.14.1 (0BSD).
+
+Los textos completos de las licencias están en LICENCIAS-TERCEROS.md.

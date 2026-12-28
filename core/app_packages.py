@@ -17,6 +17,8 @@ import binascii
 import hashlib
 import io
 import json
+import logging
+import os
 import re
 import secrets
 import sqlite3
@@ -24,6 +26,7 @@ import stat
 import threading
 import time
 import zipfile
+from collections import OrderedDict
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable
@@ -37,6 +40,8 @@ from core.calendar_api import _PrivateRoute
 from core.profile_paths import ProfilePathError
 from core.profile_sqlite import ProfileSqliteStore, StoreSpec, profile_store_path
 from core.request_security import is_loopback_host, is_trusted_local_origin
+
+logger = logging.getLogger('IRIS.app_packages')
 
 MAX_REQUEST_BYTES = 6 * 1024 * 1024        # the .zip, or the folder sent as JSON (base64)
 MAX_ENTRIES = 400                          # every entry of the archive, kept or not
@@ -53,8 +58,8 @@ CREATE_APP = re.compile(r'^export (?:async )?function createApp\(', re.M)
 CREATE_WIDGET = re.compile(r'^export (?:async )?function createWidget\(', re.M)
 # Everything besides app.json and ui/ (README, tests, licence) ships with the package but is
 # not installed; the Store lists it. A service runs inside Core and a skill inside Hermes: both need a maintainer's review (F09).
-REVIEW_ONLY = {'backend': 'un servicio de Python (backend/)', 'skill': 'una skill de Hermes (skill/)'}
-RESERVED_IDS = frozenset({'store', 'desktop', 'apps', 'iris', 'hermes', 'core', 'face', 'system'})
+REVIEW_ONLY = {'backend': 'un servicio de Python (backend/)', 'skill': 'una skill para Iris (skill/)'}
+RESERVED_IDS = frozenset({'store', 'chat', 'desktop', 'apps', 'iris', 'hermes', 'core', 'face', 'system'})
 
 
 class PackageError(ValueError):
@@ -101,7 +106,7 @@ def read_zip(data: bytes) -> tuple[dict[str, bytes], list[str]]:
         if info.compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED):
             raise PackageError('El .zip usa una compresión no admitida. Usa la compresión normal (Deflate).')
         entries.append(('/'.join(parts), info))
-    return _bounded(entries, lambda info, limit: _read_member(archive, info, limit))
+    return select_files(entries, lambda info, limit: _read_member(archive, info, limit))
 
 
 def _read_member(archive: zipfile.ZipFile, info: zipfile.ZipInfo, limit: int) -> bytes:
@@ -140,10 +145,10 @@ def read_folder(payload) -> tuple[dict[str, bytes], list[str]]:
         if len(raw) > limit:
             raise PackageError('Un archivo de la carpeta supera el tamaño permitido.')
         return raw
-    return _bounded(entries, decode)
+    return select_files(entries, decode)
 
 
-def _bounded(entries, load: Callable) -> tuple[dict[str, bytes], list[str]]:
+def select_files(entries, load: Callable) -> tuple[dict[str, bytes], list[str]]:
     """Strip one wrapping folder (enfoque/app.json), then load only app.json and ui/ files."""
     # System leftovers of macOS zips and hidden folders (.git, .DS_Store) are not part of an app.
     entries = [(name, source) for name, source in entries
@@ -183,8 +188,8 @@ def _bounded(entries, load: Callable) -> tuple[dict[str, bytes], list[str]]:
         except (ValueError, UnicodeError):
             manifest = {}
         if not isinstance(manifest, dict) or manifest.get('sdkVersion') != 2 or not manifest.get('extension'):
-            raise PackageError('Esta app trae un servicio de Python o una skill de Hermes sin el contrato '
-                               'extension del SDK 2. Actualiza la ficha; no se activan servicios revisados desde la Store.', 'needs_review')
+            raise PackageError('Esta app trae un servicio de Python o una skill para Iris sin el contrato '
+                               '«extension» del SDK 2. Actualiza la ficha; no se activan servicios revisados desde la Store.', 'needs_review')
     return files, sorted(ignored)
 
 
@@ -233,7 +238,7 @@ def scan_risks(files: dict[str, bytes], *, css_modules: set[str] | frozenset[str
         if path.endswith('.js') and (any(len(line) > LONG_LINE for line in text.splitlines()) or BLOB.search(text)):
             found.setdefault('obfuscated', set()).add(path)
     labels = {code: label for code, label, _ in SIGNALS} | {'obfuscated': 'Tiene código comprimido o difícil de revisar',
-        'python': 'Ejecuta código Python local con tus permisos', 'skill': 'Añade instrucciones de uso para Hermes'}
+        'python': 'Ejecuta código Python local con tus permisos', 'skill': 'Añade instrucciones de uso para Iris'}
     order = ['python', 'skill'] + [code for code, _, _ in SIGNALS] + ['obfuscated']
     return [{'code': code, 'label': labels[code], 'files': sorted(found[code])} for code in order if code in found]
 
@@ -330,6 +335,38 @@ PACKAGE_SPEC = StoreSpec(
 
 class AppPackageStore(ProfileSqliteStore):
     SPEC = PACKAGE_SPEC
+    # The database files this process already opened whole (schema and version written): path →
+    # (file identity, store_id). Every request opens the store, and that first opening writes.
+    _prepared: dict[str, tuple[tuple[int, int], str]] = {}
+
+    @property
+    def _key(self) -> str:
+        return os.path.normcase(str(self.path))
+
+    def _open(self) -> None:
+        identity, known = self._boundary(), self._prepared.get(self._key)
+        if known is not None and identity == known[0]:
+            self._store_id = known[1]  # each connection still proves it reached this store
+            return
+        super()._open()
+        prepared = self._boundary()
+        if prepared is not None and self._store_id is not None:
+            self._prepared[self._key] = (prepared, self._store_id)
+
+    def _connect(self) -> sqlite3.Connection:
+        try:
+            return super()._connect()
+        except PackageStoreError:
+            self._prepared.pop(self._key, None)  # another store may be there now: the next opening is whole
+            raise
+
+    def signature(self) -> tuple[int, int, int] | None:
+        """Changes with every write, whoever makes it (each one ends in the database file)."""
+        try:
+            info = os.stat(self.path)
+        except OSError:
+            return None
+        return info.st_ino, info.st_mtime_ns, info.st_size
 
     @staticmethod
     def _row(row) -> dict:
@@ -347,16 +384,24 @@ class AppPackageStore(ProfileSqliteStore):
                                'FROM packages WHERE app_id=?', (app_id,)).fetchone()
             return self._row(row) if row else None
 
-    def file(self, installation: str, path: str):
+    def interface(self, installation: str) -> dict[str, bytes | None]:
+        """Every interface file of one installed app, None for one whose bytes are not the installed
+        ones; empty when that installation is gone."""
         with self._read() as conn:
-            row = conn.execute('SELECT f.sha256, f.content FROM files f JOIN packages p ON p.installation=f.installation '
-                               'WHERE f.installation=? AND f.path=?', (installation, path)).fetchone()
-        if not row:
-            return None
-        data = bytes(row[1])
-        if hashlib.sha256(data).hexdigest() != row[0]:
-            raise PackageStoreError('Un archivo de la app instalada cambió.')
-        return data
+            rows = conn.execute('SELECT f.path, f.sha256, f.content FROM files f JOIN packages p ON p.installation=f.installation '
+                                "WHERE f.installation=? AND substr(f.path, 1, 2) <> '__'", (installation,)).fetchall()
+        return {path: data if hashlib.sha256(data := bytes(content)).hexdigest() == digest else None
+                for path, digest, content in rows}
+
+    def overview(self) -> tuple[list[dict], list[dict], dict[str, str]]:
+        """(changes left halfway, installed apps, app → engine profile of its skill), in one read."""
+        with self._read() as conn:
+            changes = [json.loads(row[0]) for row in conn.execute('SELECT payload FROM extension_changes')]
+            rows = [self._row(row) for row in conn.execute(
+                'SELECT app_id,installation,version,manifest,digest,size,installed_at,source FROM packages ORDER BY app_id')]
+            homes = {key.removeprefix('skill-home:'): value for key, value in conn.execute('SELECT key, value FROM meta')
+                     if key.startswith('skill-home:')}
+        return changes, rows, homes
 
     def install(self, package: dict, *, expected: str | None, installation: str | None = None, skill_home: str | None = None) -> dict:
         """One transaction: the new version replaces the old one entirely, or nothing changes."""
@@ -375,12 +420,14 @@ class AppPackageStore(ProfileSqliteStore):
                 conn.execute('DELETE FROM packages WHERE app_id=?', (manifest['id'],))
             conn.execute('INSERT INTO packages VALUES (?,?,?,?,?,?,?,?)', (
                 manifest['id'], installation, manifest['version'], json.dumps(manifest, ensure_ascii=False),
-                package['digest'], package['size'], datetime.now(timezone.utc).isoformat(timespec='seconds'), 'archivo'))
+                package['digest'], package['size'], datetime.now(timezone.utc).isoformat(timespec='seconds'),
+                package.get('source', 'archivo')))
             conn.executemany('INSERT INTO files VALUES (?,?,?,?)', [
                 (installation, path, hashlib.sha256(data).hexdigest(), data) for path, data in package['files'].items()])
             conn.execute('DELETE FROM meta WHERE key=?', ('skill-home:' + manifest['id'],))
             if skill_home is not None:
                 conn.execute('INSERT INTO meta VALUES (?,?)', ('skill-home:' + manifest['id'], skill_home))
+            conn.execute('INSERT OR IGNORE INTO meta VALUES (?,?)', ('had:' + manifest['id'], '1'))
         return self.get(manifest['id'])
 
     def uninstall(self, app_id: str):
@@ -391,7 +438,18 @@ class AppPackageStore(ProfileSqliteStore):
             conn.execute('DELETE FROM files WHERE installation=?', (row[0],))
             conn.execute('DELETE FROM packages WHERE app_id=?', (app_id,))
             conn.execute('DELETE FROM meta WHERE key=?', ('skill-home:' + app_id,))
+            conn.execute('INSERT OR IGNORE INTO meta VALUES (?,?)', ('had:' + app_id, '1'))
             return {'id': app_id, 'version': row[1]}
+
+    def had(self) -> set[str]:
+        """Apps this profile has or had: IRIS never installs one of them again by itself.
+
+        Written with every install and uninstall, in the same transaction, so a cut between both
+        never forgets that the person removed an app. IRIS 0.9.15 and older wrote no mark, but the
+        owner of the data they kept (``data-owner:``) says the same."""
+        with self._read() as conn:
+            return {key.partition(':')[2] for key, in conn.execute('SELECT key FROM meta')
+                    if key.startswith(('had:', 'data-owner:'))}
 
     def components(self, row: dict) -> dict[str, bytes]:
         with self._read() as conn:
@@ -434,6 +492,7 @@ def public_entry(row: dict) -> dict:
     ui = manifest['ui']
     return {'id': row['id'], 'version': row['version'], 'installed_at': row['installed_at'], 'size': row['size'],
             'manifest': manifest, 'entry': file_url(installation, ui['entry']),
+            **({'included': True} if row.get('source') == 'iris' else {}),
             **({'style': file_url(installation, ui['style'] + '.js')} if ui.get('style') else {}),
             'widgets': {widget['id']: {'entry': file_url(installation, widget['entry']),
                                        **({'style': file_url(installation, widget['style'] + '.js')} if widget.get('style') else {})}
@@ -463,6 +522,44 @@ def installed_catalog(home: Path) -> tuple[dict, set]:
 
 # ---------------------------------------------------------------- HTTP
 
+class _Served:
+    """Interface files of the apps in use, in memory (2026-12-26).
+
+    A window of 30 files asked the store 30 times, each one a locked opening of the database (75-150 ms).
+    An installation's files never change under its ID, so they are read and checked once, and again
+    when the database file changes: an update or an uninstall leaves the old address without files.
+    """
+    MAX_BYTES = 24 * 1024 * 1024
+
+    def __init__(self):
+        self.items: OrderedDict[str, tuple[tuple, dict[str, bytes | None]]] = OrderedDict()
+        self.lock = threading.Lock()  # one read for the files a window asks for together
+
+    def file(self, store: AppPackageStore, installation: str, path: str) -> bytes | None:
+        with self.lock:
+            state = (str(store.path), store.signature())
+            held = self.items.get(installation)
+            if held is None or held[0] != state or state[1] is None:
+                self.items.pop(installation, None)
+                files = store.interface(installation)
+                if not files:
+                    return None
+                held = self.items[installation] = (state, files)
+                while len(self.items) > 1 and sum(len(data or b'') for _, kept in self.items.values() for data in kept.values()) > self.MAX_BYTES:
+                    self.items.popitem(last=False)
+            self.items.move_to_end(installation)
+            files = held[1]
+        if path in files and files[path] is None:
+            raise PackageStoreError('Un archivo de la app instalada cambió.')
+        return files.get(path)
+
+
+def _cause(exc: BaseException) -> str:
+    """For the log: what failed, without the paths an OSError carries."""
+    detail = (exc.strerror or '') if isinstance(exc, OSError) else str(exc)
+    return f'{type(exc).__name__}: {detail}' if detail else type(exc).__name__
+
+
 class _Staging:
     """Checked packages waiting for the person's yes; memory only, a few minutes, a few at once."""
     TTL = 15 * 60
@@ -480,19 +577,46 @@ class _Staging:
             self.items[token] = (now + self.TTL, package)
         return token
 
+    def peek(self, token: str):
+        with self.lock:
+            entry = self.items.get(token)
+        return entry[1] if entry and entry[0] > self.clock() else None
+
     def take(self, token: str):
         with self.lock:
             entry = self.items.pop(token, None)
         return entry[1] if entry and entry[0] > self.clock() else None
 
 
+# What Core says when the Windows confirmation (core.install_confirmation) gives no yes.
+_NOT_CONFIRMED = {
+    'no': ('No se instaló: elegiste Cancelar en la ventana de Windows.', 'not_confirmed'),
+    'timeout': ('No se instaló: nadie respondió a la ventana de Windows en 2 minutos.', 'not_confirmed'),
+    'busy': ('Ya hay una ventana de Windows de IRIS esperando tu respuesta.', 'confirmation_busy'),
+    'unavailable': ('No se instaló: este equipo no puede mostrar la ventana de Windows que confirma '
+                    'la instalación.', 'confirmation_unavailable'),
+}
+_NOT_ERASED = {
+    'no': ('No se desinstaló: elegiste Cancelar en la ventana de Windows.', 'not_confirmed'),
+    'timeout': ('No se desinstaló: nadie respondió a la ventana de Windows en 2 minutos.', 'not_confirmed'),
+    'busy': _NOT_CONFIRMED['busy'],
+    'unavailable': ('No se desinstaló: este equipo no puede mostrar la ventana de Windows que confirma el borrado. '
+                    'Puedes desinstalarla conservando sus datos.', 'confirmation_unavailable'),
+}
+
+
 def create_app_packages_router(home: Callable[[], Path], *, bundled_ids, icon_names,
                                forget_app: Callable[[Path, str], bool] | None = None, clock=time.monotonic,
-                               extensions=None):
+                               extensions=None, confirmation=None, included=None):
     if extensions is None:
         from core.app_extensions import AppExtensions
         extensions = AppExtensions(home)
-    staging = _Staging(clock)
+    if confirmation is None:
+        # Audit H07: an app in Iris' page can press any button Iris draws, so the yes that
+        # installs comes from a Windows dialog, outside the page.
+        from core.install_confirmation import InstallConfirmation
+        confirmation = InstallConfirmation()
+    staging, served = _Staging(clock), _Served()
 
     def local(request: Request):
         if not request.client or not is_loopback_host(request.client.host):
@@ -507,7 +631,8 @@ def create_app_packages_router(home: Callable[[], Path], *, bundled_ids, icon_na
     def refuse(exc: PackageError, status: int = 422):
         return JSONResponse({'error': {'code': exc.code, 'message': str(exc)}}, status_code=status)
 
-    def unavailable():
+    def unavailable(exc: BaseException, doing: str):
+        logger.warning('Almacén de apps: %s. %s', doing, _cause(exc))
         return JSONResponse({'error': {'code': 'store_unavailable',
                                        'message': 'No pude completar la operación del almacén. Vuelve a consultar las apps instaladas antes de reintentar.'}}, status_code=503)
 
@@ -531,9 +656,11 @@ def create_app_packages_router(home: Callable[[], Path], *, bundled_ids, icon_na
         try:
             await extensions.reconcile()
             store = open_store(home())
-            return {'apps': [public_entry(row) for row in store.list()] if store else []}
-        except (PackageStoreError, OSError, sqlite3.Error, ValueError):
-            return unavailable()
+            rows = store.list() if store else []
+            return {'apps': [public_entry(row) for row in rows],
+                    **({'included': included.listing(store, [row['id'] for row in rows])} if included is not None else {})}
+        except (PackageStoreError, OSError, sqlite3.Error, ValueError) as exc:
+            return unavailable(exc, 'no se pudo leer la lista')
 
     @router.post('/inspect')
     async def inspect(request: Request):
@@ -555,15 +682,32 @@ def create_app_packages_router(home: Callable[[], Path], *, bundled_ids, icon_na
             else:
                 raise PackageError('Elige un archivo .zip o la carpeta de la app.')
             package = check_package(files, bundled_ids=bundled_ids, icon_names=icon_names, ignored=ignored)
-            store = open_store(home())
-            current = store.get(package['manifest']['id']) if store else None
+            return reviewed(package)
         except PackageError as exc:
             return refuse(exc)
-        except (PackageStoreError, OSError, sqlite3.Error):
-            return unavailable()
+        except (PackageStoreError, OSError, sqlite3.Error) as exc:
+            return unavailable(exc, 'no se pudo revisar un paquete')
+
+    def reviewed(package: dict) -> dict:
+        """The answer of a review: Core keeps the checked package until the person says yes."""
+        store = open_store(home())
+        current = store.get(package['manifest']['id']) if store else None
         package['expected'] = current['installation'] if current else None
         package['profile'] = str(Path(home()).resolve())
         return {'token': staging.put(package), 'app': summary(package, current)}
+
+    @router.post('/inspect/{app_id}')
+    def inspect_included(app_id: str):
+        """Prepare a game that came with IRIS, to have it again. As with a file, only «Aceptar» in
+        the Windows dialog installs it: any app in Iris' page can send this request."""
+        if included is None:
+            raise HTTPException(404, 'Esta copia de IRIS no trae apps incluidas.')
+        try:
+            return reviewed(included.package(app_id))
+        except PackageError as exc:
+            return refuse(exc, 404 if exc.code == 'not_included' else 422)
+        except (PackageStoreError, OSError, sqlite3.Error) as exc:
+            return unavailable(exc, 'no se pudo preparar una app incluida')
 
     @router.post('/install')
     async def install(request: Request):
@@ -574,18 +718,38 @@ def create_app_packages_router(home: Callable[[], Path], *, bundled_ids, icon_na
         token = body.get('token') if isinstance(body, dict) else None
         if not isinstance(token, str) or not TOKEN.fullmatch(token):
             return refuse(PackageError('Vuelve a elegir el archivo de la app.', 'expired'))
-        package = staging.take(token)
+        expired = PackageError('La revisión caducó. Vuelve a elegir el archivo de la app.', 'expired')
+        package = staging.peek(token)
         if package is None:
-            return refuse(PackageError('La revisión caducó. Vuelve a elegir el archivo de la app.', 'expired'), 409)
+            return refuse(expired, 409)
+        changed = PackageError('El perfil cambió. Vuelve a revisar la app en el perfil actual.', 'changed')
         if package['profile'] != str(Path(home()).resolve()):
-            return refuse(PackageError('El perfil cambió. Vuelve a revisar la app en el perfil actual.', 'changed'), 409)
+            staging.take(token)
+            return refuse(changed, 409)
+        manifest, extension = package['manifest'], package['manifest'].get('extension') or {}
+        # The text of the Windows dialog comes from the package Core checked. The request only
+        # says whether the app is open in Iris, which adds a sentence written by Core.
+        from core.install_confirmation import InstallRequest
+        answer = await confirmation.ask(InstallRequest(
+            name=manifest['name'], version=manifest['version'], update=package['expected'] is not None,
+            python=bool(extension.get('python')), skill=bool(extension.get('skill')),
+            app_open=isinstance(body, dict) and body.get('open') is True, included=package.get('source') == 'iris'))
+        if answer != 'yes':
+            message, code = _NOT_CONFIRMED.get(answer, _NOT_CONFIRMED['unavailable'])
+            return refuse(PackageError(message, code), 409)
+        package = staging.take(token)  # once: a second request for the same review finds nothing
+        if package is None:
+            return refuse(expired, 409)
+        if package['profile'] != str(Path(home()).resolve()):
+            return refuse(changed, 409)
         try:
             row = await extensions.install(package, expected=package['expected'])
         except PackageError as exc:
             return refuse(exc, 409)
-        except (PackageStoreError, OSError, sqlite3.Error):
-            return unavailable()
-        return {'installed': public_entry(row)}
+        except (PackageStoreError, OSError, sqlite3.Error) as exc:
+            return unavailable(exc, 'no se pudo instalar')
+        warnings = row.pop('warnings', [])
+        return {'installed': public_entry(row), **({'warnings': warnings} if warnings else {})}
 
     @router.delete('/{app_id}')
     async def uninstall(app_id: str, request: Request, keep_data: bool = True):
@@ -596,11 +760,22 @@ def create_app_packages_router(home: Callable[[], Path], *, bundled_ids, icon_na
             expected = request.headers.get('x-iris-app-installation')
             if expected is not None and not INSTALLATION.fullmatch(expected):
                 return refuse(PackageError('Identidad de instalación no válida.'))
+            row = store.get(app_id) if store and not keep_data else None
+            if not keep_data and row is None:
+                raise HTTPException(404, 'Esa app no está instalada desde la Store.')
+            if row is not None and expected in (None, row['installation']):
+                # Any app can send this request (audit 2026-12-20): erasing data needs the person.
+                from core.install_confirmation import UninstallRequest
+                answer = await confirmation.ask(UninstallRequest(name=row['manifest']['name'], version=row['version']))
+                if answer != 'yes':
+                    message, code = _NOT_ERASED.get(answer, _NOT_ERASED['unavailable'])
+                    return refuse(PackageError(message, code), 409)
+                expected = row['installation']  # only the app that the dialog named
             removed = await extensions.uninstall(app_id, keep_data=keep_data, expected=expected) if store else None
         except PackageError as exc:
             return refuse(exc, 409)
-        except (PackageStoreError, OSError, sqlite3.Error):
-            return unavailable()
+        except (PackageStoreError, OSError, sqlite3.Error) as exc:
+            return unavailable(exc, 'no se pudo desinstalar')
         if removed is None:
             raise HTTPException(404, 'Esa app no está instalada desde la Store.')
         cleaned = True
@@ -640,11 +815,19 @@ def create_app_packages_router(home: Callable[[], Path], *, bundled_ids, icon_na
         if (not INSTALLATION.fullmatch(installation) or len(segments) > 3 or extension not in UI_EXTENSIONS
                 or not all(UI_SEGMENT.fullmatch(segment) for segment in segments)):
             raise HTTPException(404, 'Archivo no disponible.')
-        try:
-            store = open_store(home())
-            data = store.file(installation, path) if store else None
-        except (PackageStoreError, OSError, sqlite3.Error):
-            return unavailable()
+        data = None
+        for last in (False, True):
+            try:
+                store = open_store(home())
+                data = served.file(store, installation, path) if store else None
+                break
+            except (PackageStoreError, OSError, sqlite3.Error) as exc:
+                # An app cannot ask again for its own main.js: one passing failure must not leave
+                # its window empty.
+                if last:
+                    return unavailable(exc, f'no se pudo servir {path}')
+                logger.info('Almacén de apps: segundo intento para %s. %s', path, _cause(exc))
+                time.sleep(0.05)
         if data is None:
             raise HTTPException(404, 'Archivo no disponible.')
         headers = {'X-Content-Type-Options': 'nosniff'}

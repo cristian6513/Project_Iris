@@ -93,7 +93,7 @@ test('the field renders the list, the value and the note, and reports a choice',
 
 test('IRIS OS Ajustes has the card next to voice activation and loads it with the settings', () => {
     const shell = readFileSync(new URL('../../face/js/hermes_activity.js', import.meta.url), 'utf8');
-    assert.match(shell, /import \{ SttLanguageField, saveSttSettings, sttLanguageLabel, sttSettingsReady \} from '\.\/stt_language\.js\?v=1';/);
+    assert.match(shell, /import \{ SttLanguageField, saveSttSettings, sttLanguageLabel, sttSettingsReady \} from '\.\/stt_language\.js\?v=2';/);
     assert.match(shell, /data-settings-jump="settings-stt">Idioma al hablar</);
     assert.ok(shell.indexOf('id="settings-voice"') < shell.indexOf('id="settings-stt"'));
     assert.match(shell, /<select data-stt-field="language" aria-describedby="settings-stt-note"><\/select>/);

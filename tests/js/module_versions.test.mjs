@@ -8,40 +8,15 @@
 // «../js/x.js» from face/companion count as the same module. The app catalog
 // versions its imports with a content digest instead of a number; that is a
 // version too, so a module imported both ways would be two copies as well.
+//
+// The number must also change when the module does: with the old one, the browser may go on using
+// the copy it kept from the last release (scripts/module_versions.mjs).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
-import { dirname, join, relative, resolve, sep } from 'node:path';
-import { fileURLToPath } from 'node:url';
-
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const SKIP = /^(node_modules|vendor|lib|dist|build)$/;
-const SPECIFIER = /(["'`])((?:\.\.?\/|js\/)[^"'`?\s]+\.m?js)\?v=([0-9A-Za-z]+)\1/g;
-
-function sources(dir, out = []) {
-    for (const entry of readdirSync(dir, { withFileTypes: true })) {
-        const full = join(dir, entry.name);
-        if (entry.isDirectory()) { if (!SKIP.test(entry.name)) sources(full, out); }
-        else if (/\.(m?js|html)$/.test(entry.name)) out.push(full);
-    }
-    return out;
-}
-
-const fromRoot = (path) => relative(ROOT, path).split(sep).join('/');
-
-function versionsByModule() {
-    const modules = new Map();
-    for (const file of ['face', 'apps'].flatMap((folder) => sources(join(ROOT, folder)))) {
-        for (const [, , specifier, version] of readFileSync(file, 'utf8').matchAll(SPECIFIER)) {
-            const target = fromRoot(resolve(dirname(file), specifier));
-            if (!modules.has(target)) modules.set(target, new Map());
-            const importers = modules.get(target);
-            if (!importers.has(version)) importers.set(version, new Set());
-            importers.get(version).add(fromRoot(file));
-        }
-    }
-    return modules;
-}
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { BASELINE, changedWithoutANewVersion, numberedModules, versionsByModule } from '../../scripts/module_versions.mjs';
 
 test('each versioned module is imported with a single version', () => {
     const modules = versionsByModule();
@@ -60,4 +35,38 @@ test('the scan resolves paths, so a module imported from two folders counts once
     const importers = [...player.values()].flatMap((set) => [...set]);
     assert.ok(importers.includes('face/js/app.js') && importers.includes('face/companion/companion.js'),
         `expected the room and Companion among its importers, got ${importers.join(', ')}`);
+});
+
+test('a module that changed since the last release has a new version', () => {
+    const { release, modules: released } = JSON.parse(readFileSync(BASELINE, 'utf8'));
+    assert.ok(Object.keys(released).length > 100, 'the baseline is incomplete');
+    const importers = versionsByModule();
+    const stale = changedWithoutANewVersion(released, numberedModules()).map((target) => {
+        const [[version, files]] = importers.get(target);
+        return `${target} changed since ${release} and is still v=${version}: write v=${Number(version) + 1} in ${[...files].join(', ')}`;
+    });
+    assert.deepEqual(stale, [], stale.join('\n'));
+});
+
+test('a new version is asked for once per release, and importers of a bumped module need theirs', () => {
+    const root = mkdtempSync(join(tmpdir(), 'iris-module-versions-'));
+    const write = (name, text) => writeFileSync(join(root, 'face', 'js', name), text);
+    try {
+        mkdirSync(join(root, 'face', 'js'), { recursive: true });
+        write('app.js', "import './a.js?v=1';\r\n");
+        write('a.js', "import './b.js?v=1';\n");
+        write('b.js', 'export const b = 1;\r\n');
+        const released = numberedModules(root);
+        assert.deepEqual(Object.keys(released), ['face/js/a.js', 'face/js/b.js']);  // app.js has no version
+
+        write('b.js', 'export const b = 1;\n');
+        assert.deepEqual(changedWithoutANewVersion(released, numberedModules(root)), [], 'line endings are not a change');
+        write('b.js', 'export const b = 2;\n');
+        assert.deepEqual(changedWithoutANewVersion(released, numberedModules(root)), ['face/js/b.js']);
+        write('a.js', "import './b.js?v=2';\n");  // a kept copy of a.js would still ask for v=1
+        assert.deepEqual(changedWithoutANewVersion(released, numberedModules(root)), ['face/js/a.js']);
+        write('app.js', "import './a.js?v=2';\n");
+        write('b.js', 'export const b = 3;\n');  // more work before the release: nothing else to do
+        assert.deepEqual(changedWithoutANewVersion(released, numberedModules(root)), []);
+    } finally { rmSync(root, { recursive: true, force: true }); }
 });

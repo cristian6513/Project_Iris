@@ -152,7 +152,8 @@ def test_an_unreadable_profile_keeps_the_chosen_voice_instead_of_the_defaults(br
         assert await spoken(tts) == b"fish"
         assert len(built) == 1
 
-        path.write_text(healthy.replace("synthetic-key", "synthetic-key-2"), encoding="utf-8")
+        # A key written by hand: the saved one is protected by Windows (core.voice_keys).
+        path.write_text(json.dumps({**json.loads(healthy), "fish_audio_api_key": "synthetic-key-2"}), encoding="utf-8")
         assert await spoken(tts) == b"fish"
         assert built[-1].args[0] == "synthetic-key-2"
 

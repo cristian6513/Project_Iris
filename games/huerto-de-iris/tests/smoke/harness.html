@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Huerto de Iris · banco de pruebas</title>
+<link rel="icon" href="data:,">
+<!-- Banco de pruebas: simula lo mínimo de IRIS OS (tema, ventana, zona de widgets) y carga
+     la app igual que el host: import { createApp } → mount(root) → dispose(),
+     import { createWidget } → setVisibility(false/true) → dispose(). -->
+<link rel="stylesheet" href="../../ui/style.css">
+<link rel="stylesheet" href="../../ui/widget.css">
+<style>
+  :root {
+    --iris-os-accent: #2ee6ff;
+    --iris-os-accent-2: #ff3fd1;
+    --os-panel: #0c1018;
+    --os-text: #e8eef6;
+    --os-line: #2a3548;
+    --os-muted: #8a97ab;
+    --font-body: system-ui, sans-serif;
+  }
+  body.light {
+    --os-panel: #f4f6fa;
+    --os-text: #1a2030;
+    --os-line: #c8d0dc;
+    --os-muted: #5a6578;
+  }
+  body.accent-magenta { --iris-os-accent: #ff3fd1; --iris-os-accent-2: #ffcc4d; }
+  body.accent-amber { --iris-os-accent: #ffb020; --iris-os-accent-2: #2ee6ff; }
+  body { margin: 0; background: var(--os-panel); color: var(--os-text); padding: 12px; font-family: var(--font-body); display: flex; gap: 12px; align-items: flex-start; }
+  #win { width: 1040px; height: 720px; border: 1px solid var(--os-line); border-radius: 14px; overflow: hidden; flex: none; }
+  #widget { width: 240px; min-height: 120px; padding: 6px; box-sizing: border-box; border: 1px solid var(--os-line); border-radius: 14px; flex: none; }
+</style>
+<script>
+  // Contadores de recursos vivos, instalados ANTES de cargar la app.
+  (() => {
+    // Solo cuenta lo que crea el código de la app (ui/*.js), no Playwright ni el banco.
+    const fromApp = () => /\/ui\/[\w-]+\.js/.test(new Error().stack || '');
+    const live = { intervals: new Set(), timeouts: new Set(), rafs: new Set(), observers: new Set(), contexts: [], listeners: 0 };
+    const sI = window.setInterval.bind(window), cI = window.clearInterval.bind(window);
+    const sT = window.setTimeout.bind(window), cT = window.clearTimeout.bind(window);
+    const rA = window.requestAnimationFrame.bind(window), cA = window.cancelAnimationFrame.bind(window);
+    window.setInterval = (fn, ms, ...a) => { const id = sI(fn, ms, ...a); if (fromApp()) live.intervals.add(id); return id; };
+    window.clearInterval = (id) => { live.intervals.delete(id); cI(id); };
+    window.setTimeout = (fn, ms, ...a) => {
+      const id = sT((...b) => { live.timeouts.delete(id); typeof fn === 'function' && fn(...b); }, ms, ...a);
+      if (fromApp()) live.timeouts.add(id); return id;
+    };
+    window.clearTimeout = (id) => { live.timeouts.delete(id); cT(id); };
+    window.requestAnimationFrame = (fn) => { const id = rA((t) => { live.rafs.delete(id); fn(t); }); if (fromApp()) live.rafs.add(id); return id; };
+    window.cancelAnimationFrame = (id) => { live.rafs.delete(id); cA(id); };
+    for (const name of ['ResizeObserver', 'MutationObserver']) {
+      const Base = window[name];
+      if (!Base) continue;
+      window[name] = class extends Base {
+        constructor(...a) { super(...a); this.__app = fromApp(); }
+        observe(...a) { if (this.__app) live.observers.add(this); return super.observe(...a); }
+        disconnect() { live.observers.delete(this); return super.disconnect(); }
+      };
+    }
+    const getContext = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (type, ...a) {
+      const ctx = getContext.call(this, type, ...a);
+      if (ctx && /webgl/.test(type) && !live.contexts.includes(ctx)) live.contexts.push(ctx);
+      return ctx;
+    };
+    // Escuchas globales (window/document/body): deben volver a cero.
+    for (const target of [window, document]) {
+      const add = target.addEventListener.bind(target), rem = target.removeEventListener.bind(target);
+      target.addEventListener = (t, f, o) => { if (fromApp()) live.listeners++; return add(t, f, o); };
+      target.removeEventListener = (t, f, o) => { if (fromApp()) live.listeners--; return rem(t, f, o); };
+    }
+    window.__live = () => ({
+      intervals: live.intervals.size,
+      timeouts: live.timeouts.size,
+      rafs: live.rafs.size,
+      observers: live.observers.size,
+      webgl: live.contexts.length,
+      webglAlive: live.contexts.filter((c) => !c.isContextLost()).length,
+      listeners: live.listeners,
+    });
+  })();
+</script>
+</head>
+<body>
+<div id="win"></div>
+<div id="widget"></div>
+<script type="module">
+  // Simula lo mínimo de IRIS OS para Huerto de Iris: call() con origen 'ui', askIris() con gesto
+  // consumible de 3 s, scheduledNotices() leído del emulador de Core (los avisos los pide el
+  // backend), confirm(), setBrief(), openApp(id, datos) y navigate().
+  // mountApp({ legacy: true }) imita QA15–QA17: sin askIris, notify ni scheduledNotices.
+  const post = async (action, args) => {
+    const res = await fetch('/call', { method: 'POST', body: JSON.stringify({ action, args, caller: 'ui' }) });
+    const out = await res.json();
+    if (!out.ok) throw new Error(out.error);
+    return out.result;
+  };
+  const bridge = async (body) => (await (await fetch('/call', { method: 'POST', body: JSON.stringify(body) })).json()).result;
+  const log = (window.__log = { opened: [], asks: [], briefs: [], confirms: [] });
+  const gesture = { at: 0, used: true };
+  for (const t of ['pointerdown', 'keydown']) {
+    window.addEventListener(t, (e) => {
+      if (!e.isTrusted || e.repeat) return;
+      if (t === 'keydown' && !['Enter', ' '].includes(e.key)) return;
+      gesture.at = performance.now(); gesture.used = false;
+    }, true);
+  }
+  const ask = (window.__ask = { mode: 'sent' });
+  const confirmAnswer = (window.__confirm = { value: true });
+  const { sdkJsonBytes: sdkBytes } = await import('../../ui/sdk.js');
+  async function askIris(req) {
+    const entry = { text: req?.text, data: req?.data, at: performance.now() };
+    log.asks.push(entry);
+    const fresh = !gesture.used && performance.now() - gesture.at < 3000;
+    if (!fresh) { entry.result = { sent: false, reason: 'gesture' }; return entry.result; }
+    gesture.used = true;
+    if (typeof req?.text !== 'string' || !req.text.length || req.text.length > 300 || req.text.startsWith('/')) {
+      throw new Error('askIris: texto no válido');
+    }
+    if (req.data !== undefined && sdkBytes(req.data) > 4096) throw new Error('askIris: data supera 4096 bytes');
+    if (ask.mode === 'throw') throw new Error('Iris no está disponible.');
+    await new Promise((r) => setTimeout(r, 120));
+    entry.result = ask.mode === 'sent' ? { sent: true }
+      : ask.mode === 'refused' ? { sent: false, reason: 'refused', message: 'Ya me pediste ayuda hace un momento; espera un poco.' }
+      : { sent: false, reason: ask.mode };
+    return entry.result;
+  }
+  window.__askFromTimer = () => new Promise((r) => setTimeout(() => r(askIris({ text: 'desde un timer' })), 50));
+  const scheduledNotices = async () => {
+    const r = await bridge({ cmd: 'notices' });
+    return r.pending.filter((n) => n.at > Date.now() - 1000).map((n, i) => ({ id: `n${i}`, key: n.key, title: n.title, at: n.at }));
+  };
+
+  const appMod = await import('../../ui/main.js');
+  const widgetMod = await import('../../ui/widget.js');
+  window.__exports = {
+    app: Object.keys(appMod).sort(),
+    widget: Object.keys(widgetMod).sort(),
+    createApp: typeof appMod.createApp,
+    createWidget: typeof widgetMod.createWidget,
+  };
+  if (typeof appMod.createApp !== 'function') throw new Error('ui/main.js no exporta createApp().');
+  if (typeof widgetMod.createWidget !== 'function') throw new Error('ui/widget.js no exporta createWidget().');
+
+  let appVisible = true;
+  const H = (window.__harness = {
+    app: null, widget: null, appAbort: null, widgetAbort: null,
+    mountApp(opts = {}) {
+      H.appAbort = new AbortController();
+      const context = {
+        id: 'huerto-de-iris',
+        app: { id: 'huerto-de-iris', name: 'Huerto de Iris' },
+        isVisible: () => appVisible,
+        openApp: async (id, data) => { log.opened.push({ id, data }); },
+        setBrief: (t) => { log.briefs.push(t); },
+        confirm: async (o) => { log.confirms.push(o); return confirmAnswer.value; },
+        signal: H.appAbort.signal,
+        call: post,
+      };
+      if (!opts.legacy) {
+        context.askIris = askIris;
+        context.scheduledNotices = scheduledNotices;
+        context.notify = async () => {};
+        context.cancelNotice = async () => false;
+      }
+      const c = appMod.createApp(context);
+      if (opts.navigate !== undefined) H.navBeforeMount = c.navigate?.(structuredClone(opts.navigate));
+      for (const m of ['mount', 'dispose']) if (typeof c?.[m] !== 'function') throw new Error('controlador sin ' + m);
+      c.mount(document.getElementById('win'));
+      H.app = c;
+      window.__app = c;
+      return true;
+    },
+    setAppVisible(v) { appVisible = v; H.app.setVisibility?.({ visible: v, reason: 'test' }); },
+    disposeApp() { H.app.dispose(); H.app.dispose(); H.appAbort.abort(); return document.getElementById('win').childElementCount; },
+    mountWidget() {
+      H.widgetAbort = new AbortController();
+      const w = widgetMod.createWidget({
+        root: document.getElementById('widget'),
+        id: 'huerto-de-iris.resumen',
+        app: { id: 'huerto-de-iris' },
+        call: post,
+        openApp: async (id, data) => { log.opened.push({ id, data }); },
+        signal: H.widgetAbort.signal,
+      });
+      for (const m of ['setVisibility', 'dispose']) if (typeof w?.[m] !== 'function') throw new Error('widget sin ' + m);
+      w.setVisibility(true);
+      H.widget = w;
+      window.__widget = w;
+      return true;
+    },
+    disposeWidget() { H.widget.dispose(); H.widget.dispose(); H.widgetAbort.abort(); return document.getElementById('widget').childElementCount; },
+  });
+  const q = new URLSearchParams(location.search);
+  if (q.get('light')) document.body.classList.add('light');
+  document.body.classList.add('accent-amber');
+  if (!q.get('manual')) { H.mountApp(); H.mountWidget(); }
+  window.__iris = post;
+  window.__ready = true;
+</script>
+</body>
+</html>

@@ -130,6 +130,21 @@ def read_animation_manifest(path: Path, *, timeout: float | None = None) -> byte
         return raw
 
 
+def _write_lock_byte(handle: BinaryIO) -> None:
+    handle.write(b"0")
+
+
+def _refused_by_other_handle(exc: PermissionError) -> bool:
+    """Windows refusal while another handle locks or shares the file.
+
+    The CRT can lose winerror (33 is a lock violation) and expose only EACCES.
+    """
+    winerror = getattr(exc, "winerror", None)
+    return winerror in {5, 32, 33} or (
+        winerror is None and exc.errno in {errno.EACCES, errno.EPERM}
+    )
+
+
 @contextmanager
 def _store_lock(root: Path, timeout: float):
     # A persistent lock file is essential: unlinking it would create two locks
@@ -139,10 +154,17 @@ def _store_lock(root: Path, timeout: float):
         raise AnimationStoreError("Lock de animaciones no válido.", 409)
     if path.exists() and (not path.is_file() or path.stat().st_nlink != 1):
         raise AnimationStoreError("Lock de animaciones no válido.", 409)
-    with path.open("a+b") as handle:
+    # Unbuffered, so a refused byte is not kept and written again by seek() or close().
+    with path.open("a+b", buffering=0) as handle:
         if path.stat().st_size == 0:
-            handle.write(b"0")
-            handle.flush()
+            try:
+                _write_lock_byte(handle)
+            except PermissionError as exc:
+                # Two processes can both find a new lock file empty. On Windows the
+                # second write is refused once the first process locks byte 0; the
+                # first one's byte is enough, so go on and wait for the lock.
+                if not _refused_by_other_handle(exc) or os.fstat(handle.fileno()).st_size == 0:
+                    raise
         deadline = time.monotonic() + timeout
         while True:
             handle.seek(0)

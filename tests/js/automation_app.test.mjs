@@ -344,7 +344,7 @@ test('cancelling says what really happened; a stopping run is not cancelled agai
     assert.deepEqual(buttons.map((b) => b.textContent), ['Pedir que se detenga']); // stopping has no cancel
     buttons[0].click();
     await settle();
-    assert.match(app.status.textContent, /Aparecerá detenida cuando Hermes lo confirme/);
+    assert.match(app.status.textContent, /Aparecerá detenida cuando lo confirme/);
     assert.ok(app.historyList.texts().includes('Deteniéndose'));
     const old = app.historyList.querySelectorAll('button')[0];
     old.focus();
@@ -375,7 +375,7 @@ test('Capability Center opens through the shell; texts never go through innerHTM
     const opened = [];
     const { app } = make({ '/api/automations': [200, overview()] }, { onOpenApp: (name) => opened.push(name) });
     await app.load();
-    button(app, 'Abrir Capability Center').click();
+    button(app, 'Abrir Permisos').click();
     assert.deepEqual(opened, ['permissions']);
     const source = readFileSync(new URL('../../face/js/automation_app.js', import.meta.url), 'utf8');
     assert.ok(!source.includes('innerHTML'));

@@ -45,7 +45,7 @@ def test_runtime_health_rejects_invalid_home_before_subprocess(
     healthy, diagnostic = wizard._hermes_runtime_health()
 
     assert healthy is False
-    assert diagnostic.startswith("El perfil de Hermes no es válido: ")
+    assert diagnostic.startswith("El perfil del motor de IA no es válido: ")
     assert "Traceback" not in diagnostic
     launch.assert_not_called()
     assert not list(installation.iterdir())

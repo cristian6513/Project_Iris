@@ -37,6 +37,22 @@ test('a rest pose brings its own mood and gives way to the agent\'s', () => {
     advance(5);
     assert.ok(values.happy < 0.01, 'nor does it smile over her speech');
 });
+test('a gesture\'s moments change her face along it, over the agent\'s mood and her speech', () => {
+    // The heart (2026-12-17): surprise at the ta-da, tender at the heart, happy at the fists.
+    const { avatar, values, advance } = fixture();
+    const heart = profiles.heart;
+    assert.equal(heart.gesture, true);
+    avatar.currentExpressions = { happy: 0, sad: 0.6, relaxed: 0 };
+    avatar.poseFaceSpeaking = true;
+    avatar.poseFacialProfile = heart;
+    avatar.poseClipTime = 0.3;
+    advance(0.3);
+    const surprised = values.surprised;
+    avatar.poseClipTime = 2.6;
+    advance(0.3);
+    assert.ok(surprised > 0.2, `surprised at the ta-da (${surprised})`);
+    assert.ok(values.happy > 0.4 && values.surprised < surprised / 2, `then happy (${values.happy}) within 0.3 s`);
+});
 test('a moment of a rest pose can lower her eyelids further than the clip does', () => {
     const { avatar, values, advance } = fixture();
     avatar.currentExpressions = { happy: 0, sad: 0, relaxed: 0.3 };
@@ -150,6 +166,25 @@ test('VRM fallback blink really delegates to the frame-clock curve', () => {
     assert.ok(values.blink>0.9);
     avatar.animationOwnsBlink=true; values.blink=.35;
     update.call(avatar,.1); assert.equal(values.blink,.35);
+});
+
+test('while a pulse holds an eyelid (a wink) no blink starts, nor right after it lets go', () => {
+    const blink = new NaturalBlink(() => 0.5);
+    blink.wait = 0.05;
+    for (let i = 0; i < 90; i++) assert.equal(blink.update(1/60, {}, true), 0, 'the other eye stays open');
+    for (let i = 0; i < 30; i++) assert.equal(blink.update(1/60, {}), 0, 'not the moment it lets go');
+    let top = 0;
+    for (let i = 0; i < 30; i++) top = Math.max(top, blink.update(1/60, {}));
+    assert.ok(top > 0.9, 'and then she blinks as before');
+    const source = fs.readFileSync(new URL('../../face/js/avatar.js', import.meta.url), 'utf8').split('export class VRMAvatar')[1];
+    const getter = Object.getOwnPropertyDescriptor(
+        new Function('return ({' + source.match(/^    get eyelidsHeld\(\) {[^]*?^    }/m)[0] + '})')(), 'eyelidsHeld').get;
+    const held = (...names) => getter.call({ _pulses: new Map(names.map(n => [n, {}])) });
+    assert.equal(held('blinkRight'), true);
+    assert.equal(held('wink'), true);
+    assert.equal(held('blink'), true, 'the heart\'s closed eyes too');
+    assert.equal(held('blush', 'markDots'), false);
+    assert.equal(getter.call({}), false);
 });
 
 test('a rest pose carries its own mood, and it changes along the clip', async () => {

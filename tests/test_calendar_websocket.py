@@ -46,7 +46,7 @@ class Socket:
 def world(tmp_path):
     home = tmp_path / "profile"
     home.mkdir()
-    clock, mono, busy = [NOW], [100.0], [False]
+    clock, mono, busy, blocked = [NOW], [100.0], [False], [False]
     cache = Cache()
     cache.value["calendars"][0]["events"] = [timed(start="2026-10-16T11:00:00-05:00",
         end="2026-10-16T12:00:00-05:00", summary="PRIVATE SYNTHETIC TITLE",
@@ -58,14 +58,14 @@ def world(tmp_path):
         "logger": logging.getLogger("calendar-ws-test"), "time": SimpleNamespace(time=lambda: clock[0]),
         "CalendarStoreError": CalendarStoreError, "is_loopback_host": is_loopback_host,
         "_calendar_runtime": calendar, "_mail_classification": None, "_automation_runtime": None, "_surface_registry": registry,
-        "_vision_backend_busy": lambda: busy[0]}
+        "_vision_backend_busy": lambda: busy[0], "_proactive_notices_blocked": lambda: blocked[0]}
     names = {"_tick_calendar", "_handle_face_message", "_is_local_client"}
     tree = ast.parse(SOURCE.read_text(encoding="utf-8"), filename=str(SOURCE))
     functions = [node for node in tree.body if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
                  and node.name in names]
     assert {node.name for node in functions} == names
     exec(compile(ast.Module(body=functions, type_ignores=[]), str(SOURCE), "exec"), namespace)
-    return SimpleNamespace(home=home, clock=clock, mono=mono, busy=busy, cache=cache,
+    return SimpleNamespace(home=home, clock=clock, mono=mono, busy=busy, blocked=blocked, cache=cache,
                            calendar=calendar, registry=registry, ns=namespace)
 
 
@@ -252,3 +252,16 @@ def test_surface_and_busy_state_are_rechecked_after_the_durable_claim(world, mon
     asyncio.run(tick(world))
     assert socket.attempts == []
     assert world.calendar.inbox_rows()[0].presentation_uncertain
+
+
+def test_notices_blocked_in_permisos_keep_the_reminder_unclaimed_in_the_bandeja(world):
+    """«Avisos que Iris muestra por su cuenta» blocked: nothing reaches a window; the reminder waits."""
+    socket, _ = surface(world, "local")
+    world.blocked[0] = True
+    asyncio.run(tick(world))
+    assert socket.attempts == []
+    notice, = world.calendar.inbox_rows()
+    assert notice.presentation_attempted_at is None and notice.read_at is None
+    world.blocked[0] = False
+    asyncio.run(tick(world))
+    assert socket.sent[0]["type"] == "calendar_reminder"

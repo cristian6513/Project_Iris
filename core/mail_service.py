@@ -16,6 +16,7 @@ from typing import Any
 
 from core.google_connections import GoogleConnectionsService, GoogleServiceError
 from core.mail_body import BIDI_CONTROLS
+from core.nous_connectors import NousConnectorsError, is_nous_account, merge_mail_caches
 
 SCHEMA = "iris.mail/v1"
 FOLDERS = {"inbox": "INBOX", "starred": "STARRED", "sent": "SENT", "drafts": "DRAFT", "all": None}
@@ -25,6 +26,7 @@ WARNINGS = {
     "cache_limit": "Hay más mensajes guardados de los que puede mostrar esta vista.",
     "invalid_message": "No se pudieron mostrar algunos mensajes guardados.",
     "account_changed": "Una cuenta cambió durante la lectura. Actualiza la vista.",
+    "nous_pending": "Falta leer tu correo de Nous desde que se abrió IRIS. Pulsa «Actualizar Gmail».",
 }
 
 
@@ -69,13 +71,19 @@ def project_message(account_id: str, raw: dict) -> dict | None:
 
 
 class MailService:
-    def __init__(self, google: GoogleConnectionsService | None):
+    def __init__(self, google: GoogleConnectionsService | None, nous=None):
         self.google = google
+        # Nous hosted connectors (core/nous_connectors.py): read beside Google, in the same cache shape.
+        self.nous = nous
 
     async def _cache(self) -> dict:
         if self.google is None:
-            return {"available": False, "accounts": [], "messages": [], "warnings": []}
-        return await self.google.mail_cache()
+            cache = {"available": False, "accounts": [], "messages": [], "warnings": []}
+        else:
+            cache = await self.google.mail_cache()
+        if self.nous is not None:
+            cache = merge_mail_caches(cache, await self.nous.mail_cache())
+        return cache
 
     @staticmethod
     def _project(cache: dict) -> dict:
@@ -90,6 +98,7 @@ class MailService:
             status["error"] = {"code": text(sync["error"].get("code"), 80)} if isinstance(sync.get("error"), dict) else None
             accounts.append({"id": raw["id"], "email": text(raw.get("email"), 320), "auth_state": raw.get("auth_state"),
                              "granted": granted, "sync": status,
+                             "source": "nous" if raw.get("source") == "nous" else "google",
                              "sync_enabled": (
                                  raw.get("services", {}).get("gmail.read", {}).get("enabled") is True
                              )})
@@ -108,7 +117,11 @@ class MailService:
         for warning in cache.get("warnings", []):
             if isinstance(warning, dict) and warning.get("code") in WARNINGS:
                 warnings.append({key: warning[key] for key in ("code", "account_id") if key in warning})
+        pending = cache.get("nous_pending") is True
+        if pending:
+            warnings.append({"code": "nous_pending"})
         return {"schema": SCHEMA, "available": cache.get("available") is True, "read_only": True,
+                "nous_pending": pending,
                 "content_kind": "snippet", "accounts": accounts, "messages": messages,
                 "warnings": [dict(item, message=WARNINGS.get(item["code"], WARNINGS["invalid_message"]))
                              for item in {json.dumps(item, sort_keys=True): item for item in warnings}.values()]}
@@ -176,6 +189,12 @@ class MailService:
         identity = await asyncio.to_thread(self._body_identity, await self._cache(), key)
         if identity is not None:
             account_id, message_id = identity
+            if is_nous_account(account_id):
+                try:
+                    body = await self.nous.mail_body(account_id, message_id)
+                except NousConnectorsError as exc:
+                    raise MailError(exc.code, str(exc), 404 if exc.code == "not_found" else 409) from None
+                return {"schema": SCHEMA, "read_only": True, "message_id": key, "account_id": account_id, "body": body}
             body = await self.google.mail_body(account_id, message_id)
             return {"schema": SCHEMA, "read_only": True, "message_id": key, "account_id": account_id, "body": body}
         raise MailError("not_found", "El mensaje ya no está disponible en esta cuenta.", 404)
@@ -191,21 +210,37 @@ class MailService:
                 return row["account_id"], row["message"]["id"]
         return None
 
-    async def sync(self, account_ids: list[str]) -> dict:
-        if (not isinstance(account_ids, list) or not account_ids or len(account_ids) > 100
+    async def sync(self, account_ids: list[str], *, nous: bool = False) -> dict:
+        """``nous``: also read the Nous accounts not read since IRIS started (they are not listed yet)."""
+        if (not isinstance(account_ids, list) or not (account_ids or nous) or len(account_ids) > 100
                 or any(not isinstance(value, str) for value in account_ids) or len(set(account_ids)) != len(account_ids)):
             raise MailError("invalid_request", "Selecciona cuentas válidas para actualizar Correo.")
-        if self.google is None:
+        if self.google is None and self.nous is None:
             raise GoogleServiceError("client_unavailable")
         cache = await self._cache()
+        nous_unread = nous and cache.get("nous_pending") is True and self.nous is not None
+        if not account_ids and not nous_unread:
+            raise GoogleServiceError("not_connected")
         eligible = {raw["id"] for raw in cache.get("accounts", []) if live(raw)}
         if any(identity not in eligible for identity in account_ids):
             raise GoogleServiceError("service_not_granted")
         accepted, errors = [], []
+        nous_targets = [identity for identity in account_ids if is_nous_account(identity)]
         for identity in account_ids:
+            if is_nous_account(identity):
+                continue
             try:
                 await self.google.sync(identity, ["gmail.read"])
                 accepted.append(identity)
             except GoogleServiceError as exc:
                 errors.append({"account_id": identity, "code": exc.code})
-        return {"accepted": bool(accepted), "account_ids": accepted, "errors": errors}
+        nous_started = False
+        if nous_targets or nous_unread:
+            # One read covers every Nous account of the service.
+            try:
+                self.nous.request_sync(["gmail.read"])
+                accepted.extend(nous_targets)
+                nous_started = True
+            except NousConnectorsError as exc:
+                errors.extend({"account_id": identity, "code": exc.code} for identity in nous_targets or [None])
+        return {"accepted": bool(accepted) or nous_started, "account_ids": accepted, "errors": errors}

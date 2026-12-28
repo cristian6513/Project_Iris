@@ -194,6 +194,7 @@ for (const surface of ['face', 'companion']) {
             _setEmotion: mood => h.controller.setEmotion(mood),
             lipSync: { processVisemes: items => visemes.push(items) },
             inboxVoice: { stop() {} },
+            _turnStatus: { replied() {} },
             ttsAudioPlayer: { handle: payload => { app.audioPayload = payload; } },
         };
         if (surface === 'face') {

@@ -30,15 +30,13 @@ una carpeta; sin biblioteca, te indica que la selecciones desde Player.
 
 El widget se guarda con las preferencias de tu perfil. No sincroniza la
 reproducción con otras pestañas o equipos, no requiere una cuenta externa y no
-necesita Hermes para los controles manuales. Está incluido en QA16; la QA
-instalada conserva el alcance del [candidato](../estado-actual.md).
+necesita Hermes para los controles manuales.
 
 Para aportar una app, el [ejemplo de Player](../../apps/player/README.md) enlaza
 su ficha, widget, backend, skill y pruebas, y explica qué se puede reutilizar y
-qué conserva del adaptador anterior al kit F09. La [Store sencilla](iris-store.md)
-permite instalar apps de interfaz y widgets, y [SDK 2](community-apps-python.md)
-añade backend Python y skill opcional por su contrato externo, incluidos en
-QA15/QA16. Los servicios integrados dentro de Core conservan la revisión de F09.
+qué conserva del adaptador anterior al kit F09. La [Iris Store](iris-store.md)
+permite instalar apps de interfaz y widgets, y el [SDK 2](community-apps-python.md)
+añade backend Python y skill opcional por su contrato externo. Los servicios integrados dentro de Core conservan la revisión de F09.
 
 La carpeta autorizada y el catálogo privado se guardan en
 `~/.iris/player/library.json`. La API web no entrega la ruta absoluta ni la ruta
@@ -73,8 +71,8 @@ solo actualiza una copia administrada por IRIS; una carpeta ajena con el mismo
 nombre se conserva y produce una advertencia. La copia también forma parte del
 wheel en `share/iris-os/hermes-skills/iris-os`.
 
-En la validación local del 2026-08-26, Hermes 0.20.1 mostró `iris-os` con origen
-`local`, confianza `local` y estado `enabled`. El adaptador prioriza el puerto
+Hermes muestra `iris-os` con origen `local`, confianza `local` y estado `enabled`
+(comprobado el 2026-08-26). El adaptador prioriza el puerto
 efectivo `IRIS_WEBSOCKET_PORT`, después `~/.iris/config.json`, y solo llama a
 loopback.
 

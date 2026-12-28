@@ -314,24 +314,32 @@ def test_a_replaced_gesture_plays_only_the_persons_clip_without_the_factory_timi
     monkeypatch.setattr("core.profile_paths._legacy_profile_writers", lambda *args, **kw: None)
     factory, user = tmp_path / "factory", tmp_path / "profile" / "animations"
     clips = {name: register(factory, name, animation(name), managed=False)
-             for name in ("wave", "wave_2", "idle_yawn", "dance", "dance_3")}
+             for name in ("wave", "wave_2", "idle_yawn", "dance", "dance_3", "heart", "think")}
+    wink = {"at": 1.02, "mark": ["wink", "blinkRight"], "seconds": 0.75}
     manifest(
         factory, clips,
         variants={"wave": ["wave", "wave_2"], "dance": ["dance", "dance_3"]},
         variant_weights={"wave_2": 0.5},
         facial_profiles={
             "idle_yawn": {"emotion": "neutral", "moments": [{"from": 0.4, "to": 1.6, "emotion": "sorpresa"}]},
-            "wave": {"emotion": "feliz"},
+            "wave": {"emotion": "feliz", "marks": [{"at": 0.4, "mark": "blush"}]},
+            "heart": {"emotion": "cariñosa", "gesture": True,
+                      "moments": [{"from": 0, "to": 0.6, "emotion": "sorprendida"}], "marks": [wink]},
+            "think": {"emotion": "pensativa", "gesture": True, "marks": [wink]},
         },
     )
     library = AnimationLibrary(factory, user)
-    own = {name: register(user, name, animation("mine-" + name)) for name in ("wave", "idle_yawn", "dance")}
+    own = {name: register(user, name, animation("mine-" + name)) for name in ("wave", "idle_yawn", "dance", "heart")}
     manifest(user, own, revision=1, variants={"dance": ["dance", "dance_3"]})
     merged = library.snapshot()["manifest"]
     assert "wave" not in merged["variants"], "the factory's other wave no longer plays in its place"
     assert merged["variants"]["dance"] == ["dance", "dance_3"], "variants the person set stay"
     assert merged["facial_profiles"]["idle_yawn"] == {"emotion": "neutral"}, "no timed moments on another clip"
-    assert merged["facial_profiles"]["wave"] == {"emotion": "feliz"}, "the rest of the profile stays"
+    assert merged["facial_profiles"]["wave"] == {"emotion": "feliz", "marks": [{"at": 0.4, "mark": "blush"}]}, \
+        "the rest of the profile stays"
+    assert merged["facial_profiles"]["heart"] == {"emotion": "cariñosa", "gesture": True}, \
+        "nor a gesture's timed wink"
+    assert merged["facial_profiles"]["think"]["marks"] == [wink], "a gesture not replaced keeps its marks"
     assert merged["clips"]["wave_2"] == clips["wave_2"]
     # Nothing replaced: the factory metadata is untouched.
     manifest(user, {}, revision=2)

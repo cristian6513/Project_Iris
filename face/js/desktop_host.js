@@ -14,7 +14,7 @@ function postToDesktop(message, host = window) {
 
 export function requestDesktopSetup(host = window, section = '') {
     const message = { type: 'iris.desktop.configure' };
-    if (section === 'voice') message.section = section;
+    if (section === 'voice' || section === 'ai') message.section = section;
     return postToDesktop(message, host);
 }
 
@@ -22,9 +22,18 @@ export function publishDesktopTheme(theme, host = window) {
     return postToDesktop({ type: 'iris.desktop.theme', theme }, host);
 }
 
-export function publishDesktopFaceState(status, host = window) {
+/** For the shell that is loading this room: each load has its own id. */
+function postAboutLoad(message, host) {
     if (host.parent === host) return false;
     const id = new URL(host.location.href).searchParams.get('desktop_load');
-    if (!id) return false;
-    return postToDesktop({ type: 'iris.desktop.face-state', id, status }, host);
+    return Boolean(id) && postToDesktop({ ...message, id }, host);
+}
+
+export function publishDesktopFaceState(status, host = window) {
+    return postAboutLoad({ type: 'iris.desktop.face-state', status }, host);
+}
+
+/** How far it has got: a step of loading_progress.js, and 0 to 100. */
+export function publishDesktopFaceProgress(step, percent, host = window) {
+    return postAboutLoad({ type: 'iris.desktop.face-progress', step, percent }, host);
 }

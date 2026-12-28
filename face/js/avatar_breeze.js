@@ -26,6 +26,13 @@
  * The wind turns with her (2026-11-24): `apply` takes her heading, how far she has turned from
  * facing the camera. A wind fixed to the room blew into her face whenever she faced away from
  * the camera (on the bed, at the desk, at the window) and pressed IRIS's fringe into her forehead.
+ *
+ * Hair simulated in the head's own space (a spring whose `center` is the head) gets no wind
+ * (2026-12-20). That is IRIS's fringe since v13: one chain of three joints under a fringe as wide
+ * as her forehead and modelled against it. The wind always comes from the same side of her, so it
+ * leaned the chain that way, up to 4° a joint, its tip up to 2 cm at the top of a gust; the fringe
+ * turned with it and its other side passed behind her forehead, out of sight. The head capsule
+ * could not stop it: it holds the chain's tails, on the middle line, and those stayed clear.
  */
 
 // Soft by design: at the top of a gust a joint leans at most atan(0.07 × 1.14) ≈ 4.6°.
@@ -108,11 +115,14 @@ export class AvatarBreeze {
         const joints = vrm?.springBoneManager?.joints;
         if (!joints) return 0;
         const humanoid = new Set(Object.values(vrm.humanoid?.humanBones || {}).map((bone) => bone?.node).filter(Boolean));
+        const head = vrm.humanoid?.getRawBoneNode?.('head') ?? vrm.humanoid?.humanBones?.head?.node ?? null;
         const springBones = new Set([...joints].map((joint) => joint?.bone).filter(Boolean));
         for (const joint of joints) {
             const settings = joint?.settings;
             if (!settings?.gravityDir || !Number.isFinite(settings.gravityPower)) continue;
             if (!joint.bone || humanoid.has(joint.bone) || isBodyPhysics(joint.bone, springBones)) continue;
+            // Hair that moves as one piece with her head (IRIS's fringe): no wind, see above.
+            if (head && joint.center === head) continue;
             const { x, y, z } = settings.gravityDir;
             const stiffness = Number.isFinite(settings.stiffness) ? Math.max(0, settings.stiffness) : 1;
             const gravity = Math.hypot(x, y, z) * settings.gravityPower;

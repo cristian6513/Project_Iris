@@ -34,8 +34,8 @@ documentación pública que apuntaban a material interno o a otro repositorio.
 
 Cada repo contiene `SOURCE.json`: commit base, huella de fuentes, huella del
 contenido y si había cambios sin commit. Estos datos no atribuyen la aceptación
-de un instalador a la copia exportada. Un cambio posterior a QA16 sigue siendo
-un cambio posterior a QA16, aunque tenga el mismo commit base.
+de un instalador a la copia exportada: un cambio hecho después de una beta sigue siendo
+posterior a esa beta, aunque tenga el mismo commit base.
 
 ## Proteger el trabajo
 

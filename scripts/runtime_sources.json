@@ -12,24 +12,24 @@
     "license": "Python-2.0"
   },
   "iris": {
-    "version": "0.9.12",
-    "pyproject_sha256": "f4d0dec5548fb21ee0d337b9c4dc2e791505c82e46e7614631caa7e8f5b92bd3",
+    "version": "0.9.16",
+    "pyproject_sha256": "5645e1e78eea40b8f64ca60ace1e1a94e35fd567850d0ce2aa670c7d4ed2aae0",
     "uv_lock_sha256": "e6bab5e7c5ee9fd4ad2d30c3643deec27cc07e4a2e71d6dd20eeaa33da4b4725",
-    "wheel_sha256": "bbf2c8be1a966b9697f18e988dc9359fe2505e8d5bf4a2fc962386d0fa5d8f6a",
-    "wheel_filename": "iris_os-0.9.12-py3-none-any.whl"
+    "wheel_sha256": "fedcadc6671be9286f2b36072b37428066bdb3860f4cc288fa55f7e612ea09c2",
+    "wheel_filename": "iris_os-0.9.16-py3-none-any.whl"
   },
   "hermes": {
-    "version": "0.23.3",
-    "revision": "caafe5389ae585ef77387a962aee05b1bcf17029",
-    "source_archive_filename": "hermes-caafe53.tar.gz",
-    "source_archive_sha256": "3dffc702249874db2e6f60d93370a8d3c11e57e3ab5ee321447969e170a51aef",
-    "source_url": "https://codeload.github.com/NousResearch/hermes-agent/tar.gz/caafe5389ae585ef77387a962aee05b1bcf17029",
-    "pyproject_sha256": "d018a56c3a520b9afeb92e2211501eb98451dd0d3658db899bc58343c8d781eb",
-    "lock_sha256": "3501084a326b186971ee09b03a202a6972019dff89dc127bf8506153d05c9b11",
+    "version": "1.0.0",
+    "revision": "2e0157dd930767521e3f9ed1a7f61a7b59a0576d",
+    "source_archive_filename": "hermes-2e0157d.tar.gz",
+    "source_archive_sha256": "1b8bca77f44853bcf35a143edaf7b924b523ce756628f806c2682b6f519868a5",
+    "source_url": "https://codeload.github.com/NousResearch/hermes-agent/tar.gz/2e0157dd930767521e3f9ed1a7f61a7b59a0576d",
+    "pyproject_sha256": "7b0b1fb01078267af23945c4459e56b0c1b1a84565a7161fe6357311203c5331",
+    "lock_sha256": "b2809c540cc550b192e2112c415183e559ce7472bea6f0be61238c3830aa4dea",
     "source_hashes": {
-      "LICENSE": "821556e6336796450ab852d375117b48a4887e71d255794fd6318d99982a5ab6",
-      "pyproject.toml": "d018a56c3a520b9afeb92e2211501eb98451dd0d3658db899bc58343c8d781eb",
-      "uv.lock": "3501084a326b186971ee09b03a202a6972019dff89dc127bf8506153d05c9b11",
+      "LICENSE": "15557f5853f3906298ffc1da1b977def39b65bd7f7c63d6cc3d5161ea5c505e3",
+      "pyproject.toml": "7b0b1fb01078267af23945c4459e56b0c1b1a84565a7161fe6357311203c5331",
+      "uv.lock": "b2809c540cc550b192e2112c415183e559ce7472bea6f0be61238c3830aa4dea",
       "hermes_cli/__init__.py": "980efcc4bd80193e3258b85df02262e39de771352db445c7f3cad56bf6b41eb4"
     },
     "extras": [
@@ -47,48 +47,20 @@
     ],
     "license": "MIT",
     "windows_overlays": [],
-    "archive_prefix": "hermes-agent-caafe5389ae585ef77387a962aee05b1bcf17029",
+    "archive_prefix": "hermes-agent-2e0157dd930767521e3f9ed1a7f61a7b59a0576d",
     "install_stamp": {
       "distribution": "iris",
       "update_mechanism": "external"
     },
     "source_patches": [
       {
-        "id": "session-lock-resolved-provider",
-        "reason": "Hermes 0.23.3: the session API route never records the provider it resolved, so a confirmed model lock on a named custom provider (a providers: entry such as LM Studio or Ollama) compares the literal name with the agent's 'custom' and discards the finished turn. This records it as api_server._create_agent does. Drop it when upstream fixes the route.",
-        "files": [
-          {
-            "path": "gateway/session_api_turn.py",
-            "sha256": "463e252579b053fb9f02bb201986d502fb9c0bf432faac609ae31852aa67d034",
-            "patched_sha256": "98f90ba6ad0e5a332681470763f8b0953a21786687ebe002a4aeb71f20bf5772",
-            "replace": [
-              {
-                "old": "        gateway_session_key=None, session_id=None)\n    return model, runtime_kwargs\n",
-                "new": "        gateway_session_key=None, session_id=None)\n    # IRIS patch session-lock-resolved-provider: the provider this route resolved, for the\n    # confirmed-lock check (_create_agent records it; this route never did).\n    current['resolved_provider'] = runtime_kwargs.get('provider') or ''\n    return model, runtime_kwargs\n"
-              }
-            ]
-          },
-          {
-            "path": "gateway/run_turn_runner.py",
-            "sha256": "3843440af2cd02c925e6adebd093090d35dbec5df79d8bb627d4f60960da2c97",
-            "patched_sha256": "0ff8f2f63ba448f973780220359b4761eda85f70df1b65f900d99d6da9c34ba7",
-            "replace": [
-              {
-                "old": "    settings = api['settings']\n    try:\n        captured['usage']['runtime'] = api['adapter']._turn_runtime_metadata(\n",
-                "new": "    settings = api['settings']\n    # IRIS patch session-lock-resolved-provider: _create_agent's runtime record, which this\n    # route never made, so a named custom provider is compared by its resolved identity.\n    if not getattr(agent, '_hermes_api_runtime', None):\n        agent._hermes_api_runtime = {\n            'provider': api.get('resolved_provider') or '', 'model': getattr(agent, 'model', '') or '',\n            'route_source': settings.get('route_source') or ''}\n    try:\n        captured['usage']['runtime'] = api['adapter']._turn_runtime_metadata(\n"
-              }
-            ]
-          }
-        ]
-      },
-      {
         "id": "release-microphone-on-voice-off",
-        "reason": "Hermes 0.23.3: voice.toggle off (IRIS sends it after every capture, cancel and conversation turn) only cancels the continuous recorder, and AudioRecorder keeps its sounddevice input stream open for its lifetime (a macOS CoreAudio workaround), so Windows lists Hermes' python.exe as using the microphone until the process exits. This closes that stream on toggle off, as the classic CLI's /voice off already does (shutdown()); macOS keeps upstream's lifetime stream. Drop it when upstream releases the recorder on voice off.",
+        "reason": "Hermes 0.23.3 to 1.0.0 (issue NousResearch/hermes-agent#161255, open): voice.toggle off (IRIS sends it after every capture, cancel and conversation turn) only cancels the continuous recorder, and AudioRecorder keeps its sounddevice input stream open for its lifetime (a macOS CoreAudio workaround), so Windows lists Hermes' python.exe as using the microphone until the process exits. This closes that stream on toggle off, as the classic CLI's /voice off already does (shutdown()); macOS keeps upstream's lifetime stream. Drop it when upstream releases the recorder on voice off.",
         "files": [
           {
             "path": "hermes_cli/voice.py",
-            "sha256": "54275dbdd02126407e1dec79296a831c664cb78ca17009677d871abe122f339f",
-            "patched_sha256": "097cc8c007811741e32b8001abf5ca60684702e96a633cda3419af4cfd9e0469",
+            "sha256": "571f707084a164686f88d11b55111004adbfcc53b136986974b672e9150359b2",
+            "patched_sha256": "78d61433753b8800eaafc6066425856a089254abc0c083feb23474930143be01",
             "replace": [
               {
                 "old": "def is_continuous_active() -> bool:\n    \"\"\"Whether a continuous voice loop is currently running.\"\"\"\n    with _continuous_lock:\n        return _continuous_active\n",
@@ -98,12 +70,354 @@
           },
           {
             "path": "tui_gateway/methods_voice.py",
-            "sha256": "a65b73284aae8fd96abb3e6807d8955cceeed303abf23535ad6fd418dae6bf39",
-            "patched_sha256": "454748fbc070dc937ab75d3a49002d5c8ac5c57469f8a891f01275a258707ed6",
+            "sha256": "6cfacb5af650c255669b66fb42953bb4cbed25bd7ebaceee94ae00d751c12cf6",
+            "patched_sha256": "ddcc5f7a5f142d46e00ba3fb93e2e0dad8f8487deab30a70ba3ee4aade2b588b",
             "replace": [
               {
                 "old": "        except Exception as e:\n            logger.warning(\"voice: stop_continuous failed during toggle off: %s\", e)\n        _set_voice_tts(False)  # TTS is toggled independently later\n",
                 "new": "        except Exception as e:\n            logger.warning(\"voice: stop_continuous failed during toggle off: %s\", e)\n        # IRIS patch release-microphone-on-voice-off: stop_continuous() only cancels and the\n        # recorder keeps its input stream open, so the OS showed the microphone in use with\n        # voice mode off. Close it here, like the CLI's /voice off (macOS keeps it open).\n        try:\n            from hermes_cli.voice import release_microphone\n            release_microphone()\n        except ImportError:\n            pass\n        except Exception as e:\n            logger.warning(\"voice: releasing the microphone failed during toggle off: %s\", e)\n        _set_voice_tts(False)  # TTS is toggled independently later\n"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "bundled-provider-plugin-present",
+        "reason": "Hermes 1.0.0: Gemini left core for the official 'google' catalog plugin, which IRIS bundles in the runtime's plugins/model-providers/google (built in, HERMES_DISABLE_LAZY_INSTALLS stays on). The left-core migration only looks in the profile's plugins/ folder, so on every start it would tell a Gemini user, in English, that the plugin is missing and to run `hermes plugins install google`. This counts the bundled copy as present. Drop it if IRIS stops bundling provider plugins or upstream learns about packaged copies.",
+        "files": [
+          {
+            "path": "hermes_cli/left_core_migration/homes.py",
+            "sha256": "881d9d3015a2f8440166742b38f56e021e8b228fc7265cdbb3e420ffc23983a7",
+            "patched_sha256": "507a218658b220225fb729385cc5712dbfd1caf65b6630b4a49edc5a8499279d",
+            "replace": [
+              {
+                "old": "def plugin_present(plugin: str, home: Path) -> bool:\n    \"\"\"Installed in *home* (enabled or not: a user who disabled it chose to). Read-only.\"\"\"\n    return (home / \"plugins\" / plugin).is_dir()\n",
+                "new": "def plugin_present(plugin: str, home: Path) -> bool:\n    \"\"\"Installed in *home* (enabled or not: a user who disabled it chose to). Read-only.\"\"\"\n    if (home / \"plugins\" / plugin).is_dir():\n        return True\n    # IRIS patch bundled-provider-plugin-present: IRIS bundles a provider plugin that left core in\n    # the runtime's own plugins/model-providers/<name>/ (built in, no download on the user's PC).\n    # That copy serves every home, so the migration neither fetches it nor reports it missing.\n    from hermes_cli.plugin_identity import bundled_plugins_dir\n    return (bundled_plugins_dir() / \"model-providers\" / plugin / \"__init__.py\").is_file()\n"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "no-skills-sh-clawhub-or-revoked-skills",
+        "reason": "Hermes 1.0.0 searches skills.sh and ClawHub, which review nothing they list; in December 2026 a campaign filled skills.sh with password stealers. Upstream dropped both registries and added a revoked list in 1.1.0 (NousResearch/hermes-agent#175162, #175226, #175314). This is the part IRIS needs on 1.0.0, without network or Desktop changes: search, browse, preview, install, import, update and the agent's catalog refuse both registries and every revoked repository, a revoked skill already installed never loads, and owner/repo/skill (which only the skills.sh adapter resolved) still finds a GitHub skill. The rules are in tools/skill_policy.py (source_additions). Drop it, and the additions, with Hermes 1.1.0 or later.",
+        "files": [
+          {
+            "path": "agent/prompt_builder.py",
+            "sha256": "0640e45296e2e3b5500ddba57c81e5cc604a99500dc97983cbbdadd021d2cfb3",
+            "patched_sha256": "4990d3a7986fe46bd272ea0623422591e3d552092ba26846bcde551353030e03",
+            "replace": [
+              {
+                "old": "    prefix_len = len(os.path.join(skills_dir_str, \"\"))\n    for root, dirs, files in os.walk(skills_dir_str, followlinks=True):\n        has_skill_md = \"SKILL.md\" in files\n        dirs[:] = [d for d in dirs if d not in EXCLUDED_SKILL_DIRS and not (has_skill_md and d in SKILL_SUPPORT_DIRS)]\n",
+                "new": "    prefix_len = len(os.path.join(skills_dir_str, \"\"))\n    from tools.skill_policy import in_folders, revoked_folders  # IRIS patch no-skills-sh-clawhub-or-revoked-skills\n    revoked = revoked_folders(skills_dir)  # IRIS: left out here too, so a snapshot saved with one is rebuilt\n    if in_folders(skills_dir, revoked):\n        return manifest\n    for root, dirs, files in os.walk(skills_dir_str, followlinks=True):\n        has_skill_md = \"SKILL.md\" in files\n        dirs[:] = [d for d in dirs if d not in EXCLUDED_SKILL_DIRS and not (has_skill_md and d in SKILL_SUPPORT_DIRS)\n                   and not in_folders(os.path.join(root, d), revoked)]\n"
+              }
+            ]
+          },
+          {
+            "path": "agent/skill_utils.py",
+            "sha256": "8c32d5754b28bef0dc059d495079bb190f61805cb5a064b4193d7c75f81bfcd5",
+            "patched_sha256": "cf99ff715c56401c1b425b95649cf2be0a541000479566c3b5d852bb0b87faf0",
+            "replace": [
+              {
+                "old": "    \"\"\"Walk skills_dir yielding sorted paths matching *filename*; prunes\n    EXCLUDED_SKILL_DIRS and support dirs of skill roots.\"\"\"\n    matches: list[str] = []\n",
+                "new": "    \"\"\"Walk skills_dir yielding sorted paths matching *filename*; prunes\n    EXCLUDED_SKILL_DIRS, support dirs of skill roots and revoked skills.\"\"\"\n    from tools.skill_policy import in_folders, revoked_folders  # IRIS patch no-skills-sh-clawhub-or-revoked-skills\n    revoked = revoked_folders(skills_dir)\n    if in_folders(skills_dir, revoked):\n        return\n    matches: list[str] = []\n"
+              },
+              {
+                "old": "        dirs[:] = [d for d in dirs if d not in EXCLUDED_SKILL_DIRS and not (has_skill_md and d in SKILL_SUPPORT_DIRS)]\n        if filename in files:\n",
+                "new": "        dirs[:] = [d for d in dirs if d not in EXCLUDED_SKILL_DIRS and not (has_skill_md and d in SKILL_SUPPORT_DIRS)\n                   and not in_folders(os.path.join(root, d), revoked)]\n        if filename in files:\n"
+              }
+            ]
+          },
+          {
+            "path": "hermes_cli/skills_hub.py",
+            "sha256": "8aa608a6f8610da5097ba49bf2412e534eb1a06543f16168c0a1552d12ac9059",
+            "patched_sha256": "c272efd14dd6ea68b8b2d0a5687dcd561321ca9b6e9d59208c4a2a96e4278266",
+            "replace": [
+              {
+                "old": "# tools.skills_hub / tools.skills_guard are imported inside functions (cycles + startup cost).\nfrom hermes_constants import display_hermes_home\n",
+                "new": "# tools.skills_hub / tools.skills_guard are imported inside functions (cycles + startup cost).\nfrom hermes_constants import display_hermes_home\nfrom tools.skill_policy import blocked_installs, installed_refusal, refusal  # IRIS patch no-skills-sh-clawhub-or-revoked-skills\n"
+              },
+              {
+                "old": "    from tools.skills_hub_search import unified_search\n    c = console or _console\n    sources = _sources()\n    if as_json:\n",
+                "new": "    from tools.skills_hub_search import unified_search\n    c = console or _console\n    if notice := refusal(source=source):\n        if as_json:\n            print(\"[]\")\n            print(notice, file=sys.stderr)\n        else:\n            _print_error(c, notice)\n        return\n    sources = _sources()\n    if as_json:\n"
+              },
+              {
+                "old": "    c = console or _console\n    all_results, source_counts, timed_out = _fetch_browse_results(c, source)\n",
+                "new": "    c = console or _console\n    if notice := refusal(source=source):\n        _print_error(c, notice)\n        return\n    all_results, source_counts, timed_out = _fetch_browse_results(c, source)\n"
+              },
+              {
+                "old": "    c = console or _console\n    identifier, meta, bundle, _src = _resolve_identifier(identifier, _sources(), c)\n",
+                "new": "    c = console or _console\n    if notice := refusal(identifier):\n        _print_error(c, notice)\n        return\n    identifier, meta, bundle, _src = _resolve_identifier(identifier, _sources(), c)\n"
+              },
+              {
+                "old": "    ident, meta, bundle, _ = _resolve_identifier(identifier, _sources(), Console(quiet=True))\n",
+                "new": "    if notice := refusal(identifier):\n        return {\"name\": identifier, \"description\": notice, \"source\": \"\", \"identifier\": identifier, \"tags\": []}\n    ident, meta, bundle, _ = _resolve_identifier(identifier, _sources(), Console(quiet=True))\n"
+              },
+              {
+                "old": "    from contextlib import ExitStack\n\n    from tools.skills_hub import HubLockFile\n    from tools.skills_hub_install import hub_install_lock\n\n",
+                "new": "    from contextlib import ExitStack\n\n    from tools.skills_hub import HubLockFile, append_audit_log\n    from tools.skills_hub_install import hub_install_lock\n\n    if notice := refusal(identifier, source_id or \"\"):  # IRIS: before any download, and no flag skips it\n        (console or _console).print(f\"[bold red]Not installed:[/] {notice}\\n\", soft_wrap=True)\n        append_audit_log(\"BLOCKED\", identifier, source_id or \"hub\", \"community\", \"refused\")\n        return False\n"
+              },
+              {
+                "old": "            f\"{counts['local']} local \u2014 {tail}[/]\\n\")\n",
+                "new": "            f\"{counts['local']} local \u2014 {tail}[/]\\n\")\n    from tools.skills_hub import _skills_dir\n    for install in blocked_installs(_skills_dir()):\n        if install.repository:  # not in the table: it never loads\n            c.print(installed_refusal(install) + \"\\n\", style=\"red\", markup=False, soft_wrap=True)\n\n\ndef _print_refused(c: Console, results: list[dict]) -> bool:\n    \"\"\"IRIS: say why the update check left a skill out; whether any of them is revoked.\"\"\"\n    refused = [entry for entry in results if entry.get(\"status\") in (\"revoked\", \"source_unsearched\")]\n    for entry in refused:\n        c.print(f\"[yellow]Not updated:[/] {entry.get('name', '')} \u2014 {entry['reason']}\\n\", soft_wrap=True)\n    return any(entry[\"status\"] == \"revoked\" for entry in refused)\n"
+              },
+              {
+                "old": "    c.print(f\"[dim]{update_count} update(s) available across {len(results)} checked skill(s)[/]\\n\")\n",
+                "new": "    c.print(f\"[dim]{update_count} update(s) available across {len(results)} checked skill(s)[/]\\n\")\n    _print_refused(c, results)\n"
+              },
+              {
+                "old": "    updates = [entry for entry in check_for_skill_updates(name=name) if entry.get(\"status\") == \"update_available\"]\n    if not updates:\n        c.print(\"[dim]No updates available.[/]\\n\")\n        return\n",
+                "new": "    checked = check_for_skill_updates(name=name)\n    updates = [entry for entry in checked if entry.get(\"status\") == \"update_available\"]\n    revoked = _print_refused(c, checked)\n    if not updates:\n        c.print(\"[dim]No updates available.[/]\\n\")\n        return False if revoked else None\n"
+              },
+              {
+                "old": "        c.print(f\"[bold red]Not updated:[/] {', '.join(sorted(failed))} (see the messages above).\\n\")\n        return False\n    return None\n",
+                "new": "        c.print(f\"[bold red]Not updated:[/] {', '.join(sorted(failed))} (see the messages above).\\n\")\n        return False\n    return False if revoked else None\n"
+              },
+              {
+                "old": "        c.print(f\"[bold]--- {entry.get('name', identifier)} ---[/]\")\n",
+                "new": "        c.print(f\"[bold]--- {entry.get('name', identifier)} ---[/]\")\n        if notice := refusal(identifier, entry.get(\"source\")):  # a bare ClawHub slug only shows in its source\n            c.print(f\"[bold red]Not installed:[/] {notice}\\n\", soft_wrap=True)\n            failed.append(entry.get(\"name\", identifier))\n            continue\n"
+              },
+              {
+                "old": "[--source skills-sh|github|official",
+                "new": "[--source github|official"
+              }
+            ]
+          },
+          {
+            "path": "hermes_cli/subcommands/skills.py",
+            "sha256": "40ba69b7ecf79f75b4e68619567ea639bc16182cc7f7421558206feef9fa54d1",
+            "patched_sha256": "9e726e200271aeb444dc3b0a5830e53b9e71fea617a7349e63d36e815b33b5b5",
+            "replace": [
+              {
+                "old": "    \"all\", \"official\", \"skills-sh\", \"well-known\", \"github\", \"clawhub\", \"lobehub\", \"browse-sh\",\n    \"nvidia\", \"openai\", \"anthropic\", \"huggingface\", \"voltagent\", \"gstack\", \"minimax\"]\n",
+                "new": "    \"all\", \"official\", \"well-known\", \"github\", \"lobehub\", \"browse-sh\",\n    \"nvidia\", \"openai\", \"anthropic\", \"huggingface\", \"voltagent\", \"gstack\", \"minimax\"]\n# IRIS patch no-skills-sh-clawhub-or-revoked-skills: not offered, but accepted so that whoever names one reads why it is not used.\n_SOURCE_ARG = {\"default\": \"all\", \"metavar\": \"{\" + \",\".join(_SOURCE_CHOICES) + \"}\",\n               \"choices\": [*_SOURCE_CHOICES, \"skills-sh\", \"skills.sh\", \"clawhub\"]}\n"
+              },
+              {
+                "old": "manage skills from skills.sh, well-known agent skill endpoints, GitHub, ClawHub, and other registries.",
+                "new": "manage skills from the official catalog, GitHub, well-known agent skill endpoints, and other registries."
+              },
+              {
+                "old": "    skills_browse.add_argument(\"--source\", default=\"all\", choices=_SOURCE_CHOICES,\n",
+                "new": "    skills_browse.add_argument(\"--source\", **_SOURCE_ARG,\n"
+              },
+              {
+                "old": "    skills_search.add_argument(\"--source\", default=\"all\", choices=_SOURCE_CHOICES,\n",
+                "new": "    skills_search.add_argument(\"--source\", **_SOURCE_ARG,\n"
+              }
+            ]
+          },
+          {
+            "path": "tools/connectors/catalog.py",
+            "sha256": "840094815935b88c82d8ecaba43020293c5d97512d662793af687fd3e8eea2fb",
+            "patched_sha256": "1859f072b485e48c3955992b3b1578a71a4afca58dcf3813848d5bec9c7f8c21",
+            "replace": [
+              {
+                "old": "        from hermes_cli.skills_hub import _sources\n        from tools.skills_hub import skills_hub_http_session\n\n",
+                "new": "        from hermes_cli.skills_hub import _sources\n        from tools.skill_policy import refusal  # IRIS patch no-skills-sh-clawhub-or-revoked-skills\n        from tools.skills_hub import skills_hub_http_session\n\n        if notice := refusal(identifier):  # IRIS: the card says why, not \"not found\"\n            raise LookupError(notice)\n"
+              }
+            ]
+          },
+          {
+            "path": "tools/skills_hub_github.py",
+            "sha256": "311d6e815ddee09f7d50a97c4f0bb15962f4627d1ae8d072a49bf2ca44029a0a",
+            "patched_sha256": "cab3db777e412552110742213216b209d73696377be99de5c13cf7f61aba4c83",
+            "replace": [
+              {
+                "old": "from tools.skills_guard import TRUSTED_REPOS\n",
+                "new": "from tools.skill_policy import refusal  # IRIS patch no-skills-sh-clawhub-or-revoked-skills\nfrom tools.skills_guard import TRUSTED_REPOS\n"
+              },
+              {
+                "old": "        repo, skill_path = split\n        skill_dir = skill_path.rstrip(\"/\")\n",
+                "new": "        repo, skill_path = split\n        if notice := refusal(identifier, \"github\"):  # IRIS: whichever registry's id resolved to this repository\n            logger.warning(notice)\n            return None\n        skill_dir = skill_path.rstrip(\"/\")\n"
+              },
+              {
+                "old": "        skill_md = self._fetch_file_content(repo, _skill_file_path(skill_dir), ref=pinned_ref)\n        if skill_md is None:\n",
+                "new": "        skill_md = self._fetch_file_content(repo, _skill_file_path(skill_dir), ref=pinned_ref)\n        if skill_md is None and (found := self._find_shorthand(repo, skill_dir)) is not None:\n            skill_path = skill_dir = found\n            skill_md = self._fetch_file_content(repo, _skill_file_path(skill_dir), ref=pinned_ref)\n        if skill_md is None:\n"
+              },
+              {
+                "old": "    def inspect(self, identifier: str) -> Optional[SkillMeta]:\n        \"\"\"Fetch just the SKILL.md metadata for preview.\"\"\"\n",
+                "new": "    def _find_shorthand(self, repo: str, path: str) -> Optional[str]:\n        \"\"\"IRIS: the folder ``owner/repo/<skill>`` stands for when it is not a path (\"\" is the repo root),\n        or None. Only the skills.sh adapter resolved that short form.\"\"\"\n        if not path:\n            return None\n        tree = self._get_repo_tree(repo)\n        files = None if tree is None else {\n            e.get(\"path\") for e in tree[1] if e.get(\"type\") == \"blob\" and e.get(\"mode\") != \"120000\"}\n        for base in (\"skills/\", \".agents/skills/\", \".claude/skills/\"):\n            skill_md = _skill_file_path(base + path)\n            if skill_md in files if files is not None else self._fetch_file_content(repo, skill_md):\n                return base + path\n        if \"/\" in path:  # a full path that is gone stays gone\n            return None\n        found = self._find_skill_in_repo_tree(repo, path) or self._find_repo_root_skill(repo)\n        return found[len(repo):].strip(\"/\") if found else None\n\n    def inspect(self, identifier: str, *, exact: bool = False) -> Optional[SkillMeta]:\n        \"\"\"Fetch just the SKILL.md metadata for preview. ``exact`` never tries the short form.\"\"\"\n"
+              },
+              {
+                "old": "        repo, skill_path = split[0], split[1].rstrip(\"/\")\n        content = self._fetch_file_content(repo, _skill_file_path(skill_path))\n        if not content:\n",
+                "new": "        repo, skill_path = split[0], split[1].rstrip(\"/\")\n        if refusal(identifier, \"github\"):\n            return None\n        content = self._fetch_file_content(repo, _skill_file_path(skill_path))\n        if not content and not exact and (found := self._find_shorthand(repo, skill_path)) is not None:\n            skill_path = found\n            content = self._fetch_file_content(repo, _skill_file_path(skill_path))\n        if not content:\n"
+              },
+              {
+                "old": "            meta = self.inspect(f\"{repo}/{prefix}/{dir_name}\" if prefix else f\"{repo}/{dir_name}\")\n",
+                "new": "            meta = self.inspect(f\"{repo}/{prefix}/{dir_name}\" if prefix else f\"{repo}/{dir_name}\", exact=True)\n"
+              }
+            ]
+          },
+          {
+            "path": "tools/skills_hub_install.py",
+            "sha256": "b4a411463d07601684331527d5448bb83b356f3d3cfff6f2d5c7cb3ec7a2f50a",
+            "patched_sha256": "d591b3bc62711b8ab182f7c8c64a549ca7dba638c88b7b1ae89f54a1e758cb07",
+            "replace": [
+              {
+                "old": "from tools.skills_guard import ScanResult, content_hash\n",
+                "new": "from tools.skill_policy import refusal, revoked_repository  # IRIS patch no-skills-sh-clawhub-or-revoked-skills\nfrom tools.skills_guard import ScanResult, content_hash\n"
+              },
+              {
+                "old": "        raise ValueError(f\"Unsafe quarantine path: {quarantine_path}\")\n",
+                "new": "        raise ValueError(f\"Unsafe quarantine path: {quarantine_path}\")\n    if notice := refusal(bundle.identifier, bundle.source, bundle.metadata):  # IRIS: the last gate, --force or not\n        raise ValueError(notice)\n"
+              },
+              {
+                "old": "            results.append({**row, \"status\": \"orphaned\"})\n            continue\n",
+                "new": "            results.append({**row, \"status\": \"orphaned\"})\n            continue\n        origin = (identifier, source_name, entry.get(\"metadata\"))\n        if notice := refusal(*origin):\n            results.append({**row, \"status\": \"revoked\" if revoked_repository(*origin) else \"source_unsearched\",\n                            \"reason\": notice})\n            continue\n"
+              }
+            ]
+          },
+          {
+            "path": "tools/skills_hub_official.py",
+            "sha256": "3d6bbd447a339a71bd19426a63ee11bc178e0c83a618ab96b77930bca13fca14",
+            "patched_sha256": "15efadcc6d156c9a833a68b4e22c3224138fcc4f6dbd91ae4152b042d5917018",
+            "replace": [
+              {
+                "old": "            from tools.skills_hub_search import _load_hermes_index\n            self._index, self._loaded = _load_hermes_index(), True\n",
+                "new": "            from tools.skill_policy import refused_row  # IRIS patch no-skills-sh-clawhub-or-revoked-skills\n            from tools.skills_hub_search import _load_hermes_index\n            index = _load_hermes_index() or {}\n            # IRIS: a saved copy of the index can still list an excluded registry or a revoked repository.\n            self._index = {**index, \"skills\": [s for s in index.get(\"skills\", []) if not refused_row(s)]}\n            self._loaded = True\n"
+              }
+            ]
+          },
+          {
+            "path": "tools/skills_hub_search.py",
+            "sha256": "355debd27db1ba366f27ef0cfda5018bbe915a4988675fd54b8cbbda2e7a5fec",
+            "patched_sha256": "25f2de16c1a34dffdb73351a9324da4cbe1bacccd0afaf5d6f64bb556a9ae017",
+            "replace": [
+              {
+                "old": "from tools.skills_hub_clawhub import ClawHubSource\n",
+                "new": "from tools.skill_policy import excluded_registry, refused_row  # IRIS patch no-skills-sh-clawhub-or-revoked-skills\n"
+              },
+              {
+                "old": "from tools.skills_hub_skillssh import SkillsShSource\n",
+                "new": ""
+              },
+              {
+                "old": "        SkillsShSource(auth=auth),\n",
+                "new": ""
+              },
+              {
+                "old": "        ClawHubSource(),\n",
+                "new": ""
+              },
+              {
+                "old": "    effective = \"all\" if _provider_filter_of(source_filter) else source_filter\n",
+                "new": "    if excluded_registry(source=source_filter):  # IRIS: not \"official\" in its place\n        return []\n    effective = \"all\" if _provider_filter_of(source_filter) else source_filter\n"
+              },
+              {
+                "old": "                    results = _filter_results_by_provider(results, provider_filter)\n",
+                "new": "                    results = _filter_results_by_provider(results, provider_filter)\n                # IRIS: whoever lists it, never a row of an excluded registry or a revoked repository.\n                results = [row for row in results if not refused_row(vars(row))]\n"
+              }
+            ]
+          },
+          {
+            "path": "tools/skills_tool.py",
+            "sha256": "afe9a0d76a9ba0faad26584d7171d405883d2ce3092f47e232f48251c37b75e8",
+            "patched_sha256": "9eba44b4589665fed5334167901730de1dc79403d796df6cb5f77615430f9cf8",
+            "replace": [
+              {
+                "old": "    return (tuple(sig), frozenset(disabled), platform)\n",
+                "new": "    from tools.skill_policy import revoked_folders  # IRIS patch no-skills-sh-clawhub-or-revoked-skills\n    return (tuple(sig), frozenset(disabled).union(*map(revoked_folders, dirs_to_scan)), platform)\n"
+              },
+              {
+                "old": "    candidates = _collect_skill_candidates(name, local_category_name, all_dirs)\n    tier_of = {d: t for t, d in roots}\n",
+                "new": "    candidates = _collect_skill_candidates(name, local_category_name, all_dirs)\n    from tools.skill_policy import in_folders, named_refusal, revoked_folders\n    revoked = frozenset().union(*map(revoked_folders, all_dirs))  # IRIS: an exact path reaches them too\n    candidates = [c for c in candidates if not in_folders(c[1], revoked)]\n    if not candidates and (notice := named_refusal(name, all_dirs)):\n        return _fail(notice, revoked=True), None, None\n    tier_of = {d: t for t, d in roots}\n"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "no-image-markers-on-windows",
+        "reason": "Hermes 1.0.0 reads the markers of its Docker image under /etc/hermes on every platform. On Windows that is C:\\etc\\hermes, which any account of the PC can create: chromium-executable-path there names the program the browser tool runs, as this user. Upstream stopped reading them on Windows in 1.1.0. The other file of that folder, config.yaml (managed scope), is answered by IRIS with HERMES_MANAGED_DIR (core/hermes_runtime.py). Drop this patch when moving to 1.1.0 or later.",
+        "files": [
+          {
+            "path": "hermes_cli/browser_runtime.py",
+            "sha256": "63673176f7ef34d564743af2d1a79109a81d0546101b96625472e46931fc4187",
+            "patched_sha256": "64a9a2cedaaa8ad0938e661982eb97a30d98571606bc999422fc64f704541faa",
+            "replace": [
+              {
+                "old": "import os\nfrom pathlib import Path\n",
+                "new": "import os\nimport sys\nfrom pathlib import Path\n"
+              },
+              {
+                "old": "BAKED_EXECUTABLE_FILE = Path(\"/etc/hermes/chromium-executable-path\")\n",
+                "new": "BAKED_EXECUTABLE_FILE = Path(\"/etc/hermes/chromium-executable-path\")\nif sys.platform == \"win32\":  # IRIS patch no-image-markers-on-windows (Hermes 1.1.0 does the same)\n    BAKED_EXECUTABLE_FILE = Path(sys.executable) / \"chromium-executable-path\"\n"
+              }
+            ]
+          },
+          {
+            "path": "hermes_cli/image_provenance.py",
+            "sha256": "0f502b05e6660d96193df30a5aebb374a16ae94a33d8f6325b15db7e622605db",
+            "patched_sha256": "8abfc0e08afdee49e56d5ef716296d49331300c10084ad19acee07bd7e94605d",
+            "replace": [
+              {
+                "old": "import stat\nfrom dataclasses import",
+                "new": "import stat\nimport sys\nfrom dataclasses import"
+              },
+              {
+                "old": "IMAGE_PROVENANCE_PATH = Path(\"/etc/hermes/image-provenance.json\")\n",
+                "new": "IMAGE_PROVENANCE_PATH = Path(\"/etc/hermes/image-provenance.json\")\nif sys.platform == \"win32\":  # IRIS patch no-image-markers-on-windows (Hermes 1.1.0 does the same)\n    IMAGE_PROVENANCE_PATH = Path(sys.executable) / \"image-provenance.json\"\n"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "source_additions": [
+      {
+        "path": "tools/skill_policy.py",
+        "from": "core/skill_policy.py",
+        "sha256": "97a4ea5463e184825e78322ef058b6fcfe4d05e7498333ad4b24fb2f05a1cc63",
+        "reason": "Which registries and repositories the engine refuses; the same file IRIS uses."
+      },
+      {
+        "path": "tools/revoked_skills.json",
+        "from": "core/revoked_skills.json",
+        "sha256": "d786c34f7f8b46ea2f7e751c0dd914bbba7bf4feea3312511b93242705ca2bc3",
+        "reason": "The revoked repositories, read by tools/skill_policy.py."
+      }
+    ],
+    "bundled_plugins": [
+      {
+        "id": "google",
+        "reason": "Hermes 1.0.0 moved Gemini (the IRIS card \u00abGoogle (Gemini)\u00bb, provider gemini) out of core into this official catalog plugin (plugin-catalog/google.yaml pins this revision). IRIS blocks downloads on the user's PC, so the build bundles it: only the Gemini API key files, never the Google AI Ultra sign-in (account*.py, dpop.py), whose Nous OAuth client the LICENSE fork notice keeps from redistributions.",
+        "package": "hermes-official-plugins/google",
+        "version": "1.0.0",
+        "revision": "436d7be866a2fafa046a1c14e97ac1474bb7f767",
+        "source_url": "https://codeload.github.com/NousResearch/hermes-official-plugins/tar.gz/436d7be866a2fafa046a1c14e97ac1474bb7f767",
+        "source_archive_filename": "hermes-official-plugins-436d7be.tar.gz",
+        "source_archive_sha256": "8e9fd7b7deffb3b0abd328a44f50610ece1dc3954cd0b21d866aac40af370084",
+        "archive_prefix": "hermes-official-plugins-436d7be866a2fafa046a1c14e97ac1474bb7f767",
+        "subdir": "google",
+        "destination": "plugins/model-providers/google",
+        "license": "MIT",
+        "files": {
+          "LICENSE": "15557f5853f3906298ffc1da1b977def39b65bd7f7c63d6cc3d5161ea5c505e3",
+          "plugin.yaml": "37d0391655fa6f35ab58bace51bc0af3c55aeea59a9715e6bfe82a7eb256333b",
+          "__init__.py": "2ad0a1916c43d33856a64d56c7832c841d1a6b315cc3e3ada2414a74b8db71c1",
+          "api_key.py": "a9a291550326af42fd286fcee119bf4d51a96501a7573ce5645fcfba7287a8f4",
+          "client.py": "40126aedab61f8f4fd874e606d8cd3e61d3f0251694fb5ae414c5c6ca17e6e27",
+          "error_policy.py": "61acf80fa4b423ff1d29a7ea6f1376f6f2408948ea434e90542395993cef3296",
+          "interactions.py": "bcde7ae997607ece3d853944befaebe2165939839fd647a76681156ada33ee36",
+          "long_decode.py": "9b637288b229a513034370cad8d5c33eff3ca08b0e3aa3b8ca23a268e03fe733",
+          "native_adapter.py": "8617e2cf5a7ab5641f057c1af603687988a469a077742771ceb1505bd0219d81",
+          "schema.py": "a3e76299894d880e802aff652e7eebbd461b6b6457338de30d202604287c1dc4"
+        },
+        "patches": [
+          {
+            "id": "gemini-api-key-only",
+            "reason": "The plugin registers the gemini (API key) and google-ai-ultra profiles. Google AI Ultra signs in with Nous Research's registered Google OAuth client, which the LICENSE fork notice keeps from forks and redistributions such as IRIS, so only gemini is registered.",
+            "files": [
+              {
+                "path": "__init__.py",
+                "sha256": "2ad0a1916c43d33856a64d56c7832c841d1a6b315cc3e3ada2414a74b8db71c1",
+                "patched_sha256": "2426f87b4beeb5a219717297963ec91ac95742deba75b6028fa6df85a97bfe76",
+                "replace": [
+                  {
+                    "old": "register_provider(gemini)\n\nfrom .account import google_ai_ultra\n\nregister_provider(google_ai_ultra)\n",
+                    "new": "register_provider(gemini)\n\n# IRIS patch gemini-api-key-only: IRIS redistributes this plugin, and the LICENSE fork notice says a\n# redistribution must not reuse Nous Research's Google OAuth client, which the Google AI Ultra sign-in\n# uses. Only the Gemini API key profile is registered; the account modules are not bundled.\n"
+                  }
+                ]
               }
             ]
           }
@@ -227,7 +541,7 @@
     },
     "hermes": {
       "path": "locks/hermes.txt",
-      "sha256": "9ebd349f327fc0a1b603dcf2a14595deb09bb13b998d414d97c0f3ef7e1acb7f"
+      "sha256": "7afe1668daed3ca7b102d9a49c1a5754a2808e8c930950903cc384b78717001a"
     }
   },
   "license_sources_sha256": "8650ab24f7c8822922cf5b9c56db82ada6a19c812512516d015a6f04e3021ca2",
@@ -381,5 +695,18 @@
     "build_sources_sha256": "7a575bdb7c9e14db9b397d859ba5a8bcc5270fe9b6c55acbe39a143412ca8e27",
     "source_filename": "iris-archive-tool-sources.zip",
     "source_sha256": "0cb61285d06fccc8e053a002090f37f5b11a2f0ec72c202b4482084222a288ea"
+  },
+  "cua_driver": {
+    "version": "0.52.0",
+    "filename": "cua-driver-rs-0.52.0-windows-x86_64-binary.zip",
+    "url": "https://github.com/trycua/cua/releases/download/cua-driver-rs-v0.52.0/cua-driver-rs-0.52.0-windows-x86_64-binary.zip",
+    "sha256": "788178cbdcce4de0121f6d04ef6cb5e9d512503371e60a70563aa6f69cdd50af",
+    "size": 32339205,
+    "license": "MIT",
+    "license_file": "scripts/third-party/cua-driver-LICENSE.txt",
+    "license_sha256": "c0779290c1d4783169aa3dbfb55feb505e563ef8a004bbf55298ceffcfbda8d9",
+    "license_source": "https://github.com/trycua/cua/blob/cua-driver-rs-v0.52.0/LICENSE.md",
+    "notices": "scripts/cua_driver_notices/notices.json",
+    "notices_sha256": "6409072aedc009ceceaced45636044a47d761d5c7c23fb1ed33ae7956d020400"
   }
 }

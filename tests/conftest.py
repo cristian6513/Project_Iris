@@ -6,9 +6,41 @@ detected machine is a roomy one unless a test passes its own.
 """
 from __future__ import annotations
 
+import atexit
+import json
+import os
+import shutil
+import tempfile
 import uuid
+from pathlib import Path
 
 import pytest
+
+# Tests use temporary IRIS and Hermes homes, never the real ones. Without this, tests that reached
+# ``get_iris_home()`` or the wizard's lifespan (which migrates the animation library) wrote to
+# ``~/.iris`` and to the ``hermes`` folder of ``%LOCALAPPDATA%`` on the PC running the suite
+# (audit 2026-12-08). The homes are set here, when pytest loads this file and before it imports
+# any test module, because some modules build stores at import time (for example the permission
+# store in core/websocket_server.py).
+_PROFILE_BASE = Path(tempfile.mkdtemp(prefix="iris-pruebas-"))
+_IRIS_HOME = _PROFILE_BASE / "iris"
+_HERMES_HOME = _PROFILE_BASE / "hermes"
+os.environ["IRIS_HOME"] = str(_IRIS_HOME)
+os.environ["HERMES_HOME"] = str(_HERMES_HOME)
+atexit.register(shutil.rmtree, _PROFILE_BASE, ignore_errors=True)
+
+
+@pytest.fixture(autouse=True)
+def _private_profile_homes(monkeypatch):
+    """Every test starts with the session's temporary homes, even if an earlier test changed them.
+
+    A test that needs its own home still sets ``IRIS_HOME``/``HERMES_HOME`` itself (its monkeypatch
+    runs later and wins), and a test of the default locations removes them with
+    ``monkeypatch.delenv``.
+    """
+    monkeypatch.setenv("IRIS_HOME", str(_IRIS_HOME))
+    monkeypatch.setenv("HERMES_HOME", str(_HERMES_HOME))
+    yield
 
 
 @pytest.fixture(autouse=True)
@@ -21,9 +53,44 @@ def _roomy_machine(monkeypatch):
     yield
 
 
+@pytest.fixture(scope="session")
+def _small_animation_library(tmp_path_factory):
+    """The two smallest clips a release ships, with a manifest that names only them."""
+    from core.factory_animation_inventory import FACTORY_CLIPS
+
+    factory = Path(__file__).resolve().parents[1] / "face" / "animations"
+    clips = [(name, clip["filename"]) for name, clip in FACTORY_CLIPS.items()]
+    chosen = sorted(clips, key=lambda clip: (factory / clip[1]).stat().st_size)[:2]
+    small = tmp_path_factory.mktemp("biblioteca") / "animations"
+    small.mkdir()
+    for _name, filename in chosen:
+        shutil.copyfile(factory / filename, small / filename)
+    (small / "manifest.json").write_text(json.dumps({"clips": dict(chosen)}), encoding="utf-8")
+    return factory, small
+
+
+@pytest.fixture(autouse=True)
+def _small_first_start(monkeypatch, _small_animation_library):
+    """The first start of a profile copies and checks the whole factory library: over a hundred
+    clips, read several times. Each test that opens the wizard or Core with its own profile paid
+    for it (audit H21: 26 tests, 40 % of the whole suite). They run the same migration, on two of
+    those clips; tests/test_first_start_library.py keeps the complete one. A test with a factory of
+    its own is not touched."""
+    from core import profile_migration
+
+    factory, small = _small_animation_library
+    migrate = profile_migration.migrate_animation_profile
+    monkeypatch.setattr(
+        profile_migration, "migrate_animation_profile",
+        lambda source, user, **options: migrate(small if Path(source) == factory else source, user, **options))
+    yield
+
+
 def pytest_configure(config):
     config.addinivalue_line(
         "markers", "real_nous_guest_default: run wizard.hermes_config.ensure_nous_guest_default for real")
+    config.addinivalue_line(
+        "markers", "real_outage_wait_default: run wizard.hermes_config.ensure_outage_wait_default for real")
     config.addinivalue_line(
         "markers", "real_stt_language_default: run wizard.hermes_config.ensure_stt_language_default for real")
     config.addinivalue_line(
@@ -60,11 +127,39 @@ def _no_real_hermes_profile_write(request, monkeypatch, tmp_path_factory):
 
     if request.node.get_closest_marker("real_nous_guest_default") is None:
         monkeypatch.setattr(hermes_config, "ensure_nous_guest_default", lambda: "absent")
+    if request.node.get_closest_marker("real_outage_wait_default") is None:
+        monkeypatch.setattr(hermes_config, "ensure_outage_wait_default", lambda: "absent")
     if request.node.get_closest_marker("real_stt_language_default") is None:
         monkeypatch.setattr(hermes_config, "ensure_stt_language_default", lambda language: "absent")
     if request.node.get_closest_marker("real_app_references") is None:
         monkeypatch.setattr(app_references, "write_references",
                             lambda home, files: {"ok": False, "status": "unavailable", "detail": "pruebas"})
+    yield
+
+
+@pytest.fixture(autouse=True)
+def _no_real_engine_tools_check(monkeypatch):
+    """Chat turns, automations, background tasks and every Permisos change check the engine's
+    tools (core.hermes_api_tools), which runs the AI engine's own Python on a profile. Tests never
+    start it: without an interpreter the check reports «not verified». A test that needs the
+    check passes its own fake interpreter (its monkeypatch runs later and wins)."""
+    from core import hermes_api_tools
+
+    monkeypatch.setattr(hermes_api_tools, "hermes_python_prefix", lambda: None)
+    yield
+
+
+@pytest.fixture(autouse=True)
+def _no_real_install_dialog(monkeypatch):
+    """Installing a Store app opens a real Windows dialog (core.install_confirmation, audit H07).
+    A test never opens it: one that installs passes its own ``InstallConfirmation(show=...)``,
+    and any other attempt fails here instead of waiting for a click on the PC running the suite."""
+    from core import install_confirmation
+
+    def refuse(title, text, stop):
+        raise AssertionError("a test tried to open the real Windows install dialog")
+
+    monkeypatch.setattr(install_confirmation, "_windows_message_box", refuse)
     yield
 
 
@@ -78,4 +173,24 @@ def _desktop_actions_off(request, monkeypatch):
 
     if request.node.get_closest_marker("desktop_actions") is None:
         monkeypatch.setattr(desktop_control, "AVAILABLE", False)
+    yield
+
+_REAL_WINDOW_BASES = {name: os.environ.get(name) for name in ("LOCALAPPDATA", "APPDATA")}
+
+
+@pytest.fixture(autouse=True)
+def _no_real_window_data(monkeypatch):
+    """Uninstalling with «Borrar también mi perfil…» deletes the WebView data of the Iris and
+    Companion windows (core.iris_installer). Tests never see the folders of the PC running them:
+    one that needs that data sets LOCALAPPDATA and APPDATA to folders of its own."""
+    from core import iris_installer
+
+    window_data_base = iris_installer.window_data_base
+
+    def disposable(variable):
+        if os.environ.get(variable) == _REAL_WINDOW_BASES[variable]:
+            return None
+        return window_data_base(variable)
+
+    monkeypatch.setattr(iris_installer, "window_data_base", disposable)
     yield

@@ -7,12 +7,16 @@ IRIS remembers everything across sessions.
 
 from __future__ import annotations
 
+import asyncio
 import json
+import sqlite3
 import time
+from pathlib import Path
 from typing import Any
 
 import aiosqlite
 
+from core import memory_recovery
 from core.config import IRISConfig
 
 
@@ -24,9 +28,28 @@ class IRISMemory:
         self._db: aiosqlite.Connection | None = None
 
     async def initialize(self) -> None:
-        """Open connection and create tables if needed."""
-        self._db = await aiosqlite.connect(str(self.db_path))
+        """Open connection and create tables if needed; a damaged file is kept aside first."""
+        try:
+            await self._open()
+        except sqlite3.DatabaseError as exc:
+            await self.close()
+            if not memory_recovery.is_damage(exc, Path(self.db_path)):
+                raise
+            await asyncio.to_thread(memory_recovery.set_aside, Path(self.db_path))
+            await self._open()
+
+    async def _open(self) -> None:
+        path = Path(self.db_path)
+        known = path.is_file() and 0 < path.stat().st_size <= memory_recovery.CHECK_BYTES
+        self._db = await aiosqlite.connect(str(path))
         await self._db.execute("PRAGMA journal_mode=WAL")
+        if known:  # blank pages open well and only fail later, when the history is read
+            async with self._db.execute("PRAGMA quick_check(1)") as cursor:
+                row = await cursor.fetchone()
+            if not row or row[0] != "ok":
+                damaged = sqlite3.DatabaseError("quick_check found damage")
+                damaged.sqlite_errorcode = sqlite3.SQLITE_CORRUPT
+                raise damaged
         await self._create_tables()
 
     async def _create_tables(self) -> None:

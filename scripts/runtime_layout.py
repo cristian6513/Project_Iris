@@ -76,8 +76,63 @@ _SKILL_FILES = frozenset({
     "iris-os/hermes-skills/iris-os/references/player.md",
     "iris-os/hermes-skills/iris-os/references/vision.md",
 })
+# The games and readers that come with IRIS. Their bytes were checked against the code's fingerprints when the
+# wheel was built (verify_distribution.py), and Core checks them again before installing one.
+_GAME_FILES = frozenset(
+    f"iris-os/games/{folder}/{name}" for folder, names in {
+        "iris-chess": ("app.json", "LICENSE", "NOTICE.md"),
+        "iris-chess/ui": (
+            "board3d.js", "main.js", "math.js", "model.js", "pieces.js", "sdk.js", "style.css",
+            "widget.css", "widget.js",
+        ),
+        "iris-chess/backend": ("ai.py", "chess.py", "main.py"),
+        "iris-chess/skill": ("SKILL.md",),
+        "huerto-de-iris": ("app.json", "LICENSE", "NOTICE.md"),
+        "huerto-de-iris/ui": (
+            "data-tools.js", "main.js", "model.js", "plants.js", "sdk.js", "style.css",
+            "widget.css", "widget.js",
+        ),
+        "huerto-de-iris/backend": ("data_tools.py", "main.py"),
+        "huerto-de-iris/skill": ("SKILL.md",),
+        "iris-corre": ("app.json", "LICENSE", "NOTICE"),
+        "iris-corre/ui/audio": ("salto-de-neon.json",),
+        "iris-corre/ui": (
+            "boss_fx.js", "game.js", "main.js", "sound.js", "sprites.js", "style.css",
+            "theme.js",
+        ),
+        "iris-corre/ui/sprites": (
+            "chip.png", "dron.png", "escudo.png", "fondo-ciudad.png", "fondo-metro-alto.png",
+            "fondo-metro-suelo.png", "fondo-servidor-alto.webp", "fondo-servidor-suelo.png",
+            "fondo-suelo.png", "fondo-tejados-alto.png", "fondo-tejados-suelo.png",
+            "iris-hurt.png", "iris-idle.png", "iris-jump.png", "iris-run.png", "jefe-laser.png",
+            "jefe-nucleo.png", "jefe-pulso.png", "jefe.png", "pu-alas.png", "pu-iman.png",
+            "pu-reloj.png", "saltarin.png", "virus.png", "volador.png",
+        ),
+        "iris-corre/backend": ("main.py",),
+        "lector-documentos": ("app.json", "LICENSE", "NOTICE"),
+        "lector-documentos/ui": (
+            "contents.js", "data-tools.js", "files.js", "icons.js", "main.js", "model.js",
+            "reading-focus.js", "render.js", "sample.js", "sdk.js", "style.css", "widget.css",
+            "widget.js",
+        ),
+        "lector-documentos/ui/formats": (
+            "common.js", "detect.js", "odf.js", "ooxml.js", "plain.js", "xml.js", "zip.js",
+        ),
+        "lector-documentos/backend": ("data_tools.py", "main.py"),
+        "lector-documentos/skill": ("SKILL.md",),
+        "lector-pdf": ("app.json", "LICENSE", "LICENCIAS-TERCEROS.md", "NOTICE"),
+        "lector-pdf/ui": (
+            "data-tools.js", "files.js", "icons.js", "main.js", "model.js", "pdf-lib.min.js",
+            "pdf.min.js", "pdf.worker.min.js", "reading-focus.js", "sample.js", "save.js",
+            "sdk.js", "style.css", "widget.css", "widget.js", "worker-provenance.json",
+        ),
+        "lector-pdf/backend": ("data_tools.py", "main.py"),
+        "lector-pdf/skill": ("SKILL.md",),
+    }.items() for name in names
+)
 _COMPANION_MANIFEST = "iris-os/companion/release-manifest.json"
 _MAX_SKILL_BYTES = 1024 * 1024
+_MAX_GAME_BYTES = 6 * 1024 * 1024
 
 
 @dataclass(frozen=True)
@@ -138,7 +193,7 @@ def _unchanged(entry: _Entry) -> None:
 def _factory_payload(root: Path, *, companion: bool) -> tuple[dict[str, _Entry], list[_Entry]]:
     entries = _tree(root)
     files = {name for name, entry in entries.items() if not entry.directory}
-    expected = set(_SKILL_FILES)
+    expected = set(_SKILL_FILES | _GAME_FILES)
     removed = []
     if companion:
         manifest_path = root / _COMPANION_MANIFEST
@@ -175,6 +230,12 @@ def _factory_payload(root: Path, *, companion: bool) -> tuple[dict[str, _Entry],
     size = sum(entries[name].identity[2] for name in _SKILL_FILES)
     if not 0 < size <= _MAX_SKILL_BYTES:
         raise ValueError("Iris factory skill exceeds its public-data limit")
+    if sum(entries[name].identity[2] for name in _GAME_FILES) > _MAX_GAME_BYTES:
+        raise ValueError("Iris factory games exceed their public-data limit")
+    for name in _GAME_FILES:
+        if not entries[name].identity[2]:
+            raise ValueError("Empty Iris factory game file")
+        _unchanged(entries[name])
     for name in _SKILL_FILES:
         entry = entries[name]
         if not entry.identity[2]:
@@ -223,7 +284,7 @@ def normalize_runtime_layout(stage: Path) -> dict[str, list[str]]:
     # closed instead of inventing a new location or dropping license evidence.
     record_updates = []
     if relocate:
-        relocated = {"share/" + name for name in _SKILL_FILES}
+        relocated = {"share/" + name for name in _SKILL_FILES | _GAME_FILES}
         discarded = {entry.path.relative_to(sites["iris"]).as_posix() for entry in companion}
         for name, entry in trees["iris"].items():
             parts = Path(name).parts

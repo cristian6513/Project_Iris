@@ -54,13 +54,8 @@
 }
 
 /* Theme Studio responds to its window, not just the monitor's width. */
-@container (max-width: 1080px) {
-    .os-theme-main { grid-template-columns: minmax(0, 1fr); }
-}
-
 @container (max-width: 800px) {
-    .os-theme-studio { grid-template-columns: minmax(0, 1fr); grid-template-areas: "hero" "main" "side"; padding: 14px; }
-    .os-theme-preset-grid, .os-theme-background-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .os-theme-studio { padding: 14px; }
 }
 
 .os-theme-studio .os-theme-options .os-theme-range-row { grid-template-columns: minmax(0, 1fr) auto; }
@@ -258,9 +253,8 @@
     }
 
     .hermes-workbench .os-home-launcher {
-        bottom: 118px;
+        --launcher-bottom: 118px;
         width: calc(100% - 16px);
-        max-height: calc(100% - 132px);
         padding: 14px;
     }
 

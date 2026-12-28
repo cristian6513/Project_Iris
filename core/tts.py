@@ -6,6 +6,7 @@ Providers:
     • coqui       —  Open-source, runs 100 % local, moderate quality
     • elevenlabs  —  Premium API, best quality
     • hf-s2s      —  Qwen3-TTS handler from Hugging Face speech-to-speech
+    • windows     —  The voice Windows already has: offline, offered when Edge-TTS fails
 
 Audio playback pipeline (cross-platform):
     1. Provider generates audio (MP3 or WAV bytes)
@@ -28,15 +29,21 @@ import logging
 import subprocess
 import threading
 import wave
-from collections.abc import Callable
+from collections.abc import AsyncGenerator, Callable
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 
+from core import windows_voice
 from core.config import IRISConfig, get_iris_home
 from core.runtime_descriptor import get_runtime
+from core.safe_errors import told
 from core.speech_text import text_for_speech
+from core.spoken_reply import (
+    CLOUD, FIRST_PART_SECONDS, ISOLATED, LOCAL, PATIENCE, WHOLE_UP_TO,
+    SpokenPart, SpokenReply, VoiceCut, code_in, split_for_voice, spoken_pieces,
+)
 from core.tts_engines import (  # noqa: F401 - re-exported provider API
     HF_S2S_QWEN_MODELS,
     HF_S2S_QWEN_SPEAKERS,
@@ -51,6 +58,15 @@ from core.tts_engines import (  # noqa: F401 - re-exported provider API
 )
 
 logger = logging.getLogger("IRIS.tts")
+VOICE_ENGINE_FAILED = ("El motor de voz falló. Pruébalo otra vez; si sigue igual, reinstala esa voz en "
+                       "Configuración.")
+
+
+def _worker_reason(reply: dict[str, Any]) -> str:
+    """The voice worker's own sentence for the two failures it explains; its exceptions stay in the log."""
+    explained = reply.get("error") in {"engine_unavailable", "no_audio"}
+    return (str(reply.get("detail") or "")[:500] if explained else "") or VOICE_ENGINE_FAILED
+
 
 # Importing sounddevice starts PortAudio. On a machine with no audio system
 # (CI, a headless server) that fails, and it used to take every user of this
@@ -192,10 +208,27 @@ def decode_audio(audio_bytes: bytes) -> tuple[np.ndarray, int]:
     )
 
 
+# The only audio Microsoft sends us: MP3 at 48 kbit/s, mono, in frames of 144 bytes and 24 ms.
+_EDGE_FRAME = b"\xff\xf3\x64"
+_EDGE_FRAME_BYTES = 144
+_EDGE_BYTES_PER_SECOND = 6000
+
+
+def audio_seconds(audio: bytes) -> float:
+    """How long an audio lasts. Blocks while it decodes the formats that do not say it."""
+    if audio[:3] == _EDGE_FRAME:
+        return len(audio) / _EDGE_BYTES_PER_SECOND
+    samples, rate = decode_audio(audio)
+    return len(samples) / rate if rate > 0 else 0.0
+
+
 # ── Edge-TTS ─────────────────────────────────────────────
 
 class EdgeTTSProvider(TTSProvider):
     """Microsoft Edge TTS — free, high-quality, Spanish-native."""
+
+    # A reply that already started must not wait longer than this for a silent service.
+    STALL_SECONDS = 20.0
 
     def __init__(self, voice: str = "es-MX-DaliaNeural") -> None:
         self.voice = voice
@@ -305,6 +338,86 @@ class EdgeTTSProvider(TTSProvider):
             len(audio), len(viseme_data),
         )
         return audio, viseme_data
+
+    async def sentences(self, text: str) -> AsyncGenerator[SpokenPart, None]:
+        """The same request as ``synthesize``, handed over sentence by sentence while it arrives.
+
+        The service says when each sentence ends, always inside the pause that follows it: the audio
+        is cut there, between two MP3 frames, and never edited. Raises VoiceCut if it fails.
+        """
+        self.last_error = ""
+        if not self._available:
+            self.last_error = "El componente de voz Edge-TTS no está instalado en IRIS."
+            raise VoiceCut(self.last_error)
+        import edge_tts
+
+        audio, given = bytearray(), 0
+        ends: list[tuple[int, str]] = []  # where each sentence not handed over ends, and its words
+
+        def part(until: int, count: int) -> SpokenPart:
+            # An MP3 frame may lean on the two before it: a part played on its own needs them.
+            return SpokenPart(
+                bytes(audio[given:until]), text=" ".join(words for _end, words in ends[:count]),
+                seconds=(until - given) / _EDGE_BYTES_PER_SECOND,
+                lead=bytes(audio[max(0, given - 2 * _EDGE_FRAME_BYTES):given]),
+            )
+
+        stream = edge_tts.Communicate(text, self.voice).stream()
+        try:
+            while True:
+                async with asyncio.timeout(self.STALL_SECONDS):
+                    chunk = await anext(stream, None)
+                if chunk is None:
+                    break
+                if chunk["type"] == "audio":
+                    audio += chunk["data"]
+                elif chunk["type"] == "SentenceBoundary":
+                    end = (chunk["offset"] + chunk["duration"]) / 10_000_000
+                    frames = int(end * _EDGE_BYTES_PER_SECOND) // _EDGE_FRAME_BYTES
+                    ends.append((frames * _EDGE_FRAME_BYTES, str(chunk.get("text") or "")))
+                # Some of the next sentence must be there: the last one goes with its tail.
+                done = sum(1 for end, _words in ends if len(audio) >= end + _EDGE_BYTES_PER_SECOND // 4)
+                while done:
+                    until = ends[done - 1][0]
+                    if until > given and audio[until:until + 3] == _EDGE_FRAME == audio[:3]:
+                        ready = part(until, done)
+                        given, ends = until, ends[done:]
+                        yield ready
+                        break
+                    done -= 1  # not between two frames: leave it with the next sentence
+        except Exception as exc:
+            self.last_error = self._failure_reason(exc)
+            logger.error("Edge-TTS failed: %s (%s)", self.last_error, type(exc).__name__)
+            raise VoiceCut(self.last_error) from None
+        finally:
+            await stream.aclose()  # closes its connection, also when the reply is stopped
+        if not audio:
+            raise VoiceCut("")
+        if len(audio) > given:
+            yield part(len(audio), len(ends))
+
+
+# ── Windows ──────────────────────────────────────────────
+
+class WindowsVoiceProvider(TTSProvider):
+    """The voice Windows already has (core/windows_voice.py): local, free, offline."""
+
+    def __init__(self, language: str = "es") -> None:
+        self.language = language
+        self.last_error = ""
+
+    async def initialize(self) -> None:
+        if not windows_voice.supported():
+            logger.error("The Windows voice is unavailable on this system.")
+
+    async def synthesize(self, text: str) -> tuple[bytes, list[dict[str, Any]]]:
+        self.last_error = ""
+        try:
+            audio, _voice = await asyncio.to_thread(windows_voice.speak, text, self.language)
+        except windows_voice.WindowsVoiceError as exc:
+            self.last_error = str(exc)
+            return b"", []
+        return audio, []
 
 
 # ── ElevenLabs ───────────────────────────────────────────
@@ -457,7 +570,7 @@ class MiniMaxTTSProvider(TTSProvider):
 class FishAudioTTSProvider(TTSProvider):
     """Hosted Fish Audio: explicit API key/model, no local weights or server."""
 
-    def __init__(self, api_key: str, voice_id: str, model: str = "s2.1-pro-free") -> None:
+    def __init__(self, api_key: str, voice_id: str, model: str = "s3-pro-free") -> None:
         self.api_key, self.voice_id, self.model = api_key, voice_id, model
         self.last_error = ""
 
@@ -668,14 +781,14 @@ class IsolatedExtraTTSProvider(TTSProvider):
         except (ExtrasError, ProfilePathError, OSError, TimeoutError) as exc:
             # ProfilePathError: a cache now aliases a folder outside the profile.
             await worker.close()
-            logger.error("Extra %s failed to start: %s", self.engine, exc)
-            self.last_error = str(exc) or type(exc).__name__
+            logger.error("Extra %s failed to start", self.engine)
+            self.last_error = told(logger, exc, VOICE_ENGINE_FAILED, own=(ExtrasError, ProfilePathError))
             return False
         if reply.get("ok") is not True:
             await worker.close()
             logger.error("Extra %s could not load: %s %s", self.engine,
                          reply.get("error"), reply.get("detail", ""))
-            self.last_error = str(reply.get("detail") or reply.get("error") or "")[:500]
+            self.last_error = _worker_reason(reply)
             return False
         budget = reply.get("seconds_per_char", 0.0)
         if isinstance(budget, (int, float)) and 0 < budget <= self.MAX_SECONDS_PER_CHAR:
@@ -700,16 +813,16 @@ class IsolatedExtraTTSProvider(TTSProvider):
                     {"op": "synthesize", "text": text}, timeout=self._synth_timeout(text),
                 )
             except (ExtrasError, OSError, TimeoutError) as exc:
-                logger.error("Extra %s synthesis failed: %s", self.engine, exc)
+                logger.error("Extra %s synthesis failed", self.engine)
                 self.last_error = (
                     "La síntesis superó el tiempo disponible." if isinstance(exc, TimeoutError)
-                    else str(exc) or type(exc).__name__
+                    else told(logger, exc, VOICE_ENGINE_FAILED, own=(ExtrasError,))
                 )
                 return b"", []
         if reply.get("ok") is not True:
             logger.error("Extra %s produced no audio: %s %s", self.engine,
                          reply.get("error"), reply.get("detail", ""))
-            self.last_error = str(reply.get("detail") or reply.get("error") or "")[:500]
+            self.last_error = _worker_reason(reply)
             return b"", []
         self.last_error = ""
         try:
@@ -789,6 +902,8 @@ class TextToSpeech:
 
         if name == "edge-tts":
             self._provider = EdgeTTSProvider(self.config.edge_tts_voice)
+        elif name == "windows":
+            self._provider = WindowsVoiceProvider(self.config.language)
         elif name == "elevenlabs":
             self._provider = ElevenLabsTTSProvider(
                 self.config.elevenlabs_api_key,
@@ -992,6 +1107,11 @@ class TextToSpeech:
         """Readable reason the primary engine last failed, when it reports one."""
         return str(getattr(self._provider, "last_error", "") or "")
 
+    @property
+    def offers_windows_voice(self) -> bool:
+        """The online voice went silent and this PC can speak by itself: offer it, never switch alone."""
+        return isinstance(self._provider, EdgeTTSProvider) and windows_voice.supported()
+
     async def _ensure_fallback(self) -> TTSProvider | None:
         """FIX T2 — lazily build and cache the Edge-TTS fallback engine.
 
@@ -1054,7 +1174,54 @@ class TextToSpeech:
         # Propagate emotion before synth so the engine picks up the tag.
         if emotion is not None:
             self.set_emotion(emotion)
+        return await self._say(text)
 
+    async def speak_in_parts(self, text: str, emotion: str | None = None) -> SpokenReply | None:
+        """A long reply's voice in parts (core/spoken_reply.py). None: say it whole with ``speak``."""
+        spoken = text_for_speech(text)
+        if len(spoken) <= WHOLE_UP_TO:
+            return None
+        self.last_failure = ""
+        await self._follow_saved_voice()
+        provider, generation = self._provider, self._playback_generation
+
+        def stopped() -> bool:
+            return self._playback_generation != generation
+
+        if isinstance(provider, EdgeTTSProvider):
+            return SpokenReply(
+                provider.sentences(spoken), join=True, patience=PATIENCE, stopped=stopped,
+                may_start=lambda ready: sum(part.seconds for part in ready) >= FIRST_PART_SECONDS,
+            )
+        if isinstance(provider, (ElevenLabsTTSProvider, MiniMaxTTSProvider, FishAudioTTSProvider)):
+            pieces = CLOUD
+        elif isinstance(provider, IsolatedExtraTTSProvider):
+            pieces = ISOLATED
+        elif isinstance(provider, (FishSpeechTTSProvider, *LOCAL_ENGINE_PROVIDERS.values())):
+            pieces = LOCAL
+        else:
+            return None  # the Windows voice, or one that cannot speak: as always
+        texts = split_for_voice(spoken, pieces.sizes, code_in(text)) if len(spoken) > pieces.whole_up_to else []
+        if len(texts) < 2:
+            return None
+        if emotion is not None:
+            self.set_emotion(emotion)
+
+        async def synthesize(piece: str) -> tuple[bytes, list[dict[str, Any]], str]:
+            audio, visemes = await self._say(piece)
+            return (b"", [], self.last_failure) if audio == b"FALLBACK_FAILED" else (audio, visemes, "")
+
+        async def length(audio: bytes) -> float:
+            try:
+                return await asyncio.to_thread(audio_seconds, audio)
+            except Exception as exc:
+                logger.debug("Unknown audio length: %s", exc)
+                return 0.0
+
+        return spoken_pieces(texts, synthesize, pieces, length=length, stopped=stopped)
+
+    async def _say(self, text: str) -> tuple[bytes, list[dict[str, Any]]]:
+        """One request to the chosen voice, and to the fallback only where the person allowed it."""
         try:
             audio, visemes = await self._provider.synthesize(text)
         except Exception as exc:

@@ -21,11 +21,9 @@ Localiza el checkout por `pyproject.toml`, `apps/`, `face/` y `core/`. Las rutas
 
 4. Si el encargo es grande, propón primero el alcance: qué hace, qué puede pedir Iris, datos y permisos, qué sigue al cerrar la ventana. No conviertas una app en un framework ni en una Store.
 
-La ampliación del 28 de octubre (`audience`, avisos, `askIris` y datos en `openApp`
-desde ventanas) está incluida en el candidato QA18, con pruebas del runtime aislado
-aprobadas y QA instalada pendiente. Los instaladores QA15–QA17 traen el SDK 2 base,
-no estas funciones nuevas. `sdkVersion: 2` no identifica por sí
-solo ese corte: comprueba la versión de Iris usada en la prueba. No inventes un campo
+`audience`, los avisos, `askIris` y los datos en `openApp` desde ventanas se añadieron
+después del SDK 2 base y pueden faltar en versiones de Iris de octubre de 2026 o anteriores.
+`sdkVersion: 2` no identifica por sí solo ese corte: comprueba la versión de Iris usada en la prueba. No inventes un campo
 de compatibilidad en `app.json`.
 
 ## Crear la app

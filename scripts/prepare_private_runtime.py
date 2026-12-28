@@ -28,7 +28,11 @@ if __package__:
     from .runtime_dependency_overrides import verify_dependency_overrides
     from .native_runtime_licenses import prepare_native_license_records
     from .runtime_inventory import (
+        CUA_DRIVER_NOTICE_TEXTS,
+        CUA_DRIVER_NOTICES_STAGED,
+        CuaDriverNotices,
         build_inventory,
+        cua_driver_notices,
         read_json,
         runtime_path,
         validate_pin,
@@ -42,7 +46,11 @@ else:
     from runtime_dependency_overrides import verify_dependency_overrides
     from native_runtime_licenses import prepare_native_license_records
     from runtime_inventory import (
+        CUA_DRIVER_NOTICE_TEXTS,
+        CUA_DRIVER_NOTICES_STAGED,
+        CuaDriverNotices,
         build_inventory,
+        cua_driver_notices,
         read_json,
         runtime_path,
         validate_pin,
@@ -53,6 +61,23 @@ else:
     from verify_distribution import verify_archive
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def write_plugin_index(hermes_root: Path) -> Path | None:
+    """The JSON index of the engine's reviewed plugin catalog, so Iris Store never parses ~3000
+    YAML files on a cold start (``core.hermes_plugin_catalog``; Core falls back to the files).
+    An engine without ``plugin-catalog/`` gets no index."""
+    import sys
+
+    if not (hermes_root / "plugin-catalog").is_dir():
+        return None
+    if str(ROOT) not in sys.path:
+        sys.path.insert(0, str(ROOT))
+    from core.hermes_plugin_catalog import write_index
+
+    return write_index(hermes_root)
+
+
 MAX_ARCHIVE_FILES = 100_000
 MAX_EXPANDED_BYTES = 2 * 1024**3
 MAX_DOWNLOAD_BYTES = 512 * 1024**2
@@ -423,6 +448,97 @@ def extract_archive_tool(archive: Path, stage: Path, spec: dict) -> tuple[list[d
     return read_json(stage / "licenses/7zip/components.json")["licenses"], ["tools/7zip/7z.exe"]
 
 
+CUA_DRIVER_LIMIT = 256 * 1024**2  # expanded bytes of the driver's release archive
+# What the pinned release archive holds, all at its top level (0.52.0, reviewed 2026-12-15 from the
+# real download; every binary is signed by Cua AI, Inc.). IRIS ships the driver and the two helpers
+# it starts itself (the UIAccess worker and the cursor-theme compiler). The embedding SDK, a DLL, a
+# Node addon and a C header for other programs, stays out: the driver neither imports nor names it.
+# A new version must be reviewed again: any other content stops the build.
+CUA_DRIVER_FILES = ("cua-driver.exe", "cua-driver-uia.exe", "cua-cursor-theme.exe")
+CUA_DRIVER_LEFT_OUT = ("cua_driver_sdk.dll", "cua_driver_node_runtime.node", "cua_driver_abi.h")
+# A Rust program names the crates.io sources it was built from (panic and debug paths such as
+# ...\index.crates.io-1949cf8c6b5b557f\serde_json-1.0.145\src\de.rs). In 0.52.0: 114 crates.
+_CRATE_SOURCE = re.compile(
+    rb"index\.crates\.io-[0-9a-f]{16}[\\/]+([A-Za-z0-9_-]+)-([0-9]+\.[0-9]+\.[0-9]+(?:[-+][0-9A-Za-z.+-]*)?)[\\/]")
+
+
+def crates_named_in(program: bytes) -> set[str]:
+    """«name version» of each crates.io package whose source path the program carries."""
+    return {f"{match[1].decode()} {match[2].decode()}" for match in _CRATE_SOURCE.finditer(program)}
+
+
+def cua_driver_notice_inputs(spec: dict) -> tuple[bytes, CuaDriverNotices, dict[str, Path]]:
+    """The reviewed notices manifest (exact pinned bytes) and each text it names, hash-checked."""
+    path = regular_file(ROOT / spec["notices"])
+    manifest = path.read_bytes()
+    if hashlib.sha256(manifest).hexdigest() != spec["notices_sha256"]:
+        raise ValueError(f"Runtime build input hash mismatch: {path.name}")
+    try:
+        document = json.loads(manifest.decode("utf-8"))
+    except (UnicodeError, ValueError) as exc:
+        raise ValueError("Invalid cua-driver notices manifest") from exc
+    notices = cua_driver_notices(document, spec)
+    texts = {}
+    for name, (digest, size) in notices.files.items():
+        text = regular_file(ROOT / CUA_DRIVER_NOTICE_TEXTS / digest, digest)
+        if text.stat().st_size != size:
+            raise ValueError(f"cua-driver notice differs from its manifest: {name}")
+        texts[name] = text
+    return manifest, notices, texts
+
+
+def extract_cua_driver(archive: Path, stage: Path, spec: dict) -> tuple[list[dict], list[str]]:
+    """cua-driver, the engine's computer-use driver (Permisos › «Control del equipo»), bundled.
+
+    Its pinned release archive (fetched at build time, never on the user's PC) must hold exactly
+    the reviewed files; the driver and its helpers go to ``tools/cua-driver``. Its MIT notice and
+    its third-party notices (crates, Inter, Rust's standard library) are the repository's reviewed
+    copies, pinned by SHA-256; a crate a program names without a notice stops the build. Core points
+    the engine at ``tools/cua-driver/cua-driver.exe`` (core/computer_use.py).
+    """
+    payload = archive_bytes(archive, spec["sha256"])
+    if len(payload) != spec["size"]:
+        raise ValueError("cua-driver archive differs from its pinned size")
+    notice = regular_file(ROOT / spec["license_file"], spec["license_sha256"])
+    manifest, notices, texts = cua_driver_notice_inputs(spec)
+    with zipfile.ZipFile(io.BytesIO(payload)) as source:
+        items = source.infolist()
+        if sorted(item.orig_filename for item in items) != sorted(CUA_DRIVER_FILES + CUA_DRIVER_LEFT_OUT):
+            raise ValueError("Unexpected cua-driver archive contents")
+        entries: dict[str, zipfile.ZipInfo] = {}
+        total = 0
+        for item in items:
+            mode = item.external_attr >> 16
+            if (item.is_dir() or item.flag_bits & 1 or stat.S_IFMT(mode) not in {0, stat.S_IFREG}
+                    or item.compress_type not in {zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED}):
+                raise ValueError("Unapproved cua-driver archive member")
+            total += item.file_size
+            if total > CUA_DRIVER_LIMIT:
+                raise ValueError("cua-driver exceeds its size limit")
+            if item.orig_filename in CUA_DRIVER_FILES:
+                entries[runtime_path("tools/cua-driver/" + item.orig_filename)] = item
+        programs = {name: source.read(item) for name, item in entries.items()}
+    if uncredited := sorted(set().union(*map(crates_named_in, programs.values())) - notices.crates):
+        raise ValueError(f"cua-driver uses crates without a reviewed notice: {', '.join(uncredited[:5])}")
+    licence = "licenses/cua-driver/LICENSE.txt"
+    for name in (*programs, licence, CUA_DRIVER_NOTICES_STAGED, *texts):
+        output_file(stage / name)
+    for name, data in programs.items():
+        target = stage / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        with target.open("xb") as handle:
+            handle.write(data)
+    (stage / licence).parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(notice, stage / licence)
+    (stage / CUA_DRIVER_NOTICES_STAGED).write_bytes(manifest)
+    for name, text in texts.items():
+        (stage / name).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(text, stage / name)
+    record = {"component": "cua-driver", "package": "cua-driver", "version": spec["version"],
+              "license": spec["license"], "files": [licence, *notices.driver_files], "source": spec["url"]}
+    return [record, *notices.records], sorted(programs)
+
+
 def local_wheels(pin: dict) -> list[dict]:
     """Validate explicit locally built replacements before any output is created."""
     items = pin.get("local_wheels", [])
@@ -614,9 +730,21 @@ def prepare_runtime(
         # As with the shell: 7-Zip's LGPL source sidecar must exist next to its binaries.
         regular_file(cache / runtime_path(tool["source_filename"]), tool["source_sha256"])
         tool_archive = regular_file(cache / runtime_path(tool["filename"]), tool["sha256"])
+    # Permisos › «Control del equipo»: the engine's computer-use driver ships with IRIS; its pinned
+    # archive is fetched here once if the cache lacks it, never on the user's PC.
+    driver_archive = cached_archive(cache, pin["cua_driver"], offline=offline) if "cua_driver" in pin else None
     hermes_archive = regular_file(
         cache / pin["hermes"]["source_archive_filename"], pin["hermes"]["source_archive_sha256"]
     )
+    # Hermes 1.0+: provider plugins that left core, bundled at build time from their own pinned
+    # archive (fetched here once if the cache lacks it), never downloaded on the user's PC.
+    plugin_archives = {
+        plugin["id"]: cached_archive(cache, {
+            "filename": plugin["source_archive_filename"], "sha256": plugin["source_archive_sha256"],
+            "url": plugin["source_url"],
+        }, offline=offline)
+        for plugin in pin["hermes"].get("bundled_plugins", [])
+    }
     input_locks = {
         name: regular_file(ROOT / f"scripts/locks/{name}-windows-cp{python_tag(pythons[name])}.txt",
                            item["sha256"])
@@ -654,12 +782,15 @@ def prepare_runtime(
         shutil.copyfile(source, stage / "locks" / name)
     for name, source in input_locks.items():
         shutil.copyfile(source, stage / pin["locks"][name]["path"])
-    extract_hermes_source(hermes_archive, stage / "hermes", pin["hermes"])
+    extract_hermes_source(hermes_archive, stage / "hermes", pin["hermes"], plugin_archives)
+    write_plugin_index(stage / "hermes")
     verify_dependency_overrides(pin, input_locks["hermes"].read_text("utf8"), stage / "hermes")
     extract_audio(audio_archive, stage, pin["audio"])
     shell_licenses, shell_executables = extract_shell(shell_archive, stage, pin["shell"]) if shell_archive else ([], [])
     tool_licenses, tool_executables = (extract_archive_tool(tool_archive, stage, pin["archive_tool"])
                                        if tool_archive else ([], []))
+    driver_licenses, driver_executables = (extract_cua_driver(driver_archive, stage, pin["cua_driver"])
+                                           if driver_archive else ([], []))
     for name in ("iris", "hermes"):
         destination = stage / "runtimes" / name
         extract_python(python_archives[name], destination, pythons[name])
@@ -702,7 +833,7 @@ def prepare_runtime(
     fallbacks = prepare_python_license_fallbacks(
         stage, expected_manifest_sha256=pin["license_sources_sha256"],
     )
-    licenses = list(shell_licenses) + list(tool_licenses)
+    licenses = list(shell_licenses) + list(tool_licenses) + list(driver_licenses)
     for name in ("iris", "hermes"):
         destination = stage / "runtimes" / name
         site = destination / "Lib/site-packages"
@@ -717,6 +848,12 @@ def prepare_runtime(
         "component": "hermes-source", "package": "hermes-agent", "version": pin["hermes"]["version"],
         "license": "MIT", "files": ["hermes/LICENSE"], "source": pin["hermes"]["source_url"],
     })
+    for plugin in pin["hermes"].get("bundled_plugins", []):
+        licenses.append({
+            "component": "hermes-source", "package": plugin["package"], "version": plugin["version"],
+            "license": plugin["license"], "files": [f"hermes/{plugin['destination']}/LICENSE"],
+            "source": plugin["source_url"],
+        })
     audio_licenses = read_json(stage / "licenses/audio/components.json")
     licenses.extend(audio_licenses["licenses"])
     native_records = prepare_native_license_records(
@@ -740,7 +877,8 @@ def prepare_runtime(
         # pywinpty 3 (Hermes 0.21.6) also ships the ConPTY host it starts.
         "runtimes/hermes/Lib/site-packages/winpty/OpenConsole.exe",
     ]
-    document = build_inventory(stage, pin, licenses, sorted(executables + shell_executables + tool_executables))
+    document = build_inventory(stage, pin, licenses,
+                               sorted(executables + shell_executables + tool_executables + driver_executables))
     (stage / "runtime-inventory.json").write_text(json.dumps(document, indent=2) + "\n", encoding="utf8")
     verify_runtime(stage, expected_pin=pin)
     return document

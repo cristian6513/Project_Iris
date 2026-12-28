@@ -411,3 +411,47 @@ test('a declined invitation stays listed but reads as declined, with no reminder
     assert.equal(plain.root.find('detail-declined'), undefined);
     plain.app.dispose();
 });
+
+// Cuenta de Nous (conectores en la nube): a second source beside Google on this PC.
+const NOUS_ACCOUNT = { id: 'nacc_44444444444444444444444444444444', email: 'nube@example.test', label: 'nube@example.test', auth_state: 'connected',
+    granted: ['calendar.read'], source: 'nous', sync: { state: 'idle', last_success_at: '2026-10-15T15:30:00Z' } };
+const NOUS_CALENDAR = { key: 'cal_55555555555555555555555555555555', account_id: NOUS_ACCOUNT.id, name: 'Personal', color: '#40c0a0', time_zone: 'America/Bogota' };
+const NOUS_EVENT = { ...EVENT, id: 'event_66666666666666666666666666666666', account_id: NOUS_ACCOUNT.id, calendar_key: NOUS_CALENDAR.key, title: 'Cita desde Nous' };
+
+test('Nous accounts are labelled as such, refresh with Google, and skip IRIS preparation', async () => {
+    const snapshot = { ...SNAPSHOT, accounts: [ACCOUNT, NOUS_ACCOUNT], calendars: [CALENDAR, NOUS_CALENDAR], events: [EVENT, NOUS_EVENT] };
+    const { app, root, calls } = setup({ snapshot, routes: { 'POST /api/calendar/sync': (call) => [202, { accepted: true, account_ids: call.body.account_ids, errors: [] }] } });
+    await app.refresh({ opening: true });
+    assert.ok(root.findAll('account-label').some((node) => node.textContent === 'nube@example.test · Nous'));
+    assert.equal(root.find('sync').textContent, 'Actualizar', 'not «desde Google» once a Nous account is in use');
+    root.find('sync').fire('click'); await settle();
+    assert.deepEqual(calls.find((call) => call.method === 'POST').body, { account_ids: [ACCOUNT.id, NOUS_ACCOUNT.id] });
+    app.navigate({ event_id: NOUS_EVENT.id, date: '2026-10-15' }); await settle();
+    assert.match(root.text(), /preparación por IRIS solo está disponible para eventos de cuentas conectadas en este PC/);
+    app.navigate({ account_id: NOUS_ACCOUNT.id, date: '2026-10-16' }); await settle();
+    assert.equal(root.find('account-select').value, NOUS_ACCOUNT.id, 'navigation accepts a Nous account');
+    app.dispose();
+});
+
+test('a Nous calendar not read since IRIS started can be read with «Actualizar» even without other accounts', async () => {
+    const pending = { code: 'nous_pending', message: 'Falta leer las cuentas de Nous desde que se abrió IRIS.', count: 1 };
+    const snapshot = { ...SNAPSHOT, complete: false, available: false, accounts: [], calendars: [], events: [], warnings: [pending], nous_unread: true };
+    const { app, root, calls } = setup({ snapshot, routes: { 'POST /api/calendar/sync': [202, { accepted: true, account_ids: [], errors: [] }] } });
+    await app.refresh({ opening: true });
+    assert.match(root.text(), /Falta leer las cuentas de Nous/);
+    assert.equal(root.find('sync').disabled, false);
+    root.find('sync').fire('click'); await settle();
+    assert.deepEqual(calls.find((call) => call.method === 'POST').body, { account_ids: null }, 'every account, the unread Nous ones included');
+    assert.match(root.text(), /mientras responden las cuentas/);
+    app.dispose();
+});
+
+test('without automatic updates, unread Nous accounts are only said and «Actualizar» reads them', async () => {
+    const snapshot = { ...SNAPSHOT, nous_unread: true };
+    const { app, root, calls } = setup({ snapshot, routes: { 'POST /api/calendar/sync': [202, { accepted: true, account_ids: [ACCOUNT.id], errors: [] }] } });
+    await app.refresh({ opening: true });
+    assert.match(root.text(), /Hay cuentas de Nous sin leer/);
+    root.find('sync').fire('click'); await settle();
+    assert.deepEqual(calls.find((call) => call.method === 'POST').body, { account_ids: null });
+    app.dispose();
+});

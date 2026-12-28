@@ -71,6 +71,19 @@ def test_each_part_keeps_its_look():
     assert rivet["shadeColorFactor"] == [0.45, 0.0315, 0.17]
 
 
+def test_her_face_shades_like_the_skin_and_the_mouth_has_its_own_recipe():
+    document = fixture()
+    document["materials"] = [material("Material.001__IRIS_00_0", texture=1), material("IRIS_Cara", texture=2),
+                             material("IRIS_Boca", texture=3)]
+    convert(document)
+    skin, face, mouth = (m["extensions"][MTOON] for m in document["materials"])
+    # Same shade, edge and light on both sides of the neck: only the texture changes.
+    assert {k: v for k, v in face.items() if k != "shadeMultiplyTexture"} \
+        == {k: v for k, v in skin.items() if k != "shadeMultiplyTexture"}
+    assert face["shadeMultiplyTexture"] == {"index": 2, "texCoord": 0}
+    assert mouth["shadeColorFactor"] == [0.80, 0.66, 0.68] and mouth["parametricRimColorFactor"] == [0, 0, 0]
+
+
 def test_the_glb_round_trip_keeps_the_binary_chunk_byte_for_byte():
     document = fixture()
     payload = json.dumps(document).encode()

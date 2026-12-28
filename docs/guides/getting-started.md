@@ -2,41 +2,81 @@
 
 [← Índice de documentación](../README.md)
 
-IRIS OS utiliza Hermes Agent como motor. El wizard detecta el equipo y el
-estado real de Hermes antes de proponer una instalación, reparación o
-configuración.
+Esta guía tiene dos partes: **instalar IRIS OS en Windows**, para usarla, y
+**ejecutarla desde el código**, para desarrollarla. Qué trae la versión publicada
+está en [Estado actual](../estado-actual.md).
 
-La [beta 0.9.4 QA25](https://github.com/cristian6513/Project_Iris/releases/tag/v0.9.4-beta.qa25)
-está disponible para instalación manual. Consulta el [estado actual](../estado-actual.md)
-para ver qué incluye y qué mejoras se añadieron después en la fuente.
+## Requisitos
 
-## Probar el paquete de Windows
+IRIS OS se instala en Windows 10 u 11 de 64 bits. Estos números son **estimaciones**:
+IRIS todavía no se ha medido en un equipo de gama baja.
 
-El candidato de QA incluye Iris, Hermes y sus dos intérpretes privados. Usa el
-EXE que identifica el informe del candidato, en Windows 10/11 x64 y con
-WebView2 instalado. No requiere Python, Git ni uv globales. Si falta WebView2,
-el instalador informa y ofrece la página oficial de Microsoft; no lo instala.
+| Componente | Mínimo (estimado) | Recomendado (estimado) |
+| --- | --- | --- |
+| Windows | Windows 10 de 64 bits | Windows 11 |
+| Procesador | Intel i5 de 8.ª generación o Ryzen 3 3000 | Intel i5 de 11.ª generación o Ryzen 5 5000 |
+| Memoria RAM | 8 GB | 12 GB |
+| Gráficos | Intel UHD 630 o Radeon Vega 8, con DirectX 11 | GTX 1650 o RX 6500 XT |
+| Disco | 3 GB libres; 4 GB para actualizar | 5 GB libres en un SSD |
+| Internet | Necesario para la IA y las voces en línea | Lo mismo |
 
-La instalación por usuario usa `%LOCALAPPDATA%\Programs\Iris OS` y versiones
-separadas bajo `v/`. Las preferencias y cuentas pertenecen al perfil mutable,
-fuera del programa instalado. Sigue LISTA-QA (referencia no distribuida: `desktop/installer/qa/LISTA-QA.md`)
-para probar instalación, reparación, actualización y desinstalación. Los EXE
-marcados «solo QA» no se publican ni se usan como versión habitual.
+Las voces y los modelos de IA que funcionan en tu propio equipo piden bastante más.
 
-## Requisitos para trabajar desde fuente
+## Instalar en Windows
+
+1. Descarga el instalador (`.exe`) desde la beta que enlaza
+   [Estado actual](../estado-actual.md).
+2. Ábrelo. La beta no tiene firma digital, así que Windows puede mostrar un aviso de
+   SmartScreen. Continúa solo si lo descargaste de ahí.
+3. Elige la carpeta y si quieres un acceso en el escritorio. Se instala solo para tu usuario,
+   sin permisos de administrador.
+4. Abre IRIS OS. La configuración te guía en cinco pasos. Si dejas la IA para después, dentro de
+   IRIS verás el botón **Configura tu IA**.
+
+No necesitas instalar Python, Git ni otro motor de IA. Si a Windows le falta WebView2, un
+componente gratuito de Microsoft, el instalador te lo dice y te ofrece la página oficial.
+
+**Lo único que necesitas tener es una cuenta o una clave de un proveedor de IA**, como
+ChatGPT, Nous Portal o Grok, o un modelo que ya funcione en tu equipo.
+
+## Actualizar
+
+IRIS avisa cuando hay una beta nueva y la instala solo si lo aceptas. También puedes ejecutar
+el instalador nuevo encima. Tu perfil se conserva en los dos casos.
+
+## Desinstalar
+
+1. En Windows abre **Configuración › Aplicaciones › Aplicaciones instaladas**, busca **Iris OS** y
+   elige **Desinstalar**.
+2. En la página **Tus datos** decide si marcas la casilla para borrar también tus datos. Viene
+   sin marcar. Si la marcas, el desinstalador te enseña lo que va a borrar y pide confirmarlo.
+
+| Qué | Sin marcar la casilla | Con la casilla marcada |
+| --- | --- | --- |
+| IRIS OS, sus versiones, el Companion que instaló y los accesos | Se borran | Se borran |
+| Tu perfil, en la carpeta `.iris` de tu usuario | Se queda | Se borra |
+| Datos de las ventanas: `os.iris.desktop` y `os.iris.desktop-companion`, en `%LOCALAPPDATA%` y `%APPDATA%` | Se quedan | Se borran |
+| Datos del motor de IA, en `%LOCALAPPDATA%\hermes` | Se quedan | Se quedan, porque otros programas pueden usarlos |
+
+La casilla se llama «Borrar también mi perfil de Iris y los datos de sus ventanas». En la 0.9.13 y
+anteriores solo borraba el perfil.
+
+## Ejecutar desde el código
+
+Necesitas:
 
 - Python 3.11 o superior.
-- Windows 10/11, Linux/WSL2 o macOS Apple Silicon dentro de la matriz
-  compatible de Hermes.
-- Conexión a internet para instalar Hermes o utilizar proveedores remotos.
+- Windows 10/11, Linux/WSL2 o macOS con Apple Silicon.
+- Conexión a internet para instalar el motor (Hermes Agent) o usar proveedores remotos.
 - Git cuando la plataforma o el flujo de instalación lo requiera.
 - GPU opcional. Un proveedor remoto sigue siendo válido en equipos modestos.
 
-El flujo externo conserva `0.19.0` como mínimo base y negocia capacidades en
-ejecución. El paquete Windows fija Hermes `0.21.6`; sus contratos avanzados no
-se dan por compatibles con cualquier motor que supere ese mínimo.
+Con un Hermes instalado aparte, IRIS acepta desde la versión `0.19.0` y comprueba en
+ejecución qué puede hacer. El paquete de Windows fija su propia versión, indicada en
+[Estado actual](../estado-actual.md); sus funciones avanzadas no se dan por compatibles con
+cualquier motor que supere ese mínimo.
 
-## Instalar dependencias de IRIS
+### Instalar las dependencias
 
 La opción recomendada usa [`uv`](https://docs.astral.sh/uv/):
 
@@ -73,10 +113,9 @@ python -m pip install -e .
 python -m wizard.app
 ```
 
-## Qué ruta toma el wizard
+## El asistente de configuración
 
-En la fuente actual (ajuste del 2026-10-22), un perfil sin configurar abre primero
-**Apariencia**, antes de la bienvenida: Cyber, Sakura, Hacker o Classic. La elección
+Un perfil sin configurar abre primero **Apariencia**, antes de la bienvenida: Cyber, Sakura, Hacker o Classic. La elección
 cambia los colores al momento y se guarda. Una configuración existente conserva
 su edición. Después, **Configurar IRIS** recorre cinco pasos:
 
@@ -85,15 +124,18 @@ su edición. Después, **Configurar IRIS** recorre cinco pasos:
    se comprueba automáticamente; mensajería y diagnóstico se despliegan si hacen falta.
 3. **Voz:** motor y voz, con su credencial en el mismo lugar. Escuchar una prueba,
    instalar un extra o clonar requieren pulsar su acción; no se ejecutan al elegir.
-4. **Avatar:** IRIS (incluida) o tu propio modelo VRM. Recursos y animaciones quedan como opciones.
+4. **Avatar:** IRIS (incluida) o el tuyo (`.vrm`, `.glb`, `.zip`, `.rar` o `.7z`). Recursos y animaciones quedan como opciones.
 5. **Resumen y abrir:** confirma el guardado real y el estado de la IA; ofrece
    corregir cada sección y, por separado, Desktop Companion opcional.
 
 **Cambiar una configuración** abre directamente Apariencia, Asistente, IA, Voz o Avatar.
 **Diagnóstico y reparación** abre IA con sus detalles; entrar no inicia ni
 reinicia el motor. La activación por voz se configura desde IRIS OS y una
-configuración existente se conserva. Este flujo está incluido en QA16; la QA
-instalada sigue el informe de ese candidato. Los EXE antiguos conservan sus pantallas.
+configuración existente se conserva.
+
+Arriba del asistente puedes cambiar el **Tamaño del texto**: Normal, Grande o Muy grande.
+
+### Desde el código
 
 | Estado detectado | Comportamiento esperado |
 | --- | --- |
@@ -109,7 +151,7 @@ que ya fue modificado manualmente.
 
 ### Versión instalada de Iris
 
-La tabla anterior describe la vista previa de desarrollo, que trabaja con un
+La tabla anterior describe la ejecución desde el código, que trabaja con un
 Hermes instalado aparte. La versión instalada ya incluye Hermes Agent y sus
 dependencias esenciales, así que el asistente no instala ni actualiza otro
 Hermes, no comprueba Python, Git ni uv y no crea un arranque automático externo:
@@ -121,16 +163,8 @@ Hermes, no comprueba Python, Git ni uv y no crea un arranque automático externo
 | Motor incluido activo | Continuar a voz y avatar, o cambiar de proveedor. |
 | Motor incluido ausente o dañado | Indica que hay que reparar o reinstalar Iris. Mientras tanto se puede configurar voz y avatar. |
 
-En la fuente posterior a `qa11`, el proveedor se guarda antes de ofrecer el
-arranque del Gateway. Mensajería está marcada como opcional y el Gateway va
-después de ella. El proveedor configurado se pliega y permite cambiar el
-principal o agregar otra credencial. El resumen final refleja la comprobación
-real del proveedor, no un simple «archivo guardado».
-
-`qa11` conserva un fallo conocido del resumen final que deja «Guardando tu
-configuración…» y bloquea Lanzar/Companion de ese paso. Es un fallo histórico;
-QA16 incluye la corrección. Usa el informe y la LISTA-QA del candidato que
-ejecutes: una versión antigua no incorpora cambios posteriores del checkout.
+El proveedor se guarda antes de ofrecer el arranque del motor. Mensajería es opcional. El
+resumen final comprueba de verdad el proveedor: no se conforma con que exista un archivo guardado.
 
 Antes de iniciar o reiniciar el motor por primera vez (desde Inteligencia artificial,
 Canales o «Abrir IRIS OS»), el asistente pide aceptar el aviso de seguridad de
@@ -141,7 +175,7 @@ del asistente (ver [Licencias de terceros](licenses.md)).
 
 ## Iniciar el asistente y abrir el escritorio
 
-En la fuente del 20 de octubre, **Iniciar IRIS** activa el servicio de IA con el
+**Iniciar IRIS** activa el servicio de IA con el
 proveedor guardado. Cuando está activo, el control pasa a **Reiniciar IRIS**:
 aplica cambios del proveedor o de la mensajería sin cerrar tus ventanas, pero
 puede interrumpir una respuesta en curso. **Abrir IRIS OS** abre el escritorio;
@@ -150,12 +184,11 @@ no es el nombre del reinicio del servicio.
 La atribución del motor se consulta en **Ajustes → Sistema → Acerca de IRIS OS**
 y las licencias completas en la cabecera del asistente. Los diagnósticos,
 comandos y rutas conservan el nombre técnico Hermes. La frase nativa
-**Hey Hermes** tampoco cambia. Estos textos están incluidos en QA16; no cambian
-las pantallas de los instaladores anteriores.
+**Hey Hermes** tampoco cambia.
 
 ## Elegir proveedor
 
-Desde QA25, el asistente destaca **ChatGPT**, **Nous Portal**
+El asistente destaca **ChatGPT**, **Nous Portal**
 y **Grok**. ChatGPT requiere acceso a Codex en la cuenta. Cada proveedor indica
 qué acceso admite. En **Más proveedores** puedes elegir otra ruta. **Cargar
 modelos** consulta el catálogo. **Probar respuesta**, tras guardar el proveedor
@@ -182,9 +215,9 @@ Puedes personalizar:
 - tema visual;
 - nombre y perfil;
 - personalidad, rasgos y backstory;
-- voz y motores opcionales. Desde QA25, prueba Edge TTS con
-  **Escuchar a Iris**, con internet y sin clave. **Ver más voces** despliega
-  los demás motores;
+- voz. Prueba la **Voz de Microsoft** con **Escuchar a Iris**: necesita internet y no pide
+  clave. **Ver más voces** despliega los demás motores, como la **Voz de Windows**, que
+  funciona sin internet;
 - Desktop Companion opcional en Windows.
 
 Después, desde Ajustes de IRIS OS, puedes preparar la activación por voz nativa
@@ -195,10 +228,9 @@ Guardar una frase de activación no abre el micrófono. La escucha solo empieza
 después de habilitarla expresamente y de que Hermes confirme que el motor y el
 dispositivo están listos.
 
-## Iniciar IRIS
+## Iniciar IRIS desde el código
 
-El botón final del wizard puede lanzar el runtime. También puedes iniciarlo
-manualmente:
+El botón final del asistente abre IRIS OS. También puedes iniciarlo a mano:
 
 ```bash
 uv run python -m core.agent
@@ -232,8 +264,8 @@ publicarla.
 
 ## Siguientes lecturas
 
-- [Manual integrado de IRIS OS](../../wizard/ui/help.html): apariencia inicial, cinco pasos y uso del
-  escritorio, cuentas, voz, cámara, tareas y Store. En Iris se abre con **Manual**
+- [Manual integrado de IRIS OS](../../wizard/ui/help.html): apariencia inicial, requisitos, cinco pasos, uso del
+  escritorio, cuentas, voz, cámara, control del equipo, tareas, Store y desinstalación. En Iris se abre con **Manual**
   desde la cabecera de Configuración.
 - [Configuración](configuration.md)
 - [Privacidad y seguridad](privacy-security.md)

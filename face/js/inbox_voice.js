@@ -2,7 +2,7 @@
  * No speechSynthesis fallback, chat message, retry or server speakers.
  */
 import { TtsAudioPlayer } from './tts_audio_player.js?v=6';
-import { noticeDeferral } from './inbox_state.js?v=6';
+import { noticeDeferral } from './inbox_state.js?v=9';
 
 const ID = /^[0-9a-f]{32}$/;
 

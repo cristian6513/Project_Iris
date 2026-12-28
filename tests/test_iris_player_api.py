@@ -216,7 +216,7 @@ def test_action_is_blocked_by_capability_center_before_reaching_a_surface(tmp_pa
     result = asyncio.run(run())
 
     assert result["status"] == "denied"
-    assert "Capability Center" in result["message"]
+    assert "Permisos" in result["message"]
     assert store.snapshot()["audit"][0]["kind"] == "action_blocked"
 
 
@@ -238,7 +238,7 @@ def test_audit_write_failure_does_not_override_player_policy_result(tmp_path: Pa
     result = asyncio.run(run())
 
     assert result["status"] == "denied"
-    assert "Capability Center" in result["message"]
+    assert "Permisos" in result["message"]
 
 
 def test_action_endpoint_is_host_only() -> None:

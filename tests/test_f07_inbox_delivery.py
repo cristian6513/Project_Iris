@@ -468,6 +468,23 @@ def test_core_offers_the_notice_only_to_the_surface_the_user_used(env, monkeypat
         assert all(row["kind"] != "presentation_claimed" for row in env.store.history())  # nothing claimed
 
 
+def test_no_return_notice_while_permisos_blocks_notices(env, monkeypatch):
+    """«Avisos que Iris muestra por su cuenta» blocked: the results wait in the Bandeja, unclaimed."""
+    from core import websocket_server as server
+
+    finished(env, "k1")
+    registry = SurfaceRegistry()
+    ws = register(registry)
+    monkeypatch.setattr(server, "_surface_registry", registry)
+    monkeypatch.setattr(server, "_automation_runtime", SimpleNamespace(store=lambda: env.store, interaction=lambda: None))
+    monkeypatch.setattr(server, "_vision_backend_busy", lambda: False)
+    monkeypatch.setattr(server, "_inbox_offer_at", float("-inf"))
+    monkeypatch.setattr(server, "_proactive_notices_blocked", lambda: True)
+    asyncio.run(server._offer_inbox_notice(ws))
+    assert ws.send_json.await_args_list == []
+    assert all(row["kind"] != "presentation_claimed" for row in env.store.history())
+
+
 def test_a_paired_lan_client_cannot_read_or_change_the_inbox():
     from unittest.mock import patch
 

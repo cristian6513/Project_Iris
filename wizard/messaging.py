@@ -64,7 +64,7 @@ class HermesMessaging:
                     if not prefix or not repo.is_dir():
                         raise HTTPException(503, (
                             "El motor incluido no está disponible. Repara Iris para configurar canales."
-                            if get_runtime().packaged else "Instala Hermes para consultar sus canales."
+                            if get_runtime().packaged else "Instala el motor de IA para consultar sus canales."
                         ))
                     if "-B" not in prefix[1:] and not any(
                         flag.startswith("pycache_prefix=") for flag in prefix[1:]
@@ -105,7 +105,7 @@ class HermesMessaging:
                 reply = json.loads(line)
                 if not reply.get("ok"):
                     raise HTTPException(
-                        int(reply.get("status", 500)), reply.get("message", "Error de Hermes.")
+                        int(reply.get("status", 500)), reply.get("message", "Error del motor de IA.")
                     )
                 return reply["data"]
             except HTTPException:
@@ -116,7 +116,7 @@ class HermesMessaging:
             except Exception:
                 await self._close()
                 raise HTTPException(
-                    503, "No se pudo comunicar con los canales de Hermes. Vuelve a actualizar."
+                    503, "No se pudo comunicar con los canales del motor de IA. Vuelve a intentarlo."
                 ) from None
 
 
@@ -207,7 +207,7 @@ async def restart(request: Request):
     readiness = await _restart_readiness() if _restart_readiness is not None else {"ready": None}
     if readiness.get("ready") is not True:
         raise HTTPException(status_code=409, detail=readiness.get("message")
-                            or "No se pudo comprobar tu proveedor de IA; Hermes no se reinició.")
+                            or "No se pudo comprobar tu proveedor de IA; el motor de IA no se reinició.")
     result = await messaging.call("restart")
     return _response(
         {

@@ -46,7 +46,8 @@ class UnknownCalendarNotice(CalendarStoreError):
 
 _IDENTIFIERS = {
     "notice": re.compile(r"^[0-9a-f]{32}$"),
-    "account": re.compile(r"^gacc_[0-9a-f]{32}$"),
+    # gacc_: Google on this PC; nacc_: Nous hosted connectors (core/nous_connectors.py).
+    "account": re.compile(r"^(?:gacc|nacc)_[0-9a-f]{32}$"),
     "calendar": re.compile(r"^cal_[0-9a-f]{32}$"),
     "event": re.compile(r"^event_[0-9a-f]{32}$"),
 }

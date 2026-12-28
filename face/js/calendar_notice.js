@@ -2,7 +2,7 @@
  * event text is fetched from this PC's guarded route. Only a rendered card gets
  * a shown receipt. Dismissal/opening does not mark its inbox item read.
  */
-import { calendarOpenPayload, noticeDeferral, safeCalendarJoinUrl } from './inbox_state.js?v=6';
+import { calendarOpenPayload, noticeDeferral, safeCalendarJoinUrl } from './inbox_state.js?v=9';
 
 const ID = /^[0-9a-f]{32}$/;
 

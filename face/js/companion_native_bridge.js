@@ -98,7 +98,7 @@ export async function createCompanionBridge(scope = globalThis) {
         },
         async coreAssetUrl(path) {
             const response = await this.apiFetch(path, { cache: 'no-store' });
-            if (!response.ok) throw new Error(`IRIS Core rechazó el recurso (HTTP ${response.status}).`);
+            if (!response.ok) throw new Error(`IRIS rechazó el recurso (HTTP ${response.status}).`);
             const objectUrl = URL.createObjectURL(await response.blob());
             objectUrls.add(objectUrl);
             return objectUrl;

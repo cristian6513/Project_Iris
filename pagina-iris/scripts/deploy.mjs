@@ -85,11 +85,12 @@ if (args.has('--nginx')) {
     const nginxDir = join(BUILD_DIR, 'nginx');
     if (!existsSync(join(nginxDir, 'iris-os.conf'))) fail('No hay configuración de nginx. Ejecuta antes el build.');
     ssh('mkdir -p ~/iris-os-nginx');
-    run('scp', ['iris-os.conf', 'iris-os-security-headers.conf', `${target}:iris-os-nginx/`], { cwd: nginxDir });
+    run('scp', ['iris-os.conf', 'iris-os-security-headers.conf', 'iris-os-demo-security-headers.conf', `${target}:iris-os-nginx/`],
+        { cwd: nginxDir });
     console.log(`
 Configuración subida a ~/iris-os-nginx. Para instalarla, entra al servidor y ejecuta:
 
-  sudo cp ~/iris-os-nginx/iris-os-security-headers.conf /etc/nginx/snippets/
+  sudo cp ~/iris-os-nginx/iris-os-security-headers.conf ~/iris-os-nginx/iris-os-demo-security-headers.conf /etc/nginx/snippets/
   sudo cp ~/iris-os-nginx/iris-os.conf /etc/nginx/sites-available/iris-os.conf
   sudo ln -sf /etc/nginx/sites-available/iris-os.conf /etc/nginx/sites-enabled/iris-os.conf
   sudo nginx -t && sudo systemctl reload nginx

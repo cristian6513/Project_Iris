@@ -8,10 +8,15 @@ from fastapi import FastAPI
 from starlette.testclient import TestClient
 import pytest
 
-from core.theme_fonts import FontStore, FONT_SPEC, MAX_FONT_BYTES, create_theme_fonts_router, validate_font
+from core.theme_fonts import WRONG_FILE, FontStore, FONT_SPEC, MAX_FONT_BYTES, create_theme_fonts_router, validate_font
 from core.profile_sqlite import profile_store_path
 
 FONT = Path(__file__).resolve().parents[1]/'face/companion/fonts/outfit-latin-400-normal.woff2'
+
+def sfnt(magic=b'\x00\x01\x00\x00', tags=(b'cmap', b'head'), body=b'x'*40, shift=0):
+    start=12+16*len(tags);data=magic+struct.pack('>HHHH',len(tags),0,0,0)
+    for tag in tags:data+=struct.pack('>4sIII',tag,0,start+shift,len(body))
+    return data+body
 
 def client(home, peer='127.0.0.1'):
     app=FastAPI();app.include_router(create_theme_fonts_router(lambda:home))
@@ -32,6 +37,21 @@ def test_font_read_is_passive_and_stores_exact_bytes_by_hash_across_restart(tmp_
 def test_invalid_fonts_do_not_create_a_store(tmp_path,payload):
     assert client(tmp_path).post('/api/os/fonts',content=payload).status_code in (413,422)
     assert list(tmp_path.iterdir())==[]
+
+@pytest.mark.parametrize('magic,kind',[(b'\x00\x01\x00\x00','font/ttf'),(b'true','font/ttf'),(b'OTTO','font/otf')])
+def test_ttf_and_otf_are_kept_as_they_are(tmp_path,magic,kind):
+    data=sfnt(magic);assert validate_font(data)==kind
+    reply=client(tmp_path).post('/api/os/fonts',content=data);assert reply.status_code==200
+    saved=client(tmp_path).get('/api/os/fonts/'+reply.json()['id'])
+    assert (saved.content,saved.headers['content-type'],saved.headers['x-content-type-options'])==(data,kind,'nosniff')
+
+@pytest.mark.parametrize('data,said',[(sfnt(b'ttcf'),WRONG_FILE),(sfnt(b'PK\x03\x04'),WRONG_FILE),(sfnt(b'wOFF'),WRONG_FILE),
+    (sfnt(shift=1),'incompleta'),(sfnt(shift=-30),'incompleta'),(sfnt(tags=(b'name',b'head')),'no tiene letras'),
+    (b'OTTO'+b'\x00'*60,'cabecera'),(b'OTTO'+b'\x01\x00'+b'x'*60,'cabecera')],
+    ids=['collection','zip','woff1','past-the-end','over-the-header','no-letters','no-tables','cut-header'])
+def test_a_broken_ttf_or_another_file_is_explained_and_not_kept(tmp_path,data,said):
+    reply=client(tmp_path).post('/api/os/fonts',content=data);assert reply.status_code==422
+    assert said in reply.json()['detail'];assert list(tmp_path.iterdir())==[]
 
 def test_header_limits_and_collection_fonts_are_rejected():
     original=FONT.read_bytes();validate_font(original)

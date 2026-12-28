@@ -195,6 +195,9 @@ def build(work: Path, cache: Path, msvc: Path, sdk: Path, seven_zip: Path, jobs:
                 "sha256": runtime["hermes"]["source_archive_sha256"],
             }
         ),
+        # The computer-use driver ships with IRIS (Permisos › «Control del equipo»): its pinned
+        # release archive, fetched here at build time and never on the user's PC.
+        *([fetch(runtime["cua_driver"])] if "cua_driver" in runtime else []),
     ]:
         shutil.copyfile(archive, runtime_cache / archive.name)
     result = work / "native-pin.json"

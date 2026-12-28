@@ -59,6 +59,9 @@ SOURCE_PENDING = {
 
 
 RUN_EVENTS_READ_S = 45.0  # Hermes writes a keepalive every 10 s; silence this long is a dead stream
+RUN_TOOLS_UNVERIFIED = ("No se pudieron preparar las herramientas del motor de IA según Permisos, así que no "
+                        "se envió. Revisa Diagnóstico si sigue así.")
+_PREPARED_KEYS_KEPT = 256
 RUN_PROGRESS_FIELDS = ("last_event", "updated_at", "progress_at", "tool", "approval", "pending_controls",
                        "execution_generation")
 RUN_EVENT_LINE_CHARS = 64_000  # an event line longer than this is not a run event: skipped
@@ -116,12 +119,19 @@ class HermesRunsTransport:
     sends to exactly that destination: the configuration is not read again in
     between. ``identity`` gives the Hermes base URL and the default profile's key.
     ``stream_client`` opens the HTTP client of ``events`` (tests pass a mock).
+    ``prepare(profile)`` runs before a run is first sent (in the caller's thread): IRIS uses it
+    to apply the Permisos blocks to the engine, as before a chat turn. False, or an error, means
+    the run is not sent; a resubmission with the same key is the same run and is not checked again.
     """
 
     def __init__(self, request: Callable[..., dict[str, Any]], route: Callable[[str], tuple[str, str | None, str]],
                  identity: Callable[[], tuple[str, str | None]] = lambda: ("", None),
-                 stream_client: Callable[[], httpx.AsyncClient] | None = None):
+                 stream_client: Callable[[], httpx.AsyncClient] | None = None,
+                 prepare: Callable[[str], bool] | None = None):
         self._request, self._route, self._identity = request, route, identity
+        self._prepare = prepare
+        self._prepared: dict[str, None] = {}  # idempotency keys already checked, oldest first
+        self._prepared_lock = threading.Lock()
         self._stream_client = stream_client or (lambda: httpx.AsyncClient(
             timeout=httpx.Timeout(10.0, read=RUN_EVENTS_READ_S), follow_redirects=False, trust_env=False))
 
@@ -146,7 +156,27 @@ class HermesRunsTransport:
         return self._request(method, destination.prefix + path, base_url=destination.base_url or None,
                              token=destination.token, **kwargs)
 
+    def _ready(self, profile: str, idempotency_key: str) -> bool:
+        if self._prepare is None:
+            return True
+        with self._prepared_lock:
+            if idempotency_key in self._prepared:
+                return True
+        try:
+            ready = self._prepare(profile) is True
+        except Exception:
+            logger.warning("Could not prepare the engine's tools for a run", exc_info=True)
+            ready = False
+        if ready:
+            with self._prepared_lock:
+                self._prepared[idempotency_key] = None
+                while len(self._prepared) > _PREPARED_KEYS_KEPT:
+                    self._prepared.pop(next(iter(self._prepared)))
+        return ready
+
     def submit(self, destination: RunDestination, body: dict[str, Any], idempotency_key: str) -> dict[str, Any]:
+        if not self._ready(destination.profile, idempotency_key):
+            return {"outcome": "rejected", "error": RUN_TOOLS_UNVERIFIED}
         result = self._call(destination, "POST", "/v1/runs", payload=body, timeout=20,
                             headers={"Idempotency-Key": idempotency_key})
         data = result.get("data") if isinstance(result.get("data"), dict) else {}
@@ -200,7 +230,7 @@ class HermesRunsTransport:
         when it cannot be opened. Sent only to the destination already resolved, with its key.
         """
         if not destination.base_url:
-            raise RuntimeError("no Hermes endpoint")
+            raise RuntimeError("El motor de IA no tiene una dirección configurada.")
         url = (destination.base_url.rstrip("/") + destination.prefix + "/v1/runs/"
                + urllib.parse.quote(run_id, safe="") + "/events")
         headers = {"Accept": "text/event-stream"}
@@ -553,7 +583,7 @@ def automation_router(runtime: Callable[[], AutomationRuntime | None], *, permis
         except (AutomationStoreError, ValidationError, ValueError) as exc:
             raise HTTPException(status_code=400, detail=str(exc)[:600]) from exc
         warning = "" if permission() == "allow" else (
-            "Para que se ejecute sin ti, pon «Automatizaciones» en «Permitir» en Capability Center.")
+            "Para que se ejecute sin ti, pon «Automatizaciones» en «Permitir» en la app Permisos.")
         return updated.model_dump(mode="json", by_alias=True) | {"problem": _rule_problem(updated, ready_sources=current.ready_sources()), "warning": warning}
 
     @router.post("/occurrences/{occurrence_id}/cancel")

@@ -313,7 +313,7 @@ FACTORY_CLIPS = {
     },
     "heart": {
         "filename": "iris_heart.vrma",
-        "sha256": "4949b75bd393c4d3b75013b14cfca1a47a3c17d7533f541fb914072cdefd2f28"
+        "sha256": "e7b63a60d069f04e78bfa7705ecc1ba6b3e932e2681e2baf5c3a2274cf92e99f"
     },
     "apologize": {
         "filename": "iris_apologize.vrma",

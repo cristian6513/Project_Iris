@@ -1,4 +1,4 @@
-import { appNoticesFor } from './app_notice.js?v=2';
+import { appNoticesFor } from './app_notice.js?v=4';
 
 /** The installation an installed module was served from: an update or reinstall is another one. */
 export const installationOf = (entry) => /^\/api\/app-packages\/files\/(ins_[a-f0-9]{32})\//.exec(entry || '')?.[1];

@@ -68,7 +68,7 @@ test('going back shows the current and the previous version, as in the mockup', 
     assert.deepEqual(dialog.versions, { from: '0.9.3', to: '0.9.2' });
     assert.equal(dialog.confirmLabel, 'Volver a 0.9.2');
     assert.equal(dialog.details.label, 'Ver cambios');
-    assert.ok(dialog.details.items.some((item) => item.includes('Hermes Agent 0.21.6')));
+    assert.ok(dialog.details.items.some((item) => item.includes('versión 0.21.6 del motor de IA')));
     assert.ok(dialog.details.items.some((item) => item.includes('se conservan')));
 });
 

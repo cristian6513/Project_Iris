@@ -142,6 +142,7 @@ export const DEFAULT_TUNABLES = {
     blinkAsymMax:         0.040,  // up to 40ms offset between L and R
     doubleBlinkChance:    0.075,
     doubleBlinkDelay:     0.14,
+    blinkAfterHeldLid:    0.6,    // the next blink waits this long after a wink lets go
     thinkingLidBaseline:  0.15,
     // Breathing
     breathAmpIdle:      0.010,
@@ -1878,8 +1879,13 @@ export class MicroLife {
             if (!this._blinkExpressionNames) return;  // no blink expr on this VRM
         }
 
-        // 1. Schedule new blinks via a Poisson-spaced "trigger clock".
+        // 1. Schedule new blinks via a Poisson-spaced "trigger clock". None starts while a pulse
+        //    holds an eyelid (a wink, the heart's closed eyes; 2026-12-17: a blink, or its double,
+        //    there closed the other eye too and the wink read as a long blink).
         this._timeToNextBlink -= dt;
+        if (this.avatarManager?.avatar?.eyelidsHeld) {
+            this._timeToNextBlink = Math.max(this._timeToNextBlink, this.t.blinkAfterHeldLid);
+        }
         if (this._timeToNextBlink <= 0) {
             if (this._saccadeInFlight) {
                 this._timeToNextBlink = 0.08 + Math.random() * 0.08;

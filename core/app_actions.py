@@ -89,7 +89,7 @@ class AppOperation:
     handler: Callable[[dict[str, Any]], Any] | None = None
     timeout_s: float = 20.0
     confirmation_timeout_s: float = 120.0
-    denied_message: str = "Capability Center bloqueó esta acción."
+    denied_message: str = "La app Permisos bloqueó esta acción."
     # Reviewed code that says, from the validated arguments, what the action works on
     # («Elemento: dos», «Volumen al 35 %»). Shown in the confirmation; never secrets.
     describe: Callable[[Mapping[str, Any]], str] | None = None

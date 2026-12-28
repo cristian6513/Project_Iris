@@ -45,7 +45,8 @@ def _pythons() -> list[str]:
         dev = resolve_hermes_python()
     except Exception:
         dev = None
-    for candidate in (str(private), dev):
+    # IRIS_ENGINE_PYTHON: the engine .github/workflows/windows-nightly.yml prepares.
+    for candidate in (os.environ.get("IRIS_ENGINE_PYTHON"), str(private), dev):
         if not candidate or not Path(candidate).is_file() or candidate in found:
             continue
         probe = subprocess.run([candidate, "-c", "import google_auth_oauthlib, google.oauth2.id_token, cryptography"],

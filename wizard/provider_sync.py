@@ -74,6 +74,7 @@ from typing import Any
 
 import httpx
 from core import runtime_descriptor as runtime_policy
+from core.safe_errors import log_failure
 
 logger = logging.getLogger("IRIS.wizard.provider_sync")
 
@@ -470,9 +471,11 @@ async def _fetch_remote_catalog(timeout_s: float | None = None) -> dict[str, Any
             f"El manifest remoto no respondió en {effective_timeout:.0f} s."
         ) from exc
     except httpx.HTTPError as exc:
-        raise RuntimeError(f"Error HTTP al pedir el manifest: {exc}") from exc
+        log_failure(logger, "Model list download", exc)
+        raise RuntimeError("No se pudo descargar la lista de modelos. Comprueba tu conexión y vuelve a intentarlo.") from exc
     except json.JSONDecodeError as exc:
-        raise RuntimeError(f"JSON inválido en el manifest remoto: {exc}") from exc
+        log_failure(logger, "Model list format", exc)
+        raise RuntimeError("La lista de modelos llegó dañada. Vuelve a intentarlo en unos minutos.") from exc
 
     if not isinstance(data, dict) or not isinstance(data.get("providers"), dict):
         raise RuntimeError("Schema inesperado en el manifest remoto.")
@@ -668,7 +671,10 @@ try:
 except Exception:
     _PROVIDER_MODELS = {}
 try:
-    from hermes_cli.main import _DEFAULT_QWEN_PORTAL_MODELS
+    try:
+        from hermes_cli.main_provider_setup import _DEFAULT_QWEN_PORTAL_MODELS
+    except ImportError:  # engines before 1.0.0
+        from hermes_cli.main import _DEFAULT_QWEN_PORTAL_MODELS
 except Exception:
     _DEFAULT_QWEN_PORTAL_MODELS = []
 
@@ -1242,9 +1248,9 @@ async def fetch_live_catalog() -> tuple[Catalog, dict[str, Any]]:
     if inventory:
         installed_version = str(inventory_meta.get("hermes_version") or "").strip()
         version_label = (
-            f"Hermes Agent {installed_version} · inventario oficial"
+            f"Motor de IA {installed_version} · lista oficial"
             if installed_version
-            else "Hermes Agent · inventario oficial"
+            else "Motor de IA · lista oficial"
         )
         try:
             meta = await loop.run_in_executor(
@@ -1269,8 +1275,8 @@ async def fetch_live_catalog() -> tuple[Catalog, dict[str, Any]]:
         if error == "cancelled":
             raise asyncio.CancelledError
         if error == "timeout":
-            raise TimeoutError("El inventario oficial de Hermes excedió 45 segundos.")
-        raise RuntimeError(f"El inventario oficial de Hermes falló: {error}")
+            raise TimeoutError("La lista oficial del motor de IA tardó más de 45 segundos.")
+        raise RuntimeError(f"No se pudo leer la lista oficial del motor de IA: {error}")
 
     # Tier 1 — Hermes' own cache (synchronous file read; cheap).
     raw = await loop.run_in_executor(None, _read_hermes_cache_or_none)
@@ -1331,7 +1337,7 @@ async def fetch_live_catalog() -> tuple[Catalog, dict[str, Any]]:
     schema_v = raw.get("version", 1)
     updated_at = str(raw.get("updated_at") or "").strip()
     updated_short = updated_at[:10] if updated_at else "fecha desconocida"
-    version_label = f"Hermes catalog v{schema_v} (updated {updated_short})"
+    version_label = f"Catálogo v{schema_v} (actualizado {updated_short})"
 
     try:
         meta = await loop.run_in_executor(

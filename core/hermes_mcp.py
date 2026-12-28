@@ -4,13 +4,21 @@ Hermes MCP catalog bridge.
 IRIS only reads Hermes' MCP state here. Installs, OAuth, API keys and tool
 probing stay inside Hermes so the avatar UI never writes credentials or mutates
 the control plane by accident.
+
+Hermes 1.0.0 removed ``optional-mcps/``. Without it, the catalog part comes from
+the engine's plugin catalog (``core.hermes_plugin_catalog``): only official and
+verified plugins that mention MCP and run on Windows, read from the build's
+index (or the files), never installed from here: Iris Store installs them.
 """
 
 from __future__ import annotations
 
+import json
+import re
 from pathlib import Path
 from typing import Any
 
+from core.hermes_plugin_catalog import installed_plugins, mcp_screen_entries, read_reviewed_catalog
 from core.hermes_runtime import (
     get_hermes_config_path,
     get_hermes_home,
@@ -18,9 +26,39 @@ from core.hermes_runtime import (
     run_hermes_cli,
 )
 
+_PYPROJECT_VERSION = re.compile(r'^version\s*=\s*"([^"]{1,64})"', re.MULTILINE)
+
 
 def _hermes_repo() -> Path:
     return get_hermes_repo()
+
+
+def _engine_version(repo: Path) -> str | None:
+    """The engine's version without starting it, or None when unknown (then nothing is called incompatible).
+
+    The packaged pin first, then the extracted runtime's ``runtime-pin.json``. Hermes' own
+    ``pyproject.toml`` says ``0.0.0`` in a source checkout, which means unknown, not a real version.
+    """
+    try:
+        from core.runtime_descriptor import get_runtime
+
+        runtime = get_runtime()
+        if runtime.packaged and runtime.hermes is not None:
+            return str(runtime.hermes.version)
+    except Exception:
+        pass
+    try:
+        pin = json.loads((repo / "runtime-pin.json").read_text(encoding="utf-8"))
+        if isinstance(pin, dict) and isinstance(pin.get("version"), str) and pin["version"].strip():
+            return pin["version"].strip()
+    except (OSError, ValueError):
+        pass
+    try:
+        match = _PYPROJECT_VERSION.search((repo / "pyproject.toml").read_text(encoding="utf-8", errors="replace"))
+    except OSError:
+        return None
+    version = match.group(1) if match else None
+    return None if version in (None, "0.0.0") else version
 
 
 def _read_yaml(path: Path) -> dict[str, Any]:
@@ -108,7 +146,7 @@ def _catalog_entry_from_cli(name: str, status: str, description: str) -> dict[st
     return {
         "name": name,
         "description": description.strip(),
-        "source": "Hermes MCP catalog",
+        "source": "Catálogo MCP",
         "transport": "managed",
         "auth": "unknown",
         "installed": state in installed_states,
@@ -187,7 +225,7 @@ def _list_mcp_catalog_cli() -> dict[str, Any] | None:
         "hermes_home": str(get_hermes_home()),
         "optional_mcps_dir": "",
         "source_mode": "hermes-cli",
-        "message": "Hermes MCP catalog loaded from CLI",
+        "message": "Catálogo MCP leído desde la consola del motor de IA.",
     }
 
 
@@ -208,6 +246,17 @@ def list_mcp_catalog() -> dict[str, Any]:
             if entry:
                 catalog.append(entry)
 
+    plugin_rows: list[dict[str, Any]] = []
+    if not optional_dir.exists():
+        plugin_read = read_reviewed_catalog(repo)
+        if plugin_read.entries:
+            plugin_rows = mcp_screen_entries(
+                plugin_read,
+                engine_version=_engine_version(repo),
+                installed=installed_plugins(get_hermes_home(), config),
+            )
+            catalog.extend(plugin_rows)
+
     catalog_names = {entry["name"] for entry in catalog}
     for name, server_cfg in sorted(installed.items()):
         if name in catalog_names or not isinstance(server_cfg, dict):
@@ -221,16 +270,22 @@ def list_mcp_catalog() -> dict[str, Any]:
 
     installed_count = sum(1 for entry in catalog if entry.get("installed"))
     enabled_count = sum(1 for entry in catalog if entry.get("installed") and entry.get("enabled"))
+    if plugin_rows:
+        source_mode = "plugin-catalog"
+        message = ("Catálogo leído desde los plugins oficiales y verificados del motor de IA. "
+                   "Se instalan desde Iris Store, en «Plugins del motor de IA».")
+    else:
+        source_mode = "filesystem-fallback"
+        message = "Catálogo MCP leído." if optional_dir.exists() else "No se encontró la carpeta del catálogo MCP."
     return {
         "success": True,
-        "supports_catalog": optional_dir.exists(),
+        "supports_catalog": optional_dir.exists() or bool(plugin_rows),
         "catalog": catalog,
         "catalog_count": len(catalog),
         "installed_count": installed_count,
         "enabled_count": enabled_count,
         "hermes_home": str(get_hermes_home()),
         "optional_mcps_dir": str(optional_dir),
-        "source_mode": "filesystem-fallback",
-        "message": "Hermes MCP catalog loaded" if optional_dir.exists() else "Hermes MCP catalog directory not found",
+        "source_mode": source_mode,
+        "message": message,
     }
-

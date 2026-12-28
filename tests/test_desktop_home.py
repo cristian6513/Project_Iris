@@ -3,8 +3,11 @@ import json
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
 
-from core.desktop_widgets import DESKTOP_SPEC, DesktopStore
+from core.config import IRISConfig, set_profile_flag
+from core.desktop_widgets import DESKTOP_SPEC, DesktopStore, create_desktop_widgets_router
 from core.profile_sqlite import profile_store_path
 from tests.test_desktop_widgets import client, widget
 
@@ -15,10 +18,68 @@ def test_default_home_read_is_passive_and_ids_come_from_bundled_catalog(tmp_path
     api = client(tmp_path)
     reply = api.get(URL)
     assert reply.status_code == 200
-    assert reply.json()['shortcuts'] == ['theme', 'camera', 'player', 'settings', 'permissions']
+    assert reply.json()['shortcuts'] == ['chat', 'calendar', 'mail', 'player', 'theme', 'store']
     assert reply.json()['hidden_apps'] == []
     assert not (tmp_path / 'apps').exists()
     assert 'no-store' in reply.headers['cache-control']
+
+
+def new_client(home, defaults):
+    app = FastAPI()
+    app.include_router(create_desktop_widgets_router(lambda: home, home_defaults=lambda: defaults))
+    return TestClient(app, client=('127.0.0.1', 1234))
+
+
+def test_only_a_new_profile_gets_the_new_shortcuts(tmp_path, monkeypatch):
+    monkeypatch.setenv('IRIS_HOME', str(tmp_path / 'iris'))
+    monkeypatch.setenv('HERMES_HOME', str(tmp_path / 'hermes'))
+    old_home = ['theme', 'camera', 'player', 'settings', 'permissions']
+    assert IRISConfig.load().home_defaults == 2  # nothing saved yet
+    # A profile from before the change: its config.json does not mention the home.
+    config = tmp_path / 'iris' / 'config.json'
+    config.parent.mkdir(exist_ok=True)
+    config.write_text(json.dumps({'assistant_name': 'Iris'}), encoding='utf-8')
+    before = IRISConfig.load()
+    assert before.home_defaults == 1
+    assert new_client(tmp_path, before.home_defaults).get(URL).json()['shortcuts'] == old_home
+    before.save()
+    assert IRISConfig.load().home_defaults == 1  # saving other settings does not change its home
+    config.write_text('{broken', encoding='utf-8')
+    assert IRISConfig.load().home_defaults == 1  # a damaged file is not a new profile
+    config.unlink()
+    IRISConfig().save()
+    assert IRISConfig.load().home_defaults == 2
+
+
+def test_the_security_notice_does_not_make_a_new_profile_old(tmp_path, monkeypatch):
+    # The installed app asks before the first save, so that answer creates config.json.
+    monkeypatch.setenv('IRIS_HOME', str(tmp_path / 'iris'))
+    monkeypatch.setenv('HERMES_HOME', str(tmp_path / 'hermes'))
+    open_wizard = IRISConfig.load()
+    set_profile_flag('hermes_security_acknowledged', True)
+    assert IRISConfig.load().home_defaults == 2
+    open_wizard.assistant_name = 'Luna'
+    open_wizard.save()
+    assert IRISConfig.load().home_defaults == 2
+    # A profile that already had settings keeps its home when it answers.
+    config = tmp_path / 'iris' / 'config.json'
+    config.write_text(json.dumps({'assistant_name': 'Iris'}), encoding='utf-8')
+    set_profile_flag('hermes_security_acknowledged', True)
+    assert IRISConfig.load().home_defaults == 1
+
+
+def test_an_arranged_home_is_never_touched_by_new_defaults(tmp_path):
+    api = new_client(tmp_path, 1)
+    mine = {**api.get(URL).json(), 'shortcuts': ['player'], 'order': ['app:player']}
+    saved = api.put(URL, json=mine).json()
+    assert new_client(tmp_path, 2).get(URL).json() == saved
+
+
+def test_the_chat_can_be_a_shortcut_but_never_be_hidden(tmp_path):
+    api = client(tmp_path); initial = api.get(URL).json()
+    assert api.put(URL, json={**initial, 'hidden_apps': ['chat']}).status_code == 422
+    saved = api.put(URL, json={**initial, 'shortcuts': ['chat', 'mail'], 'order': ['app:chat', 'app:mail']})
+    assert saved.status_code == 200 and saved.json()['shortcuts'] == ['chat', 'mail']
 
 
 def test_empty_home_survives_old_widget_write_restart_and_profile_change(tmp_path):
@@ -50,7 +111,7 @@ def test_home_mixed_order_and_hidden_app_keep_shortcut_and_widget(tmp_path):
     {'shortcuts': ['external-uninstalled']}, {'hidden_apps': ['external-uninstalled']},
     {'hidden_apps': ['mail', 'mail']}, {'revision': True}, {'schema': 'future/v9'},
     {'official': True}, {'disabled_apps': ['mail']}, {'uninstall': 'calendar'},
-    {'order': ['app:mail']}, {'order': ['script:run']},
+    {'order': ['app:skills']}, {'order': ['script:run']},
 ])
 def test_invalid_home_never_creates_store(tmp_path, change):
     api = client(tmp_path); initial = api.get(URL).json()

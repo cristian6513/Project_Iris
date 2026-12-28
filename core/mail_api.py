@@ -17,9 +17,11 @@ from core.mail_service import MailError, MailService
 class MailSyncRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     account_ids: list[str]
+    # Also read the Nous accounts not read since IRIS started (core/nous_connectors.py).
+    nous: bool = False
 
 
-def create_mail_router(get_google: Callable[[], GoogleConnectionsService | None]) -> APIRouter:
+def create_mail_router(get_google: Callable[[], GoogleConnectionsService | None], get_nous=lambda: None) -> APIRouter:
     router = APIRouter(prefix="/api/mail", dependencies=[Depends(require_local_peer)], route_class=_PrivateRoute)
 
     def refused(exc):
@@ -33,7 +35,7 @@ def create_mail_router(get_google: Callable[[], GoogleConnectionsService | None]
     @router.get("")
     async def mail(account_id: str = "", folder: str = "inbox", filter: str = "all", query: str = "", cursor: str = "", limit: int = 40, focus_id: str = ""):
         try:
-            return _answer(await MailService(get_google()).snapshot(account_id=account_id, folder=folder, filter=filter, query=query, cursor=cursor, limit=limit, focus_id=focus_id))
+            return _answer(await MailService(get_google(), get_nous()).snapshot(account_id=account_id, folder=folder, filter=filter, query=query, cursor=cursor, limit=limit, focus_id=focus_id))
         except (MailError, GoogleServiceError) as exc:
             return refused(exc)
         except (GoogleStoreError, sqlite3.Error, OSError, ValueError):
@@ -42,7 +44,7 @@ def create_mail_router(get_google: Callable[[], GoogleConnectionsService | None]
     @router.get("/messages/{key}")
     async def detail(key: str):
         try:
-            return _answer(await MailService(get_google()).detail(key))
+            return _answer(await MailService(get_google(), get_nous()).detail(key))
         except (MailError, GoogleServiceError) as exc:
             return refused(exc)
         except (GoogleStoreError, sqlite3.Error, OSError, ValueError):
@@ -51,7 +53,7 @@ def create_mail_router(get_google: Callable[[], GoogleConnectionsService | None]
     @router.post("/sync")
     async def sync(body: MailSyncRequest):
         try:
-            return _answer(await MailService(get_google()).sync(body.account_ids), 202)
+            return _answer(await MailService(get_google(), get_nous()).sync(body.account_ids, nous=body.nous), 202)
         except (MailError, GoogleServiceError) as exc:
             return refused(exc)
         except (GoogleStoreError, sqlite3.Error, OSError, ValueError):
@@ -63,7 +65,7 @@ def create_mail_router(get_google: Callable[[], GoogleConnectionsService | None]
             while not await request.is_disconnected():
                 await asyncio.sleep(.1)
 
-        work = asyncio.create_task(MailService(get_google()).body(key))
+        work = asyncio.create_task(MailService(get_google(), get_nous()).body(key))
         gone = asyncio.create_task(disconnected())
         try:
             done, _ = await asyncio.wait([work, gone], return_when=asyncio.FIRST_COMPLETED)

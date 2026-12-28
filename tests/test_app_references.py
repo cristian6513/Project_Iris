@@ -264,7 +264,8 @@ def test_references_follow_install_update_and_uninstall(tmp_path):
             await manager.uninstall('juego')
             assert not reference.exists() and '`juego`' not in (skill / 'SKILL.md').read_text(encoding='utf-8')
             assert (skill / 'references/apps/player.md').is_file()
-            assert not [path for path in (hermes / 'skills').iterdir() if path.name.startswith('.')]  # no staging left
+            assert not [path for path in (hermes / 'skills').iterdir()  # no staging left; the engine's record stays
+                        if path.name.startswith('.') and not path.name.startswith('.usage.json')]
             assert not manager.workers  # nothing of the app ran
         finally:
             await manager.close()

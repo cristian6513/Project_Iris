@@ -1,0 +1,101 @@
+/* «Tamaño del texto» (js/text_size.js). Sizes across the app are written in px, so the boxes that
+   hold text are enlarged with `zoom`: their inner layout keeps its proportions and wraps in the
+   space it has. The boxes that JavaScript measures and places (windows, the home grid, the dock's
+   layer) keep their own pixels, and only their content grows. With «Normal» nothing here applies. */
+
+/* Chat, quick settings and the rest of the side panel. */
+[data-text-size] .side-panel > *,
+/* Windows and apps. */
+[data-text-size] .os-window-titlebar > *,
+[data-text-size] .os-window-body,
+[data-text-size] .workbench-view:not([data-workbench-view="desktop"]):not(.os-window-mounted) > *,
+[data-text-size] .os-dashboard-content > *,
+[data-text-size] .os-right-rail > *,
+/* Desktop: header, profile, sections, home and dock. */
+[data-text-size] .workbench-header > *,
+[data-text-size] .os-profile-panel > :not(.os-face-slot),
+[data-text-size] .workbench-tabs > button > span:not(.os-icon),
+[data-text-size] .os-home-toolbar,
+[data-text-size] .os-home-message,
+[data-text-size] .os-home-context > *,
+[data-text-size] .os-home-tile strong,
+[data-text-size] .os-widgets-card > *,
+[data-text-size] .os-widgets-editor > *,
+[data-text-size] .os-home-manager > *,
+[data-text-size] .os-window-taskbar button > span:not(.os-icon),
+[data-text-size] .os-launcher-grid > *,
+[data-text-size] .os-home-dock > button > strong,
+/* Room. */
+[data-text-size] #status-bar > *,
+[data-text-size] #room-selector > *,
+[data-text-size] #room-top-actions > *,
+[data-text-size] #emotion-display > *,
+[data-text-size] #action-buttons > *,
+[data-text-size] #subtitle-text,
+/* Dialogs and notices. */
+[data-text-size] .memory-panel > *,
+[data-text-size] .iris-command-palette,
+[data-text-size] .model-popover > *,
+[data-text-size] .manual-voice-panel > *,
+[data-text-size] .voice-conversation-bar > *,
+[data-text-size] .inbox-notice-host > * {
+    zoom: var(--iris-text-scale);
+}
+
+/* The rules that rearrange an app when its window is narrow must count the enlarged width. */
+[data-text-size] .os-window-body { container-type: inline-size; }
+/* Tareas programadas: its two columns need 750 px (at «Normal» its window is never narrower). */
+@container (max-width: 750px) { [data-text-size] .os-cron-console { grid-template-columns: minmax(0, 1fr); } }
+
+/* What had room for one size only. */
+[data-text-size] .iris-command-palette { max-height: calc(min(720px, 78vh) / var(--iris-text-scale)); }
+[data-text-size] .game-mode-head h2 { white-space: normal; overflow: visible; overflow-wrap: anywhere; }
+[data-text-size] :is(.os-launcher-grid .os-home-launch strong, .iris-mail-account .iris-mail-button-label) { white-space: normal; overflow: visible; }
+[data-text-size] .os-right-rail { overflow-y: auto; }
+[data-text-size] .os-service-list, [data-text-size] .os-marketplace-hero { min-height: max-content; }
+[data-text-size] .os-service-list div { grid-template-columns: 36px minmax(0, 1fr); row-gap: 2px; }
+[data-text-size] .os-service-list div > span { grid-row: span 2; }
+[data-text-size] .os-service-list em { grid-column: 2; }
+[data-text-size] :is(.os-theme-preset-grid, .os-theme-background-grid) { grid-template-columns: repeat(auto-fit, minmax(min(112px, 100%), 1fr)); }
+/* The panel is wider: the room's bars centre in what it leaves free. */
+@media (min-width: 1161px) {
+    [data-text-size] body:has(#side-panel.open) #room-selector { max-width: min(520px, calc(100vw - var(--command-center-width) - 340px)); }
+}
+
+/* Dialogs of IRIS OS, Companion and the wizard. */
+[data-text-size] .iris-dialog,
+/* Companion (companion/index.html): the avatar keeps its place, what is read grows. */
+[data-text-size] .companion-chat > *,
+[data-text-size] .speech-bubble > *,
+[data-text-size] .game-mode-panel > *,
+[data-text-size] #companion-header > *,
+/* Setup wizard (wizard/ui/index.html). */
+[data-text-size] .wizard-container > * {
+    zoom: var(--iris-text-scale);
+}
+
+/* The control itself (TextSizeControl), in the three places it appears. */
+.text-size-control { min-width: 0; margin: 0; padding: 0; border: 0; }
+.text-size-control legend { padding: 0; margin: 0 0 6px; color: inherit; font-size: 12px; font-weight: 600; line-height: 1.3; }
+.text-size-options { display: flex; flex-wrap: wrap; gap: 6px; }
+.text-size-options label { position: relative; margin: 0; cursor: pointer; }
+/* Over its option and transparent, so a screen reader's cursor and touch find it there. */
+.text-size-options input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.text-size-options span {
+    display: grid; place-items: center; min-height: 30px; padding: 0 12px; border-radius: 9px;
+    border: 1px solid rgba(255, 255, 255, 0.16); background: rgba(255, 255, 255, 0.035);
+    color: rgba(237, 247, 255, 0.86); font-size: 12px; font-weight: 600; line-height: 1;
+}
+.text-size-options input:hover + span { border-color: rgba(255, 255, 255, 0.34); }
+.text-size-options input:checked + span {
+    --size-accent: var(--iris-os-accent, var(--installer-accent, #73f7ff));
+    border-color: var(--size-accent); background: color-mix(in srgb, var(--size-accent) 16%, transparent); color: #fff;
+}
+.text-size-options input:focus-visible + span { outline: 2px solid var(--iris-os-accent, var(--installer-accent, #73f7ff)); outline-offset: 2px; }
+.text-size-control > small { display: block; min-height: 1.3em; margin: 6px 0 0; color: inherit; font-size: 11px; line-height: 1.3; opacity: .8; }
+.wizard-text-size { margin-top: 12px; }
+.wizard-text-size legend { float: left; margin: 0 12px 0 0; line-height: 30px; }
+.wizard-text-size small { min-height: 0; }
+/* Its card in Ajustes already has the title. */
+.os-text-size-settings legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.os-text-size-settings .text-size-control { position: relative; margin-top: 10px; }

@@ -1,17 +1,17 @@
 # Animaciones corporales de Iris
 
-> Revisión documental: 2026-11-13. Disponibilidad y candidato exacto:
+> Versión vigente y pendientes:
 > [Estado actual](../estado-actual.md). Los informes fechados conservan el alcance
 > de su propia prueba; no acreditan automáticamente todos los VRM o ejecutables.
 
 ## Biblioteca distribuida
 
-**QA24 y QA25 contienen 95 clips de fábrica**. Incluye gestos originales de Cristian,
+**IRIS OS incluye 95 clips de fábrica**: gestos originales de Cristian,
 gestos adaptados de movimientos de Tripo AI, variantes de habla y caminata,
 acciones de sala y reposo boca abajo. Las variantes se eligen al reproducir
 la acción. Si reemplazas un gesto de fábrica, Iris usa tu clip y deja de
 mezclarlo con las variantes y expresiones sincronizadas de fábrica.
-[Licencias y créditos](licenses.md).
+[Recursos de terceros y sus licencias](art-credits.md).
 
 El catálogo de fuente está en face/animations/manifest.json. El empaquetado usa
 los inventarios explícitos scripts/release_assets.json y
@@ -76,9 +76,8 @@ el acento de reposo se retira más deprisa; sigue siendo una transición gradual
 - mouth.open se limita a 0,22 en silencio. El estado y el audio de habla tienen
   prioridad inmediata sobre esa apertura añadida.
 
-El VRM debe tener expresiones vinculadas a geometría. **IRIS MToon V12**, usado
-por QA22, sí tiene vínculos para parpadeo, visemas y emociones. Los problemas de
-las copias antiguas IRIS_VRMA_corregida no describen este modelo actual. Otros
+El VRM debe tener expresiones vinculadas a geometría. El avatar
+incluido tiene vínculos para parpadeo, visemas y emociones. Otros
 VRM necesitan sus propias expresiones y pueden reaccionar de otra manera.
 
 ## Velocidad y transiciones
@@ -88,7 +87,7 @@ real del clip; las duraciones de respaldo de poses procedurales no recortan un
 VRMA a tres segundos. Separar claves ralentiza un movimiento; extender solo la
 última clave añade espera.
 
-La entrada y el retorno mezclan poses. Desde QA22, detener un clip también reduce
+La entrada y el retorno mezclan poses. Detener un clip también reduce
 la instantánea gradualmente sin necesitar una animación entrante: no debe
 mantenerla congelada y soltarla de golpe al terminar el plazo. La prueba
 permanente comprueba el punto medio y el máximo cambio entre fotogramas.
@@ -101,11 +100,11 @@ segundo. Las secuencias de sala necesitan puntos de asiento, manos y cámara
 compatibles con los modelos; una malla nueva o un VRM de proporciones distintas
 requiere comprobación visual.
 
-Consulta el resumen de QA24 (informe interno no distribuido)
+Consulta el resumen de noviembre (informe interno no distribuido)
 para conocer su alcance. Como referencias históricas, consulta la revisión de gestos (informe interno no distribuido), su
 cierre de transición (informe interno no distribuido) y
 rutinas de sala y Companion (informe interno no distribuido).
-La comprobación de QA22 incluyó seis clips de gesto o reposo por modelo y
+La comprobación del 6 de noviembre incluyó seis clips de gesto o reposo por modelo y
 las secuencias de sala con IRIS y Cantarella. La cobertura visual depende
 del avatar y del candidato.
 

@@ -63,6 +63,7 @@ async def test_packaged_probe_requires_authorized_origin_and_profile(packaged, m
     if change == "none":
         del body["runtime"]
     monkeypatch.setattr(desktop, "candidate_ports", lambda _: [9876])
+    monkeypatch.setattr(desktop, "nobody_listens", lambda _: False)
 
     def handler(request):
         assert request.headers["X-Iris-Companion-Token"] == "fixture-token"

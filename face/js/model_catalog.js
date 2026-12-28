@@ -10,7 +10,8 @@
  * focus survives re-renders through a stable key per control.
  */
 
-import { normalizeSelectorState } from './model_selector_state.js?v=5';
+import { errorText } from './error_text.js?v=1';
+import { normalizeSelectorState } from './model_selector_state.js?v=6';
 import {
     catalogView,
     draftFromState,
@@ -18,7 +19,7 @@ import {
     sameDraft,
     toggleModel,
     toggleProvider,
-} from './model_catalog_state.js?v=3';
+} from './model_catalog_state.js?v=4';
 
 function el(tag, className, text) {
     const node = document.createElement(tag);
@@ -173,7 +174,7 @@ export class ModelCatalogApp {
             this.saved = draftFromState(this.state);
             if (!keepDraft) this.draft = this.saved;
         } catch (error) {
-            if (generation === this._generation) this.error = `No pude leer el catálogo: ${error.message || error}`;
+            if (generation === this._generation) this.error = `No pude leer el catálogo. ${errorText(error, 'Vuelve a intentarlo.')}`;
         } finally {
             this.loading = false;
             this.render();
@@ -206,7 +207,7 @@ export class ModelCatalogApp {
                     : 'Guardado: el selector del chat ya muestra tu selección.';
             }
         } catch (error) {
-            this.error = `No se guardó la selección: ${error.message || error}`;
+            this.error = `No se guardó la selección. ${errorText(error, 'Vuelve a intentarlo.')}`;
         } finally {
             this.saving = false;
             this.render();
@@ -286,6 +287,7 @@ export class ModelCatalogApp {
         if (this.saving) return { tone: 'loading', text: 'Guardando…' };
         if (this.notice) return { tone: 'ok', text: this.notice };
         if (this.state && !this.state.supported) {
+            if (this.state.reason === 'engine_starting') return { tone: 'loading', text: 'La IA se está preparando. En unos segundos podrás ver sus modelos.' };
             return { tone: 'error', text: 'El servicio de IA está detenido: pulsa «Iniciar IRIS» para consultar sus modelos.' };
         }
         if (this.state?.inventoryError) return { tone: 'error', text: `No se recibió el catálogo de modelos: ${this.state.inventoryError}` };

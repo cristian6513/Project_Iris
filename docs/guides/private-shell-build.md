@@ -14,5 +14,4 @@ El caché debe contener el archivo oficial y las fuentes enumeradas con sus hash
 
 En ejecución, Iris fija HERMES_GIT_BASH_PATH a su propia instalación y añade solo sus utilidades al PATH privado. Si faltan Bash, sh, MSYS2 o los montajes, se rechaza el entorno con una indicación de reparar el instalador; no se cambia silenciosamente a un Git ajeno. Los permisos y aprobaciones de la herramienta terminal siguen siendo los de Hermes.
 
-Este shell está incluido en QA15 y QA16. QA14 permanece intacto; las fuentes
-correspondientes acompañan a los candidatos nuevos según sus informes.
+La versión instalada de IRIS OS incluye este shell, y sus fuentes acompañan a cada instalador.

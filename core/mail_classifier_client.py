@@ -6,7 +6,8 @@ from pathlib import Path
 from core.mail_classifier_worker import MARKER
 
 
-async def worker(home: Path, request: dict, *, timeout=55, script_name="mail_classifier_worker.py", marker=MARKER):
+async def worker(home: Path, request: dict, *, timeout=55, script_name="mail_classifier_worker.py", marker=MARKER,
+                 max_output=16000):
     from wizard.provider_sync import _hermes_probe_kwargs, _hermes_python_probe_command, _resolve_hermes_python
     from core.google_connections import GoogleConnectionsService
 
@@ -27,7 +28,7 @@ async def worker(home: Path, request: dict, *, timeout=55, script_name="mail_cla
         process = await asyncio.shield(spawn)
         async with asyncio.timeout(timeout):
             output, _ = await process.communicate(json.dumps(request, ensure_ascii=False).encode())
-        if len(output) > 16000:
+        if len(output) > max_output:
             return {"ok": False, "code": "invalid_output"}
         line = next((line[len(marker):] for line in reversed(output.decode("utf-8").splitlines()) if line.startswith(marker)), "")
         result = json.loads(line)

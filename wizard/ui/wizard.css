@@ -25,7 +25,7 @@
     --border-bright: rgba(232,160,32,0.35);
     --text: #ededf5;
     --text-mid: rgba(237,237,245,0.65);
-    --text-dim: rgba(237,237,245,0.35);
+    --text-dim: rgba(237,237,245,0.56);
     --green: #3dcc7a;
     --red: #e05c5c;
     --gold: #E8A020;
@@ -101,7 +101,6 @@ body::after {
     border: 1px solid var(--border);
     border-radius: 24px;
     backdrop-filter: blur(40px);
-    -webkit-backdrop-filter: blur(40px);
     box-shadow:
         0 0 0 1px rgba(255,255,255,0.03) inset,
         0 32px 80px rgba(0,0,0,0.6),
@@ -1453,34 +1452,46 @@ button[hidden] { display: none !important; }
 }
 .voice-selected strong { color: var(--amber); }
 
-/* ── Help Tooltips ─────────────────────────────────── */
+/* ── Help Tooltips (help_tips.js puts the button in) ── */
 .help-tip {
+    display: inline-flex;
+    position: relative;
+    margin-left: 4px; vertical-align: middle;
+    flex-shrink: 0;
+    cursor: help;
+}
+.help-tip-button {
     display: inline-flex; align-items: center;
     justify-content: center;
-    width: 16px; height: 16px;
+    position: relative;
+    width: 18px; height: 18px; padding: 0;
     border-radius: 50%;
     background: var(--amber-trace);
     color: var(--amber);
-    font-size: 9px; font-weight: 700;
-    cursor: help; position: relative;
-    margin-left: 4px; vertical-align: middle;
+    font-size: 11px; font-weight: 700; line-height: 1;
+    cursor: help;
     border: 1px solid var(--border);
     transition: all var(--transition);
-    flex-shrink: 0;
     font-family: 'JetBrains Mono', monospace;
 }
-.help-tip:hover {
+/* The circle is small; what answers to a click or a finger is 26 px wide. */
+.help-tip-button::after { content: ''; position: absolute; inset: -5px; border-radius: 50%; }
+.help-tip-button:hover, .help-tip.active .help-tip-button {
     background: var(--amber-dim);
     border-color: var(--amber);
     box-shadow: var(--glow-sm);
-    transform: scale(1.1);
+}
+.help-tip-button:focus-visible { outline: 2px solid var(--installer-accent, var(--amber)); outline-offset: 3px; }
+.help-tip-live {
+    position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0;
+    overflow: hidden; clip-path: inset(50%); white-space: nowrap;
 }
 .help-tip .tip-content {
     display: none;
     position: absolute;
     bottom: calc(100% + 10px);
     left: 50%;
-    transform: translateX(-50%);
+    transform: translateX(calc(-50% + var(--tip-shift, 0px)));
     width: 240px;
     padding: 12px 14px;
     background: var(--void-1);
@@ -1499,20 +1510,25 @@ button[hidden] { display: none !important; }
 .help-tip .tip-content::after {
     content: '';
     position: absolute;
-    top: 100%; left: 50%;
+    top: 100%; left: calc(50% - var(--tip-shift, 0px));
     transform: translateX(-50%);
     border: 5px solid transparent;
     border-top-color: var(--border);
 }
-.help-tip:hover .tip-content,
+/* No room above: the tip opens under its «?». */
+.help-tip.tip-below .tip-content { bottom: auto; top: calc(100% + 10px); }
+/* Too long for the window: it scrolls inside itself. */
+.help-tip.tip-scroll .tip-content { max-height: var(--tip-height); overflow-y: auto; }
+/* So the pointer can cross from the «?» to its text without losing it. */
+.help-tip .tip-content::before { content: ''; position: absolute; left: 0; right: 0; top: 100%; height: 12px; }
+.help-tip.tip-below .tip-content::before { top: auto; bottom: 100%; }
+.help-tip.tip-below .tip-content::after { top: auto; bottom: 100%; border-top-color: transparent; border-bottom-color: var(--border); }
+.help-tip:hover:not(.tip-dismissed) .tip-content,
 .help-tip.active .tip-content {
     display: block;
     animation: tip-in 0.15s ease;
 }
-@keyframes tip-in {
-    from { opacity: 0; transform: translateX(-50%) translateY(6px); }
-    to   { opacity: 1; transform: translateX(-50%) translateY(0); }
-}
+@keyframes tip-in { from { opacity: 0; } to { opacity: 1; } }
 .tip-content .tip-title {
     font-weight: 700;
     color: var(--amber);
@@ -1743,14 +1759,6 @@ button[hidden] { display: none !important; }
     width: 14px; height: 14px;
 }
 
-/* Mini help tip */
-.help-tip.mini {
-    position: absolute;
-    top: 4px; left: 4px;
-    font-size: 8px;
-    width: 13px; height: 13px;
-}
-
 /* ── OS / dependency precheck (mirrors onboard's "Windows detected" hint) ── */
 .os-precheck {
     margin: 10px 0 14px;
@@ -1955,7 +1963,7 @@ button[hidden] { display: none !important; }
 .setup-step.err        { color: var(--red); }
 .setup-step.err        .step-num    { background: var(--red); color: #fff; }
 
-.setup-step.skipped    { color: rgba(255,255,255,0.35); }
+.setup-step.skipped    { color: rgba(255,255,255,0.49); }
 .setup-step.skipped    .step-num    { background: rgba(255,255,255,0.04); }
 
 /* ── Install Log ────────────────────────────────────── */
@@ -2228,7 +2236,7 @@ select:focus { border-color: var(--border-bright); }
     font-style: italic;
 }
 .hc-elapsed {
-    color: rgba(255,255,255,0.4);
+    color: rgba(255,255,255,0.49);
     font-family: 'JetBrains Mono', monospace;
     font-size: 10px;
     white-space: nowrap;
@@ -2271,7 +2279,7 @@ select:focus { border-color: var(--border-bright); }
 }
 .autostart-pill.off {
     background: rgba(255,255,255,0.05);
-    color: rgba(255,255,255,0.45);
+    color: rgba(255,255,255,0.49);
     border: 1px solid rgba(255,255,255,0.08);
 }
 .autostart-detail {
@@ -2425,7 +2433,7 @@ select:focus { border-color: var(--border-bright); }
 /* ── IRIS live-status badge (top-right of wizard header) ─────────
    Three states styled here:
      .running  green dot + PID/uptime + inline ⏹ stop button
-     .stopped  grey  dot + "IRIS detenida"
+     .stopped  grey  dot + "IRIS detenida" ("IRIS se abre al terminar" in a first setup)
      .offline  amber dot + "Wizard offline" (the wizard backend itself
                isn't reachable — distinct from IRIS being stopped)
    Pulled from wizard.js::renderIrisStatusBadge — keep class names
@@ -3095,7 +3103,7 @@ body[data-wizard-step="0"] .os-installer-shell .progress-fill {
 
 .os-installer-shell input::placeholder,
 .os-installer-shell textarea::placeholder {
-    color: rgba(237, 247, 255, 0.34);
+    color: rgba(237, 247, 255, 0.51);
 }
 
 .os-installer-shell .btn-primary,
@@ -3141,7 +3149,7 @@ body[data-wizard-step="0"] .os-installer-shell .progress-fill {
     box-shadow: 0 0 26px color-mix(in srgb, var(--installer-accent-2) 20%, transparent);
 }
 
-.os-installer-shell .help-tip {
+.os-installer-shell .help-tip-button {
     border-color: color-mix(in srgb, var(--installer-accent-2) 28%, transparent);
     background: color-mix(in srgb, var(--installer-accent-2) 10%, transparent);
     color: var(--os-magenta);
@@ -3638,7 +3646,7 @@ body[data-wizard-step="0"] .installer-mode-card {
 
 .edition-copy small {
     margin-top: 3px;
-    color: rgba(237,247,255,0.48);
+    color: rgba(237,247,255,0.51);
     font: 500 10px/1.2 'JetBrains Mono', monospace;
 }
 
@@ -3765,7 +3773,7 @@ body[data-wizard-step="0"] .installer-mode-card {
     gap: 7px;
     padding: 13px;
     border-radius: 8px;
-    color: rgba(235,247,255,0.46);
+    color: rgba(235,247,255,0.52);
     font: 500 8px/1.35 'JetBrains Mono', monospace;
 }
 
@@ -3845,12 +3853,12 @@ body[data-wizard-step="0"] .installer-mode-card {
 }
 .wizard-companion-grid span,
 .wizard-companion-grid strong { font: 800 10px/1 'JetBrains Mono', monospace; letter-spacing: .07em; }
-.wizard-companion-grid span { color: rgba(197, 220, 230, .5); }
+.wizard-companion-grid span { color: rgba(197, 220, 230, .62); }
 .wizard-companion-grid strong { color: rgba(235, 247, 252, .76); }
 .wizard-companion-grid small {
     min-height: 25px;
     overflow: hidden;
-    color: rgba(197, 220, 230, .5);
+    color: rgba(197, 220, 230, .62);
     font-size: 10px;
     line-height: 1.3;
     text-overflow: ellipsis;
@@ -3872,7 +3880,7 @@ body[data-wizard-step="0"] .installer-mode-card {
 }
 .wizard-companion-autostart span { display: grid; gap: 3px; }
 .wizard-companion-autostart strong { color: rgba(244, 250, 253, .9); font-size: 11px; }
-.wizard-companion-autostart small { color: rgba(197, 220, 230, .5); font-size: 10px; }
+.wizard-companion-autostart small { color: rgba(197, 220, 230, .62); font-size: 10px; }
 .wizard-companion-autostart input { width: 18px; height: 18px; accent-color: var(--installer-accent); }
 .wizard-companion-actions {
     display: grid;
@@ -3893,7 +3901,7 @@ body[data-wizard-step="0"] .installer-mode-card {
 .wizard-companion-actions button:disabled { cursor: not-allowed; opacity: .42; }
 .wizard-companion-status {
     margin-top: 9px;
-    color: rgba(203, 226, 236, .56);
+    color: rgba(203, 226, 236, .60);
     font: 500 10px/1.4 'JetBrains Mono', monospace;
 }
 
@@ -4229,7 +4237,7 @@ wz-icon svg {
 wz-icon[data-tone="ok"] { color: var(--installer-ready); }
 wz-icon[data-tone="warn"] { color: var(--os-amber, #ffc44d); }
 wz-icon[data-tone="err"] { color: #ff6b8b; }
-wz-icon[data-tone="idle"] { color: rgba(226, 241, 255, 0.42); }
+wz-icon[data-tone="idle"] { color: rgba(226, 241, 255, 0.53); }
 wz-icon[data-tone="busy"] svg { animation: wz-icon-pulse 1.4s ease-in-out infinite; }
 
 @keyframes wz-icon-pulse { 50% { opacity: 0.4; } }
@@ -4385,6 +4393,8 @@ body[data-wizard-step="0"] :is(.installer-hero, .setup-welcome-actions, #setup-s
 #fish-audio-key-section .key-row input { flex: 1 1 160px; min-width: 0; }
 #fish-audio-key-section .key-row .btn-eye { flex: 0 0 auto; }
 /* At the foot of the form it leaves the fields alone, and stays in reach of a long list. */
+/* What Tab reaches must not stay behind the bar below. */
+html:has(.wizard-step.active .voice-save-row) { scroll-padding-bottom: 116px; }
 .voice-save-row { position: sticky; bottom: 12px; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 20px 0 16px; padding: 10px 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--void-1, #10121d); box-shadow: 0 -8px 24px rgba(0,0,0,.35); }
 .voice-save-row p { flex-basis: 100%; margin: 0; }
 /* Clip decoration without creating an unscrolled ancestor for the voice bar. */
@@ -4396,3 +4406,7 @@ body[data-wizard-step="0"] :is(.installer-hero, .setup-welcome-actions, #setup-s
 .iris-audio-player input[type=range] { width: 100%; min-width: 0; accent-color: var(--installer-accent); }
 .iris-audio-player button:focus-visible,.iris-audio-player input:focus-visible { outline: 2px solid var(--installer-accent); outline-offset: 3px; }
 @media(max-width:480px) { .iris-audio-player { grid-template-columns: auto 1fr; } .iris-audio-player input[type=range] { grid-row: 2; grid-column: 1/-1; } }
+
+/* Keyboard focus. Fields drop the browser's outline for a glow that can hardly be seen on this background. */
+.os-installer-shell :is(input, select, textarea, .key-row input, input#wake-custom-name):focus-visible { outline: 2px solid var(--installer-accent); outline-offset: 2px; }
+.identity-backstory-toggle input:focus-visible ~ .identity-toggle-track { outline: 2px solid var(--installer-accent); outline-offset: 3px; }

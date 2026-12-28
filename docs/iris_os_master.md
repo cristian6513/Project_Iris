@@ -9,14 +9,12 @@
 > distinguen código, candidato y aceptación. Las comparaciones y pruebas fechadas
 > de este documento conservan su revisión original; no son una certificación de hoy.
 
-## Corte documental vigente — 2026-11-13
+## Versión vigente
 
-La beta de referencia para Windows x64 es **0.9.3 QA24** (`02168be7`), con
-Companion 0.1.9, Hermes 0.21.6, 95 clips y soporte de avatares PMX.
-El arranque unificado, la conversación por voz y los nuevos ajustes del
-asistente y Companion corresponden a la fuente posterior. El [estado actual](estado-actual.md)
-y el resumen de QA24 (informe interno no distribuido) recogen
-el alcance de las comprobaciones y lo que falta probar en el siguiente EXE.
+La versión publicada, lo que está solo en el código y lo pendiente se mantienen en un único
+sitio: el [estado actual](estado-actual.md). Este documento no repite números de versión.
+
+Los cortes siguientes son históricos y conservan su texto original.
 
 ### Corte de QA22 — 2026-11-08 (histórico)
 
@@ -767,7 +765,7 @@ Estas mejoras son más pequeñas que las iniciativas anteriores, pero elevan muc
 | UX-010 | Cámara | Prueba de cámara/micrófono desde el OS sin reabrir el Wizard. |
 | UX-011 | Cámara | Indicador persistente y accesible de privacidad. |
 | UX-012 | Marketplace | **Cerrado:** filtros por tipo, estado, categoría y búsqueda incremental para Skills y MCP. |
-| UX-013 | Marketplace | **Parcial:** Administrar, Ver requisitos y Copiar comando son honestos; Instalar/Configurar/Probar requieren contratos Hermes seguros antes de habilitarse. |
+| UX-013 | Marketplace | **Parcial:** Administrar, Ver requisitos, Copiar para el chat (habilidades, con revisión previa) y Copiar comando (MCP) son honestos; Instalar/Configurar/Probar requieren contratos Hermes seguros antes de habilitarse. |
 | UX-014 | Routines | Búsqueda y filtros de historial por fecha, ejecución y estado. |
 | UX-015 | Desktop | **Cerrado:** el indicador sintético se llama `Runtime Pulse`, explica que no es CPU y mantiene CPU/memoria/disco como métricas reales separadas. |
 | UX-016 | Wizard | Sustituir cachebusters manuales de JS/CSS por versión del build. |
@@ -1537,7 +1535,7 @@ Orden de implementación recomendado:
 
 - **Severidad:** Alta antes de habilitar acceso remoto.
 - **Estado:** Parcialmente mitigado el 2026-08-24; threat model y WebRTC por par pendientes.
-- **Evidencia:** LAN requiere pairing; con LAN desactivado se rechazan HTTP y WebSocket remotos aunque el proceso hubiese quedado enlazado accidentalmente a red. Las mutaciones REST y mensajes WebSocket administrativos son loopback-only, logs de Gateway son locales y al enlazar Hermes a `0.0.0.0` se genera una API key si faltaba. WebRTC todavía difunde señalización a todos los sockets conectados.
+- **Evidencia:** LAN requiere pairing; con LAN desactivado se rechazan HTTP y WebSocket remotos aunque el proceso hubiese quedado enlazado accidentalmente a red. Las mutaciones REST y mensajes WebSocket administrativos son loopback-only, logs de Gateway son locales y, desde el 2026-12-22, el motor escucha siempre en `127.0.0.1` aunque LAN esté activo. WebRTC todavía difunde señalización a todos los sockets conectados.
 - **Impacto residual:** Exposición accidental entre pares WebRTC, ausencia de scopes finos/TLS/rate limit y políticas incompletas de retención.
 - **Corrección:** Threat model, auth por dispositivo, scopes, consentimiento, logs de auditoría, TLS, rate limit y defaults local-only.
 - **Criterio de cierre:** Revisión de seguridad y pruebas negativas para cada superficie remota.

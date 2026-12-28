@@ -2,7 +2,7 @@
 import asyncio
 import json
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, patch
+from unittest.mock import ANY, AsyncMock, patch
 
 import pytest
 from fastapi import HTTPException
@@ -219,7 +219,7 @@ def test_native_voice_event_sequence_delivers_once_then_releases(manual_stop):
             await runtime._handle_native_event('voice.transcript', {'text': 'hola iris'})
             await runtime._handle_native_event('voice.status', {'state': 'idle'})
             await runtime._handle_native_event('voice.transcript', {'text': 'late duplicate'})
-        turn.assert_awaited_once_with(None, 'hola iris')
+        turn.assert_awaited_once_with(None, 'hola iris', message_id=ANY)
         sent = [call.args[1] for call in broadcast.await_args_list if call.args[0] == 'voice_transcript']
         assert len(sent) == 1
         assert sent[0]['accepted'] and sent[0]['capture_id'] == 'utterance-one'
@@ -234,7 +234,7 @@ def test_manual_transcript_uses_current_iris_conversation_not_wake_routing():
         with patch.object(server, 'broadcast_to_face', new=AsyncMock()) as broadcast, \
              patch.object(server, '_handle_user_text', new=AsyncMock()) as turn:
             await server.handle_hermes_wake_event('manual_voice.transcript', {'text': 'hola iris'})
-        turn.assert_awaited_once_with(None, 'hola iris')
+        turn.assert_awaited_once_with(None, 'hola iris', message_id=ANY)
         assert [call.args[0] for call in broadcast.await_args_list] == ['voice_transcript']
     asyncio.run(scenario())
 

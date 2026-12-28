@@ -41,7 +41,7 @@ def candidate(tmp_path):
         write(stage, f"runtimes/{name}/LICENSE.txt", b"CPython notices")
         write(stage, f"runtimes/{name}/Lib/json/__init__.py", b"stdlib source")
     share = sites["iris"] / "share"
-    for name in layout._SKILL_FILES:
+    for name in layout._SKILL_FILES | layout._GAME_FILES:
         write(share, name, b"first-party public skill\n")
     installer = pe_installer()
     filename = "IRIS Desktop Companion_0.1.2_x64-setup.exe"
@@ -122,19 +122,19 @@ def test_known_launchers_and_foreign_binaries_are_pruned_only_in_candidate(candi
     assert snapshot(stage) == after
 
 
-def test_current_wheel_skill_files_are_relocated_with_their_exact_contents(candidate):
+def test_current_wheel_skill_and_game_files_are_relocated_with_their_exact_contents(candidate):
     stage, _, share = candidate
     root = Path(__file__).resolve().parents[1]
     project = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))
     published = {}
     for destination, sources in project["tool"]["setuptools"]["data-files"].items():
-        if destination.startswith("share/iris-os/hermes-skills/"):
+        if destination.startswith(("share/iris-os/hermes-skills/", "share/iris-os/games/")):
             for source in sources:
                 relative = destination.removeprefix("share/") + "/" + Path(source).name
                 payload = (root / source).read_bytes()
                 write(share, relative, payload)
                 published[relative] = payload
-    assert published, "The wheel must declare the public factory skill"
+    assert layout._GAME_FILES < set(published), "The wheel must declare the public factory skill and games"
     result = layout.normalize_runtime_layout(stage)
     assert result["relocated"] == ["runtimes/iris/share"]
     destination = stage / "runtimes/iris/share"
@@ -328,12 +328,16 @@ def test_second_call_rejects_extra_public_data_without_touching_existing_files(c
     assert launcher.exists()
 
 
-@pytest.mark.parametrize("target", ["skill", "manifest"])
+@pytest.mark.parametrize("target", ["skill", "game", "empty-game", "manifest"])
 def test_factory_size_limits_fail_before_mutation(candidate, target):
     stage, sites, share = candidate
     launcher = write(sites["hermes"], "setuptools/gui.exe")
     if target == "skill":
         write(share, sorted(layout._SKILL_FILES)[0], b"x" * (layout._MAX_SKILL_BYTES + 1))
+    elif target == "game":
+        write(share, sorted(layout._GAME_FILES)[0], b"x" * (layout._MAX_GAME_BYTES + 1))
+    elif target == "empty-game":
+        write(share, sorted(layout._GAME_FILES)[0], b"")
     else:
         manifest = share / layout._COMPANION_MANIFEST
         manifest.write_bytes(b" " * (64 * 1024 + 1))

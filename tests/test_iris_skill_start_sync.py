@@ -53,6 +53,11 @@ def _snapshot(folder: Path) -> dict[str, tuple[int, int]]:
             for path in folder.rglob("*")}
 
 
+def _left_in(skills: Path) -> list[str]:
+    """What the sync left beside the skill, without the record where the engine keeps its locks."""
+    return sorted(path.name for path in skills.iterdir() if not path.name.startswith(".usage.json"))
+
+
 def _agent(hermes_url: str = LOCAL_URL):
     from core.agent import IRISAgent
 
@@ -109,7 +114,7 @@ def test_start_replaces_a_stale_managed_copy(tmp_path, monkeypatch, refreshes):
     assert (destination / "SKILL.md").read_bytes() == (SOURCE / "SKILL.md").read_bytes()
     marker = json.loads((destination / ".iris-managed.json").read_text(encoding="utf-8"))
     assert marker == {"name": "iris-os", "digest": lifecycle._bundle_digest(SOURCE)}
-    assert sorted(path.name for path in destination.parent.iterdir()) == ["iris-os"]  # no staged/backup
+    assert _left_in(destination.parent) == ["iris-os"]  # no staged/backup
     assert refreshes == ["refresh"]  # open conversations rebuild their prompt; no gateway restart
     assert lifecycle.last_start_sync()["status"] == "installed"
     current = _doctor_check(home)
@@ -128,7 +133,7 @@ def test_start_leaves_a_current_copy_alone(tmp_path, monkeypatch, refreshes):
 
     assert result == {"ok": True, "status": "current", "detail": "La skill iris-os ya está actualizada."}
     assert _snapshot(destination) == before
-    assert sorted(path.name for path in destination.parent.iterdir()) == ["iris-os"]
+    assert _left_in(destination.parent) == ["iris-os"]
     assert refreshes == []
     assert lifecycle.last_start_sync()["status"] == "current"
 

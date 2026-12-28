@@ -1,20 +1,43 @@
-# Conexiones: cuentas de Google
+# Conexiones: tus cuentas
 
-[← Índice](../README.md) · [Estado y candidatos](../estado-actual.md)
+[← Índice](../README.md)
 
-Revisión documental: 2026-10-16. La app y la configuración de cliente personal
-se encuentran en fuente; su integración en el próximo instalador sigue pendiente.
-La QA real previa del login no acredita todavía esa instalación.
+Qué versión lo incluye y qué falta por comprobar está en [Estado actual](../estado-actual.md).
 
-**Conexiones** es la app de IRIS OS donde conectas cuentas de Google para que Calendario y Correo puedan leerlas. También se abre desde **Ajustes → Cuentas conectadas**.
+**Conexiones** es la app de IRIS OS donde conectas tus cuentas para que Calendario y Correo puedan leerlas. También se abre desde **Ajustes → Cuentas conectadas**. Hay dos formas:
 
-## Qué hace y qué no hace
+| Forma | Para quién | Qué puede hacer | Por dónde pasan los datos |
+| --- | --- | --- | --- |
+| **Cuenta de Nous** (conectores en la nube) | La mayoría: es lo más fácil | Calendario y Correo solo leen. El motor de IA puede leer, y también enviar, cambiar o borrar, en todas las apps que vincules | Por Nous |
+| **Google en este PC** | Quien sabe crear un acceso en Google Cloud | Solo lectura de Calendario y Gmail | Directamente entre Google y tu equipo |
+
+## Con tu cuenta de Nous
+
+1. Abre **Permisos › Red y servicios › Conectores en la nube** y elige **Permitir**. Viene bloqueado.
+2. En **Conexiones** pulsa **Iniciar sesión en Nous** y completa el acceso en tu navegador. El proveedor de IA del chat no cambia.
+3. Pulsa **Vincular Gmail** o **Vincular Google Calendar**, elige tu cuenta de Google en Nous y acepta. La ventana lo comprueba sola; también puedes pulsar **Ya lo hice: comprobar**.
+4. **Actualizar datos** trae tus correos o eventos a Correo y Calendario.
+
+En el portal de Nous puedes vincular otras apps, como Notion, Slack, Google Drive o Canva. Conexiones muestra cuáles hay.
+
+**Qué aceptas al vincular una app:** el motor de IA puede usarla por ti para leer, y también para enviar, cambiar o borrar, **sin preguntarte cada vez**. Lo que lea en ella (un correo, una página) podría intentar engañarlo. Vincula solo lo que necesites.
+
+**Para dejar de usarlas:**
+
+- **Dejar de usar en IRIS** bloquea «Conectores en la nube» en Permisos y olvida lo que IRIS leyó. Vale para todas las apps a la vez; siguen vinculadas en Nous.
+- Para desvincular una sola app, hazlo en el portal de Nous.
+
+Si conectas la misma cuenta de Google de las dos formas, Correo y Calendario usan la de este PC.
+
+El resto de esta guía trata de **Google en este PC**.
+
+## Google en este PC: qué hace y qué no hace
 
 - **Solo lectura.** Iris pide permisos de lectura de Calendario (`calendar.calendarlist.readonly` y `calendar.events.readonly`) o de Correo (`gmail.readonly`), además de la identidad de la cuenta (`openid` y `email`). Nunca crea eventos, envía correo, borra ni marca nada como leído.
 - **Abrir la ventana no conecta ni lee nada.** La autorización empieza solo cuando pulsas «Conectar Google». La lectura empieza solo con «Actualizar datos» o, si la activas, con la actualización automática de un servicio.
 - **La autorización ocurre en tu navegador**, en la página de Google. Iris no te pide la contraseña ni un código. Mientras tanto, Iris espera en `127.0.0.1`, en tu equipo.
 - **Puedes conceder solo una parte.** Conexiones muestra lo que Google concedió de verdad: «Permisos parciales» cuando falta un servicio.
-- **Conectar Google no activa IA.** Correo F13 presenta la copia local y consulta el texto de un mensaje al seleccionarlo. La [clasificación opcional F14](mail.md#relevancia-con-ia-f14), disponible en fuente, requiere su propio consentimiento para cuentas, campos y destino; solo al activarla puede enviar correo al modelo. La [preparación de reuniones F15](calendar.md#preparar-una-reunión-con-ia-f15) requiere revisar fuentes y autorizar cada petición por separado.
+- **Conectar Google no activa IA.** Correo presenta la copia local y consulta el texto de un mensaje al seleccionarlo. La [clasificación opcional](mail.md#relevancia-con-ia-f14) requiere su propio consentimiento para cuentas, campos y destino; solo al activarla puede enviar correo al modelo. La [preparación de reuniones](calendar.md#preparar-una-reunión-con-ia-f15) requiere revisar fuentes y autorizar cada petición por separado.
 - **Varias cuentas.** Cada una es independiente. Una cuenta ya conectada no se puede añadir dos veces, y reconectarla exige la misma cuenta de Google.
 
 ## Cómo se guardan las credenciales
@@ -43,9 +66,7 @@ La QA real previa del login no acredita todavía esa instalación.
 
 Iris usa un cliente OAuth de Google de tipo **escritorio** («installed»), con los endpoints de Google. Iris rechaza cualquier otro tipo de cliente y cualquier otro servidor.
 
-**Estado:** esta configuración personal está incluida en QA16; su QA instalada
-conserva el alcance del candidato. La conexión con un cliente oficial
-compartido de Iris queda reservada y desactivada.
+La conexión con un cliente oficial compartido de Iris queda reservada y desactivada.
 
 1. Abre **Conexiones → Configura el acceso a Google**.
 2. Pulsa **Importar archivo JSON** para seleccionar el archivo descargado de
@@ -88,6 +109,6 @@ instalador mientras esa función permanezca desactivada.
 
 Cuando se lo pides, Iris puede consultar Conexiones, listar extractos de Correo, leer el texto de un mensaje seleccionado y listar hasta 31 días de Calendario mediante su puente de apps. Usa las cuentas de Conexiones; no requiere otro inicio de sesión en Hermes.
 
-El permiso **Correo y Calendario en el chat** se pide por separado: conectar Google no lo concede. El contenido seleccionado pasa al proveedor de IA de esa conversación. Puedes cancelarlo o denegarlo en el centro de permisos. El puente no envía mensajes, no marca como leído, no cambia eventos ni abre imágenes o adjuntos.
+El permiso **Correo y Calendario en el chat** se pide por separado: conectar Google no lo concede. El contenido seleccionado pasa al proveedor de IA de esa conversación. Puedes cancelarlo, o bloquearlo en Permisos. El puente no envía mensajes, no marca como leído, no cambia eventos ni abre imágenes o adjuntos.
 
 Las listas usan la copia sincronizada de Iris y muestran sus avisos de cobertura. Si necesitas datos recientes, usa Actualizar en Correo o Calendario. No se activa una sincronización nueva simplemente por abrir el chat.

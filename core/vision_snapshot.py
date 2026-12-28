@@ -268,7 +268,7 @@ SNAPSHOT_PROMPT = (
 
 # What the user hears when no photo reaches the vision model.
 OUTCOMES = {
-    "permission_denied": "Las fotos a petición están desactivadas. Puedes activarlas en Capability Center, «Fotos a petición».",
+    "permission_denied": "Las fotos a petición están desactivadas. Puedes activarlas en la app Permisos, «Fotos a petición».",
     "no_vision_model": "No tengo un modelo de visión disponible en este perfil, así que no puedo mirar la foto. Revísalo en Modelos → Visión.",
     "no_surface": "Ninguna ventana de Iris abierta en este equipo puede tomar la foto. Abre Iris y vuelve a preguntar.",
     "camera_elsewhere": "La cámara la está usando otra ventana que no puede tomar fotos para el chat. Abre la cámara en Iris y vuelve a preguntar.",

@@ -11,6 +11,7 @@ import hashlib
 import importlib.metadata
 import ipaddress
 import json
+import logging
 import os
 import platform
 import re
@@ -32,7 +33,9 @@ from pydantic import BaseModel, ConfigDict, StrictBool
 
 import core.config as config_module
 from core.config import IRISConfig, get_iris_home
+from core.safe_errors import told
 
+logger = logging.getLogger("IRIS.companion")
 
 router = APIRouter(prefix="/api/companion", tags=["Desktop Companion"])
 
@@ -1246,7 +1249,7 @@ def _save_companion_flags(*, enabled: bool | None = None, autostart: bool | None
             config.companion_autostart = autostart
         config.save()
     except OSError as exc:
-        return f"La acción terminó, pero IRIS no pudo guardar la preferencia: {exc}"
+        return told(logger, exc, "La acción terminó, pero IRIS no pudo guardar la preferencia. Vuelve a elegirla.")
     return ""
 
 
@@ -1339,7 +1342,9 @@ def _install_companion() -> list[str]:
     except subprocess.TimeoutExpired as exc:
         raise HTTPException(status_code=504, detail="El instalador no terminó dentro de 4 minutos; la instalación quedó marcada para reparar.") from exc
     except OSError as exc:
-        raise HTTPException(status_code=500, detail=f"Windows no pudo abrir el instalador: {exc}") from exc
+        raise HTTPException(status_code=500, detail=told(
+            logger, exc, "Windows no pudo abrir el instalador del Companion. Cierra otras instalaciones y "
+                         "vuelve a intentarlo.")) from exc
     if result.returncode != 0:
         raise HTTPException(
             status_code=500,
@@ -1391,7 +1396,8 @@ def _install_companion() -> list[str]:
             if autostart_warning:
                 warnings.append(autostart_warning)
         except (OSError, HTTPException) as exc:
-            detail = exc.detail if isinstance(exc, HTTPException) else str(exc)
+            detail = exc.detail if isinstance(exc, HTTPException) else told(
+                logger, exc, "Windows no dejó cambiarlo. Actívalo otra vez desde el panel del Companion.")
             warnings.append(
                 f"El Companion quedó instalado, pero no se pudo reparar el autoinicio: {detail}"
             )
@@ -1450,7 +1456,8 @@ def _launch_companion() -> tuple[Literal["launched", "focus_requested"], str]:
             close_fds=True,
         )
     except OSError as exc:
-        raise HTTPException(status_code=500, detail=f"Windows no pudo abrir el Companion: {exc}") from exc
+        raise HTTPException(status_code=500, detail=told(
+            logger, exc, "Windows no pudo abrir el Companion. Usa «Reparar» en su panel y vuelve a intentarlo.")) from exc
     return (
         "focus_requested" if was_running else "launched",
         _save_companion_flags(enabled=True),

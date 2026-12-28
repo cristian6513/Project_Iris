@@ -35,13 +35,11 @@ Lahai-Roi en *Wuthering Waves*. La idea de una inteligencia personificada,
 visible dentro de un entorno y capaz de sentirse como una presencia ayudó a
 orientar parte del concepto.
 
-Esa referencia no convierte a IRIS OS en una adaptación, reproducción o
-proyecto derivado del juego. IRIS OS:
+IRIS OS no es una adaptación del juego ni un producto oficial:
 
-- no incluye assets, logos, música, diálogos, historia o código del juego;
-- no intenta reproducir el diseño del personaje;
 - no está afiliado, patrocinado ni aprobado por Kuro Games;
-- desarrolla una identidad, backstory, estética y propósito propios.
+- no intenta reproducir el diseño de I.R.I.S.;
+- tiene su propio nombre, historia, personalidad e interfaz.
 
 *Wuthering Waves*, I.R.I.S. y sus materiales pertenecen a sus respectivos
 titulares. Referencias oficiales:

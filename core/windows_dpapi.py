@@ -1,4 +1,4 @@
-"""The Windows user-bound protection primitive shared by Google client and token storage."""
+"""The Windows user-bound protection primitive shared by Google storage and the voice keys."""
 import os
 
 
@@ -6,7 +6,7 @@ class ProtectionError(RuntimeError):
     pass
 
 
-def crypt(data: bytes, *, protect: bool, entropy: bytes) -> bytes:
+def crypt(data: bytes, *, protect: bool, entropy: bytes, description: str = 'Iris OS Google connection') -> bytes:
     if os.name != 'nt':
         raise ProtectionError('Windows protection is unavailable.')
     import ctypes
@@ -26,7 +26,7 @@ def crypt(data: bytes, *, protect: bool, entropy: bytes) -> bytes:
     function.restype = wintypes.BOOL
     kernel32.LocalFree.argtypes = [ctypes.c_void_p]
     (source, _keep), (extra, _keep_extra), result = blob(data), blob(entropy), Blob()
-    if not function(ctypes.byref(source), 'Iris OS Google connection' if protect else None,
+    if not function(ctypes.byref(source), description if protect else None,
                     ctypes.byref(extra), None, None, 0x1, ctypes.byref(result)):
         raise ProtectionError('The protected data cannot be opened by this user and profile.')
     try:

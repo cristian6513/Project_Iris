@@ -18,7 +18,7 @@ terminal. Two design constraints we learned the hard way:
      **and** the port responds, it's our process.
 
 Logs are written to ``~/.iris/logs/agent-YYYY-MM-DD.log`` (one file per
-calendar day, rotated by date). The wizard never tails the log file in
+calendar day; the last ``LOG_DAYS`` are kept). The wizard never tails the log file in
 v1; users open it manually if something looks wrong. (The "console
 panel in wizard" idea was deferred per the master plan.)
 """
@@ -30,6 +30,7 @@ import logging
 import math
 import os
 import platform
+import re
 import signal
 import socket
 import stat
@@ -38,7 +39,7 @@ import sys
 import time
 import tempfile
 from dataclasses import asdict, dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from core.config import get_iris_home
@@ -69,6 +70,31 @@ def _logs_dir() -> Path:
 
 def _today_log_path() -> Path:
     return _logs_dir() / f"agent-{datetime.now().strftime('%Y-%m-%d')}.log"
+
+
+LOG_DAYS = 14
+_DAILY_LOG = re.compile(r"agent-(\d{4}-\d{2}-\d{2})\.log")
+
+
+def _remove_old_logs() -> None:
+    """Keep the daily logs of the last ``LOG_DAYS`` days; nothing else in the folder is touched.
+
+    Both the day in the name and the last write must be old: a Core that has been running for
+    weeks still writes to the log of the day it started.
+    """
+    limit = datetime.now() - timedelta(days=LOG_DAYS)
+    try:
+        entries = list(_logs_dir().iterdir())
+    except OSError:
+        return
+    for path in entries:
+        match = _DAILY_LOG.fullmatch(path.name)
+        try:
+            if (match and datetime.strptime(match[1], "%Y-%m-%d") < limit and not path.is_symlink()
+                    and path.is_file() and path.stat().st_mtime < limit.timestamp()):
+                path.unlink()
+        except (OSError, ValueError):  # in use, or not a real date: leave it
+            continue
 
 
 # ════════════════════════════════════════════════════════════
@@ -453,6 +479,7 @@ def _launch_iris_unlocked(
     root = runtime.iris_root if runtime.packaged else (project_root or runtime.iris_root)
     python = runtime.iris_python if runtime.descriptor_path else Path(sys.executable)
     log_path = _today_log_path()
+    _remove_old_logs()
     # Append mode so the same daily file accumulates restarts. The user
     # typically only cares about the most recent boot, but having the
     # full day's history lets us correlate crashes with whatever
@@ -516,7 +543,10 @@ def _launch_iris_unlocked(
         )
     except OSError as exc:
         log_fh.close()
-        raise RuntimeError(f"Failed to spawn IRIS: {exc}") from exc
+        from core.safe_errors import told
+
+        raise RuntimeError(told(logger, exc, "Windows no pudo iniciar IRIS. Vuelve a intentarlo; si sigue igual, "
+                                             "repárala con su instalador.")) from exc
 
     # We deliberately do NOT close log_fh — Popen has dup'd the FD into
     # the child. Keeping our handle open lets the GC keep the file
@@ -550,10 +580,8 @@ def _launch_iris_unlocked(
         # rather than waiting out the full timeout.
         if proc.poll() is not None:
             _clear_handle_pid_record(handle) if runtime.packaged else _clear_pid_file()
-            raise RuntimeError(
-                f"IRIS exited during boot (code {proc.returncode}). "
-                f"Check {log_path}"
-            )
+            logger.error("IRIS exited during boot (code %s); see %s", proc.returncode, log_path)
+            raise RuntimeError("IRIS se cerró al arrancar. Vuelve a intentarlo; si sigue igual, abre Diagnóstico.")
         time.sleep(0.2)
 
     # Timed out waiting for the port — but the process is alive, so

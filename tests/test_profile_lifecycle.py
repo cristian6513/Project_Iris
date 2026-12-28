@@ -14,7 +14,7 @@ async def test_core_profile_claim_precedes_services_and_releases_on_failure(
     from core import agent, profile_migration, profile_paths
 
     events = []
-    paths = SimpleNamespace(animations=tmp_path / "profile" / "animations")
+    paths = SimpleNamespace(home=tmp_path / "profile", animations=tmp_path / "profile" / "animations")
     factory = tmp_path / "factory" / "animations"
     monkeypatch.setattr(profile_paths, "get_profile_paths", lambda: paths)
     monkeypatch.setattr(agent, "get_runtime", lambda: SimpleNamespace(assets_root=factory.parent))

@@ -386,3 +386,35 @@ test('mail notice navigation focuses the cache page and selects only its explici
     assert.equal(root.find('detail-title').textContent,MESSAGE.subject);
     assert.equal(calls.filter(call=>call.method==='POST').length,0); app.dispose();
 });
+
+// Cuenta de Nous (conectores en la nube): a second source beside Google on this PC.
+const NOUS = { id: 'nacc_' + '7'.repeat(32), email: 'nube@example.test', auth_state: 'connected', granted: true, source: 'nous',
+    sync: { state: 'idle', last_success_at: '2026-10-17T11:00:00Z', coverage: { max_messages: 100 } } };
+
+test('Nous accounts are labelled, synced with the others, and never offered to classification', async () => {
+    const { app, root, calls } = setup({ data: { ...DATA, accounts: [ACCOUNT, NOUS] }, route: (call) =>
+        call.path === '/api/mail/sync' ? [202, { accepted: true, account_ids: call.body.account_ids, errors: [] }]
+            : call.path === '/api/mail/classification' ? [200, CLASS_DATA] : null });
+    await app.refresh({ opening: true });
+    assert.ok(root.findAll('account').some((node) => /nube@example\.test · Nous/.test(node.text())));
+    root.find('sync').fire('click'); await settle();
+    assert.deepEqual(calls.find((call) => call.path === '/api/mail/sync').body, { account_ids: [ACCOUNT.id, NOUS.id] }, 'no Nous flag needed');
+    root.key('classification-toggle').fire('click'); await settle();
+    assert.ok(root.key(`classification:account:${ACCOUNT.id}`));
+    assert.equal(root.key(`classification:account:${NOUS.id}`), undefined, 'classification reads Gmail of this PC only');
+    app.navigate({ account_id: NOUS.id }); await settle();
+    assert.ok(calls.some((call) => call.method === 'GET' && call.params?.get('account_id') === NOUS.id), 'navigation accepts a Nous account');
+    app.dispose();
+});
+
+test('Gmail of Nous not read since IRIS started is read with «Actualizar Gmail» even without other accounts', async () => {
+    const pending = { code: 'nous_pending', message: 'Falta leer tu correo de Nous desde que se abrió IRIS. Pulsa «Actualizar Gmail».' };
+    const { app, root, calls } = setup({ data: { ...DATA, available: false, nous_pending: true, accounts: [], messages: [], warnings: [pending], total: 0, counts: {} },
+        route: (call) => call.path === '/api/mail/sync' ? [202, { accepted: true, account_ids: [], errors: [] }] : null });
+    await app.refresh({ opening: true });
+    assert.match(root.find('empty').textContent, /Falta leer tu correo de Nous/);
+    assert.equal(root.find('sync').disabled, false);
+    root.find('sync').fire('click'); await settle();
+    assert.deepEqual(calls.find((call) => call.path === '/api/mail/sync').body, { account_ids: [], nous: true });
+    app.dispose();
+});

@@ -96,9 +96,31 @@ test('F17: a strict read fails loudly, so a refresh never mistakes a failure for
     try {
         for (const fetchImpl of [async () => ({ ok: false, status: 503, json: async () => ({}) }), async () => { throw new TypeError('offline'); },
             async () => ({ ok: true, json: async () => ({ apps: 'no' }) })]) {
-            await assert.rejects(readInstalledApps(fetchImpl, { strict: true }), /no pudo leer las apps instaladas/);
+            await assert.rejects(readInstalledApps(fetchImpl, { strict: true, retryMs: 0 }), /no pudo leer las apps instaladas/);
             assert.deepEqual(await readInstalledApps(fetchImpl), [], 'at start a failure still means only the bundled apps');
         }
+    } finally {
+        delete globalThis.location;
+    }
+});
+
+test('a refresh after an update waits for a busy Core and asks twice; the start does neither', async () => {
+    globalThis.location = { href: 'http://127.0.0.1/face/' };
+    const slow = (ms) => (url, { signal }) => new Promise((resolve, reject) => {
+        const timer = setTimeout(() => resolve({ ok: true, json: async () => ({ apps: [entry()] }) }), ms);
+        signal.addEventListener('abort', () => { clearTimeout(timer); reject(new DOMException('aborted', 'AbortError')); });
+    });
+    try {
+        let calls = 0;
+        const flaky = async () => { calls++; return calls === 1 ? { ok: false, status: 503 } : { ok: true, json: async () => ({ apps: [entry()] }) }; };
+        assert.equal((await readInstalledApps(flaky, { strict: true, retryMs: 0 })).length, 1);
+        assert.equal(calls, 2);
+        calls = 0;
+        assert.deepEqual(await readInstalledApps(flaky), [], 'at start the desktop does not wait for a second answer');
+        assert.equal(calls, 1);
+        assert.equal((await readInstalledApps(slow(40), { strict: true })).length, 1);
+        assert.deepEqual(await readInstalledApps(slow(400), { timeoutMs: 20 }), [], 'the wait is bounded');
+        await assert.rejects(readInstalledApps(slow(400), { strict: true, timeoutMs: 20, retryMs: 0 }), /no pudo leer/);
     } finally {
         delete globalThis.location;
     }
@@ -118,7 +140,7 @@ test('every importer uses one specifier for os_app_sources.js, so the desktop sh
 // Last in this file: it changes the module's state for the rest of the process.
 test('app.js loads the installed apps once; every importer then reads the merged list (live bindings)', async () => {
     // The same specifier as the shell's importers: another «?v=» would be another instance with its own state.
-    const sources = await import('../../face/js/os_app_sources.js?v=5');
+    const sources = await import('../../face/js/os_app_sources.js?v=11');
     const widgets = await import('../../face/js/os_widgets.js');
     assert.equal(widgets.WIDGET_CATALOG['demo.timer'], undefined);
     globalThis.location = { href: 'http://127.0.0.1/face/' };
@@ -140,7 +162,7 @@ test('app.js loads the installed apps once; every importer then reads the merged
 
 // After the test above (same module instance): refreshing while the desktop runs.
 test('F17: Iris Store refreshes the live list without a reload; a failed refresh leaves it as it was', async () => {
-    const sources = await import('../../face/js/os_app_sources.js?v=5');
+    const sources = await import('../../face/js/os_app_sources.js?v=11');
     const widgets = await import('../../face/js/os_widgets.js');
     globalThis.location = { href: 'http://127.0.0.1/face/' };
     const updatedFile = (name) => `/api/app-packages/files/ins_${'b'.repeat(32)}/${name}`;
@@ -152,6 +174,9 @@ test('F17: Iris Store refreshes the live list without a reload; a failed refresh
         const first = await sources.reloadInstalledApps(reply([updated, other]));
         assert.deepEqual(first.changes, { added: ['otra'], removed: [], updated: ['demo'] });
         assert.equal(sources.INSTALLED_APPS.get('demo').version, '0.2.0');
+        const chess = { id: 'iris-chess', name: 'Iris Chess', version: '0.4.1', description: 'Ajedrez', icon: 'sparkle', state: 'coming' };
+        await sources.reloadInstalledApps(async () => ({ ok: true, json: async () => ({ apps: [updated, other], included: { working: true, games: [chess] } }) }));
+        assert.deepEqual([sources.INCLUDED_GAMES.working, sources.INCLUDED_GAMES.games[0].state], [true, 'coming'], 'the games that come with IRIS');
         await assert.rejects(sources.reloadInstalledApps(async () => { throw new TypeError('offline'); }));
         assert.ok(sources.INSTALLED_APPS.has('otra'), 'a failed refresh keeps the current list');
         const gone = await sources.reloadInstalledApps(reply([]));

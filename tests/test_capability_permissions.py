@@ -34,25 +34,40 @@ def test_defaults_are_safe_and_allow_never_claims_to_bypass_hermes(tmp_path: Pat
         next(row for row in snapshot["capabilities"] if row["id"] == "vision.context")["mode"]
         == "deny"
     )
-    assert (
-        next(row for row in snapshot["capabilities"] if row["id"] == "terminal.execute")["mode"]
-        == "ask"
-    )
+    # The console is the engine's: «Permitir» keeps its own approvals for dangerous commands.
+    terminal = next(row for row in snapshot["capabilities"] if row["id"] == "terminal.execute")
+    assert terminal["mode"] == "allow"
+    assert terminal["modes"] == ["deny", "allow"]
+    assert terminal["enforcement"] == "engine"
 
-    store.set_mode("terminal.execute", "allow")
     decision = store.evaluate("terminal.execute", trigger="automatic")
     assert decision["verdict"] == "allow"
     assert decision["sensor_activation"] is False
     assert decision["bypasses_hermes_approvals"] is False
+    store.set_mode("terminal.execute", "deny")
+    assert store.evaluate("terminal.execute", trigger="automatic")["verdict"] == "deny"
 
 
 def test_ask_requires_confirmation_and_deny_cannot_be_overridden(tmp_path: Path) -> None:
     store = CapabilityPermissionStore(tmp_path / "permissions.json")
 
-    assert store.evaluate("files.write", trigger="manual")["verdict"] == "ask"
-    assert store.evaluate("files.write", trigger="manual", confirmed=True)["verdict"] == "allow"
-    store.set_mode("files.write", "deny")
-    assert store.evaluate("files.write", trigger="manual", confirmed=True)["verdict"] == "deny"
+    store.set_mode("agents.delegate", "ask")
+    assert store.evaluate("agents.delegate", trigger="suggested")["verdict"] == "ask"
+    assert store.evaluate("agents.delegate", trigger="suggested", confirmed=True)["verdict"] == "allow"
+    store.set_mode("agents.delegate", "deny")
+    assert store.evaluate("agents.delegate", trigger="suggested", confirmed=True)["verdict"] == "deny"
+
+
+def test_a_capability_without_ask_refuses_it_and_reads_an_old_ask_as_allow(tmp_path: Path) -> None:
+    path = tmp_path / "permissions.json"
+    store = CapabilityPermissionStore(path)
+    with pytest.raises(ValueError, match="solo tiene Permitir o Bloquear"):
+        store.set_mode("files.write", "ask")
+    # Stored before this release, when the engine never asked anyway: read as «Permitir».
+    document = json.loads(path.read_text("utf-8")) if path.exists() else {"policies": {}, "audit": []}
+    document["policies"]["files.write"] = {"mode": "ask", "updated_at": ""}
+    path.write_text(json.dumps(document), "utf-8")
+    assert store.evaluate("files.write", trigger="manual")["verdict"] == "allow"
 
 
 def test_persistence_recovers_from_malformed_data_and_bounds_secret_free_audit(
@@ -154,7 +169,7 @@ def test_snapshot_combines_local_policy_with_live_hermes_layers(tmp_path: Path) 
     assert camera["runtime_enabled"] is None
     assert microphone["runtime_enabled"] is False
     assert snapshot["hermes"]["supports"]["toolsets"] is True
-    assert snapshot["hermes"]["version"] == "Hermes Agent 0.21.0"
+    assert snapshot["hermes"]["version"] == "Motor de IA 0.21.0"
     assert camera["tool_gate"] == {"mapped": 0, "enabled": 0, "status": "local"}
     assert snapshot["guards"]["approvals"]["available"] is True
     assert snapshot["guards"]["security_audit"]["available"] is True
@@ -204,7 +219,7 @@ def test_pantheon_only_guards_degrade_on_older_hermes(tmp_path: Path) -> None:
         snapshot = capability_center_snapshot(store=store)
 
     assert snapshot["hermes"]["installed"] is True
-    assert snapshot["hermes"]["version"] == "Hermes Agent 0.20.1"
+    assert snapshot["hermes"]["version"] == "Motor de IA 0.20.1"
     assert snapshot["guards"]["approvals"]["available"] is False
     assert snapshot["guards"]["security_audit"]["available"] is False
 
@@ -320,7 +335,7 @@ def test_tool_change_does_not_trust_success_text_without_matching_inventory() ->
         result = set_hermes_tool_enabled("web", True)
 
     assert result["success"] is False
-    assert result["message"].startswith("Hermes no confirmó el estado final")
+    assert result["message"].startswith("El motor de IA no confirmó el estado final")
     assert "Enabled: web" in result["message"]
 
 
@@ -476,7 +491,8 @@ def test_face_shell_exposes_capability_center_as_a_real_application() -> None:
     assert 'data-workbench-view="permissions"' in activity
     assert "this._capabilityApp?.load?." in activity
     assert "/api/capability-center/policy" in app_source
-    assert "NO EVITA APPROVALS" in app_source
+    assert "NO QUITA LAS CONFIRMACIONES DEL MOTOR" in app_source  # never «Hermes» in Permisos
+    assert "Hermes" not in app_source.replace("hermesTool", "").replace("hermes-tool", "")
     assert ".capability-center" in styles
     assert "container-name: capability-center" in styles
     assert ".capability-center button:disabled" in styles

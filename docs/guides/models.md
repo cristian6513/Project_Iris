@@ -16,7 +16,18 @@ Un fallo se muestra con su motivo; puedes volver a Predeterminado o elegir otro.
 
 El transporte de sesiones de F01 usa el modelo mostrado y no cambia
 silenciosamente a un modelo de respaldo. **Detener** detiene el turno; no borra
-la selección ni confirma una respuesta que no terminó.
+la selección ni confirma una respuesta que no terminó. Tu siguiente mensaje en esa
+conversación le dice a la IA qué detuviste, para que no lo repita si no se lo pides
+otra vez. Lo que ya había hecho no se deshace.
+
+### Mientras la IA se prepara o falla
+
+Al abrir IRIS OS, Iris aparece antes de que su IA esté lista y lo dice: «Estoy preparando
+la IA…». Puedes escribir: tu mensaje espera y se responde solo.
+
+Si tu servicio de IA falla o no hay conexión, el motor lo intenta varias veces antes de
+rendirse. Mientras tanto Iris te avisa de que lo está intentando otra vez; puedes esperar
+o pulsar **Detener**.
 
 ### Conversación en pausa
 
@@ -68,7 +79,5 @@ fotos a cualquier proveedor. Véase [Cámara](camera.md).
 
 ## Límites de esta guía
 
-Describe la fuente F01–F03. Su aceptación en un instalador se registra para cada
-candidato, sin trasladar automáticamente una prueba de desarrollo a `qa11` u
-otro EXE. Los modelos auxiliares de voz y la transcripción en directo conservan
+Lo comprobado en cada versión se registra en [Estado actual](../estado-actual.md). Los modelos auxiliares de voz y la transcripción en directo conservan
 sus entregas pendientes; no aparecen por cambiar solo el motor de Hermes.

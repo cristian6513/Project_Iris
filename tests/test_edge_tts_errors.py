@@ -86,7 +86,7 @@ def test_the_wizard_preview_names_the_edge_failure_instead_of_api_keys(monkeypat
                            headers={'X-IRIS-Intent': 'preview-tts', 'Origin': 'http://127.0.0.1:8000'})
     assert response.status_code == 502
     message = response.json()['message']
-    assert message.startswith('Edge-TTS no produjo audio: Microsoft rechazó la conexión (HTTP 403).')
+    assert message.startswith('La voz de Microsoft no produjo audio: Microsoft rechazó la conexión (HTTP 403).')
     assert 'API key' not in message and 'NeuTTS' not in message
     assert 'SYNTHETIC' not in response.text and 'TrustedClientToken' not in response.text
 

@@ -1,11 +1,7 @@
 # Calendario de IRIS OS
 
-**Incluido en QA16.** La validación automática y la QA instalada en Windows
-tienen el alcance que registra el informe del candidato.
-
-Revisión documental: 2026-10-26. El [estado actual](../estado-actual.md) y el
-informe F11 (informe interno no distribuido) identifican la
-implementación y sus límites de validación.
+Qué versión lo incluye y qué falta por comprobar está en [Estado actual](../estado-actual.md).
+Detalle técnico: informe F11 (informe interno no distribuido).
 
 ## Abrir y consultar
 
@@ -36,7 +32,7 @@ Para un cumpleaños en esta integración, créalo en Google como evento de todo 
 día o cumpleaños, no como tarea. Iris no convierte ni modifica la tarea existente.
 Véase la [ayuda de Google sobre tareas en Calendar](https://support.google.com/calendar/answer/9901136).
 
-En fuente posterior a QA16, el botón muestra **Actualizando desde Google…**
+El botón muestra **Actualizando desde Google…**
 mientras Core confirma que la lectura sigue en curso. **Actualizar notas de IA**
 solo relee las preparaciones guardadas; no solicita eventos a Google.
 Una excepción antigua fuera del periodo visible ya no deja incompleta esa vista.

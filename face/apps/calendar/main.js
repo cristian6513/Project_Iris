@@ -62,6 +62,13 @@ export function createApp(context = {}, { fetchImpl = null, source = null,
     const connected = () => (state.data?.accounts || []).filter((account) => Array.isArray(account.granted) && account.granted.includes('calendar.read')
         && ['connected', 'partial'].includes(account.auth_state));
     const syncTargets = () => connected().filter((account) => !state.account || account.id === state.account).map((account) => account.id);
+    // A Nous calendar in use but not read since IRIS started: «Actualizar» reads it (Conexiones · Cuenta de Nous).
+    const nousPending = () => !state.account && state.data?.nous_unread === true;
+    const withNous = () => nousPending() || connected().some((account) => account.source === 'nous');
+    const accountName = (account, fallback = 'Cuenta de Google') => {
+        const name = account?.label || account?.email || fallback;
+        return account?.source === 'nous' ? `${name} · Nous` : name;
+    };
     const allEvents = () => renderedEvents;
     const dayEvents = (day) => renderedDays.get(day) || [];
     const activeRange = () => ({ ...viewRange(state.date, state.view), time_zone: state.zone });
@@ -137,15 +144,16 @@ export function createApp(context = {}, { fetchImpl = null, source = null,
     }
 
     async function sync() {
-        if (state.syncing || disposed || !syncTargets().length) return;
+        if (state.syncing || disposed || (!syncTargets().length && !nousPending())) return;
         state.syncing = true; state.notice = ''; render();
         try {
-            const accountIds = syncTargets();
+            // null: every account, including Nous accounts not read yet (they are not listed until read).
+            const accountIds = nousPending() ? null : syncTargets();
             const result = await call('/sync', { method: 'POST', body: { account_ids: accountIds } });
             if (disposed) return;
             state.notice = result.accepted === true
                 ? (result.errors?.length ? 'Solo se pudo solicitar la actualización de algunas cuentas. Revisa Conexiones.'
-                    : 'Actualización solicitada. Los datos guardados se mostrarán mientras Google responde.')
+                    : `Actualización solicitada. Los datos guardados se mostrarán mientras ${withNous() ? 'responden las cuentas' : 'Google responde'}.`)
                 : 'No se pudo solicitar la actualización. Revisa el estado de las cuentas en Conexiones.';
             await consumer.read(activeRange());
         } catch (error) {
@@ -269,7 +277,7 @@ export function createApp(context = {}, { fetchImpl = null, source = null,
         for (const account of state.data?.accounts || []) {
             const own = calendars.filter((calendar) => calendar.account_id === account.id);
             const group = el('div', 'calendar-group');
-            group.append(el('p', 'account-label', account.label || account.email || 'Cuenta de Google'));
+            group.append(el('p', 'account-label', accountName(account)));
             if (!own.length) group.append(el('small', 'account-state', account.auth_state === 'reauth_required' ? 'Hay que reconectar esta cuenta.'
                 : !account.granted?.includes('calendar.read') ? 'Sin permiso de Calendario.' : 'Todavía no hay calendarios guardados.'));
             for (const calendar of own) {
@@ -332,13 +340,14 @@ export function createApp(context = {}, { fetchImpl = null, source = null,
         const account = el('select', 'account-select', '', 'account-select'); account.setAttribute('aria-label', 'Filtrar por cuenta');
         const all = el('option', 'account-option', 'Todas las cuentas'); all.value = ''; account.append(all);
         for (const item of state.data?.accounts || []) {
-            const option = el('option', 'account-option', item.label || item.email || 'Cuenta de Google'); option.value = item.id; account.append(option);
+            const option = el('option', 'account-option', accountName(item)); option.value = item.id; account.append(option);
         }
         account.value = state.account;
         account.addEventListener('change', () => { state.account = account.value; render(); });
         const running = connected().some(account => (!state.account || account.id === state.account) && account.sync?.state === 'running');
-        const refresh = button('sync', state.syncing ? 'Solicitando…' : running ? 'Actualizando desde Google…' : 'Actualizar desde Google', 'sync', sync,
-            { disabled: state.syncing || running || !syncTargets().length });
+        const source = withNous() ? '' : ' desde Google';
+        const refresh = button('sync', state.syncing ? 'Solicitando…' : running ? `Actualizando${source}…` : `Actualizar${source}`, 'sync', sync,
+            { disabled: state.syncing || running || (!syncTargets().length && !nousPending()) });
         tools.append(search, date, account, refresh); header.append(tools);
         return header;
     }
@@ -399,7 +408,7 @@ export function createApp(context = {}, { fetchImpl = null, source = null,
             card.append(el('p', 'event-dates', dates), el('small', 'event-zone', state.zone));
             const calendar = state.data.calendars.find((item) => item.key === current.calendar_key);
             const account = state.data.accounts.find((item) => item.id === current.account_id);
-            card.append(el('p', 'event-calendar', `${calendar?.name || 'Calendario'} · ${account?.label || account?.email || 'Google'}`));
+            card.append(el('p', 'event-calendar', `${calendar?.name || 'Calendario'} · ${accountName(account, 'Google')}`));
             if (current.location) card.append(el('p', 'event-location', current.location));
             const join = safeMeetingUrl(current.join_url);
             if (join) {
@@ -411,7 +420,10 @@ export function createApp(context = {}, { fetchImpl = null, source = null,
             if (current.declined) card.append(el('p', 'detail-declined', 'Rechazaste esta invitación: Iris no te avisará de este evento.'));
             panel.append(card);
         } else if (events.length) panel.append(el('p', 'detail-hint', 'Selecciona un evento para ver sus detalles.'));
-        panel.append(preparation.render(current || null));
+        // Preparación por IRIS reads events of Google on this PC only.
+        const fromNous = state.data?.accounts?.find((item) => item.id === current?.account_id)?.source === 'nous';
+        if (fromNous) panel.append(el('p', 'detail-hint', 'La preparación por IRIS solo está disponible para eventos de cuentas conectadas en este PC.'));
+        panel.append(preparation.render(fromNous ? null : current || null));
         return panel;
     }
 
@@ -447,11 +459,14 @@ export function createApp(context = {}, { fetchImpl = null, source = null,
                 const text = typeof warning === 'string' ? warning : warning.message;
                 if (text) status.append(el('p', 'warning', text));
             }
+            if (state.data.nous_unread === true && !(state.data.warnings || []).some((warning) => warning?.code === 'nous_pending')) {
+                status.append(el('p', 'warning', 'Hay cuentas de Nous sin leer desde que se abrió IRIS. Pulsa «Actualizar» para verlas.'));
+            }
             for (const account of state.data.accounts) {
                 const sync = account.sync?.['calendar.read'] || account.sync;
                 const at = sync?.last_success_at;
                 if (at && Number.isFinite(Date.parse(at))) status.append(el('small', 'last-sync',
-                    `${account.label || account.email || 'Google'} · Última lectura ${new Date(at).toLocaleString('es', { timeZone: state.zone })}`));
+                    `${accountName(account, 'Google')} · Última lectura ${new Date(at).toLocaleString('es', { timeZone: state.zone })}`));
             }
         }
         center.append(status);
@@ -494,7 +509,7 @@ export function createApp(context = {}, { fetchImpl = null, source = null,
         setVisibility({ visible: shown }) { visible = Boolean(shown); consumer.setVisible(visible); preparation.setVisibility(visible); },
         navigate(payload = {}) {
             if (!payload || typeof payload !== 'object') return;
-            if (typeof payload.account_id === 'string' && (!payload.account_id || /^gacc_[0-9a-f]{32}$/.test(payload.account_id))) state.account = payload.account_id;
+            if (typeof payload.account_id === 'string' && (!payload.account_id || /^(?:gacc|nacc)_[0-9a-f]{32}$/.test(payload.account_id))) state.account = payload.account_id;
             if (payload.event_id) state.query = '';
             if (validDate(payload.date)) chooseDay(payload.date, { eventId: typeof payload.event_id === 'string' ? payload.event_id : '' });
             else if (typeof payload.event_id === 'string') { state.selected = payload.event_id; render(); }

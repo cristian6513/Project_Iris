@@ -58,11 +58,11 @@ test('normalization keeps only well-formed rows and never invents a state', () =
 
 test('stopping is never stopped and an unknown run is never a success', () => {
     assert.equal(stateView('stopping').label, 'Deteniéndose');
-    assert.match(stateView('stopping').help, /No está detenida hasta que Hermes lo confirme/);
+    assert.match(stateView('stopping').help, /No está detenida hasta que el motor de IA lo confirme/);
     assert.equal(stateView('ambiguous').label, 'Sin confirmar');
     assert.notEqual(stateView('ambiguous').tone, 'ok');
-    assert.match(cancelText('stop_requested'), /Aparecerá detenida cuando Hermes lo confirme/);
-    assert.match(cancelText('not_resent'), /no sabe si Hermes llegó a recibirla/);
+    assert.match(cancelText('stop_requested'), /Aparecerá detenida cuando lo confirme/);
+    assert.match(cancelText('not_resent'), /no sabe si el motor de IA llegó a recibirla/);
     assert.match(cancelText('stop_not_accepted'), /sigue en curso/);
     assert.match(cancelText('completed'), /Ya había terminado \(Completada\)/);
 });
@@ -77,7 +77,7 @@ test('a rule is active only as Core says, and without «Permitir» it says so', 
     assert.match(view.status.help, /Permitir/);
     const paused = normalizeAutomations(payload({ rules: [{ ...RULE, enabled: false }] }));
     assert.equal(ruleView(paused.rules[0], paused).status.label, 'En pausa');
-    const broken = normalizeAutomations(payload({ rules: [{ ...RULE, problem: 'Hermes 0.21.6 no permite limitar…' }] }));
+    const broken = normalizeAutomations(payload({ rules: [{ ...RULE, problem: 'El motor de IA no permite limitar…' }] }));
     assert.equal(ruleView(broken.rules[0], broken).status.label, 'No puede ejecutarse');
     assert.match(permissionView('ask').text, /no puede preguntarte/);
 });

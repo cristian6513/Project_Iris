@@ -80,12 +80,19 @@ class DesktopHome(BaseModel):
         return self
 
 
-def default_home():
+# The chat is part of the desktop, not an app of the catalog: it can be a shortcut, never hidden.
+SHELL_SHORTCUTS = frozenset({'chat'})
+FACTORY_SHORTCUTS = {
+    1: ['theme', 'camera', 'player', 'settings', 'permissions'],  # profiles from before 2026-12
+    2: ['chat', 'calendar', 'mail', 'player', 'theme', 'store'],  # what a person uses every day
+}
+
+
+def default_home(version: int = 2):
     # Only a genuinely absent preference row receives factory shortcuts.
     return DesktopHome(
         schema='iris.desktop-home/v1', revision=0,
-        shortcuts=['theme', 'camera', 'player', 'settings', 'permissions'],
-        hidden_apps=[], order=[],
+        shortcuts=list(FACTORY_SHORTCUTS.get(version, FACTORY_SHORTCUTS[1])), hidden_apps=[], order=[],
     )
 
 
@@ -110,13 +117,13 @@ class DesktopStore(ProfileSqliteStore):
             return self.layout(conn)
 
     @staticmethod
-    def home_layout(conn):
+    def home_layout(conn, factory=default_home):
         row = conn.execute("SELECT value FROM meta WHERE key='home'").fetchone()
-        return DesktopHome.model_validate(json.loads(row[0])) if row else default_home()
+        return DesktopHome.model_validate(json.loads(row[0])) if row else factory()
 
-    def read_home(self):
+    def read_home(self, factory=default_home):
         with self._read() as conn:
-            return self.home_layout(conn)
+            return self.home_layout(conn, factory)
 
     def save_home(self, candidate: DesktopHome, known=APP_IDS):
         with self._transaction() as conn:
@@ -179,15 +186,17 @@ def validate_widgets(candidate: DesktopLayout, current: DesktopLayout, catalog=W
 def validate_home(candidate: DesktopHome, current: DesktopHome, known=APP_IDS):
     # Unavailable saved IDs remain removable; no new arbitrary app becomes runnable.
     known = set(known)
-    for name in ('shortcuts', 'hidden_apps'):
-        if set(getattr(candidate, name)) - known - set(getattr(current, name)):
+    for name, extra in (('shortcuts', SHELL_SHORTCUTS), ('hidden_apps', frozenset())):
+        if set(getattr(candidate, name)) - known - extra - set(getattr(current, name)):
             raise DesktopWidgetRequestError('Aplicación no disponible en esta versión.')
     if any(item.startswith('app:') and item[4:] not in candidate.shortcuts for item in candidate.order):
         raise DesktopWidgetRequestError('El orden contiene un acceso que no está en el inicio.')
 
 
-def create_desktop_widgets_router(home: Callable[[], Path], installed: Callable[[], tuple[dict, set]] = lambda: ({}, set())):
-    """`installed()` adds the widgets and app IDs of apps installed from the Store (F17)."""
+def create_desktop_widgets_router(home: Callable[[], Path], installed: Callable[[], tuple[dict, set]] = lambda: ({}, set()),
+                                  home_defaults: Callable[[], int] = lambda: 2):
+    """`installed()` adds the widgets and app IDs of apps installed from the Store (F17).
+    `home_defaults()` says which factory shortcuts a profile that never arranged its home has."""
     def catalogs():
         try:
             widgets, app_ids = installed()
@@ -239,7 +248,9 @@ def create_desktop_widgets_router(home: Callable[[], Path], installed: Callable[
     def read_home():
         try:
             current = store()
-            return JSONResponse((current.read_home() if current else default_home()).model_dump(by_alias=True))
+            def factory():
+                return default_home(home_defaults())
+            return JSONResponse((current.read_home(factory) if current else factory()).model_dump(by_alias=True))
         except (DesktopStoreError, ValueError, OSError, sqlite3.Error) as exc:
             return error(exc)
 

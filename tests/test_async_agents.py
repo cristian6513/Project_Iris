@@ -155,19 +155,31 @@ def test_chat_uses_active_profile_and_never_reads_local_ledger_for_remote_gatewa
 
 
 def test_slow_manual_reads_do_not_hold_snapshot_for_every_pending_task(monkeypatch, manual):
-    import time
+    """No clock: the engine never answers while the snapshot is read, so a snapshot that waited for
+    any of the requests would not come back until HANG gives up, and would find them answered."""
+    import threading
+    HANG = 60
     for number in range(10):
         manual.save('test-gateway', {'id': str(number), 'title': 'Pending', 'status': 'running'})
-    def slow(*args, **kwargs):
-        time.sleep(0.08)
+    asked, answered, engine_answers = [], [], threading.Event()
+    def never_answers(_method, path, **_kwargs):
+        asked.append(path)
+        engine_answers.wait(HANG)
+        answered.append(path)
         return {'ok': False}
-    monkeypatch.setattr(ws, '_hermes_api_request', slow)
+    monkeypatch.setattr(ws, '_hermes_api_request', never_answers)
     monkeypatch.setattr(api, 'SNAPSHOT_TIMEOUT', 0.02)
     async def check():
-        started = asyncio.get_running_loop().time()
-        result = await api.manual_snapshot(True)
-        elapsed = asyncio.get_running_loop().time() - started
-        assert elapsed < 0.2
-        assert len(result['runs']) == 10
-        assert all(run['stale'] for run in result['runs'])
+        try:
+            result = await api.manual_snapshot(True)
+            assert answered == []
+            assert len(asked) <= 4  # the rest never reached the engine
+            assert len(result['runs']) == 10
+            assert all(run['stale'] for run in result['runs'])
+            # Nor later: giving up on the snapshot cancelled the ones that were waiting their turn.
+            engine_answers.set()
+            await asyncio.get_running_loop().shutdown_default_executor()
+            assert len(asked) <= 4
+        finally:
+            engine_answers.set()  # asyncio.run waits for the threads
     asyncio.run(check())

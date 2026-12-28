@@ -1,0 +1,16 @@
+.icw-root {
+  display: flex; flex-direction: column; gap: 6px; padding: 8px;
+  font-family: var(--font-body, system-ui, sans-serif);
+  color: var(--os-text, #e8eef7);
+}
+.icw-title { font-weight: 700; font-size: 13px; }
+.icw-status { color: var(--iris-os-accent, #2ee6ff); font-size: 13px; font-weight: 600; }
+.icw-meta { font-size: 11px; color: var(--os-muted, #9aa); }
+.icw-root button {
+  align-self: start; font: inherit; font-size: 12px; cursor: pointer; padding: 4px 10px; border-radius: 8px;
+  color: inherit;
+  border: 1px solid color-mix(in srgb, var(--iris-os-accent, #2ee6ff) 40%, transparent);
+  background: color-mix(in srgb, var(--iris-os-accent, #2ee6ff) 10%, transparent);
+}
+.icw-root button:hover { background: color-mix(in srgb, var(--iris-os-accent, #2ee6ff) 22%, transparent); }
+.icw-root button:focus-visible { outline: 2px solid var(--iris-os-accent-2, #ff3fd1); outline-offset: 2px; }

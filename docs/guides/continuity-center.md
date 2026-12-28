@@ -1,4 +1,4 @@
-# Continuity Center
+# Perfiles y sesiones
 
 > Disponibilidad por versión/candidato: [Estado actual](../estado-actual.md).
 > Los resultados fechados de esta guía corresponden a aquella comprobación,
@@ -6,8 +6,8 @@
 
 [← Índice de documentación](../README.md)
 
-Continuity Center reúne perfiles y sesiones de Hermes dentro de una ventana de
-IRIS OS. No crea una segunda memoria ni una base de sesiones paralela: Hermes
+**Perfiles y sesiones** (antes «Continuity Center») reúne los perfiles y las sesiones de
+Hermes dentro de una ventana de IRIS OS. Se abre desde **Aplicaciones › Avanzado**. No crea una segunda memoria ni una base de sesiones paralela: Hermes
 sigue siendo la fuente de verdad y IRIS aporta navegación, filtros y el tema
 visual.
 
@@ -42,7 +42,7 @@ IRIS usa tres contratos públicos de Hermes:
    `X-Hermes-Session-Key` para conservar el ámbito de memoria duradera de IRIS
    aunque se cambie de conversación.
 
-Continuity Center no importa `SessionDB`, no abre `state.db` y no copia
+La app no importa `SessionDB`, no abre `state.db` y no copia
 manualmente `SOUL.md`, memoria, skills o credenciales. Los modos de clonación
 se delegan a Hermes; `--clone-from` puede copiar configuración, `.env`,
 identidad, skills y memoria. La interfaz lo advierte antes de crear el perfil.
@@ -58,7 +58,7 @@ no se duplica en otra base de sesiones.
 
 Las rutas completas del equipo tampoco se envían a la UI. Si una versión
 futura de la API publica `cwd` o `git_repo_root`, Core entrega solo el nombre de
-la carpeta y un identificador opaco. Hermes 0.20.1 no incluye esas rutas en la
+la carpeta y un identificador opaco. Hermes no incluye esas rutas en la
 proyección segura del Gateway, por lo que Workspace Explorer permanece
 limitado.
 
@@ -92,7 +92,7 @@ sean verificables y desactiva el resto. No usa archivos internos como fallback.
   copia archivos ni crea una conversación paralela propia de IRIS.
 - Workspace Explorer todavía no puede listar archivos porque el contrato
   seguro de sesiones no expone una ruta de proyecto.
-- Hermes 0.20.1 permite marcar una sesión como archivada, pero su listado
+- Hermes permite marcar una sesión como archivada, pero su listado
   estable no devuelve las archivadas. IRIS no ofrece esa acción hasta que pueda
   garantizar también su restauración.
 - Se cargan hasta 200 sesiones recientes, además de las fijadas que Hermes

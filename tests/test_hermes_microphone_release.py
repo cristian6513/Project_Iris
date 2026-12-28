@@ -1,6 +1,6 @@
 """The microphone is released when voice mode goes off (QA30 report, 2026-11-27).
 
-Windows listed Hermes' python.exe as «Actualmente en uso» while Iris sat idle: Hermes 0.23.3's
+Windows listed Hermes' python.exe as «Actualmente en uso» while Iris sat idle: Hermes 0.23.3's (and 1.0.0's)
 recorder keeps its input stream open for its lifetime, and voice.toggle off only cancelled it.
 The IRIS patch release-microphone-on-voice-off (scripts/runtime_sources.json) closes it. These
 tests run the real Hermes files, written from the pinned source archive with the build's own
@@ -28,14 +28,16 @@ from core.hermes_wake import HermesWakeRuntime
 ROOT = Path(__file__).resolve().parents[1]
 HARNESS = Path(__file__).resolve().parent / "fixtures" / "hermes_microphone_harness.py"
 PATCH_ID = "release-microphone-on-voice-off"
-# What the harness imports, plus the toggle handler it compiles alone.
+# What the harness imports, plus the toggle handler it compiles alone. Hermes 1.0.0 moved the
+# recorder and the wake detector from tools/ to speech/ (traced on the full 1.0.0 tree, 2026-12-08).
 HERMES_FILES = (
-    "hermes_cli/__init__.py", "hermes_cli/voice.py", "hermes_constants.py",
+    "hermes_cli/__init__.py", "hermes_cli/stale_modules.py", "hermes_cli/voice.py", "hermes_constants.py",
     "hermes_platform/__init__.py", "hermes_platform/host/__init__.py",
     "hermes_platform/host/darwin_pci.py", "hermes_platform/host/facts.py",
     "hermes_platform/host/runtime.py", "pm/__init__.py", "pm/extras.py",
-    "tools/__init__.py", "tools/voice_mode.py", "tools/voice_mode_transcript.py",
-    "tools/wake_word.py", "tools/wake_word_engines.py", "tui_gateway/methods_voice.py",
+    "speech/__init__.py", "speech/voice/__init__.py", "speech/voice/mode.py",
+    "speech/voice_mode_transcript.py", "speech/wake_word/__init__.py", "speech/wake_word/engines.py",
+    "speech/wake_word/listener.py", "tui_gateway/methods_voice.py",
 )
 
 
@@ -50,13 +52,13 @@ def _hermes_source():
     return module
 
 
-def test_the_patch_is_pinned_to_hermes_0233_voice_files():
+def test_the_patch_is_pinned_to_hermes_100_voice_files():
     pin = _pin()
-    assert (pin["version"], pin["revision"]) == ("0.23.3", "caafe5389ae585ef77387a962aee05b1bcf17029")
+    assert (pin["version"], pin["revision"]) == ("1.0.0", "2e0157dd930767521e3f9ed1a7f61a7b59a0576d")
     patch = next(item for item in pin["source_patches"] if item["id"] == PATCH_ID)
     assert {item["path"]: item["sha256"] for item in patch["files"]} == {
-        "hermes_cli/voice.py": "54275dbdd02126407e1dec79296a831c664cb78ca17009677d871abe122f339f",
-        "tui_gateway/methods_voice.py": "a65b73284aae8fd96abb3e6807d8955cceeed303abf23535ad6fd418dae6bf39",
+        "hermes_cli/voice.py": "571f707084a164686f88d11b55111004adbfcc53b136986974b672e9150359b2",
+        "tui_gateway/methods_voice.py": "6cfacb5af650c255669b66fb42953bb4cbed25bd7ebaceee94ae00d751c12cf6",
     }
     assert "macOS" in patch["reason"] and "Drop it when upstream" in patch["reason"]
     _hermes_source()._validate_patches(pin)
@@ -97,7 +99,7 @@ def hermes_runs(tmp_path_factory):
     return runs
 
 
-def test_upstream_0233_keeps_the_microphone_open_after_voice_off(hermes_runs):
+def test_upstream_100_keeps_the_microphone_open_after_voice_off(hermes_runs):
     run = hermes_runs["upstream"]
     assert run["vad_take"]["open_after_off"] == 1  # what Windows reported as «en uso»
     assert run["vad_take"]["recorder_dropped"] is False

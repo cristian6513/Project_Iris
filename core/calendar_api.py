@@ -5,7 +5,6 @@ from __future__ import annotations
 from typing import Callable
 
 from fastapi import APIRouter, Depends, HTTPException
-from fastapi.exception_handlers import request_validation_exception_handler
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.routing import APIRoute
@@ -16,6 +15,7 @@ from core.calendar_service import CalendarService
 from core.google_api import require_local_peer
 from core.google_connections import GoogleServiceError
 from core.google_contracts import ERRORS
+from core.safe_errors import invalid_request
 
 _PRIVATE = {"Cache-Control": "no-store, private"}
 
@@ -30,7 +30,7 @@ class _PrivateRoute(APIRoute):
             try:
                 response = await handler(request)
             except RequestValidationError as exc:
-                response = await request_validation_exception_handler(request, exc)
+                response = await invalid_request(request, exc)
             except HTTPException as exc:
                 exc.headers = {**(exc.headers or {}), **_PRIVATE}
                 raise

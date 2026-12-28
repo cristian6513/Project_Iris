@@ -439,6 +439,51 @@ def test_another_process_lock_has_a_bounded_timeout(library):
         process.close()
 
 
+def _refuse_lock_byte(lock, attempts, *, other_process_wrote):
+    """A first lock byte refused like Windows does when another process locks byte 0."""
+
+    def refuse(handle):
+        attempts.append(handle)
+        if other_process_wrote:
+            with lock.open("ab") as other:
+                other.write(b"0")
+        raise PermissionError(errno.EACCES, os.strerror(errno.EACCES))
+
+    return refuse
+
+
+def test_second_creator_of_a_new_lock_file_still_takes_the_lock(library, monkeypatch):
+    lock, attempts = library / ".animation-store.lock", []
+    monkeypatch.setattr(
+        store, "_write_lock_byte", _refuse_lock_byte(lock, attempts, other_process_wrote=True)
+    )
+    with store._store_lock(library, 1):
+        with pytest.raises(store.AnimationStoreError) as error:
+            with store._store_lock(library, 0.05):
+                pass
+        assert error.value.status_code == 409
+    assert len(attempts) == 1
+    # Unbuffered: the refused byte cannot be written again by seek() or close().
+    assert isinstance(attempts[0], io.FileIO)
+    assert lock.read_bytes() == b"0"
+    result = store.AnimationStore(library).save_upload(io.BytesIO(glb()), "new.glb", "wave")
+    assert result.changed and result.revision == 1 and len(attempts) == 1
+
+
+def test_refused_byte_on_a_still_empty_lock_file_keeps_failing(library, monkeypatch):
+    lock, attempts = library / ".animation-store.lock", []
+    monkeypatch.setattr(
+        store, "_write_lock_byte", _refuse_lock_byte(lock, attempts, other_process_wrote=False)
+    )
+    before = snapshot(library)
+    with pytest.raises(store.AnimationStoreError) as error:
+        store.AnimationStore(library).save_upload(io.BytesIO(glb()), "new.glb", "wave")
+    assert error.value.status_code == 503
+    assert isinstance(error.value.__cause__, PermissionError)
+    assert len(attempts) == 1 and lock.read_bytes() == b""
+    assert snapshot(library) == before
+
+
 def test_deferred_cleanup_keeps_published_versions_and_factory_files(library):
     abandoned = library / ".animation-upload-abandoned.tmp"
     fresh = library / ".animation-upload-active.tmp"

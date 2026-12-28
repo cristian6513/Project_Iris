@@ -2,8 +2,7 @@
 
 [← Índice](../README.md) · [Conectar Google](google-connections.md)
 
-Revisión documental: **2026-10-26**. Correo está incluido en QA16; la validación
-instalada y con cuentas reales sigue el alcance del informe de ese candidato.
+Qué versión lo incluye y qué falta por comprobar está en [Estado actual](../estado-actual.md).
 
 Abre **Apps → Correo**. La ventana sigue el diseño de Iris: carpetas y cuentas a
 la izquierda, mensajes al centro y detalle a la derecha. En ventanas estrechas
@@ -79,7 +78,7 @@ están en la copia inicial, aunque sí existan en Gmail.
   La lectura automática de Google se configura por separado en Conexiones.
 - Las rutas de Correo solo responden a este equipo y se sirven sin caché HTTP.
 
-En fuente posterior a QA16, la lista indica si la actualización automática está
+La lista indica si la actualización automática está
 apagada, activa para todas las cuentas seleccionadas o solo para algunas, junto
 con su última lectura correcta. **Configurar actualización automática** abre
 Conexiones: no activa nada por sí mismo. Allí se puede autorizar una lectura cada

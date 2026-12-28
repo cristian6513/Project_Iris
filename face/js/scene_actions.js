@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import { ROOM_HOTSPOTS, getHotspotForAction } from './room_hotspots.js?v=30';
 import { getRoomActionCommand } from './room_actions.js?v=30';
 import { BOOK, CONJURED_BOOK, CONJURED_TABLET, ConjuredProp, HandProp, HeldProps } from './hand_prop.js';
-import { TeleportEffect } from './teleport_effect.js?v=2';
+import { TeleportEffect } from './teleport_effect.js?v=3';
 
 function lerpAngle(from, to, t) {
     const delta = Math.atan2(Math.sin(to - from), Math.cos(to - from));
@@ -288,10 +288,18 @@ export class SceneActionManager {
         });
     }
 
-    /** Link the shaders of the jump while the page loads: they would stall its first frame. */
-    prepareTeleport(renderer, camera) {
+    /**
+     * Link the shaders of the jump while the page loads: they would stall its first frame. With
+     * `request` (requestClippedShaders in shader_warmup.js) they are only asked for: call again later.
+     */
+    prepareTeleport(renderer, camera, request = null) {
         const group = this.avatar?.avatar?.group;
         if (!group || !renderer || !camera) return;
+        if (request) {
+            const { plane } = this.teleportEffect;
+            this.teleportEffect.prepare(group, () => request(renderer, group, camera, this.scene, plane));
+            return;
+        }
         const target = new THREE.WebGLRenderTarget(4, 4);
         const previous = renderer.getRenderTarget();
         this.teleportEffect.prepare(group, () => {
@@ -338,6 +346,7 @@ export class SceneActionManager {
         this.currentAction = opts.actionName || roomAction?.id || hotspot.id;
         this.currentRoomAction = roomAction || this.currentRoomAction;
         if (roomAction) this._setActionLookAt(roomAction);
+        this.idleSystem?.prepare?.(roomAction?.animationName);   // loaded by the time she gets there
         this.isMoving = false;
         if (this.hotspotTransition?.elapsed > 0) this._atSpot = null; // she had already left it
         // Into a spot she can't walk onto she leaves as she is, seated or not: no getting up.

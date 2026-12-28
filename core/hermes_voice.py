@@ -2,12 +2,21 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 import uuid
 from collections import deque
 from collections.abc import Callable
 from typing import Any
 
+from core.safe_errors import told
+
+logger = logging.getLogger("IRIS.hermes_voice")
 MAX_PARTIAL_CHARS = 4096
+
+
+def _reason(exc: Exception) -> str:
+    """IRIS' own sentences (``RuntimeError`` here and in core.hermes_wake); anything else, a next step."""
+    return told(logger, exc, "El motor de voz falló. Espera un momento y vuelve a intentarlo.", own=(RuntimeError,))
 
 
 def partial_text(payload: dict[str, Any]) -> str:
@@ -72,7 +81,7 @@ class ManualVoiceCapture:
         if self.busy or self._lock.locked():
             raise RuntimeError("El micrófono manual ya está ocupado.")
         if self.runtime.state in {"arming", "detected", "recording", "transcribing", "processing"}:
-            raise RuntimeError("Hermes está usando la voz; termina esa intervención primero.")
+            raise RuntimeError("Iris ya está usando la voz; espera a que termine.")
         async with self._lock:
             self.generation += 1
             self.client_id = client_id
@@ -94,16 +103,16 @@ class ManualVoiceCapture:
                     await self.runtime._emit("wake.resumed", self.runtime.snapshot())
                 enabled = await self.rpc("voice.toggle", {"action": "on"})
                 if enabled.get("enabled") is not True:
-                    raise RuntimeError("Hermes no confirmó el modo de voz.")
+                    raise RuntimeError("El motor de voz no confirmó que esté listo.")
                 if still_allowed is None or still_allowed():
                     result = await self.rpc("voice.record", {"action": "start"})
                     if result.get("status") != "recording":
-                        raise RuntimeError("Hermes no pudo iniciar la grabación: " + str(result.get("reason") or result.get("status") or "respuesta desconocida"))
+                        raise RuntimeError("No se pudo iniciar la grabación: " + str(result.get("reason") or result.get("status") or "respuesta desconocida"))
                     if self.state == "arming":
                         self.state = "recording"
                     self._timer = asyncio.create_task(self._expire(self.capture_id), name="IRIS-manual-voice-limit")
             except Exception as exc:
-                self.error = str(exc)
+                self.error = _reason(exc)
                 await self._release(reset_transport=True)
                 raise
             if still_allowed is not None and not still_allowed():
@@ -133,11 +142,11 @@ class ManualVoiceCapture:
             try:
                 result = await self.rpc("voice.record", {"action": "stop"})
                 if result.get("status") != "stopped":
-                    raise RuntimeError("Hermes no confirmó el cierre de la captura.")
+                    raise RuntimeError("El motor de voz no confirmó que la grabación terminó.")
                 if self.state == "stopping":
                     self.state = "transcribing"
             except Exception as exc:
-                self.error = str(exc)
+                self.error = _reason(exc)
                 await self._release(reset_transport=True)
                 raise
             await self.publish()
@@ -170,12 +179,12 @@ class ManualVoiceCapture:
         self.resume_wake = False
         try:
             if not self.runtime.running:
-                raise RuntimeError("El servicio de voz de Hermes no está conectado.")
+                raise RuntimeError("El motor de voz no está conectado.")
             result = await self.rpc("voice.toggle", {"action": "off"})
             if result.get("enabled") is not False:
-                raise RuntimeError("Hermes no confirmó la liberación del micrófono.")
+                raise RuntimeError("El motor de voz no confirmó que soltó el micrófono.")
         except Exception as exc:
-            self.error = self.error or str(exc)
+            self.error = self.error or _reason(exc)
             reset_transport = True
             resume = False
         if reset_transport:
@@ -184,7 +193,8 @@ class ManualVoiceCapture:
                 await self.runtime.close()
             except Exception as exc:
                 self.state = "unknown"
-                self.error = f"No se pudo confirmar el cierre del micrófono: {exc}"
+                self.error = told(logger, exc, "No pude confirmar que el micrófono se cerró. Cierra IRIS por "
+                                               "completo si quieres estar seguro.")
                 await self.publish()
                 raise RuntimeError(self.error) from exc
         elif resume:
@@ -192,7 +202,7 @@ class ManualVoiceCapture:
                 result = await self.rpc("wake.resume", {})
                 self.runtime.listening = bool(result.get("resumed"))
             except Exception as exc:
-                self.error = str(exc)
+                self.error = _reason(exc)
                 self.runtime.listening = False
         self.runtime.state = "listening" if self.runtime.listening else "off"
         self.state = "error" if self.error else "off"
@@ -226,7 +236,7 @@ class ManualVoiceCapture:
                 if status == "transcribing":
                     self.state = "transcribing"
                 elif status == "idle":
-                    self.error = "Hermes no devolvió una transcripción. Revisa el micrófono y el proveedor STT."
+                    self.error = "No llegó el texto de lo que dijiste. Revisa el micrófono y el proveedor de voz a texto."
                     await self._release()
                     return True
                 # A delayed 'listening' event must not reopen a stopped capture.
@@ -234,7 +244,7 @@ class ManualVoiceCapture:
                 return True
             text = str(payload.get("text") or "").strip()
             if not text or payload.get("stop_phrase") or payload.get("no_speech_limit"):
-                self.error = "Grabación detenida." if payload.get("stop_phrase") else "Hermes no detectó una orden de voz."
+                self.error = "Grabación detenida." if payload.get("stop_phrase") else "No se oyó ninguna orden."
                 await self._release()
                 return True
             self._clear_timer()
@@ -251,7 +261,7 @@ class ManualVoiceCapture:
                 if result.get("enabled") is not False:
                     raise RuntimeError("No se confirmó el cierre del micrófono.")
             except Exception as exc:
-                self.error = str(exc)
+                self.error = _reason(exc)
                 await self._release(reset_transport=True)
                 return True
             await self.publish()
@@ -263,7 +273,7 @@ class ManualVoiceCapture:
                 })
         except Exception as exc:
             if generation == self.generation:
-                self.error = f"No se pudo enviar la transcripción: {exc}"
+                self.error = told(logger, exc, "Te oí, pero no pude enviar lo que dijiste. Vuelve a intentarlo.")
         finally:
             async with self._lock:
                 # A disconnected service may have already admitted a new take

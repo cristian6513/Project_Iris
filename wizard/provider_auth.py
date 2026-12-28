@@ -33,8 +33,8 @@ MESSAGES = {
         "tu cuenta, y vuelve a intentarlo."
     ),
     "unsupported_runtime": (
-        "Esta instalación de Hermes no ofrece el flujo gráfico necesario. Revisa su "
-        "instalación y compatibilidad con Iris."
+        "Esta versión del motor de IA no ofrece este inicio de sesión. Actualiza el motor "
+        "o usa una API key."
     ),
     "device_disabled": (
         "Activa el inicio de sesión por código de dispositivo en la seguridad de tu cuenta "
@@ -47,9 +47,9 @@ MESSAGES = {
         "No se encontró una sesión compatible. Este proveedor todavía necesita su "
         "herramienta oficial para iniciar sesión."
     ),
-    "not_installed": "Instala Hermes desde el wizard antes de conectar tu cuenta.",
+    "not_installed": "Instala el motor de IA desde Configuración antes de conectar tu cuenta.",
     "not_persisted": (
-        "Hermes terminó, pero no se encontró la credencial del proveedor. Vuelve a intentarlo."
+        "El inicio de sesión terminó, pero no se guardó la cuenta del proveedor. Vuelve a intentarlo."
     ),
 }
 # The packaged runtime cannot install or replace Hermes; only Iris repairs it.
@@ -62,11 +62,11 @@ PACKAGED_MESSAGES = {
 }
 EXTERNAL_HINTS = {
     "anthropic": (
-        "Hermes todavía delega el acceso de Claude a su herramienta de autenticación. "
-        "Puedes usar una sesión ya configurada en Hermes o elegir API key en esta pantalla."
+        "Para Claude, el motor de IA todavía usa la herramienta oficial de Anthropic. "
+        "Puedes usar una sesión que ya tengas allí o elegir API key en esta pantalla."
     ),
     "qwen-oauth": (
-        "Esta versión de Hermes reutiliza una sesión de Qwen CLI. Si ya iniciaste sesión "
+        "Esta versión del motor de IA usa una sesión de Qwen CLI. Si ya iniciaste sesión "
         "allí, pulsa Comprobar sesión. También puedes elegir Alibaba (Qwen Cloud) con API "
         "key."
     ),

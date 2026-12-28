@@ -7,7 +7,7 @@ const THREE=await import(threeUrl);
 const emotionsUrl=new URL('../../face/js/emotions.js',import.meta.url).href;
 const src=fs.readFileSync(new URL('../../face/js/micro_life.js',import.meta.url),'utf8').replace("from 'three'",`from '${threeUrl}'`)
     .replace(/from '\.\/emotions\.js(\?v=\d+)?'/,`from '${emotionsUrl}'`);
-const {MicroLife}=await import('data:text/javascript;base64,'+Buffer.from(src).toString('base64'));
+const {MicroLife,DEFAULT_TUNABLES}=await import('data:text/javascript;base64,'+Buffer.from(src).toString('base64'));
 function fixture(){
  const bone=new THREE.Bone();bone.name='hips';
  const micro=Object.create(MicroLife.prototype);micro._baseQuats=new Map();
@@ -74,4 +74,17 @@ test('rig commit clears old MicroLife bones and look target while preserving its
  assert.equal(next.avatar.microLifeOwnsBlink,true);assert.equal(next.avatar.microLifeOwnsBreathing,true);
  const previous=bone.quaternion.clone();micro.beginFrame();
  assert.ok(bone.quaternion.angleTo(previous)<1e-7,'retired bones cannot receive another presence write');
+});
+test('no blink, nor its double, starts while a pulse holds an eyelid: the wink stays a wink',()=>{
+ // 2026-12-17: a blink and its double landed in the heart's wink and closed both eyes.
+ const values={};
+ const avatar={eyelidsHeld:true,vrm:{expressionManager:{setValue:(n,v)=>{values[n]=v;}}}};
+ const micro=Object.create(MicroLife.prototype);
+ Object.assign(micro,{t:{...DEFAULT_TUNABLES},avatarManager:{avatar},state:'idle',_timeToNextBlink:0.05,
+  _blinkExpressionNames:{mode:'lr',left:'blinkLeft',right:'blinkRight'},
+  _blinkL:{value:0,phase:'wait',t:0},_blinkR:{value:0,phase:'wait',t:0}});
+ let closed=0;const run=(frames)=>{for(let i=0;i<frames;i++){micro._updateBlinks(1/60);closed=Math.max(closed,values.blinkLeft);}};
+ run(90);assert.equal(closed,0,'the other eye stays open through the wink');
+ avatar.eyelidsHeld=false;run(30);assert.equal(closed,0,'nor blinks the moment it lets go');
+ run(30);assert.ok(closed>0.9,'and then she blinks as before');
 });

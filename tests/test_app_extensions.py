@@ -11,7 +11,7 @@ from core.app_builder import builder_guides, create_draft, pack_draft
 from core.app_extensions import AppExtensions
 from core.app_package_tool import inspect_package
 from core.app_packages import PackageError, check_package, open_store
-from core.app_extension_files import SkillChange, encode_files
+from core.app_extension_files import SkillChange, encode_files, read_tree, write_tree
 from core.widget_catalog import APP_IDS, ICON_NAMES
 
 
@@ -130,29 +130,225 @@ def test_full_worker_actions_skill_update_uninstall_and_data_retention(tmp_path)
     asyncio.run(scenario())
 
 
-def test_foreign_and_edited_skills_are_preserved(tmp_path):
+def _guide(hermes):
+    return hermes / 'skills/iris-app-contador/SKILL.md'
+
+
+def _kept(home):
+    """Every guide saved in the profile: {folder: {file: bytes}}."""
+    root = home / 'guias-cambiadas/iris-app-contador'
+    assert not root.exists() or not [path for path in root.iterdir() if path.name.startswith('.')]
+    return {folder.name: read_tree(folder, home) for folder in root.iterdir()} if root.exists() else {}
+
+
+def _locks(hermes):
+    record = json.loads((hermes / 'skills/.usage.json').read_text('utf-8'))
+    return {name for name, row in record.items() if row.get('locked')}
+
+
+@pytest.mark.parametrize('foreign', [
+    {'SKILL.md': b'foreign skill'}, {'SKILL.md': SKILL.replace(b'iris-app-contador', b'otra')}, {'notas.md': b'mine'},
+    {'SKILL.md': b'---\ndescription: x\n---\nSay iris-app-contador\n'},
+])
+def test_a_folder_that_is_not_the_apps_guide_is_preserved_and_said(tmp_path, foreign):
     async def scenario():
         home, hermes = tmp_path / 'iris', tmp_path / 'hermes'
-        skill = hermes / 'skills/iris-app-contador/SKILL.md'
-        skill.parent.mkdir(parents=True)
-        skill.write_bytes(b'foreign skill')
+        write_tree(_guide(hermes).parent, foreign, hermes)
         manager = AppExtensions(lambda: home, hermes_home=lambda: hermes)
-        with pytest.raises(PackageError, match='conserv'):
+        with pytest.raises(PackageError, match='no es de esta app. Se conservó'):
             await manager.install(package(), expected=None)
-        assert skill.read_bytes() == b'foreign skill'
+        assert read_tree(_guide(hermes).parent, hermes) == foreign and _kept(home) == {}
         assert open_store(home).list() == []
-        skill.unlink()
-        skill.parent.rmdir()
-        first = await manager.install(package(), expected=None)
-        skill.write_bytes(SKILL + b'\nPersonal edit\n')
-        with pytest.raises(PackageError, match='modificada'):
-            await manager.install(package(), expected=first['installation'])
-        assert open_store(home).get('contador')['installation'] == first['installation']
-        removed = await manager.uninstall('contador')
-        assert removed['warnings'] and skill.read_bytes().endswith(b'Personal edit\n')
-        assert manager.registry.catalog() == []
         await manager.close()
     asyncio.run(scenario())
+
+
+def test_a_guide_the_ai_changed_never_stops_an_update(tmp_path):
+    async def scenario():
+        home, hermes = tmp_path / 'iris', tmp_path / 'hermes'
+        manager = AppExtensions(lambda: home, hermes_home=lambda: hermes)
+        first = await manager.install(package(), expected=None)
+        assert 'warnings' not in first and _locks(hermes) == {'iris-app-contador'}
+        changed = {'SKILL.md': SKILL + b'\nLearnt by the AI\n', 'references/pitfalls.md': b'more'}
+        _guide(hermes).write_bytes(changed['SKILL.md'])
+        (_guide(hermes).parent / 'references').mkdir()
+        (_guide(hermes).parent / 'references/pitfalls.md').write_bytes(changed['references/pitfalls.md'])
+        new = SKILL + b'\nVersion 2\n'
+        second = await manager.install(package(skill=new), expected=first['installation'])
+        assert read_tree(_guide(hermes).parent, hermes) == {'SKILL.md': new}
+        assert list(_kept(home).values()) == [changed]
+        (warning,) = second['warnings']
+        assert 'IRIS puso la nueva' in warning and str(home / 'guias-cambiadas/iris-app-contador') in warning
+        assert 'por ti' not in warning
+        third = await manager.install(package(skill=new), expected=second['installation'])
+        assert 'warnings' not in third and len(_kept(home)) == 1 and _locks(hermes) == {'iris-app-contador'}
+        assert [path.name for path in (hermes / 'skills').iterdir() if not path.name.startswith('.usage')] == ['iris-app-contador']
+        await manager.close()
+    asyncio.run(scenario())
+
+
+def test_a_guide_somebody_deleted_is_put_back_by_the_update(tmp_path):
+    async def scenario():
+        home, hermes = tmp_path / 'iris', tmp_path / 'hermes'
+        manager = AppExtensions(lambda: home, hermes_home=lambda: hermes)
+        first = await manager.install(package(), expected=None)
+        _guide(hermes).unlink()
+        second = await manager.install(package(), expected=first['installation'])  # the empty folder is no conflict
+        assert _guide(hermes).read_bytes() == SKILL and 'warnings' not in second
+        _guide(hermes).unlink()
+        _guide(hermes).parent.rmdir()
+        await manager.install(package(), expected=second['installation'])
+        assert _guide(hermes).read_bytes() == SKILL and _kept(home) == {}
+        _guide(hermes).unlink()
+        _guide(hermes).parent.rmdir()
+        assert 'warnings' not in await manager.uninstall('contador')
+        await manager.close()
+    asyncio.run(scenario())
+
+
+def test_uninstalling_takes_a_changed_guide_away_and_keeps_a_copy(tmp_path):
+    async def scenario():
+        home, hermes = tmp_path / 'iris', tmp_path / 'hermes'
+        manager = AppExtensions(lambda: home, hermes_home=lambda: hermes)
+        await manager.install(package(), expected=None)
+        _guide(hermes).write_bytes(SKILL + b'\nLearnt by the AI\n')
+        removed = await manager.uninstall('contador')
+        assert not _guide(hermes).parent.exists() and manager.registry.catalog() == []
+        assert list(_kept(home).values()) == [{'SKILL.md': SKILL + b'\nLearnt by the AI\n'}]
+        assert 'IRIS la quitó' in removed['warnings'][0] and _locks(hermes) == set()
+        again = await manager.install(package(), expected=None)
+        assert again['version'] == '1.0.0' and 'warnings' not in again and _locks(hermes) == {'iris-app-contador'}
+        await manager.close()
+    asyncio.run(scenario())
+
+
+@pytest.mark.parametrize('left', [SKILL + b'\nLearnt by the AI\n', SKILL, SKILL.replace(b'description: Con', b'description: "Con'),
+                                  SKILL.replace(b'\n', b'\r\n') + b'x'])
+def test_a_guide_an_earlier_iris_left_behind_does_not_stop_a_new_install(tmp_path, left):
+    async def scenario():
+        home, hermes = tmp_path / 'iris', tmp_path / 'hermes'
+        write_tree(_guide(hermes).parent, {'SKILL.md': left}, hermes)
+        manager = AppExtensions(lambda: home, hermes_home=lambda: hermes)
+        row = await manager.install(package(), expected=None)
+        assert _guide(hermes).read_bytes() == SKILL
+        assert list(_kept(home).values()) == ([] if left == SKILL else [{'SKILL.md': left}])
+        assert bool(row.get('warnings')) == (left != SKILL)
+        await manager.close()
+    asyncio.run(scenario())
+
+
+def test_apps_an_earlier_iris_installed_get_their_lock_with_the_first_reconcile(tmp_path):
+    async def scenario():
+        home, hermes = tmp_path / 'iris', tmp_path / 'hermes'
+        manager = AppExtensions(lambda: home, hermes_home=lambda: hermes)
+        await manager.install(package(), expected=None)
+        await manager.close()
+        (hermes / 'skills/.usage.json').write_text('{"iris-app-contador": {"use_count": 4}, "suya": {"pinned": true}}', 'utf-8')
+        later = AppExtensions(lambda: home, hermes_home=lambda: hermes)
+        await later.reconcile()
+        assert json.loads((hermes / 'skills/.usage.json').read_text('utf-8')) == {
+            'iris-app-contador': {'use_count': 4, 'locked': True}, 'suya': {'pinned': True}}
+        await later.close()
+    asyncio.run(scenario())
+
+
+def test_a_damaged_engine_record_stops_neither_the_store_nor_an_install(tmp_path):
+    async def scenario():
+        home, hermes = tmp_path / 'iris', tmp_path / 'hermes'
+        (hermes / 'skills').mkdir(parents=True)
+        (hermes / 'skills/.usage.json').write_text('{', 'utf-8')
+        manager = AppExtensions(lambda: home, hermes_home=lambda: hermes)
+        await manager.install(package(), expected=None)
+        await manager.reconcile()
+        assert _guide(hermes).read_bytes() == SKILL and (hermes / 'skills/.usage.json').read_text('utf-8') == '{'
+        await manager.uninstall('contador')
+        assert not _guide(hermes).parent.exists()
+        await manager.close()
+    asyncio.run(scenario())
+
+
+def _cut(tmp_path, monkeypatch, step):
+    """An update of an app whose guide the AI had changed, cut at ``step`` as if IRIS had been killed."""
+    from core import app_extensions as module
+    from core.app_packages import AppPackageStore
+
+    class Killed(BaseException):
+        pass
+
+    def kill(*args, **kwargs):
+        raise Killed
+    home, hermes = tmp_path / 'iris', tmp_path / 'hermes'
+    changed, new = SKILL + b'\nLearnt by the AI\n', SKILL + b'\nVersion 2\n'
+
+    async def scenario():
+        manager = AppExtensions(lambda: home, hermes_home=lambda: hermes)
+        first = await manager.install(package(), expected=None)
+        _guide(hermes).write_bytes(changed)
+        with monkeypatch.context() as patch:
+            # A killed process recovers nothing on its way out.
+            patch.setattr(module.SkillChange, 'recover', kill)
+            patch.setattr(manager, '_reconcile', lambda: asyncio.sleep(0))
+            if step == 'before the database':
+                patch.setattr(AppPackageStore, 'install', kill)
+            with pytest.raises(Killed):
+                await manager.install(package(skill=new), expected=first['installation'])
+        await manager.close()
+        return first
+    return home, hermes, changed, new, asyncio.run(scenario())
+
+
+@pytest.mark.parametrize('damage', ['', 'half deleted', 'half written', 'written meanwhile'])
+@pytest.mark.parametrize('step', ['before the database', 'after the database'])
+def test_an_update_cut_halfway_always_ends_and_loses_nothing(tmp_path, monkeypatch, step, damage):
+    home, hermes, changed, new, first = _cut(tmp_path, monkeypatch, step)
+    done = step == 'after the database'
+    backup = next(path for path in (hermes / 'skills').iterdir() if '-backup-' in path.name)
+    assert _guide(hermes).read_bytes() == new and (backup / 'SKILL.md').read_bytes() == changed
+    if damage == 'half deleted':  # the cut came while the copy was being removed
+        (backup / 'SKILL.md').unlink()
+    elif damage == 'half written':
+        _guide(hermes).write_bytes(new[:20])
+    elif damage == 'written meanwhile':
+        _guide(hermes).write_bytes(b'something else')
+
+    async def later():
+        manager = AppExtensions(lambda: home, hermes_home=lambda: hermes)
+        await manager.reconcile()
+        row = open_store(home).get('contador')
+        assert (row['installation'] != first['installation']) == done and open_store(home).changes() == []
+        assert read_tree(_guide(hermes).parent, hermes) == {'SKILL.md': new if done else changed}
+        assert [path.name for path in (hermes / 'skills').iterdir() if not path.name.startswith('.usage')] == ['iris-app-contador']
+        saved = [files['SKILL.md'] for files in _kept(home).values()]
+        assert changed in saved and (b'something else' in saved) == (damage == 'written meanwhile')
+        # And the next update works, whatever happened.
+        await manager.install(package(skill=SKILL + b'\nVersion 3\n'), expected=row['installation'])
+        assert _guide(hermes).read_bytes().endswith(b'Version 3\n')
+        await manager.close()
+    asyncio.run(later())
+
+
+def test_an_app_that_cannot_be_recovered_does_not_hide_the_others(tmp_path, monkeypatch):
+    home, hermes, *_ = _cut(tmp_path, monkeypatch, 'after the database')
+
+    async def later():
+        manager = AppExtensions(lambda: home, hermes_home=lambda: hermes)
+        with monkeypatch.context() as patch:
+            def refuse(self, committed, keep=None):
+                raise ValueError('El componente contiene enlaces.')
+            patch.setattr(SkillChange, 'recover', refuse)
+            other = copy.deepcopy(MANIFEST)
+            other.update(id='otra', name='Otra', extension={**MANIFEST['extension'], 'skill': False})
+            await manager.reconcile()
+            assert {op['app'] for op in manager.registry.catalog()} == {'contador'}
+            await manager.install(package(manifest=other), expected=None)
+            assert {op['app'] for op in manager.registry.catalog()} == {'contador', 'otra'}
+            row = open_store(home).get('contador')
+            with pytest.raises(PackageError, match='a medias'):
+                await manager.install(package(), expected=row['installation'])
+        await manager.reconcile()
+        assert open_store(home).changes() == []
+        await manager.close()
+    asyncio.run(later())
 
 
 @pytest.mark.parametrize('committed', [False, True])
@@ -364,7 +560,10 @@ def test_store_api_exposes_components_and_pins_manual_calls_to_the_installation(
         finally:
             await manager.close()
     server = FastAPI(lifespan=lifespan)
-    server.include_router(create_app_packages_router(lambda: home, bundled_ids=APP_IDS, icon_names=ICON_NAMES, extensions=manager))
+    from core.install_confirmation import InstallConfirmation
+    yes = InstallConfirmation(show=lambda title, text, stop: True)  # the person's «Aceptar» in Windows (H07)
+    server.include_router(create_app_packages_router(lambda: home, bundled_ids=APP_IDS, icon_names=ICON_NAMES, extensions=manager,
+                                                     confirmation=yes))
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, 'w') as archive:
         archive.writestr('app.json', json.dumps(MANIFEST))

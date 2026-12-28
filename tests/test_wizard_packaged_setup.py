@@ -59,7 +59,7 @@ REVIEWED = {
     ("GET", "/api/messaging/whatsapp/pairing/{pairing_id}"),
     ("DELETE", "/api/messaging/whatsapp/pairing/{pairing_id}"),
     ("POST", "/api/messaging/whatsapp/pairing/{pairing_id}/apply"),
-    ("POST", "/api/save-visual-theme"), ("POST", "/api/hermes-security-ack"),
+    ("POST", "/api/save-visual-theme"), ("POST", "/api/save-text-size"), ("POST", "/api/hermes-security-ack"),
     ("GET", "/api/detect-hardware"), ("GET", "/api/detect-dependencies"),
     ("POST", "/api/start-gateway"), ("POST", "/api/restart-gateway"), ("GET", "/api/autostart-status"),
     ("GET", "/api/providers"), ("POST", "/api/providers/refresh"), ("GET", "/api/auth-provider-stream"),
@@ -153,7 +153,7 @@ def test_packaged_dependency_precheck_never_asks_for_python_git_or_uv(packaged, 
 
 def _legacy(status, **extra):
     return {"status": status, "mode": {"installed": "quick", "damaged": "repair"}.get(status, "full"),
-            "message": extra.pop("message", "Hermes funciona, pero todavía no tiene proveedor y modelo explícitos."),
+            "message": extra.pop("message", "El motor de IA funciona, pero todavía no tiene proveedor y modelo explícitos."),
             "cli_path": "", "version": "0.21.4", **extra}
 
 
@@ -166,7 +166,7 @@ def test_packaged_missing_or_damaged_engine_points_to_repairing_iris(packaged, m
     assert data["mode"] == "package_repair"
     assert data["installation_kind"] == "bundled" and data["beta_warning"] is False
     assert data["residual_launcher"] is False
-    assert "Repara Iris" in data["message"] and "no se instalará otro Hermes" in data["message"]
+    assert "Repara Iris" in data["message"] and "no se instalará otro motor" in data["message"]
 
 
 def test_development_keeps_the_external_install_path(development, monkeypatch):
@@ -216,7 +216,7 @@ def test_packaged_health_check_names_the_included_engine(packaged, monkeypatch):
 
     monkeypatch.setattr("core.hermes_runtime.resolve_hermes_cli", Mock(return_value=""))
     result = asyncio.run(health_check.check_cli_in_path())
-    assert result["label"] == "Motor Hermes Agent incluido"
+    assert result["label"] == "Motor de IA incluido"
     assert result["hint"] == "Repara la instalación de Iris."
     assert "irm " not in json.dumps(result)
 
@@ -251,7 +251,7 @@ def test_packaged_wake_hint_does_not_promise_a_download(packaged, monkeypatch):
     monkeypatch.setattr("core.hermes_runtime.subprocess.run", Mock(return_value=result))
     probe = hermes_wake.probe_hermes_wake_requirements()
     assert probe["ready"] is False
-    assert "no descarga componentes" in probe["hint"] and "instalar" not in probe["hint"]
+    assert "no se descarga nada" in probe["hint"] and "instalar" not in probe["hint"]
 
 
 # ── Messaging availability is the runtime's real capability ─────────────
@@ -518,7 +518,7 @@ def test_wizard_ui_hides_external_installer_controls_unless_the_runtime_grants_t
     for selector in ("#oc-step-daemon", ".autostart-row", "#autostart-detail"):
         assert f'body:not([data-hermes-autostart="on"]) {selector}' in css
     assert "body.dataset.hermesInstall = wizardRuntime.canInstallHermes ? 'on' : 'off';" in js
-    assert '<script src="/ui/wizard_runtime.js?v=7"></script>' in html
+    assert '<script src="/ui/wizard_runtime.js?v=9"></script>' in html
     scripts = [html.index(f'<script src="/ui/{name}') for name in ("wizard_runtime.js", "llm_setup.js", "messaging.js", "wizard.js")]
     assert scripts == sorted(scripts)
     assert 'id="licenses-link"' in html and 'href="help.html#licenses"' in html
@@ -559,7 +559,7 @@ def test_security_consent_is_saved_alone_in_the_profile(packaged):
     assert stored == original
 
 
-def test_security_consent_never_replaces_an_unreadable_config(packaged):
+def test_security_consent_keeps_a_damaged_config_aside_before_it_writes(packaged):
     iris_home = packaged.root / "perfil"
     iris_home.mkdir(parents=True, exist_ok=True)
     config = iris_home / "config.json"
@@ -567,8 +567,11 @@ def test_security_consent_never_replaces_an_unreadable_config(packaged):
     with TestClient(wizard.app, **LOCAL) as client:
         response = client.post("/api/hermes-security-ack", json={"accepted": True},
                                headers={"Origin": LOCAL["base_url"]})
-    assert response.status_code == 500
-    assert config.read_text(encoding="utf-8") == "{ not json"
+    # The answer is saved, so the engine can start again; the damaged file is kept byte for byte.
+    assert response.status_code == 200
+    assert json.loads(config.read_text(encoding="utf-8")) == {"hermes_security_acknowledged": True}
+    [kept] = iris_home.glob("config-danado-*.json")
+    assert kept.read_text(encoding="utf-8") == "{ not json"
 
 
 def test_security_consent_refuses_foreign_origins_and_unknown_fields(packaged):

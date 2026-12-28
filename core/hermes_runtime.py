@@ -8,10 +8,12 @@ older Hermes builds or temporarily unavailable CLI commands.
 
 from __future__ import annotations
 
+import logging
 import os
 import re
 import shutil
 import subprocess
+import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any, Sequence
@@ -22,6 +24,7 @@ from core.runtime_descriptor import (
     runtime_subprocess_env,
 )
 
+logger = logging.getLogger("IRIS.hermes_runtime")
 
 ANSI_RE = re.compile(r"\x1b\[[0-9;?]*[ -/]*[@-~]")
 # Windows: a console program started from a process without a visible console
@@ -30,6 +33,7 @@ NO_WINDOW = 0x08000000 if os.name == "nt" else 0
 # A cold start of the included engine imports hundreds of modules; on a slow PC
 # the first command can need far more than the few seconds a warm one takes.
 PACKAGED_MIN_TIMEOUT = 60
+ENGINE_HOST = "127.0.0.1"  # where the engine's API listens, always
 # What the API server Iris talks to cannot use. A model's delegate_task always
 # runs detached there and nothing wakes Iris when it ends; execute_code is
 # refused on unattended platforms. Offered, each only costs the turn seconds.
@@ -218,7 +222,25 @@ def hermes_subprocess_env() -> dict[str, str]:
     env = runtime_subprocess_env({key: value for key, value in os.environ.items() if key not in blocked})
     env.setdefault("PYTHONIOENCODING", "utf-8")
     env["HERMES_HOME"] = str(get_hermes_home())
+    # The engine's API answers only this PC. The profile's .env wins over this value, so a wrong
+    # one there is corrected before each start (wizard.hermes_config.ensure_engine_loopback).
+    env["API_SERVER_HOST"] = ENGINE_HOST
+    if os.name == "nt" and not env.get("HERMES_MANAGED_DIR", "").strip():
+        # The engine obeys an administrator's settings in /etc/hermes. On Windows that is C:\etc\hermes,
+        # which any account of this PC can create, and it would win over the model and the approvals
+        # chosen here. A path below a file can never exist; a folder set by the environment is kept.
+        env["HERMES_MANAGED_DIR"] = str(Path(sys.executable) / "no-managed-scope")
+    # The engine's computer-use driver (core.computer_use) sends no usage statistics: the engine
+    # only ever adds this as "0", so a config opting in cannot turn it back on under IRIS.
+    env["CUA_DRIVER_RS_TELEMETRY_ENABLED"] = "0"
+    # Nor does it ask GitHub for a newer release: IRIS updates it with IRIS (a pinned build input).
+    env["CUA_DRIVER_RS_UPDATE_CHECK"] = "0"
     runtime = get_runtime()
+    from core.computer_use import driver_command
+
+    # The engine uses the driver IRIS ships (tools/cua-driver), present or not: with a named
+    # driver it never fetches one with its package manager, at startup or in a turn.
+    env["HERMES_CUA_DRIVER_CMD"] = driver_command(runtime)
     if runtime.packaged:
         from core.audio_decoder import private_audio_bin
         from core.private_shell import private_shell_bin
@@ -277,10 +299,13 @@ def hermes_timeout(seconds: float) -> float:
 
 
 def hermes_failure_message(exc: BaseException) -> str:
-    """What the user reads when a Hermes process fails; the command line stays in the detail."""
+    """What the user reads when a Hermes process fails; the command line stays in the log."""
+    from core.safe_errors import log_failure
+
+    log_failure(logger, "AI engine command", exc, level=logging.WARNING)
     if isinstance(exc, subprocess.TimeoutExpired):
-        return f"Hermes tardó más de {int(exc.timeout or 0)} s en responder. Vuelve a intentarlo."
-    return f"No se pudo iniciar Hermes: {getattr(exc, 'strerror', '') or exc}"
+        return f"El motor de IA tardó más de {int(exc.timeout or 0)} s en responder. Vuelve a intentarlo."
+    return "No se pudo iniciar el motor de IA. Repara IRIS desde Configuración si sigue igual."
 
 
 def run_hermes_cli(
@@ -300,7 +325,7 @@ def run_hermes_cli(
             "stdout": "",
             "stderr": "",
             "output": "",
-            "error": "Hermes CLI was not found",
+            "error": "No se encontró la consola del motor de IA.",
             "cli_path": "",
             "source": "hermes-cli",
         }
@@ -312,14 +337,14 @@ def run_hermes_cli(
     if runtime.packaged:
         run_cwd = runtime.hermes.root
         if cwd and Path(cwd).resolve(strict=True) != run_cwd:
-            raise RuntimeDescriptorError("El comando debe usar el runtime Hermes incluido.")
+            raise RuntimeDescriptorError("El comando debe usar el motor de IA incluido.")
         if timeout is not None:
             timeout = hermes_timeout(timeout)
     else:
         run_cwd = Path(cwd).expanduser() if cwd else get_hermes_repo()
     if not run_cwd.exists():
         if runtime.packaged:
-            raise RuntimeDescriptorError("Falta el runtime Hermes incluido.")
+            raise RuntimeDescriptorError("Falta el motor de IA incluido.")
         run_cwd = Path.cwd()
 
     try:
@@ -342,8 +367,8 @@ def run_hermes_cli(
             "stdout": "",
             "stderr": "",
             "output": "",
-            "error": hermes_failure_message(exc),
-            "detail": str(exc),
+            "error": (message := hermes_failure_message(exc)),
+            "detail": message,
             "cli_path": cli,
             "source": "hermes-cli",
         }

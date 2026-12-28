@@ -46,10 +46,10 @@ _IRIS_COMMANDS: tuple[dict[str, Any], ...] = (
     {"name": "settings", "description": "Abrir la configuración avanzada de IRIS OS.", "category": "IRIS OS", "action": "settings"},
     {"name": "theme", "description": "Abrir Theme Studio y personalizar el escritorio.", "category": "IRIS OS", "action": "theme"},
     {"name": "camera", "description": "Abrir los controles de cámara de IRIS OS.", "category": "IRIS OS", "action": "camera"},
-    {"name": "doctor", "description": "Abrir Hermes Doctor y sus diagnósticos.", "category": "IRIS OS", "action": "doctor"},
-    {"name": "activity", "description": "Abrir el registro de actividad de Hermes.", "category": "IRIS OS", "action": "activity"},
+    {"name": "doctor", "description": "Abrir Diagnóstico.", "category": "IRIS OS", "action": "doctor"},
+    {"name": "activity", "description": "Abrir el registro de actividad de Iris.", "category": "IRIS OS", "action": "activity"},
     {"name": "missions", "description": "Abrir el tablero de misiones colaborativas.", "category": "IRIS OS", "action": "missions"},
-    {"name": "routines", "description": "Abrir las rutinas programadas de Hermes.", "category": "IRIS OS", "action": "routines"},
+    {"name": "routines", "description": "Abrir las tareas programadas.", "category": "IRIS OS", "action": "routines"},
     {"name": "chat", "description": "Volver al chat y enfocar el compositor.", "category": "IRIS OS", "action": "chat"},
 )
 
@@ -72,20 +72,20 @@ _CLIENT_SUPPORTED_SUBCOMMANDS = {
     "wake": ("on", "off", "status"),
 }
 _DESCRIPTION_OVERRIDES = {
-    "help": "Explorar los comandos disponibles de Hermes e IRIS OS.",
+    "help": "Explorar los comandos de Iris y del motor de IA.",
     "commands": "Explorar todos los comandos y skills disponibles.",
     "agents": "Abrir los agentes y tareas en ejecución.",
     "skills": "Abrir el catálogo de skills instaladas.",
     "cron": "Abrir y administrar rutinas programadas.",
     "kanban": "Abrir el tablero de misiones colaborativas.",
     "tools": "Abrir las herramientas MCP conectadas.",
-    "wake": "Controlar o consultar la escucha “Hey Hermes”.",
+    "wake": "Controlar o consultar la escucha por voz.",
     "voice": "Abrir la configuración de voz.",
     "reasoning": "Cambiar el esfuerzo de razonamiento de IRIS.",
-    "model": "Elegir el modelo de esta conversación o el predeterminado de Hermes.",
-    "status": "Mostrar el estado actual de Hermes Agent.",
+    "model": "Elegir el modelo de esta conversación o el predeterminado del motor de IA.",
+    "status": "Mostrar el estado actual del motor de IA.",
     "profile": "Mostrar el perfil activo y su directorio.",
-    "version": "Mostrar la versión instalada de Hermes Agent.",
+    "version": "Mostrar la versión instalada del motor de IA.",
 }
 
 _REGISTRY_SCRIPT = r"""
@@ -165,7 +165,7 @@ def _normalise_registry_row(raw: dict[str, Any], *, runtime_available: bool = Tr
     action = ""
     available = False
     availability = "Solo terminal"
-    reason = "Hermes expone este comando en su CLI, pero IRIS OS todavía no tiene un ejecutor equivalente seguro."
+    reason = "Este comando solo existe en la consola del motor de IA; IRIS OS todavía no puede ejecutarlo de forma segura."
     if name in _CLIENT_ACTIONS:
         execution = "client"
         action = _CLIENT_ACTIONS[name]
@@ -175,13 +175,13 @@ def _normalise_registry_row(raw: dict[str, Any], *, runtime_available: bool = Tr
     elif name in _SERVER_READ_ONLY:
         execution = "server"
         available = runtime_available
-        availability = "Disponible" if runtime_available else "Hermes no instalado"
-        reason = "" if runtime_available else "Hermes Agent no está instalado o su launcher no es accesible."
+        availability = "Disponible" if runtime_available else "Motor de IA no disponible"
+        reason = "" if runtime_available else "El motor de IA no está disponible. Abre Diagnóstico para revisarlo."
     return {
         "name": name,
         "command": f"/{name}",
-        "description": _DESCRIPTION_OVERRIDES.get(name, str(raw.get("description") or "Comando de Hermes.")),
-        "category": str(raw.get("category") or "Hermes"),
+        "description": _DESCRIPTION_OVERRIDES.get(name, str(raw.get("description") or "Comando del motor de IA.")),
+        "category": str(raw.get("category") or "Motor de IA"),
         "aliases": [str(alias).lower().lstrip("/") for alias in (raw.get("aliases") or []) if str(alias).strip()],
         "args_hint": str(raw.get("args_hint") or ""),
         "subcommands": [str(item) for item in (raw.get("subcommands") or []) if str(item).strip()],
@@ -221,7 +221,7 @@ def _skill_commands(reserved: set[str]) -> list[dict[str, Any]]:
         rows.append({
             "name": name,
             "command": f"/{name}",
-            "description": str(skill.get("description") or "Skill instalada en Hermes."),
+            "description": str(skill.get("description") or "Skill instalada en el motor de IA."),
             "category": str(skill.get("category") or "Skills"),
             "aliases": [],
             "args_hint": "[solicitud]",
@@ -339,7 +339,7 @@ def execute_hermes_command(line: str) -> dict[str, Any]:
     if len(output) > 5000:
         output = output[:5000].rstrip() + "\n…[salida truncada]"
     if not result.get("success"):
-        return {"ok": False, "kind": "message", "text": output or f"Hermes no pudo ejecutar /{item['name']}."}
+        return {"ok": False, "kind": "message", "text": output or f"El motor de IA no pudo ejecutar /{item['name']}."}
     return {"ok": True, "kind": "message", "text": output or f"/{item['name']} completado.", "command": item["name"]}
 
 

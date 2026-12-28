@@ -268,13 +268,15 @@ test('MMD cheek puff: the model own puff, or (○｀ε´○) and もぐもぐ to
 });
 
 /** A skinned sphere «head» with eye bones, facing +Z (her left at +X), and a mock humanoid. */
-function sphereAvatar({ hair = false } = {}) {
+function sphereAvatar({ hair = false, crown = false } = {}) {
     const head = new THREE.Bone(), neck = new THREE.Bone(), leftEye = new THREE.Bone(), rightEye = new THREE.Bone();
+    const hairRoot = new THREE.Bone();
     neck.position.set(0, 1.4, 0);
     head.position.set(0, 0.06, 0);
     leftEye.position.set(0.03, 0.08, 0.06);
     rightEye.position.set(-0.03, 0.08, 0.06);
-    neck.add(head); head.add(leftEye, rightEye);
+    hairRoot.position.set(0, 0.1, 0);
+    neck.add(head); head.add(leftEye, rightEye, hairRoot);
     const geometry = new THREE.SphereGeometry(0.1, 48, 32).translate(0, 1.54, 0);
     const count = geometry.getAttribute('position').count;
     geometry.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(new Uint16Array(count * 4), 4));
@@ -283,8 +285,28 @@ function sphereAvatar({ hair = false } = {}) {
     const mesh = new THREE.SkinnedMesh(geometry, material);
     const scene = new THREE.Group();
     scene.add(neck, mesh);
-    const skeleton = new THREE.Skeleton([head, neck, leftEye, rightEye]);
-    let lock = null;
+    const skeleton = new THREE.Skeleton([head, neck, leftEye, rightEye, hairRoot]);
+    let lock = null, cap = null;
+    if (crown) {
+        // Her hair as IRIS's: a cap over her head, on the head bone up to her brows and on a spring
+        // bone above them; and a strand standing far above her head on that bone.
+        const parts = [
+            new THREE.SphereGeometry(0.115, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2).translate(0, 1.54, 0),
+            new THREE.PlaneGeometry(0.04, 0.04, 2, 2).translate(0, 1.8, 0),
+        ].map((part) => part.toNonIndexed().getAttribute('position').array);
+        const positions = new Float32Array(parts[0].length + parts[1].length);
+        positions.set(parts[0]);
+        positions.set(parts[1], parts[0].length);
+        const geometry = new THREE.BufferGeometry();
+        geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+        const n = positions.length / 3;
+        const skinIndex = new Uint16Array(n * 4), skinWeight = new Float32Array(n * 4);
+        for (let v = 0; v < n; v++) { skinIndex[4 * v] = positions[3 * v + 1] < 1.57 ? 0 : 4; skinWeight[4 * v] = 1; }
+        geometry.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(skinIndex, 4));
+        geometry.setAttribute('skinWeight', new THREE.Float32BufferAttribute(skinWeight, 4));
+        cap = new THREE.SkinnedMesh(geometry, Object.assign(new THREE.MeshBasicMaterial(), { name: 'Hair_cap' }));
+        scene.add(cap);
+    }
     if (hair) {
         // A lock of hair hanging just in front of her left cheek (her left is +X).
         const plane = new THREE.PlaneGeometry(0.04, 0.03, 6, 6).translate(0.032, 1.503, 0.095);
@@ -297,6 +319,7 @@ function sphereAvatar({ hair = false } = {}) {
     scene.updateMatrixWorld(true);
     mesh.bind(skeleton);
     lock?.bind(skeleton);
+    cap?.bind(skeleton);
     const values = new Map();
     const expression = (name) => (['blink', 'angry', 'happy', 'relaxed', 'blinkLeft', 'blinkRight'].includes(name) ? { binds: [{ primitives: [], index: 0, weight: 1 }] } : null);
     const normalizedHead = new THREE.Object3D();
@@ -308,7 +331,7 @@ function sphereAvatar({ hair = false } = {}) {
         scene,
         humanoid: { getRawBoneNode: (n) => bones[n] ?? null, getNormalizedBoneNode: (n) => (n === 'head' ? normalizedHead : null) },
         expressionManager: { getExpression: expression, getValue: (n) => (expression(n) ? values.get(n) ?? 0 : null), setValue: (n, v) => values.set(n, v) },
-        springBoneManager: null,
+        springBoneManager: crown ? { joints: new Set([{ bone: hairRoot }]) } : null,
     };
     return { avatar: { vrm, pulseExpression: () => false }, mesh, values, normalizedHead };
 }
@@ -424,6 +447,23 @@ test('a lock of hair over her cheek: the touch is that cheek, and the dent goes 
     assert.deepEqual(calls.filter(([kind]) => kind === 'poke').length, 1, 'and it pops');
 });
 
+// 2026-12-03, the user: on IRIS only a band above her forehead could be petted; her crown hangs
+// from spring bones (hair_front01, hair_back01) and was not picked at all.
+test('the hair on top of her head pets her, though it hangs from physics bones', () => {
+    const { controller, screen, event, frame } = sphereController({}, { crown: true });
+    const front = (y) => controller.rig.pick(new THREE.Ray(new THREE.Vector3(0, y, 1), new THREE.Vector3(0, 0, -1)));
+    const crown = front(1.645);
+    assert.equal(crown?.zone, 'top', 'the crown, above her skull');
+    assert.equal(crown.onHair, true);
+    assert.equal(front(1.576)?.zone, 'face', 'her forehead, under the hair that covers it, stays a press');
+    assert.equal(front(1.8), null, 'a strand far above her head: where it swings is not where it was bound');
+    const at = screen(0, 1.645, 0.05);
+    controller._down(event(at));
+    assert.equal(controller.gesture?.kind, 'pet');
+    frame();
+    controller._up(event(at));
+});
+
 test('the press follows the finger without overshooting; the release still bounces', () => {
     const { controller, screen, event, frame } = sphereController();
     const [cx, cy] = cheekCentre(controller.rig.eyes.left);
@@ -481,6 +521,17 @@ test('a pull let go plays the release, as big as the stretch', () => {
     const release = calls.find(([kind]) => kind === 'release');
     assert.ok(release && release[1] > 0.5, `release ${release?.[1]}`);
     assert.equal(calls.filter(([kind]) => kind === 'poke').length, 0, 'a pull is not a pop');
+});
+
+test('only a cheek stretches: a drag on her forehead stays a press', () => {
+    const { controller, screen, event, frame } = sphereController();
+    const at = screen(0, 1.57, 0.095);
+    assert.equal(controller.pickAt({ clientX: at.x, clientY: at.y })?.zone, 'face', 'the point is on her forehead');
+    controller._down(event(at));
+    for (let k = 1; k <= 12; k++) { controller._move(event({ x: at.x + k * 5, y: at.y })); frame(); }
+    assert.equal(controller.gesture?.kind, 'press');
+    assert.ok(controller.pulls.every((pull) => !pull), 'no pull');
+    controller._up(event({ x: at.x + 60, y: at.y }));
 });
 
 test('the Companion tolerance: a press just beside her head still touches her', () => {

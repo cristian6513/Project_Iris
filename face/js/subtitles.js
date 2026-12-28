@@ -5,14 +5,20 @@
  */
 
 export class SubtitleManager {
-    constructor() {
+    constructor({ announcer = null } = {}) {
         this.container = document.getElementById('subtitle-text');
         this.hideTimeout = null;
+        this.announcer = announcer;
     }
 
-    show(text) {
-        if (!this.container) return;
+    /**
+     * The overlay is a copy for the eyes. A notice shown here is also said to screen readers;
+     * what they hear by another way (a reply) comes with `announce: false`.
+     */
+    show(text, _duration, { announce = true } = {}) {
         const safeText = String(text ?? '');
+        if (announce) this.announcer?.notice(safeText);
+        if (!this.container) return;
 
         // Clear previous timeout
         if (this.hideTimeout) {

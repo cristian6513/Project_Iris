@@ -1,3 +1,4 @@
+import { errorText } from '../../face/js/error_text.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
@@ -10,7 +11,7 @@ async function exercise(response) {
     const result = { style: {}, innerHTML: '' };
     const state = { uploadedModel: 'muñeca & amiga #1.glb', avatar_vrm_path: 'previous.vrm' };
     let sent;
-    const context = vm.createContext({
+    const context = vm.createContext({ errorText,
         document: { getElementById: () => result },
         wizardState: state,
         escapeHtml: value => String(value).replaceAll('<', '&lt;').replaceAll('>', '&gt;'),
@@ -46,6 +47,6 @@ test('FastAPI enum validation produces a useful message instead of undefined', a
         ok: false, status: 422, json: async () => ({ detail: [{ type: 'literal_error' }] }),
     });
     assert.equal(state.avatar_vrm_path, 'previous.vrm');
-    assert.match(result.innerHTML, /HTTP 422/);
+    assert.match(result.innerHTML, /código 422/);
     assert.doesNotMatch(result.innerHTML, /undefined|\[object Object\]/);
 });

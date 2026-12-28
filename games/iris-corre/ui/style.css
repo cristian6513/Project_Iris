@@ -1,0 +1,228 @@
+.irc-root {
+  color-scheme: dark;
+  --irc-bg: #100d20;
+  --irc-panel: #19142d;
+  --irc-text: #f4efff;
+  --irc-muted: #c5bcda;
+  --irc-line: #6e5a91;
+  --irc-cyan: #65e8f3;
+  --irc-magenta: #ff86d6;
+  --irc-gold: #ffd58a;
+  --irc-card: #161126f0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  padding: 10px;
+  box-sizing: border-box;
+  container: iris-runner / inline-size;
+  background: var(--irc-bg);
+  color: var(--irc-text);
+  font: 15px/1.4 var(--font-main, system-ui, sans-serif);
+  outline: none;
+}
+.irc-root[data-theme="light"] {
+  color-scheme: light;
+  --irc-bg: #f0ebf8;
+  --irc-panel: #fbf8ff;
+  --irc-text: #201634;
+  --irc-muted: #58476e;
+  --irc-line: #8976a6;
+  --irc-cyan: #126674;
+  --irc-magenta: #9c255f;
+  --irc-gold: #735011;
+  --irc-card: #faf5fff5;
+}
+.irc-root:focus-visible { box-shadow: inset 0 0 0 2px var(--irc-cyan); }
+.irc-root [hidden] { display: none !important; }
+.irc-root .irc-bar, .irc-root .irc-run, .irc-root .irc-scores, .irc-root .irc-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.irc-root .irc-bar { flex: none; flex-wrap: wrap; justify-content: space-between; gap: 7px 12px; }
+.irc-root .irc-run { flex-wrap: wrap; min-width: 0; }
+.irc-root .irc-scores { gap: 14px; }
+.irc-root .irc-score { display: grid; gap: 1px; }
+.irc-root .irc-label {
+  color: var(--irc-muted);
+  font-size: 10px;
+  letter-spacing: .09em;
+  text-transform: uppercase;
+}
+.irc-root .irc-num {
+  color: var(--irc-cyan);
+  font: 700 22px/1.1 ui-monospace, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+}
+.irc-root .irc-record .irc-num { color: var(--irc-text); font-size: 17px; }
+.irc-root .irc-zone {
+  color: var(--irc-text);
+  font-weight: 700;
+  font-size: 13px;
+  padding-inline-end: 4px;
+}
+.irc-root .irc-pill {
+  background: var(--irc-panel);
+  border: 1px solid var(--irc-line);
+  border-radius: 6px;
+  color: var(--irc-muted);
+  font-size: 12px;
+  line-height: 1.35;
+  padding: 3px 6px;
+  white-space: nowrap;
+}
+.irc-root .irc-chips, .irc-root .irc-shield[data-on="1"] { color: var(--irc-cyan); }
+.irc-root .irc-reto[data-on="1"] { color: var(--irc-gold); }
+.irc-root .irc-shield { display: inline-flex; align-items: center; gap: 3px; }
+.irc-root .irc-shield-icon { display: block; width: 16px; height: 16px; }
+.irc-root .irc-actions { margin-inline-start: auto; }
+.irc-root .irc-btn {
+  appearance: none;
+  min-height: 36px;
+  padding: 4px 10px;
+  border: 1px solid var(--irc-line);
+  border-radius: 7px;
+  background: var(--irc-panel);
+  color: var(--irc-text);
+  cursor: pointer;
+  font: 600 13px/1.2 var(--font-main, system-ui, sans-serif);
+  white-space: nowrap;
+}
+.irc-root .irc-btn:hover:not(:disabled) { border-color: var(--irc-cyan); }
+.irc-root .irc-btn:focus-visible { outline: 2px solid var(--irc-cyan); outline-offset: 2px; }
+.irc-root .irc-btn:disabled { opacity: .6; cursor: default; }
+.irc-root .irc-btn[aria-pressed="true"] { border-color: var(--irc-magenta); color: var(--irc-magenta); }
+.irc-root .irc-stage {
+  position: relative;
+  flex: 1 1 auto;
+  aspect-ratio: 2.8 / 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: 10px;
+  isolation: isolate;
+  background: radial-gradient(ellipse at center, #231643, #090717 80%);
+}
+.irc-root .irc-canvas {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  display: block;
+  touch-action: none;
+  image-rendering: pixelated;
+  cursor: pointer;
+}
+.irc-root .irc-overlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-items: safe center;
+  justify-items: end;
+  padding: 16px clamp(16px, 6cqw, 88px);
+  background: linear-gradient(90deg, transparent 15%, #0b071d75 64%, #0b071da8);
+  overflow: auto;
+  cursor: pointer;
+  touch-action: none;
+  container: irc-over / size;
+}
+.irc-root .irc-loading { position: absolute; left: 14px; bottom: 10px; margin: 0; color: #f4efff; font-size: 13px; }
+.irc-root .irc-card {
+  width: min(100%, 360px);
+  box-sizing: border-box;
+  display: grid;
+  gap: 12px;
+  padding: clamp(13px, 3cqw, 25px);
+  border: 1px solid var(--irc-line);
+  border-top: 2px solid var(--irc-magenta);
+  border-radius: 12px;
+  background: var(--irc-card);
+  box-shadow: 0 12px 32px #09061388;
+  cursor: default;
+}
+.irc-root .irc-ov-title {
+  margin: 0 0 4px;
+  color: var(--irc-text);
+  font-size: clamp(24px, 5cqw, 43px);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -.045em;
+}
+.irc-root .irc-ov-text, .irc-root .irc-help { margin: 0; color: var(--irc-muted); font-size: 13px; }
+.irc-root .irc-primary {
+  justify-self: start;
+  min-height: 38px;
+  min-width: 112px;
+  padding-inline: 14px;
+  border-color: transparent;
+  background: #fda5e2;
+  color: #271432;
+}
+.irc-root .irc-primary:hover:not(:disabled) { background: #ffc7ed; }
+.irc-root .irc-help { padding-top: 9px; border-top: 1px solid var(--irc-line); font-size: 11px; }
+.irc-root .irc-status { flex: none; margin: 0; color: var(--irc-gold); font-size: 13px; text-align: center; }
+.irc-root .irc-touch { display: none; gap: 8px; flex: none; }
+.irc-root .irc-touch .irc-btn { flex: 1; min-height: 44px; touch-action: none; }
+.irc-root[data-touch="true"] .irc-touch { display: flex; }
+@media (pointer: coarse) {
+  .irc-root .irc-touch { display: flex; }
+  .irc-root .irc-help { display: none; }
+}
+@container iris-runner (max-width: 740px) {
+  .irc-root .irc-run { order: 3; width: 100%; }
+}
+@container iris-runner (max-width: 570px) {
+  .irc-root:not([data-game-state="running"]) .irc-canvas {
+    top: min(50%, calc(9px + 23.4375cqw));
+  }
+  .irc-root .irc-overlay {
+    align-items: safe end;
+    justify-items: center;
+    padding: 8px 12px 14px;
+    background: linear-gradient(180deg, transparent, #0b071d24 58%, #0b071d60);
+  }
+  .irc-root .irc-card { width: min(100%, 350px); gap: 8px; }
+  .irc-root .irc-help { padding-top: 6px; }
+}
+
+.irc-root .irc-boss {
+  position: absolute;
+  inset: 10px auto auto 50%;
+  transform: translateX(-50%);
+  display: grid;
+  gap: 3px;
+  width: min(276px, calc(100% - 20px));
+  box-sizing: border-box;
+  padding: 7px 11px;
+  border: 1px solid #845584;
+  border-radius: 8px;
+  background: #181128ee;
+  color: #fff1fc;
+  pointer-events: none;
+  font-size: 12px;
+}
+.irc-root .irc-boss-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.irc-root .irc-boss-health { display: flex; gap: 3px; }
+.irc-root .irc-boss-health span { width: 18px; height: 5px; border-radius: 2px; background: #67556d; }
+.irc-root .irc-boss-health span[data-on="1"] { background: #ff8dd6; }
+.irc-root .irc-boss-cue { color: #ffe0f7; }
+.irc-root .irc-boss-cue[data-mode="core"] { color: #92fff7; font-weight: 700; }
+.irc-root .irc-boss:has([data-mode="core"]) { border-color: #529c9c; background: #10252aef; }
+.irc-root .irc-boss-cue[data-mode="pulse"] { color: #ffcd93; }
+.irc-root .irc-boss-cue[data-mode="laser"] { color: #ffb1e4; }
+.irc-root .irc-boss:has([data-mode="pulse"], [data-mode="laser"]) { border-color: #bb7390; }
+
+/* Poco alto para la tarjeta de inicio, pausa o final: se aprieta en lugar de cortarse. */
+@container irc-over (max-height: 230px) {
+  .irc-root .irc-card { gap: 6px; padding: 9px 14px; }
+  .irc-root .irc-ov-title { font-size: 21px; }
+  .irc-root .irc-help { padding-top: 4px; }
+}
+@container irc-over (max-height: 165px) {
+  .irc-root .irc-help { display: none; }
+}
+@container irc-over (max-height: 165px) and (min-width: 300px) {
+  .irc-root .irc-card { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+}

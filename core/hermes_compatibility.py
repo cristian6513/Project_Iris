@@ -30,8 +30,10 @@ from core.hermes_runtime import (
 IRIS_MIN_HERMES_VERSION = (0, 19, 0)
 IRIS_MIN_HERMES_VERSION_TEXT = ".".join(str(part) for part in IRIS_MIN_HERMES_VERSION)
 # 0.23 validated on 0.23.3 (QA27, 2026-11-20); 0.22 was never validated.
-IRIS_VALIDATED_HERMES_SERIES = ((0, 20), (0, 21), (0, 23))
-IRIS_VALIDATED_HERMES_VERSION = "0.20.x, 0.21.x y 0.23.x"
+# 1.0 checked on 1.0.0's evaluation stage (2026-12-08, artifacts/hermes-1-0-0-20261208); the
+# QA build that ships it confirms it.
+IRIS_VALIDATED_HERMES_SERIES = ((0, 20), (0, 21), (0, 23), (1, 0))
+IRIS_VALIDATED_HERMES_VERSION = "0.20.x, 0.21.x, 0.23.x y 1.0.x"
 
 _SEMVER_RE = re.compile(r"(?<!\d)(?:v(?:ersion)?\s*)?(\d+)\.(\d+)\.(\d+)(?!\d)", re.I)
 

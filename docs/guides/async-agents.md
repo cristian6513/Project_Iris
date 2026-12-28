@@ -17,13 +17,13 @@ y Bandeja descritas a continuación.
 
 ## Tareas en segundo plano desde la conversación
 
-En QA22, Iris puede dejar un encargo largo trabajando y seguir
+Iris puede dejar un encargo largo trabajando y seguir
 conversando contigo. Por ejemplo: «Busca las noticias más importantes de hoy». Iris
 responde «Voy a revisarlas; puedes seguir hablando conmigo». Puedes preguntarle
 la hora mientras tanto, y al terminar te presenta el resultado con su voz.
 
-- **Lo decide Iris** por el tipo de encargo. Desde QA33
-  (QA 2026-12-02) la regla es general: todo lo que probablemente tarde más de un
+- **Lo decide Iris** por el tipo de encargo. La regla es
+  general: todo lo que probablemente tarde más de un
   minuto o necesite varios pasos o herramientas se delega. Por ejemplo:
   investigar o comparar, revisar muchos correos o documentos, instalar o
   configurar programas o servidores (también de juegos), descargas grandes,
@@ -96,7 +96,7 @@ la hora mientras tanto, y al terminar te presenta el resultado con su voz.
 
 Informe: tareas en segundo plano (informe interno no distribuido).
 
-## Corrección posterior a QA22
+## Qué herramientas ve el chat
 
 El chat de Iris con un Hermes local propio utiliza su sistema de tareas; no
 ofrece la herramienta interna delegate_task, cuyos resultados no despiertan
@@ -111,9 +111,7 @@ el entorno o la política administrada, se vuelve a verificar; con archivos
 sin cambios se reutiliza la comprobación. Si falla, Iris informa del problema
 sin enviar un turno con herramientas que no pudo verificar.
 
-Esta corrección está en la fuente y no modifica QA22 ya entregado. La prueba
-con un proveedor real corresponde al próximo instalador. Véase el
-informe del arreglo (informe interno no distribuido).
+Detalle: informe del arreglo (informe interno no distribuido).
 
 ## Almacenamiento y compatibilidad
 
@@ -123,7 +121,7 @@ Las delegaciones del chat se consultan en modo de solo lectura en la tabla `asyn
 
 Se muestran hasta 50 tareas recientes por origen. Los resultados se presentan como texto, sin ejecutar HTML ni mostrar metadatos de animación o transcripciones internas de los agentes.
 
-Continuity Center, cron y Async Agents comparten la lectura del campo `texto_hablado` de las respuestas de IRIS, también cuando viene en bloques Markdown o dentro de resultados anidados. El contenido de usuario y los ejemplos de código o JSON ajenos a ese contrato se conservan. Los resultados manuales guardados se normalizan al consultarlos, sin migrar el historial ni volver a ejecutar tareas.
+«Perfiles y sesiones», cron y Async Agents comparten la lectura del campo `texto_hablado` de las respuestas de IRIS, también cuando viene en bloques Markdown o dentro de resultados anidados. El contenido de usuario y los ejemplos de código o JSON ajenos a ese contrato se conservan. Los resultados manuales guardados se normalizan al consultarlos, sin migrar el historial ni volver a ejecutar tareas.
 
 ## Verificación
 

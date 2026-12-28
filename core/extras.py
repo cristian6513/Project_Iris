@@ -62,6 +62,7 @@ from core.profile_paths import (
     validate_profile_home,
 )
 from core.runtime_descriptor import get_runtime, runtime_subprocess_env
+from core.safe_errors import log_failure
 
 logger = logging.getLogger("IRIS.extras")
 
@@ -317,7 +318,8 @@ def locked_wheels(spec: ExtraSpec, manifest: ExtrasManifest) -> list[LockedWheel
     try:
         selected = list(lock.select(tags=list(sys_tags())))
     except Exception as exc:
-        raise ExtrasError("incompatible", f"{spec.label} no tiene paquetes para este sistema: {exc}") from exc
+        log_failure(logger, f"No packages of {spec.label} for this system", exc)
+        raise ExtrasError("incompatible", f"{spec.label} no tiene paquetes para este sistema.") from exc
     wheels = []
     for package, dist in selected:
         if not isinstance(dist, PackageWheel):
@@ -888,7 +890,9 @@ def install_extra(
                                           status_code=507) from exc
                     if isinstance(exc, OSError) and getattr(exc, "winerror", None) == 206:
                         raise _path_too_long(Path(exc.filename or site)) from exc
-                    raise ExtrasError("install_failed", f"Wheel rechazado: {path.name}: {exc}") from exc
+                    log_failure(logger, f"Wheel rejected: {path.name}", exc)
+                    raise ExtrasError("install_failed", "Una descarga llegó dañada y no se instaló nada. "
+                                                        "Vuelve a intentarlo.") from exc
             _emit(progress, type="log", phase="verify", text="Registrando hashes del entorno…")
             _write_json_atomic(env_dir / "receipt.json", _receipt(site, cancel))
             _emit(progress, type="log", phase="verify", text="Comprobando el extra en un intérprete aislado…")

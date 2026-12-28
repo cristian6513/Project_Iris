@@ -186,6 +186,20 @@ test('the sparkles use the dot, blended as light', () => {
     assert.equal(material.depthWrite, false);
 });
 
+test('the ambient dust uses the dot too: no flat squares near the camera', () => {
+    const { doc } = fakeDocument();
+    const previous = globalThis.document;
+    globalThis.document = doc;
+    let system;
+    try { system = sparklesAround(() => null); } finally {
+        if (previous === undefined) delete globalThis.document; else globalThis.document = previous;
+    }
+    const material = system.points.material;
+    assert.ok(material.map?.isTexture, 'a round sprite, not the default square');
+    assert.equal(material.blending, THREE.AdditiveBlending);
+    assert.equal(material.depthWrite, false);
+});
+
 test('a sparkle offset stays in its ring', () => {
     const lowest = sparkleOffset(() => 0);
     assert.deepEqual(lowest.map(v => Number(v.toFixed(6))), [SPARKLE_SPREAD.innerRadius, -SPARKLE_SPREAD.below, 0]);
@@ -198,4 +212,25 @@ test('the room gives them her head', () => {
     const app = readFileSync(new URL('../../face/js/app.js', import.meta.url), 'utf8');
     assert.match(app, /new ParticleSystem\(this\.scene, \{ getAnchor: target => this\._sparkleAnchor\(target\) \}\)/);
     assert.match(app, /_sparkleAnchor\(target\) \{\s+const head = this\.avatarManager\?\.avatar\?\.vrm\?\.humanoid\?\.getRawBoneNode\?\.\('head'\);\s+return head \? head\.getWorldPosition\(target\) : null;/);
+});
+
+// The old gold «aura» ring (2026-12-07): it sat at the room's centre at mid-leg height, never followed
+// her, and its scale left it a thin spinning oval. Strong moods (feliz, sorprendida, enojada…) showed
+// it, so it seemed to come up whenever she talked. Nothing but points is left in this scene.
+// Since 2026-12-08 strong moods do light rings again, but those belong to emotion_fx.js: on the
+// platform under her feet, anchored to her body, rate limited and off with «Reducir movimiento»
+// (tests/js/emotion_fx.test.mjs). The particle field itself still adds no ring anywhere.
+test('strong moods add no ring to the particle field: the mood rings are emotion_fx.js\'s, at her feet', () => {
+    const scene = new THREE.Scene();
+    const system = new ParticleSystem(scene, { getAnchor: () => null });
+    system.init();
+    for (const mood of ['feliz', 'sorprendida', 'enojada', 'emocionada', 'nerviosa']) {
+        system.setMood(mood);
+        system.setSpeaking(true);
+        system.update(FRAME, 1);
+    }
+    const meshes = [];
+    scene.traverse((object) => { if (object.isMesh) meshes.push(object); });
+    assert.deepEqual(meshes, []);
+    assert.ok(scene.children.every((object) => object.isPoints));
 });

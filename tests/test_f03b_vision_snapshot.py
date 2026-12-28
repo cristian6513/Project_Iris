@@ -311,7 +311,9 @@ def test_stopping_the_turn_cancels_the_photo(core):
 
     async def scenario():
         task = asyncio.create_task(core.server._take_turn_snapshot(face, core.agent, "mira esto"))
-        await asyncio.sleep(0.05)
+        async with asyncio.timeout(10):  # a slow PC takes a while to ask; before that there is nothing to cancel
+            while not face.requests():
+                await asyncio.sleep(0.01)
         task.cancel()
         with pytest.raises(asyncio.CancelledError):
             await task
@@ -364,7 +366,7 @@ class Agent:
         self.memory.recalled.append((role, text))
 
     async def _think(self, text, images=None, reasoning_effort=None, *, snapshot=None, turn_context="",
-                     turn_note=""):
+                     turn_note="", asked=None):
         thought = {"text": text, "images": images, "snapshot": snapshot}
         if turn_context:  # a local turn's offers: to look, to work in the background
             thought["turn_context"] = turn_context

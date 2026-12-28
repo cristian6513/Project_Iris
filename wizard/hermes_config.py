@@ -49,12 +49,15 @@ import shlex
 import shutil
 import subprocess
 import tempfile
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
 from core.file_lock import interprocess_file_lock
-from core.request_security import is_loopback_url, is_safe_service_url
+from core.hermes_runtime import ENGINE_HOST
+from core.request_security import is_loopback_host, is_loopback_url, is_safe_service_url
 from core import runtime_descriptor as runtime_policy
+from core.safe_errors import log_failure
 
 logger = logging.getLogger("IRIS.wizard.hermes_config")
 
@@ -242,7 +245,7 @@ def resolve_local_api_server_url(configured: str = "") -> str:
     }
     if current not in default_urls:
         if not is_safe_service_url(current):
-            raise ValueError("Hermes remoto requiere HTTPS y una URL sin credenciales embebidas.")
+            raise ValueError("Un motor de IA remoto requiere HTTPS y una dirección sin usuario ni contraseña dentro.")
         return current
     try:
         port = int(_read_env_file().get("API_SERVER_PORT") or 8642)
@@ -405,9 +408,38 @@ def _read_config_yaml() -> dict[str, Any]:
     try:
         data = yaml.safe_load(path.read_text(encoding="utf-8"))
         return data if isinstance(data, dict) else {}
-    except yaml.YAMLError as exc:
-        logger.warning("config.yaml is malformed: %s", exc)
+    except (yaml.YAMLError, UnicodeDecodeError) as exc:
+        logger.warning("config.yaml is malformed (%s)", type(exc).__name__)
         return {}
+
+
+def _keep_damaged_config_yaml(path: Path, yaml: Any) -> None:
+    """Copy a ``config.yaml`` that cannot be parsed beside it, before it is replaced.
+
+    It reads as empty, so choosing the AI again, which is what IRIS asks for then, left the person
+    without their channels, tools and other engine settings (2026-12-22). Raises OSError when the
+    copy cannot be written: then the original stays.
+    """
+    try:
+        raw = path.read_bytes()
+    except FileNotFoundError:
+        return
+    try:
+        data = yaml.safe_load(raw.decode("utf-8-sig"))
+        if data is None or isinstance(data, dict):
+            return
+    except (yaml.YAMLError, UnicodeDecodeError, RecursionError):
+        pass
+    name = datetime.now().strftime("config-danado-%Y-%m-%d_%H-%M-%S")
+    target, extra = path.with_name(f"{name}.yaml"), 1
+    while target.exists():
+        extra += 1
+        target = path.with_name(f"{name}-{extra}.yaml")
+    with os.fdopen(os.open(target, os.O_CREAT | os.O_EXCL | os.O_WRONLY | getattr(os, "O_BINARY", 0), 0o600), "wb") as handle:
+        handle.write(raw)
+        handle.flush()
+        os.fsync(handle.fileno())
+    logger.warning("The engine's config.yaml was damaged; IRIS kept a copy: %s", target.name)
 
 
 def _write_config_yaml(data: dict[str, Any]) -> None:
@@ -430,6 +462,7 @@ def _write_config_yaml(data: dict[str, Any]) -> None:
         sort_keys=False,        # preserve insertion order
         allow_unicode=True,
     )
+    _keep_damaged_config_yaml(path, yaml)
     _atomic_private_write(path, text)
 
 
@@ -676,6 +709,15 @@ def _write_hermes_config_unlocked(
     nous_block.setdefault("guest", False)
     target_cfg["nous"] = nous_block
 
+    _outage_wait_default(target_cfg)
+
+    # Nous' hosted connectors (Gmail, Drive, Slack... through Nous' cloud) stay off while Permisos
+    # blocks «Conectores en la nube», its default. Written only while the key is unset; the
+    # per-turn worker and the starts apply the same rule to existing profiles, explicit values
+    # included (core/hermes_api_tools_worker.py). The ledger records the write, so «Permitir»
+    # undoes exactly this and nothing else.
+    connectors_record = _connectors_off_default(target_cfg)
+
     # Pull (or create) the model block, preserving any keys we don't
     # touch (e.g. ``base_url`` for custom endpoints, ``temperature``
     # if the user set one manually).
@@ -791,6 +833,10 @@ def _write_hermes_config_unlocked(
     target_cfg["model"] = model_block
 
     if target_cfg != cfg:
+        if connectors_record is not None:
+            # Recorded first, as the worker does: an interrupted write can leave connectors off,
+            # never lose track of who turned them off.
+            _record_connectors_default(connectors_record)
         _write_config_yaml(target_cfg)
         summary["config.yaml"] = "changed"
     else:
@@ -798,6 +844,59 @@ def _write_hermes_config_unlocked(
 
     logger.info("Hermes config sync: %s", summary)
     return summary
+
+
+# core/hermes_api_tools_worker.py: the ledger of what Iris changed in the profile for Permisos.
+PERMISSION_LEDGER_NAME = "iris-permission-blocks.json"
+PERMISSION_LEDGER_SCHEMA = "iris.engine-blocks/v1"
+
+
+def _connectors_blocked() -> bool:
+    """Whether Permisos blocks «Conectores en la nube» now; an unreadable policy counts as blocked."""
+    try:
+        from core.capability_permissions import CLOUD_CONNECTORS_TOOLSET, engine_blocks
+
+        return CLOUD_CONNECTORS_TOOLSET in engine_blocks()
+    except Exception:
+        return True
+
+
+def _connectors_off_default(target_cfg: dict[str, Any]) -> dict[str, Any] | None:
+    """Put ``tools.connectors.enabled: false`` in ``target_cfg`` while it is unset and Permisos
+    blocks hosted connectors; the ledger entry to record, or None when nothing changed."""
+    raw_tools = target_cfg.get("tools")
+    if raw_tools is not None and not isinstance(raw_tools, dict):
+        return None  # an unexpected shape stays as written; the worker leaves it alone too
+    node = (raw_tools or {}).get("connectors")
+    if node is not None and not (isinstance(node, dict) and node.get("enabled") is None):
+        return None  # an explicit value: the worker applies Permisos to it
+    if not _connectors_blocked():
+        return None
+    tools_block = dict(raw_tools or {})
+    tools_block["connectors"] = {**(node or {}), "enabled": False}
+    target_cfg["tools"] = tools_block
+    return {"wrote": False, "before": None}
+
+
+def _record_connectors_default(record: dict[str, Any]) -> None:
+    """Merge ``connectors`` into the ledger; its other keys (the worker's ``owned``) stay.
+
+    Called under ``.iris-config.lock``, which the worker also takes for its ledger writes.
+    """
+    import json
+
+    path = get_hermes_home() / PERMISSION_LEDGER_NAME
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        data = {}
+    data = data if isinstance(data, dict) else {}
+    data["connectors"] = record
+    data["schema"] = PERMISSION_LEDGER_SCHEMA
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temp = path.with_name(path.name + ".tmp")
+    temp.write_text(json.dumps(data, sort_keys=True), encoding="utf-8")
+    os.replace(temp, path)
 
 
 class ProviderIsMain(RuntimeError):
@@ -833,6 +932,52 @@ def write_provider_api_key(provider: str, api_key: str) -> str:
             return "unchanged"
         _write_env_file({env_var: api_key})  # every other line is kept as written
         return "changed"
+
+
+class PluginEnvError(ValueError):
+    """A plugin variable Iris refuses to write; the message is Spanish and names no value."""
+
+
+# Variables that steer the engine, Iris or Python itself: never written for a plugin, even when a
+# catalog entry declared one (core.engine_plugins only passes names the entry declares).
+_RESERVED_ENV = re.compile(
+    r"(?:HERMES_(?:HOME|DISABLE_\w*|INSTALL_\w*|MANAGED_\w*|SAFE_MODE|GIT_\w*|LAZY_\w*|RUNTIME_\w*|"
+    r"PYTHON\w*|CUA_\w*)|CUA_DRIVER\w*|IRIS_\w*|API_SERVER\w*|PYTHON\w*|PATH|PATHEXT|SSL_\w*|"
+    r"REQUESTS_CA_BUNDLE|CURL_CA_BUNDLE|"
+    r"UV_\w*|PIP_\w*|VIRTUAL_ENV|HTTPS?_PROXY|ALL_PROXY|NO_PROXY|SYSTEMROOT|COMSPEC|TEMP|TMP)",
+    re.IGNORECASE)
+_PLUGIN_ENV_NAME = re.compile(r"[A-Z][A-Z0-9_]{1,63}")
+
+
+def write_plugin_env_values(values: dict[str, Any], allowed: set[str] | frozenset[str]) -> list[str]:
+    """Store the variables an engine plugin declares (Iris Store) in Hermes' ``.env``.
+
+    Only names in ``allowed`` (the catalog entry's ``requires_env``), never a reserved name,
+    one line each without spaces, at most 4096 characters. Empty values are skipped, not erased.
+    Returns the names written; values are never logged or returned.
+    """
+    clean: dict[str, str] = {}
+    for name, value in values.items():
+        if not isinstance(name, str) or name not in allowed or not _PLUGIN_ENV_NAME.fullmatch(name):
+            raise PluginEnvError("Ese plugin no usa esa variable.")
+        if _RESERVED_ENV.fullmatch(name):
+            raise PluginEnvError(f"IRIS no cambia la variable {name}: controla el motor de IA.")
+        if not isinstance(value, str):
+            raise PluginEnvError(f"El valor de {name} debe ser texto.")
+        value = value.strip()
+        if not value:
+            continue
+        if any(c.isspace() or not c.isprintable() for c in value) or len(value) > 4096:
+            raise PluginEnvError(f"El valor de {name} debe ser una sola línea sin espacios.")
+        clean[name] = value
+    if not clean:
+        return []
+    with interprocess_file_lock(get_hermes_home() / ".iris-config.lock"):
+        env = _read_env_file()
+        changed = {name: value for name, value in clean.items() if env.get(name) != value}
+        if changed:
+            _write_env_file(changed)  # every other line is kept as written
+    return sorted(clean)
 
 
 def write_hermes_config(
@@ -897,6 +1042,49 @@ def ensure_nous_guest_default() -> str:
         return "written"
 
 
+# Without internet, or while the provider is down, Hermes 1.0 waits 15, 30, 60, 60 and 60 s more after its
+# own retries (``agent.auto_recovery_cycles: 5``). It says so only in its own windows, so in IRIS the chat
+# stayed silent for five or six minutes and every later message queued behind it (measured 2026-12-22:
+# 287 s with HTTP 500, 353 s with nobody answering). One cycle ends in about 33 and 67 s.
+OUTAGE_WAIT_CYCLES = 1
+
+
+def _outage_wait_default(cfg: dict[str, Any]) -> bool:
+    """``agent.auto_recovery_cycles`` while the profile never chose one; True when it was added."""
+    agent = cfg.get("agent")
+    if agent is not None and not isinstance(agent, dict):
+        return False
+    if isinstance(agent, dict) and "auto_recovery_cycles" in agent:
+        return False
+    cfg["agent"] = {**(agent or {}), "auto_recovery_cycles": OUTAGE_WAIT_CYCLES}
+    return True
+
+
+def ensure_outage_wait_default() -> str:
+    """The same default for a profile an earlier version wrote, before the engine starts.
+
+    Returns ``written``, ``kept`` (an explicit choice), ``absent`` (no config.yaml yet) or ``skipped``
+    (unreadable or unexpected config, left untouched).
+    """
+    with interprocess_file_lock(get_hermes_home() / ".iris-config.lock"):
+        path = get_config_yaml_path()
+        if not path.exists():
+            return "absent"
+        try:
+            import yaml  # type: ignore[import-not-found]
+
+            data = yaml.safe_load(path.read_text(encoding="utf-8"))
+        except Exception:
+            return "skipped"  # never rewrite what cannot be parsed
+        data = {} if data is None else data
+        if not isinstance(data, dict) or not isinstance(data.get("agent") or {}, dict):
+            return "skipped"
+        if not _outage_wait_default(data):
+            return "kept"
+        _write_config_yaml(data)
+        return "written"
+
+
 _WHISPER_LANGUAGE = re.compile(r"[a-z]{2,3}")
 
 
@@ -943,40 +1131,33 @@ def ensure_stt_language_default(language: str) -> str:
         return "written"
 
 
-def read_api_server_host() -> str:
-    """Return the configured ``API_SERVER_HOST`` from .env.
+_EXPORTED_HOST = re.compile(r"^\s*export\s+API_SERVER_HOST\s*=", re.MULTILINE)
 
-    Used by ``core/websocket_server.py::network_info`` to advise
-    "are we LAN-reachable for chat too". Empty string if not set,
-    which means Hermes uses its default 127.0.0.1.
+
+def ensure_engine_loopback() -> str:
+    """Bring the engine's API back to 127.0.0.1 before it starts (audit 2026-12-20, §3).
+
+    «Conectar otros dispositivos» used to write ``API_SERVER_HOST=0.0.0.0`` too, so the engine and
+    its terminal tools listened on the whole network, over plain HTTP. Nothing of IRIS needs that:
+    phones and the Companion talk to Core, voice has its own loopback server, and the messaging
+    channels call out or bind their own port. A profile written by those versions, or edited by
+    hand, is corrected here; an unset value is Hermes' own default, already loopback
+    (``core.hermes_runtime.hermes_subprocess_env`` covers a host set in config.yaml).
+
+    Returns ``written``, ``kept`` or ``absent`` (no .env yet). Raises when a write cannot be verified.
     """
-    env = _read_env_file()
-    return env.get("API_SERVER_HOST", "")
-
-
-def write_api_server_host(host: str) -> bool:
-    """Persist the bind host consumed by Hermes' OpenAI api-server.
-
-    Only loopback and all-interface binds are accepted. Returning whether
-    the file changed lets the UI state exactly which process needs restart.
-    """
-    normalized = (host or "").strip()
-    if normalized not in {"127.0.0.1", "0.0.0.0"}:
-        raise ValueError("API_SERVER_HOST must be 127.0.0.1 or 0.0.0.0")
     with interprocess_file_lock(get_hermes_home() / ".iris-config.lock"):
-        env = _read_env_file()
-        target = dict(env)
-        target["API_SERVER_HOST"] = normalized
-        # Binding Hermes to every interface without bearer auth would expose
-        # its API to the whole local network. Older/partial installations may
-        # predate the token generated by the current wizard, so repair that
-        # invariant atomically before publishing the LAN bind.
-        if normalized == "0.0.0.0" and not target.get("API_SERVER_KEY", "").strip():
-            target["API_SERVER_KEY"] = secrets.token_urlsafe(32)
-        if target == env:
-            return False
-        _write_env_file(target)
-        return True
+        if not get_env_path().exists():
+            return "absent"
+        host = _read_env_file().get("API_SERVER_HOST", "").strip()
+        # Hermes also reads «export NAME=value», which ``_read_env_file`` does not.
+        exported = _EXPORTED_HOST.search(get_env_path().read_text(encoding="utf-8"))
+        if is_loopback_host(host) or not (host or exported):
+            return "kept"
+        _write_env_file({"API_SERVER_HOST": ENGINE_HOST})  # every other line is kept as written
+        if _read_env_file().get("API_SERVER_HOST") != ENGINE_HOST:
+            raise RuntimeError("Hermes .env did not keep API_SERVER_HOST after the write.")
+        return "written"
 
 
 def has_hermes_workspace() -> bool:
@@ -1016,7 +1197,8 @@ def run_claw_migrate(*, dry_run: bool = False) -> tuple[bool, str]:
             errors="replace",
         )
     except (FileNotFoundError, subprocess.TimeoutExpired) as exc:
-        return False, f"migration failed: {exc}"
+        log_failure(logger, "claw migrate", exc)
+        return False, "La migración no terminó. Vuelve a intentarlo."
     output = (result.stdout or "") + (result.stderr or "")
     if len(output) > 8192:
         output = output[:8192] + "\n[...truncated]"
@@ -1190,8 +1372,7 @@ __all__ = [
     "resolve_local_api_server_url",
     "read_provider_base_url",
     "azure_foundry_uses_entra",
-    "read_api_server_host",
-    "write_api_server_host",
+    "ensure_engine_loopback",
     "has_hermes_workspace",
     "run_claw_migrate",
     "provider_env_key",

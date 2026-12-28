@@ -205,6 +205,7 @@ async def test_http_probe_rejects_other_service_and_uses_private_listener(monkey
     monkeypatch.setenv("IRIS_HOME", str(tmp_path))
     (tmp_path / "companion_token").write_text("test-profile-token")
     monkeypatch.setattr(desktop, "candidate_ports", lambda _: [1234, 1235, 1236])
+    monkeypatch.setattr(desktop, "nobody_listens", lambda _: False)
 
     def handler(request):
         if request.url.port == 1234:

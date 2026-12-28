@@ -195,3 +195,4 @@ Desktop.ini
 
 # Script local de publicación (commit, push, release y canal beta); no se sube
 /publicar_release.py
+/PUBLICAR.cmd

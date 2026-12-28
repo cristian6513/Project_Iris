@@ -251,10 +251,12 @@ def test_the_template_never_presents_linked_data_as_its_own(tmp_path: Path) -> N
 
 
 def test_the_service_template_renamed_as_its_readme_says_still_passes_its_tests(tmp_path: Path) -> None:
-    """Codex R14: renaming app.json and ui/ is enough; the service tests follow app.json."""
+    """Codex R14: renaming app.json and ui/ is enough; the service tests follow app.json.
+
+    The copy's tests run here, not in another pytest: starting one took up to two minutes on a busy
+    PC and its time limit failed without anything being wrong."""
+    import importlib.util
     import shutil
-    import subprocess
-    import sys
 
     folder = tmp_path / "apps" / "lector-datos"
     shutil.copytree(TEMPLATE, folder, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
@@ -263,10 +265,13 @@ def test_the_service_template_renamed_as_its_readme_says_still_passes_its_tests(
         path.write_bytes(path.read_bytes().replace(b"mi-servicio", b"lector-datos"))
     assert not [path.name for path in folder.rglob("*") if path.is_file() and path.suffix != ".md" and b"mi-servicio" in path.read_bytes()]
 
-    (tmp_path / "pytest.ini").write_text("[pytest]\n", encoding="utf-8")  # collect only inside the copy
-    run = subprocess.run(
-        [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "-c", str(tmp_path / "pytest.ini"), str(folder / "tests")],
-        cwd=ROOT, capture_output=True, text=True, timeout=120,
-    )
-    assert run.returncode == 0, run.stdout + run.stderr
-    assert "3 passed" in run.stdout
+    spec = importlib.util.spec_from_file_location("renamed_template_tests", folder / "tests" / "test_service.py")
+    copied = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(copied)
+    assert (copied.APP_ID, copied.APP_DIR) == ("lector-datos", folder.resolve())
+    tests = [value for name, value in vars(copied).items() if name.startswith("test_")]
+    assert len(tests) == 3
+    for number, test in enumerate(tests):
+        home = tmp_path / f"home-{number}"
+        home.mkdir()
+        test(home)

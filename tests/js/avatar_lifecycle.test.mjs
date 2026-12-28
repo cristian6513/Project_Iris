@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { errorText } from '../../face/js/error_text.js';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import * as THREE from '../../companion/node_modules/three/build/three.module.js';
@@ -299,7 +300,7 @@ test('the real drop handler revokes temporary glTF URLs after load failure', asy
     app._replaceAvatar = appMethod('_replaceAvatar', {});
     const document = { body: { classList: { add() {}, remove() {} }, addEventListener(name, handler) { handlers[name] = handler; } } };
     const URL = { createObjectURL: () => 'blob:preview', revokeObjectURL: value => revoked.push(value) };
-    appMethod('_setupDragAndDrop', { document, URL }).call(app);
+    appMethod('_setupDragAndDrop', { document, URL, errorText }).call(app);
     const pending = handlers.drop({ preventDefault() {}, dataTransfer: { files: [{ name: 'preview.gltf' }] } });
     await tick(); gate.reject(new Error('bad preview')); await pending;
     assert.deepEqual(revoked, ['blob:preview']);

@@ -487,6 +487,38 @@ test('an app that fails to mount shows its error, and «Reintentar» really retr
     assert.doesNotThrow(() => state._loadApp('automations', { opening: true }));
 });
 
+test('an installed app whose address is from before an update opens the version installed now', async () => {
+    const id = 'runner', log = [];
+    const controller = { mount() { log.push('mount'); }, dispose() {} };
+    const modules = { [id]: async () => { throw new TypeError('Failed to fetch dynamically imported module'); } };
+    const { state, viewFor } = shellHarness({ installed: [id], modules });
+    // Core's list names another installation: what refreshInstalledApps does with it, in short.
+    state.refreshInstalledApps = async () => {
+        log.push('refresh');
+        if (log.filter((entry) => entry === 'refresh').length > 1) return { ok: true, added: [], removed: [], updated: [] };
+        state._appHost.dispose(id);
+        modules[id] = async () => ({ createApp: () => controller });
+        return { ok: true, added: [], removed: [], updated: [id] };
+    };
+    assert.equal(await state._showModuleApp(id), controller);
+    assert.deepEqual(log, ['refresh', 'mount']);
+    assert.equal(viewFor(id).status, null, 'no error was shown');
+
+    // An app that is simply broken shows its error after one look at the list, and one Core cannot list too.
+    for (const answer of [{ ok: true, added: [], removed: [], updated: [] }, { ok: false, error: 'x' }]) {
+        const broken = shellHarness({ installed: [id], modules: { [id]: async () => { throw new Error('broken'); } } });
+        let reads = 0;
+        broken.state.refreshInstalledApps = async () => { reads++; return answer; };
+        assert.equal(await broken.state._showModuleApp(id), null);
+        assert.equal(reads, 1);
+        assert.equal(broken.viewFor(id).status.dataset.kind, 'error');
+    }
+    // An app of IRIS itself has no other version to look for.
+    const own = shellHarness({ modules: { automations: async () => { throw new Error('broken'); } } });
+    own.state.refreshInstalledApps = async () => assert.fail('not asked');
+    assert.equal(await own.state._showModuleApp('automations'), null);
+});
+
 async function automationsVisibility(back) {
     // The real AutomationApp, a fake Core with one active rule and deterministic timers.
     const view = { id: 'view', querySelector() { return null; } };

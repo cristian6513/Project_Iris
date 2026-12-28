@@ -12,7 +12,7 @@
  */
 
 import * as THREE from 'three';
-import { VRMAnimationPlayer } from './vrm_animation_loader.js?v=10';
+import { VRMAnimationPlayer } from './vrm_animation_loader.js?v=12';
 
 // Idle pose definitions.
 //
@@ -235,6 +235,13 @@ const SEATS = Object.freeze({
     }),
 });
 
+/** The clips she needs from the start: to rest, to greet, to listen, to think and to talk. */
+function firstClips(manifest) {
+    const names = [...(manifest.return_idle_pool || []), ...(manifest.idle_pool || []), 'idle',
+        manifest.pose_map?.greet || 'wave', ...Object.values(manifest.activity_clips || {}).map(activity => activity?.clip)];
+    return new Set(names.flatMap(name => [name, ...(manifest.variants?.[name] || [])]));
+}
+
 /** The value at `time` of a [second, value] curve, easing between its points. */
 function curveAt(points, time) {
     let [from, value] = points[0];
@@ -370,6 +377,7 @@ export class IdleSystem {
         this._manifestGeneration = 0;
         this._manifestRevision = null;
         this._manifestRequest = null;
+        this._onListed = [];   // who waits for the library's clips to be known
         this.animationBaseUrl = String(animationBaseUrl || '/face/animations').replace(/\/+$/, '');
         this.active = true;
         this.paused = false;
@@ -556,6 +564,12 @@ export class IdleSystem {
         return this._reloadPromise;
     }
 
+    /** Read the library again, only until its clips are known: each one loads when it is asked for. */
+    relist() {
+        const listed = new Promise(resolve => this._onListed.push(resolve));
+        return Promise.race([this.reloadManifest(), listed]);
+    }
+
     applyManifest(snapshot, resolveAsset = null) {
         if (this._disposed || this._manifestRevision === snapshot.revision) return Promise.resolve({ failed: [] });
         if (this._manifestRequest?.revision === snapshot.revision) return this._manifestRequest.promise;
@@ -568,12 +582,17 @@ export class IdleSystem {
         return promise;
     }
 
+    _usePlayer(player) {
+        this._vrmaPlayer = player;
+        player.mixer.addEventListener('action_unavailable', event => this._clipUnavailable(event));
+    }
+
     async _applyManifest(snapshot, resolveAsset, generation) {
         const current = () => !this._disposed && generation === this._manifestGeneration;
         const vrm = this.avatar?.avatar?.vrm;
         if (!vrm?.humanoid) return { failed: [] };
         this._vrmaInitAttempted = true;
-        if (!this._vrmaPlayer) this._vrmaPlayer = new VRMAnimationPlayer(vrm);
+        if (!this._vrmaPlayer) this._usePlayer(new VRMAnimationPlayer(vrm));
         const player = this._vrmaPlayer;
         const previous = this._vrmaManifest || { clips: {} };
         const manifest = snapshot.manifest;
@@ -583,6 +602,13 @@ export class IdleSystem {
             if (player._revisions.get(name) === resource.revision
                 && player._formats.get(name) === resource.format) accepted.add(name);
         }
+        // A clip she never had is announced at once, and it is asked for the moment something
+        // plays it. One that replaces another waits: until it is here, the valid one stays.
+        // Nor is one that already failed announced again until it loads: this runs every few seconds.
+        const failedBefore = this._failedClips ??= new Map();   // name → the revision that failed
+        const fresh = new Set(Object.keys(resources).filter(name => !accepted.has(name) && !player.clips.has(name)
+            && failedBefore.get(name) !== resources[name].revision));
+        const usable = name => accepted.has(name) || fresh.has(name);
         // Metadata follows each successful clip commit. Failed/pending clips retain
         // their previous facial ownership/profile and semantic mapping.
         const publish = () => {
@@ -594,8 +620,8 @@ export class IdleSystem {
             effective.pose_map = { ...(manifest.pose_map || {}) };
             effective.activity_clips = { ...(manifest.activity_clips || {}) };
             for (const name of Object.keys(resources)) {
-                if (accepted.has(name)) continue;
-                if (previous.clips?.[name]) effective.clips[name] = previous.clips[name];
+                if (usable(name)) continue;
+                if (previous.clips?.[name] && player.clips.has(name)) effective.clips[name] = previous.clips[name];
                 else delete effective.clips[name];
                 effective.body_only_clips = effective.body_only_clips.filter(n => n !== name);
                 if (previous.body_only_clips?.includes(name)) effective.body_only_clips.push(name);
@@ -608,9 +634,9 @@ export class IdleSystem {
                 for (const key of new Set([...Object.keys(next), ...Object.keys(old || {})])) {
                     const target = clipOf(next[key]);
                     const retained = clipOf(old?.[key]);
-                    if (accepted.has(target)) continue;
+                    if (usable(target)) continue;
                     if (Object.hasOwn(effective.clips, retained)
-                        && (target != null || !accepted.has(retained))) next[key] = old[key];
+                        && (target != null || !usable(retained))) next[key] = old[key];
                     else delete next[key];
                 }
             };
@@ -621,11 +647,33 @@ export class IdleSystem {
             this._emitPosesChanged();
         };
         let removedActive = false;
-        for (const name of [...player.clips.keys()]) {
+        for (const name of [...player.clips.keys(), ...player.expected()]) {
             if (Object.hasOwn(resources, name)) continue;
             if (player.currentName === name) removedActive = true;
             player.remove(name);
         }
+        const first = firstClips(manifest);
+        // In the library's order, but for the ones she needs first.
+        const arrivals = Object.entries(resources).map(([name, resource]) => {
+            const load = () => player.load(name, resource.url, {
+                revision: resource.revision, format: resource.format, isCurrent: current,
+                resolveAsset: resolveAsset ? () => resolveAsset(resource) : null,
+                onCommit: () => {
+                    accepted.add(name);
+                    failedBefore.delete(name);
+                    if (!fresh.delete(name)) publish();
+                },
+            });
+            const arrival = fresh.has(name) ? player.expect(name, load) : load();
+            if (first.has(name)) player.hurry(name);
+            return arrival.then(ok => {
+                if (!ok && current()) {
+                    failedBefore.set(name, resource.revision);
+                    if (fresh.delete(name)) publish();   // it cannot be loaded: no longer offered
+                }
+                return ok ? null : name;
+            });
+        });
         publish();
         if (removedActive) {
             this._detachVrmaFinishedHandler();
@@ -633,14 +681,10 @@ export class IdleSystem {
             this._manualPoseActive = false;
             this._returnToIdleClipAfterGesture();
         }
-        const results = await Promise.all(Object.entries(resources).map(async ([name, resource]) => {
-            const ok = await player.load(name, resource.url, {
-                revision: resource.revision, format: resource.format, isCurrent: current,
-                resolveAsset: resolveAsset ? () => resolveAsset(resource) : null,
-                onCommit: () => { accepted.add(name); publish(); },
-            });
-            return ok ? null : name;
-        }));
+        this._onListed.splice(0).forEach(listed => listed());
+        // She starts to move with the first of them, without waiting for the library.
+        if (!player.current && !this.isExplicitAnimationActive()) this._returnToIdleClipAfterGesture(0.3);
+        const results = await Promise.all(arrivals);
         if (!current()) return { failed: [] };
         const failed = results.filter(Boolean);
         if (!failed.length) this._manifestRevision = snapshot.revision;
@@ -650,9 +694,42 @@ export class IdleSystem {
         return { failed };
     }
 
+    /** A clip that was asked for on its way here could not be loaded: she goes back to rest. */
+    _clipUnavailable({ name, action }) {
+        if (this._disposed) return;
+        this._missedAction = action;
+        console.warn('[idle] The clip never arrived; back to rest:', name);
+        this._detachVrmaFinishedHandler();
+        this.currentPose = null;
+        this._manualPoseActive = false;
+        this._activityClip = null;
+        this._vrmaExternalClip = null;
+        this._vrmaPoseManagedByMixer = null;
+        this._returnToIdleClipAfterGesture(0.3);
+    }
+
+    /** Have the clips of a pose loading: she is on her way to it. */
+    prepare(name) {
+        const seat = SEATS[name];
+        const here = SEATS[seat?.base];
+        for (const clip of [this._vrmaClipFor(name), seat?.sit, seat?.then, seat?.closes, seat?.stand,
+            ...[seat, here].flatMap(place => Object.values(place?.joins || {}).map(join => join.clip)),
+            seat?.base && this._vrmaClipFor(seat.base)]) {
+            if (clip) this._vrmaPlayer?.hurry?.(clip);
+        }
+    }
+
+    /** Null if the clip playing is here. If it is on its way: resolves to false if it could not be loaded. */
+    clipArrival() {
+        const player = this._vrmaPlayer;
+        if (!player?.awaiting) return null;
+        const asked = player.current;
+        return player.hurry(player.awaiting).then(() => this._missedAction !== asked);
+    }
+
     /**
      * Resolve a legacy procedural pose name → VRMA clip name via the manifest.
-     * Returns the clip name if a VRMA is loaded for it, otherwise null.
+     * Returns the clip name if a VRMA is in the library for it, otherwise null.
      */
     _vrmaClipFor(poseName) {
         if (!this._vrmaPlayer || !this._vrmaManifest) return null;
@@ -1070,6 +1147,7 @@ export class IdleSystem {
         const player = this._vrmaPlayer;
         // The plain walk most trips (variant_weights), not turn and turn about.
         const clip = player?.hasAnimation?.('walk') ? this._variantFor('walk', { repeat: true }) : 'walk';
+        player?.hurry?.(clip);   // she turns first: it is here by her first step
         const pace = (WALK_CLIP_SPEEDS[clip] ?? WALK_CLIP_SPEED) / WALK_CLIP_SPEED;
         return { clip, pace };
     }
@@ -1265,6 +1343,7 @@ export class IdleSystem {
         if (!group) return false;
         const clip = this._vrmaClipFor(pose.name);
         const playableClip = clip;
+        if (SEATS[pose.name]) this.prepare(pose.name);   // its way out too
 
         // Block body-movement poses (arms/legs/walking) unless a VRMA clip
         // is available. The procedural fallbacks look broken on most rigs
@@ -1401,18 +1480,24 @@ export class IdleSystem {
         const finish = this._pendingVrmaFinish;
         this._pendingVrmaFinish = null;
         finish?.();
-        this.avatar?.avatar?.setSeatDrape?.(this._seatDrapeWeight());
+        // While a clip arrives her body goes on with the one before, and so does all this.
+        const arriving = Boolean(this._vrmaPlayer?.awaiting);
+        const body = this._bodyState = (arriving && this._bodyState) || {
+            drape: this._seatDrapeWeight(), lying: this._lyingWeight(), hair: this._holdsHair(),
+            reach: this._handReachWeight(), soft: this._handReachSoft(),
+        };
+        this.avatar?.avatar?.setSeatDrape?.(body.drape);
         // Eased, so a lie-down cut short does not drop her hips in one frame.
-        this._lying = THREE.MathUtils.damp(this._lying ?? 0, this._lyingWeight(), 8, delta);
+        this._lying = THREE.MathUtils.damp(this._lying ?? 0, body.lying, 8, delta);
         // Held lying on her back or front with her hips in IRIS' place: read where her body
         // rests, once per avatar and way of lying (LyingHips fits her body to IRIS' from then on).
         const rests = SEATS[this.currentPose]?.rests;
-        if (rests && this._lying > 0.98 && this._vrmaPlayer?.currentName === this._vrmaClipFor(this.currentPose)) {
+        if (rests && !arriving && this._lying > 0.98 && this._vrmaPlayer?.currentName === this._vrmaClipFor(this.currentPose)) {
             this.avatar?.avatar?.measureLyingHips?.(rests);
         }
         this.avatar?.avatar?.setLyingHips?.(this._lying < 1e-3 ? 0 : this._lying, delta);
-        this.avatar?.avatar?.holdHair?.(this._holdsHair());
-        this.avatar?.avatar?.setHandReach?.(this._handReachWeight(), { soft: this._handReachSoft() });
+        this.avatar?.avatar?.holdHair?.(body.hair);
+        this.avatar?.avatar?.setHandReach?.(body.reach, { soft: body.soft });
 
         // Smooth return runs even while paused (so interrupting lie_bed still
         // brings the character back upright during speech).

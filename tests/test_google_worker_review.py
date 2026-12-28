@@ -8,6 +8,7 @@ from __future__ import annotations
 import asyncio
 import datetime
 import importlib.util
+import os
 import random
 import sys
 import types
@@ -31,7 +32,8 @@ spec.loader.exec_module(worker)
 @pytest.mark.parametrize("cancellations", [1, 2, 4])
 def test_cancel_during_process_delivery_waits_for_collection(monkeypatch, cancellations, real_worker):
     """A repeated cancel cannot abandon a process whose creation already reached the OS."""
-    private_python = ROOT / "artifacts/a08-9/v0.9.2-qa11/runtime/runtimes/hermes/python.exe"
+    private_python = Path(os.environ.get("IRIS_ENGINE_PYTHON")
+                          or ROOT / "artifacts/a08-9/v0.9.2-qa11/runtime/runtimes/hermes/python.exe")
     if real_worker and not private_python.is_file():
         pytest.skip("no packaged Hermes Python here")
     command = ([str(private_python), "-B", str(ROOT / "core/google_worker.py")] if real_worker else

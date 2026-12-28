@@ -100,10 +100,13 @@ export class ConversationCamera {
         this.homeFov = camera.fov;
     }
 
-    /** Home at once: she has just been placed there. */
-    reset() {
-        this.blend = 0;
-        this.view = null;
+    /**
+     * Home at once: she has just been placed there. With `view`, that spot's view at once:
+     * leaving Explorar she is still where she was, and a cut home would only drift back to her.
+     */
+    reset(view = null) {
+        this.blend = view ? 1 : 0;
+        this.view = view || null;
     }
 
     /**

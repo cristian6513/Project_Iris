@@ -91,8 +91,8 @@ export class RemoteClient {
         if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
             throw new Error(
                 'Tu navegador no permite cámara/micrófono porque la página no es segura. ' +
-                'Abrí IRIS por HTTPS o desde localhost. Para usar el celular por LAN, ' +
-                'serví IRIS con un certificado (mkcert) o un túnel HTTPS (ngrok/cloudflared).'
+                'Abre IRIS por HTTPS o desde localhost. Para usar el celular en tu red, ' +
+                'publica IRIS con un certificado (mkcert) o un túnel HTTPS (ngrok/cloudflared).'
             );
         }
 

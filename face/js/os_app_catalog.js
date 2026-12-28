@@ -177,7 +177,7 @@ export const OS_APP_CATALOG = [
         "id": "conexiones",
         "name": "Conexiones",
         "version": "0.1.0",
-        "description": "Cuentas de Google para Calendario y Correo",
+        "description": "Tus cuentas para Calendario y Correo",
         "icon": "link",
         "accent": "cyan",
         "presentation": "window",
@@ -273,9 +273,9 @@ export const OS_APP_CATALOG = [
         "schema": "iris.app-manifest/v1",
         "sdkVersion": 1,
         "id": "marketplace",
-        "name": "IRIS Marketplace",
+        "name": "Habilidades de IA",
         "version": "1.0.0",
-        "description": "Descubrir Skills y MCP",
+        "description": "Busca y añade habilidades y herramientas para la IA",
         "icon": "marketplace",
         "accent": "magenta",
         "presentation": "window",
@@ -286,7 +286,7 @@ export const OS_APP_CATALOG = [
         "launcher": {
             "visible": true,
             "order": 170,
-            "label": "Marketplace"
+            "label": "Habilidades de IA"
         },
         "ui": {
             "adapter": "legacy"
@@ -480,7 +480,7 @@ export const OS_APP_CATALOG = [
         "id": "skills",
         "name": "Skills",
         "version": "1.0.0",
-        "description": "Habilidades disponibles para el asistente",
+        "description": "Las habilidades que la IA ya tiene",
         "icon": "skills",
         "accent": "magenta",
         "presentation": "window",
@@ -504,7 +504,7 @@ export const OS_APP_CATALOG = [
         "id": "store",
         "name": "Iris Store",
         "version": "1.0.0",
-        "description": "Instala apps desde un archivo o una carpeta",
+        "description": "Apps nuevas para tu escritorio y complementos para la IA",
         "icon": "download",
         "accent": "magenta",
         "presentation": "window",
@@ -576,20 +576,20 @@ export const OS_APP_CATALOG = [
 
 // Modules of the apps with their own code (ui.module or ui.entry), as static imports chosen by the build.
 export const OS_APP_MODULES = Object.freeze({
-    "app-manager": () => import("./os_app_manager.js?v=27cc5bdf89"),
-    "automations": () => import("./automation_app.js?v=587e9fb672"),
-    "calendar": () => import("../apps/calendar/main.js?v=c389b75ff2"),
-    "conexiones": () => import("../apps/conexiones/main.js?v=fc58d4daa2"),
-    "mail": () => import("../apps/mail/main.js?v=43eb4af107"),
-    "store": () => import("../apps/store/main.js?v=5941238976"),
+    "app-manager": () => import("./os_app_manager.js?v=f7f118ba4b"),
+    "automations": () => import("./automation_app.js?v=99e8f7f579"),
+    "calendar": () => import("../apps/calendar/main.js?v=83580218a6"),
+    "conexiones": () => import("../apps/conexiones/main.js?v=4301e002c5"),
+    "mail": () => import("../apps/mail/main.js?v=8d31fadc1f"),
+    "store": () => import("../apps/store/main.js?v=8f7ea0557b"),
 });
 
 // Stylesheets of the apps with their own folder (ui.style), as modules exporting the CSS text.
 export const OS_APP_STYLES = Object.freeze({
-    "calendar": () => import("../apps/calendar/style.css.js?v=1d460b9193"),
-    "conexiones": () => import("../apps/conexiones/style.css.js?v=80ae2062b3"),
+    "calendar": () => import("../apps/calendar/style.css.js?v=4e050c3b1f"),
+    "conexiones": () => import("../apps/conexiones/style.css.js?v=6868b8ecd6"),
     "mail": () => import("../apps/mail/style.css.js?v=a330d52c1b"),
-    "store": () => import("../apps/store/style.css.js?v=031fabf95a"),
+    "store": () => import("../apps/store/style.css.js?v=c2c2d94610"),
 });
 
 // F12: widget metadata and local imports derived from the same reviewed app.json.

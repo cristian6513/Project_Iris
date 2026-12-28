@@ -252,6 +252,9 @@ export class TeleportEffect {
         job.root.visible = true;
         this._release(job.materials);
         this.line.visible = false;
+        // Cut off out of sight, between landing and appearing: she is shown in her new place now,
+        // so her hair and clothes have to start again from there, as they would on arriving.
+        if (job.stage === 'gone') job.settle?.();
         return { landed: job.stage !== 'leave' };
     }
 

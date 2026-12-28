@@ -28,7 +28,7 @@ import {
     safeCalendarJoinUrl,
     sourceProblems,
     statusText,
-} from './inbox_state.js?v=6';
+} from './inbox_state.js?v=9';
 
 const LONG_TEXT = 420;
 
@@ -123,7 +123,8 @@ export class InboxApp {
         this.originSelect.setAttribute('aria-label', 'Filtrar por origen');
         for (const [value, label] of [['all', 'Todo'], ['automation', 'Automatizaciones'], ['vision', 'Vision'],
             ['calendar', 'Calendario'], ['gmail', 'Correo'], ['meeting', 'Preparación IA'],
-            ['background', 'Tareas en segundo plano'], ['app', 'Apps']]) {
+            ['background', 'Tareas en segundo plano'], ['cron', 'Recordatorios y tareas programadas'], ['app', 'Apps'],
+            ['system', 'IRIS']]) {
             const option = el('option', '', label);
             option.value = value;
             this.originSelect.append(option);

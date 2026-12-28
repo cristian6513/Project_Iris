@@ -6,9 +6,10 @@ import { join } from 'node:path';
 
 import { build, BuildError } from '../../pagina-iris/scripts/build.mjs';
 
+// Without the browser demo (/demo/): it is built and checked in pagina_iris_demo.test.mjs.
 function buildInto(siteUrl, options = {}) {
     const out = mkdtempSync(join(tmpdir(), 'iris-site-'));
-    const result = build({ siteUrl, out, quiet: true, ...options });
+    const result = build({ siteUrl, out, quiet: true, demo: false, ...options });
     return { out, site: result.siteOut, info: result.info };
 }
 
@@ -52,7 +53,12 @@ test('nginx config is rendered for the domain and security headers forbid inline
     assert.match(conf, /root \/var\/www\/iris-os\/current;/);
     assert.doesNotMatch(conf, /\{\{[A-Z_]+\}\}/);
     // A types block replaces mime.types instead of extending it: outside one location, HTML would be octet-stream.
-    assert.deepEqual(conf.match(/^\s*types\s*\{[^}]*\}/gm).map((block) => block.trim()), ['types { }']);
+    // Only two locations without HTML have one: the manifest and the demo's models, textures and scripts.
+    const typed = [...conf.matchAll(/location ([^{\n]+)\{\s*types\s*\{([^}]*)\}/g)];
+    assert.equal(conf.match(/^\s*types\s*\{/gm).length, typed.length);
+    assert.deepEqual(typed.map((match) => match[1].trim()), ['= /site.webmanifest', '~ ^/demo/(assets|vendor)/']);
+    assert.equal(typed[0][2].trim(), '');
+    assert.doesNotMatch(typed[1][2], /html/);
     assert.match(conf, /location = \/site\.webmanifest \{\s*types \{ \}\s*default_type application\/manifest\+json;/);
     // HTML never gets a 304: it carries no Content-Type, so a page once cached as octet-stream kept downloading.
     const html = conf.slice(conf.indexOf('location / {'), conf.indexOf('error_page'));
@@ -107,7 +113,7 @@ test('social profiles from the config become links, sameAs and twitter:site', (t
         instagram: 'https://www.instagram.com/iris.os/', tiktok: 'https://www.tiktok.com/@iris.os',
         youtube: 'https://www.youtube.com/@IrisOS', x: 'https://x.com/iris_os',
     };
-    const result = build({ siteUrl: 'https://iris.example.test', out, quiet: true, social });
+    const result = build({ siteUrl: 'https://iris.example.test', out, quiet: true, demo: false, social });
     const index = readSite(result.siteOut, 'index.html');
 
     const organization = structuredData(index)['@graph'].find((node) => node['@type'] === 'Organization');
@@ -162,6 +168,54 @@ test('a support URL that is not a Ko-fi page is refused', () => {
     ]) {
         assert.throws(() => build({ siteUrl: 'https://iris.example.test', quiet: true, out: join(tmpdir(), 'iris-site-never'), support }),
             BuildError, JSON.stringify(support));
+    }
+});
+
+test('the Discord invite from the config links «Proponer una idea» and adds a button in Descargar', (t) => {
+    const idea = /<h3>Proponer una idea<\/h3><p>[^<]*<\/p>(<[^\n]*?)<\/div>/;
+    const invite = 'https://discord.gg/irisTest-01';
+    const linked = buildInto('https://iris.example.test', { community: { discord: invite } });
+    const unlinked = buildInto('https://iris.example.test', { community: {} });
+    t.after(() => {
+        rmSync(linked.out, { recursive: true, force: true });
+        rmSync(unlinked.out, { recursive: true, force: true });
+    });
+
+    const withDiscord = readSite(linked.site, 'index.html');
+    assert.equal(withDiscord.match(idea)[1], `<a class="feat-link" href="${invite}" rel="noopener" target="_blank">`
+        + 'Proponer en Discord <svg class="ico"><use href="#i-arrow"/></svg></a>');
+    assert.ok(withDiscord.includes(`<a class="btn" href="${invite}" rel="noopener" target="_blank">Unirme al Discord `),
+        'Descargar offers the Discord button');
+    assert.doesNotMatch(withDiscord, /community:discord|data-community/);
+    assert.deepEqual(linked.info.community, { discord: invite });
+
+    const without = readSite(unlinked.site, 'index.html');
+    assert.equal(without.match(idea)[1], '<span class="soon" data-community="discord">Próximamente</span>');
+    assert.doesNotMatch(without, /community:discord|Unirme al Discord|discord\.gg/);
+    assert.deepEqual(unlinked.info.community, {});
+});
+
+test('a community URL that is not a Discord invite is refused', () => {
+    for (const community of [
+        { discord: 'http://discord.gg/irisTest' },
+        { discord: 'https://discord.gg/irisTest?event=1' },
+        { discord: 'https://discord.gg/irisTest/' },
+        { discord: 'https://discord.example/irisTest' },
+        { discord: 'https://discord.com/channels/123/456' },
+        { discord: 'https://discord.gg/' },
+        { discord: 'not a url' },
+        { slack: 'https://example.slack.com/' },
+    ]) {
+        assert.throws(() => build({ siteUrl: 'https://iris.example.test', quiet: true, out: join(tmpdir(), 'iris-site-never'), community }),
+            BuildError, JSON.stringify(community));
+    }
+    for (const discord of ['https://discord.gg/irisTest', 'https://discord.com/invite/irisTest', 'https://www.discord.com/invite/irisTest']) {
+        const out = mkdtempSync(join(tmpdir(), 'iris-site-'));
+        try {
+            assert.equal(build({ siteUrl: 'https://iris.example.test', quiet: true, out, demo: false, community: { discord } }).info.community.discord, discord);
+        } finally {
+            rmSync(out, { recursive: true, force: true });
+        }
     }
 });
 

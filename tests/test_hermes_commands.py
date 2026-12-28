@@ -88,15 +88,15 @@ def test_terminal_only_command_never_reaches_cli(monkeypatch) -> None:
     result = hermes_commands.execute_hermes_command("/yolo")
 
     assert result["ok"] is False
-    assert "ejecutor equivalente seguro" in result["text"]
+    assert "no puede ejecutarlo de forma segura" in result["text"]
 
 
 def test_read_only_commands_do_not_promise_a_missing_hermes_runtime() -> None:
     command = hermes_commands._normalise_registry_row(_registry_fixture()[0], runtime_available=False)
 
     assert command["available"] is False
-    assert command["availability"] == "Hermes no instalado"
-    assert "no está instalado" in command["reason"]
+    assert command["availability"] == "Motor de IA no disponible"
+    assert "no está disponible" in command["reason"]
 
 
 def test_read_only_command_uses_fixed_argv_and_rejects_arguments(monkeypatch) -> None:
@@ -168,7 +168,7 @@ def test_command_ui_is_lazy_dynamic_and_does_not_send_slashes_as_normal_chat() -
     palette = (ROOT / "face" / "js" / "command_palette.js").read_text(encoding="utf-8")
     server = (ROOT / "core" / "websocket_server.py").read_text(encoding="utf-8")
 
-    assert 'href="css/command_palette.css?v=2"' in html
+    assert 'href="css/command_palette.css?v=4"' in html
     assert "Ctrl+K paleta" in html
     assert "if (text.startsWith('/'))" in panel
     slash_guard = panel[panel.index("if (text.startsWith('/'))"):panel.index("// Hermes Desktop-style flow")]

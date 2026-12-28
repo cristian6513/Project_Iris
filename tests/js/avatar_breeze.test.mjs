@@ -135,6 +135,44 @@ test('only hair and clothing get the breeze: body physics and humanoid bones are
     assert.equal(breeze.attach(vrm), 1);
 });
 
+// 2026-12-20: IRIS's fringe (one chain, centre = head since v13) leaned to the wind's side and the
+// far side of the fringe passed behind her forehead, out of reach of the head capsule.
+test('hair that moves as one piece with her head (centre = head) gets no wind', () => {
+    const scene = new THREE.Group();
+    const bone = (name, parent, y, z = 0) => { const b = Object.assign(new THREE.Bone(), { name }); b.position.set(0, y, z); parent.add(b); return b; };
+    const head = bone('head', scene, 1.5);
+    const fringe = [bone('hair_front01', head, 0.1, 0.08)];
+    for (let i = 1; i <= 3; i++) fringe.push(bone(`hair_front0${i + 1}`, fringe[i - 1], -0.07));
+    const side = [bone('hair_side01', head, 0.05, 0)];
+    for (let i = 1; i <= 3; i++) side.push(bone(`hair_side0${i + 1}`, side[i - 1], -0.07));
+    scene.updateMatrixWorld(true);
+    const manager = new VRMSpringBoneManager();
+    const settings = { stiffness: 15, gravityPower: 0, gravityDir: new THREE.Vector3(0, -1, 0), dragForce: 0.92 };
+    const fringeJoints = [];
+    for (let i = 0; i < 3; i++) {
+        const joint = new VRMSpringBoneJoint(fringe[i], fringe[i + 1], settings);
+        joint.center = head;
+        fringeJoints.push(joint);
+        manager.addJoint(joint);
+        manager.addJoint(new VRMSpringBoneJoint(side[i], side[i + 1], settings));
+    }
+    manager.setInitState();
+    const vrm = { springBoneManager: manager, humanoid: { getRawBoneNode: (name) => (name === 'head' ? head : null) } };
+    const breeze = new AvatarBreeze({ isEnabled: () => true, reducedMotion: () => false });
+    assert.equal(breeze.attach(vrm), 3, 'the side lock gets the wind, the fringe does not');
+    const rest = new THREE.Quaternion();
+    let fringeMax = 0, sideMax = 0;
+    for (let frame = 0; frame < 40 * 30; frame++) {
+        breeze.apply(1 / 30);
+        manager.update(1 / 30);
+        fringeMax = Math.max(fringeMax, ...fringe.slice(0, 3).map((b) => b.quaternion.angleTo(rest) * DEG));
+        sideMax = Math.max(sideMax, ...side.slice(0, 3).map((b) => b.quaternion.angleTo(rest) * DEG));
+    }
+    assert.ok(fringeMax < 1e-3, `the fringe stays as modelled on her head (${fringeMax.toFixed(4)}°)`);
+    assert.ok(sideMax > 1, `the rest of her hair still sways (${sideMax.toFixed(2)}°)`);
+    for (const joint of fringeJoints) assert.equal(joint.settings.gravityPower, 0, 'its authored gravity is untouched');
+});
+
 test('turning it off fades out and restores the authored gravity exactly', () => {
     const hair = stub('hair_a', 1, 0.1);
     const loose = stub('hair_b', 0.5, 0);

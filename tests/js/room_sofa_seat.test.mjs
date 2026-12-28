@@ -6,7 +6,7 @@ import { readFile, stat } from 'node:fs/promises';
 import { ROOM_OBJECT_ACTIONS, getRoomActionCommand } from '../../face/js/room_actions.js';
 import { ROOM_HOTSPOTS } from '../../face/js/room_hotspots.js';
 import { ConversationCamera } from '../../face/js/room_framing.js';
-import { RoomRoutines } from '../../face/js/room_routines.js';
+import { ROOM_LIFE, RoomRoutines } from '../../face/js/room_routines.js';
 
 const threeUrl = new URL('../../companion/node_modules/three/build/three.module.js', import.meta.url).href;
 const gltfUrl = new URL('../../companion/node_modules/three/examples/jsm/loaders/GLTFLoader.js', import.meta.url).href;
@@ -1649,4 +1649,118 @@ test('a manual desk-edge move remains available without the light in reduced mot
         assert.equal(scenes.teleportEffect.active, false);
         assert.equal(idle.currentPose, null);
     }
+});
+
+// Explorar in and out with the real method of app.js, on a stand-in for the app: leaving it only
+// changes the camera. She used to be put back in the middle of the room, a bare root snap that
+// yanked her hair and clothes and left a routine's rest pointing at a bed she had left.
+const toggleExplore = new Function('document', 'DEFAULT_INSPECT_PRESET',
+    'return ({' + (await source('app.js')).match(/^    _toggleInspectorMode\([^]*?^    \}/m)[0].trim() + '})')(
+    { getElementById: () => null }, 'isometricView')._toggleInspectorMode;
+
+function explorer({ scenes, idle }) {
+    const camera = new THREE.PerspectiveCamera(45, 16 / 9, 0.1, 1000);
+    return {
+        inspectorMode: false, camera, sceneActions: scenes, idle,
+        conversationCamera: new ConversationCamera(camera),
+        _ensureOrbitControls() { return (this.orbitControls ??= { enabled: false }); },
+        transitionToInspectPreset() {}, _setInspectPresetHudVisible() {}, _setActiveInspectPresetButton() {},
+        _setActiveRoomActionButton() {},
+    };
+}
+
+const placed = (group) => [group.position.x, group.position.z, group.rotation.y];
+const walkOn = (scenes, advance) => { for (let i = 0; i < 900 && scenes.hotspotTransition; i++) advance(1 / 30); };
+
+test('on the sofa a routine took her to, Explorar in and out leaves her seated and the camera on her', () => {
+    const { idle, player, scenes, group, advance } = seatFixture();
+    let settled = 0;
+    scenes.avatar.avatar.settleSprings = () => { settled += 1; };
+    idle.update(1 / 30, 0);
+    scenes.execute('sit_sofa', { origin: 'routine' });
+    arrive(scenes, advance);
+    advance(1.5);
+    assert.equal(idle.isSeated('sofa_seated'), true);
+    const here = placed(group);
+    const app = explorer({ scenes, idle });
+    toggleExplore.call(app);
+    assert.equal(app.inspectorMode, true);
+    advance(2);
+    toggleExplore.call(app);
+    assert.equal(app.inspectorMode, false);
+    assert.deepEqual(placed(group), here, 'not a step');
+    assert.equal(idle.isSeated('sofa_seated'), true);
+    assert.equal(settled, 0, 'nothing moved, nothing to settle');
+    // Straight to the seat's view, not home first and three seconds of drift back to her.
+    app.conversationCamera.update(1 / 30, 0, scenes.framedSpot()?.view);
+    assert.equal(app.conversationCamera.blend, 1);
+    assert.ok(app.camera.position.distanceTo(new THREE.Vector3(...seat.view.position)) < 1e-9);
+    advance(1);
+    assert.equal(player.currentName, 'sofa_seated_idle');
+    assert.deepEqual(placed(group), here);
+});
+
+test('lying down to rest, Explorar in and out keeps her in bed, and her routine goes on when someone talks', () => {
+    const { idle, scenes, group, advance } = seatFixture();
+    const clock = { t: 0 };
+    const context = { life: 'calm', reducedMotion: false, visible: true, exploring: false, activity: 'idle' };
+    // 0.9: on her back, and no jump to the middle when spoken to.
+    const routines = new RoomRoutines({ scenes, context: () => context, now: () => clock.t, random: () => 0.9 });
+    idle.update(1 / 30, 0);
+    routines.quietSince = -900;
+    routines.update();
+    assert.equal(routines.step?.order, 'lie_bed');
+    arrive(scenes, advance);
+    advance(1.5);
+    assert.equal(idle.isSeated('bed_lying'), true);
+    const here = placed(group);
+
+    const app = explorer({ scenes, idle });
+    toggleExplore.call(app);
+    context.exploring = app.inspectorMode;   // as app.js reads it
+    clock.t = 100;
+    routines.update();
+    advance(1);
+    toggleExplore.call(app);
+    context.exploring = app.inspectorMode;
+    clock.t = 200;
+    routines.update();
+    advance(1);
+    assert.deepEqual(placed(group), here);
+    assert.equal(idle.isSeated('bed_lying'), true, 'still resting where her routine left her');
+    assert.equal(routines.step?.order, 'lie_bed', 'and the routine knows it');
+    app.conversationCamera.update(1 / 30, 0, scenes.framedSpot()?.view);
+    assert.ok(app.camera.position.distanceTo(new THREE.Vector3(...bed.view.position)) < 1e-9);
+
+    // Spoken to, a while more in bed, then up and on: the rest does not stall.
+    routines.turnStarted(1);
+    routines.turnEnded(1);
+    clock.t = 200 + ROOM_LIFE.calm.near + 1;
+    routines.update();
+    assert.equal(routines.step, null);
+    assert.equal(scenes.hotspotTransition?.hotspot.id, 'platformSpot');
+    assert.equal(idle.isSeated(), false, 'she gets up');
+});
+
+test('sent to the bed from Explorar, she walks on after it closes and stays there, as with any order', () => {
+    const { idle, scenes, group, advance } = seatFixture();
+    let settled = 0;
+    scenes.avatar.avatar.settleSprings = () => { settled += 1; };
+    idle.update(1 / 30, 0);
+    const app = explorer({ scenes, idle });
+    toggleExplore.call(app);
+    scenes.execute('sit_bed');   // what its button in Explorar does
+    advance(0.8);
+    const trip = scenes.hotspotTransition;
+    assert.ok(trip?.route);
+    toggleExplore.call(app);
+    assert.equal(scenes.hotspotTransition, trip, 'the walk goes on');
+    assert.equal(app.conversationCamera.blend, 0, 'far from the bed the camera waits at home');
+    walkOn(scenes, advance);
+    advance(1.5);
+    assert.equal(idle.isSeated('bed_seated'), true);
+    const spot = ROOM_HOTSPOTS.bedSeatSpot;
+    assert.ok(Math.hypot(group.position.x - spot.position[0], group.position.z - spot.position[2]) < 1e-6);
+    assert.equal(scenes.heldByOrder(), true, 'an order holds her there until the next one');
+    assert.equal(settled, 0, 'she walked: no snap');
 });

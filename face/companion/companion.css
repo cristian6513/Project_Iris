@@ -375,6 +375,10 @@ body > .manual-voice-panel {
 }
 
 body > .voice-conversation-bar { bottom: 78px; }
+/* With the chat open, under the header: never over the box where the person writes. */
+body:has(#companion-chat:not([hidden])) > .voice-conversation-bar {
+    top: calc(72px * var(--iris-text-scale, 1)); bottom: auto;
+}
 
 .avatar-shell {
     position: absolute;
@@ -805,6 +809,7 @@ body[data-operational-state="speaking"] .halo-scan {
 }
 
 .chat-log {
+    position: relative; /* keeps the hidden author of each message inside what scrolls */
     display: flex;
     flex-direction: column;
     gap: 6px;
@@ -824,6 +829,44 @@ body[data-operational-state="speaking"] .halo-scan {
     font-size: 11px;
     line-height: 1.35;
     white-space: pre-wrap;
+}
+
+/* A file sent with the question: its card, never what it says. */
+.chat-file {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    margin: 2px 0 4px;
+    white-space: normal;
+}
+
+.chat-file-icon {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 7px;
+    background: color-mix(in srgb, var(--companion-accent) 16%, transparent);
+    color: var(--companion-accent);
+    font-size: 10px;
+    font-weight: 700;
+}
+
+.chat-file-facts {
+    display: grid;
+    min-width: 0;
+}
+
+.chat-file-facts strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.chat-file-facts small {
+    color: var(--companion-muted);
+    font-size: 10px;
 }
 
 .chat-message[data-role="user"] {
@@ -865,6 +908,11 @@ body[data-operational-state="speaking"] .halo-scan {
     color: var(--companion-ink);
     font-size: 12px;
     user-select: text;
+}
+
+#chat-form:has(#chat-input:focus-visible) {
+    outline: 2px solid var(--companion-accent);
+    outline-offset: 2px;
 }
 
 #chat-input::placeholder {
@@ -1034,6 +1082,11 @@ body[data-reduced-motion="true"] *::after {
 .background-task-cancel:disabled { opacity: 0.55; cursor: default; }
 @keyframes background-task-pulse { 50% { opacity: 0.35; transform: scale(0.8); } }
 @media (prefers-reduced-motion: reduce) { .background-task-pulse { animation: none; } }
+/* «Pensando…» with «Detener» in the chat (turn_status.js): the same bar, inside the chat's column. */
+.companion-chat .turn-status { position: static; flex: none; border-radius: 10px; background: rgba(255, 255, 255, 0.035); box-shadow: none; }
+.turn-status .background-task-text { font-variant-numeric: tabular-nums; }
+.turn-status .background-task-step { white-space: normal; }
+.turn-status .background-task-cancel[aria-disabled="true"] { opacity: 0.55; cursor: default; }
 /* An unresolved start explains itself before «Sí, liberar»: never cut that text. */
 .background-task-bar[data-state="unresolved"] { border-radius: 14px; align-items: flex-start; }
 .background-task-bar[data-state="unresolved"] .background-task-text { white-space: normal; overflow: visible; }

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { errorText } from '../../face/js/error_text.js';
 import { CAMERA_ERROR_MESSAGES, attachCameraPreview, cameraErrorReason, hasLiveCameraStream } from '../../face/js/camera_preview.js';
 
 const sources = Object.fromEntries(['panel', 'hermes_activity', 'app'].map(name =>
@@ -104,7 +105,7 @@ function settingsHarness() {
     const fetch = (url, options) => { const d = deferred(); requests.push({ ...d, url, options }); return d.promise; };
     const state = { _visionSettings: { enabled: false }, _visionEvents: [], _renderVisionAssistant() {},
         onVisionSettingsChanged: x => notified.push(x), _responseError: async () => 'save denied' };
-    for (const name of ['applyVisionAssistantState', 'loadVisionAssistant', '_saveVisionSettings']) state[name] = method('hermes_activity', name, { fetch });
+    for (const name of ['applyVisionAssistantState', 'loadVisionAssistant', '_saveVisionSettings']) state[name] = method('hermes_activity', name, { fetch, errorText });
     const reply = data => ({ ok: true, json: async () => data });
     return { state, requests, notified, reply };
 }

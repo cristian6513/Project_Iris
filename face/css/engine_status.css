@@ -1,0 +1,42 @@
+/* IRIS cannot answer: one notice above the message box and on the home (js/engine_status.js). */
+.engine-notice { display: flex; align-items: center; gap: 10px; margin: 6px 0 8px; padding: 9px 12px; border-radius: 14px;
+    color: var(--os-text, #edf3fc); font: 500 12px/1.45 var(--font-main, system-ui);
+    background: color-mix(in srgb, var(--iris-os-accent, #73f7ff) 10%, #080e1a);
+    border: 1px solid color-mix(in srgb, var(--iris-os-accent, #73f7ff) 32%, transparent); }
+.engine-notice[hidden], .engine-notice [hidden] { display: none; }
+.engine-notice-dot { flex: 0 0 8px; height: 8px; border-radius: 50%; background: var(--iris-os-accent, #73f7ff); animation: engine-notice-pulse 1.4s ease-in-out infinite; }
+.engine-notice-title { flex: none; font-size: 13px; }
+.engine-notice-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.engine-notice-restart { flex: none; min-height: 34px; padding: 6px 14px; border-radius: 10px; border: 0; cursor: pointer;
+    color: #080e1a; background: var(--iris-os-accent, #73f7ff); font: 700 12px/1.3 var(--font-main, system-ui); }
+.engine-notice-restart:hover:not(:disabled) { filter: brightness(1.1); }
+.engine-notice-restart:focus-visible { outline: 2px solid var(--os-text, #edf3fc); outline-offset: 2px; }
+.engine-notice-restart:disabled { opacity: .6; cursor: default; }
+.engine-notice[data-tone="failed"] { background: color-mix(in srgb, #ff9aad 12%, #080e1a); border-color: color-mix(in srgb, #ff9aad 45%, transparent); }
+.engine-notice[data-tone="failed"] .engine-notice-dot { background: #ff9aad; animation: none; }
+.engine-notice[data-tone="ready"] .engine-notice-dot { background: var(--iris-ready-color, #7fd89d); animation: none; }
+.engine-notice[data-tone="ai"] .engine-notice-dot { display: none; }
+.engine-notice[data-tone="ai"] { flex-wrap: wrap; }
+.engine-notice[data-tone="ai"] .engine-notice-title { flex: 1 0 100%; }
+@keyframes engine-notice-pulse { 50% { opacity: .35; transform: scale(.8); } }
+@media (prefers-reduced-motion: reduce) { .engine-notice-dot { animation: none; } }
+
+/* On the home: centred above the icons, in front of them and behind the windows. */
+.os-home-engine { position: absolute; z-index: 4; top: 12px; left: 50%; transform: translateX(-50%); width: min(560px, calc(100% - 220px)); }
+.os-home-engine > .engine-notice { margin: 0; box-shadow: 0 18px 44px rgba(0,0,0,.42); }
+/* No AI yet: the first thing a new person has to do, so it is a card in the middle of the home. */
+.os-home-engine:has(> .engine-notice[data-tone="ai"]:not([hidden])) { top: 50%; transform: translate(-50%, -50%); width: min(440px, calc(100% - 48px)); }
+.os-home-engine > .engine-notice[data-tone="ai"] { flex-direction: column; gap: 12px; padding: 26px 28px; border-radius: 22px; text-align: center; font-size: 14px; }
+.os-home-engine > .engine-notice[data-tone="ai"] .engine-notice-title { flex: none; font-size: 20px; line-height: 1.25; }
+.os-home-engine > .engine-notice[data-tone="ai"] .engine-notice-text { flex: none; }
+.os-home-engine > .engine-notice[data-tone="ai"] .engine-notice-restart { min-height: 46px; padding: 10px 26px; border-radius: 14px; font-size: 15px; }
+/* Arranging the home needs that space; the label at the top keeps saying the state. */
+.editing-home ~ .os-home-engine { display: none; }
+/* The side panel and phones: the button goes under the text. */
+#panel-chat .engine-notice { flex-wrap: wrap; }
+#panel-chat .engine-notice-text { flex: 1 1 180px; }
+@media (max-width: 760px) {
+    .os-home-engine:not(:has(> .engine-notice[data-tone="ai"]:not([hidden]))) { top: auto; bottom: 116px; width: calc(100% - 24px); }
+    .os-home-engine > .engine-notice { flex-wrap: wrap; }
+    .os-home-engine .engine-notice-text { flex: 1 1 180px; }
+}

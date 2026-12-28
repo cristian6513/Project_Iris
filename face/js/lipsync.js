@@ -124,7 +124,10 @@ export class LipSyncEngine {
                 // We stash the stream on `window` because the
                 // HostClient is created lazily from the side panel.
                 try {
-                    if (!window._irisTTSStreamDest) {
+                    if (window._irisTTSStreamDest) {
+                        // Every audio has its own source: the phone only heard the first one.
+                        this.audioSource.connect(window._irisTTSStreamDest);
+                    } else {
                         const dest = this.audioContext.createMediaStreamDestination();
                         this.audioSource.connect(dest);
                         window._irisTTSStreamDest = dest;

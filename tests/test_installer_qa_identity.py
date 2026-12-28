@@ -100,7 +100,7 @@ def _nucleo(tmp_path: Path, port: int, iris_home: Path, hermes_home: Path) -> di
     reports = tmp_path / "informes"
     reports.mkdir(exist_ok=True)
     env = {**os.environ, "IRIS_HOME": str(iris_home), "HERMES_HOME": str(hermes_home)}
-    env.pop("PSModulePath", None)  # Windows PowerShell finds its own modules
+    env.pop("PSMODULEPATH", None)  # os.environ keeps names in capitals; without it, it finds its own modules
     run = subprocess.run([POWERSHELL, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
                           "-File", str(SCRIPT), "-Fase", "nucleo", "-Carpeta", str(root),
                           "-Puerto", str(port), "-EsperaSegundos", "30"],

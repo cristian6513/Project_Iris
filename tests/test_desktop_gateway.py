@@ -75,7 +75,7 @@ async def test_already_synced_gateway_launch_returns_success(tmp_path, monkeypat
     response = await start_gateway()
     payload = json.loads(response.body)
     assert payload["status"] == "success", payload
-    assert "sincronizada" in payload["sync"]["detail"]
+    assert "al día" in payload["sync"]["detail"]
     sync.assert_not_called()
     spawn.assert_called_once()
     assert spawn.call_args.kwargs["stdout"].closed

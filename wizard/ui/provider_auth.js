@@ -14,10 +14,10 @@ class IrisProviderAuth {
         const response = await this.fetchImpl(`/api/provider-auth/sessions${path}`, {
             ...options, cache: 'no-store', headers: { 'Content-Type': 'application/json' },
             signal: AbortSignal.timeout(15000),
-        });
-        const data = await response.json();
-        if (!response.ok) {
-            const error = new Error(typeof data.detail === 'string' ? data.detail : 'No se pudo comprobar el acceso.');
+        }).catch(() => { throw new Error('No pude conectar con IRIS. Espera un momento; si sigue igual, cierra la app y vuelve a abrirla.'); });
+        const data = await response.json().catch(() => null);
+        if (!response.ok || !data) {
+            const error = new Error(typeof data?.detail === 'string' ? data.detail : 'No se pudo comprobar el acceso.');
             error.status = response.status;
             throw error;
         }

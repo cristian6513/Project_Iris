@@ -114,7 +114,7 @@ test('filters profile, workspace, text and archived sessions deterministically',
 test('formats time and connectivity modes without inventing data', () => {
     assert.equal(continuityTimeLabel(0), 'Sin actividad registrada');
     assert.equal(continuityTimeLabel(940, 1000), 'Hace 1 min');
-    assert.deepEqual(continuityModeCopy('native'), { label: 'Hermes nativo', tone: 'ready' });
+    assert.deepEqual(continuityModeCopy('native'), { label: 'Motor de IA conectado', tone: 'ready' });
     assert.deepEqual(continuityModeCopy('partial'), { label: 'Cobertura parcial', tone: 'partial' });
-    assert.deepEqual(continuityModeCopy('unknown'), { label: 'Hermes desconectado', tone: 'offline' });
+    assert.deepEqual(continuityModeCopy('unknown'), { label: 'Motor de IA desconectado', tone: 'offline' });
 });

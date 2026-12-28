@@ -297,7 +297,10 @@ def test_pair_header_allows_read_but_not_administration(surfaces):
         headers={"X-IRIS-LAN-Token": "FAKE-LAN-PAIR"},
     )
     assert client.get("/avatars/private.vrm").status_code == 200
-    assert client.get("/api/a01-probe").status_code == 200
+    assert client.get("/api/status").status_code == 200
+    # H09: a paired phone reads only the short list it needs; any other /api/ path,
+    # including a route added later, is for this PC only.
+    assert client.get("/api/a01-probe").status_code == 403
     assert client.get("/api/gateway-logs").status_code == 403
     assert (
         client.post(

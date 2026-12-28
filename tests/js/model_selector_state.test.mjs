@@ -94,6 +94,9 @@ test('an older or offline Hermes disables the selector with the reason', () => {
     assert.match(pillView(old).title, /no permite elegir el modelo por conversación/);
     const offline = state({ supported: false, reason: 'hermes_offline' });
     assert.match(statusView(offline).text, /servicio de IA está detenido/);
+    const starting = state({ supported: false, reason: 'engine_starting' });
+    assert.match(statusView(starting).text, /se está preparando/);
+    assert.equal(pillView(starting).detail, 'preparándose');
     const groups = optionGroups(old);
     assert.equal(groups.defaultOption.disabled, true);
     assert.ok(groups.groups.flatMap((group) => group.models).every((model) => model.disabled));

@@ -50,7 +50,7 @@ Configura el autoarranque en la aplicación correspondiente si lo necesitas.
 ### Catálogo de modelos
 
 El catálogo general combina datos versionados con la fuente oficial admitida por
-Hermes. En la fuente posterior a QA13, primero eliges proveedor y acceso: con OAuth los modelos se cargan al terminar la autorización; con API key, pulsa **Cargar modelos**. Consultar no guarda la clave ni cambia el proveedor principal. La interfaz distingue una lista del servicio de una lista pública o de referencia. Salvo en
+Hermes. Primero eliges proveedor y acceso: con OAuth los modelos se cargan al terminar la autorización; con API key, pulsa **Cargar modelos**. Consultar no guarda la clave ni cambia el proveedor principal. La interfaz distingue una lista del servicio de una lista pública o de referencia. Salvo en
 Nous Portal, existe una entrada manual para modelos compatibles que aún no
 aparecen en el catálogo, pero debe verificarse antes de guardarla.
 
@@ -63,7 +63,7 @@ guardado por uno de pago automáticamente.
 
 ### Principal y proveedores adicionales
 
-En el código posterior a `qa11`, **Guardar proveedor** conserva el principal y
+**Guardar proveedor** conserva el principal y
 pliega el formulario en una tarjeta de estado. **Cambiar proveedor** permite
 reemplazarlo; **Agregar otro proveedor** guarda su clave o sesión sin cambiar
 el principal. Los endpoints propios y servidores locales solo se configuran
@@ -83,8 +83,7 @@ En **Conexiones** puedes importar o pegar el JSON de un cliente OAuth de
 escritorio propio. Se valida y se protege por usuario de Windows/perfil; después
 autorizas cada cuenta en Google. Este archivo no es una API key del proveedor de
 IA. Cambiarlo exige desconectar cuentas y terminar trabajos pendientes. Véase
-[Conexiones](google-connections.md); la configuración personal está incluida
-en QA16 y su QA instalada se registra por candidato.
+[Conexiones](google-connections.md), donde también está la forma más fácil: tu cuenta de Nous.
 
 ## Identidad y personalidad
 
@@ -108,15 +107,16 @@ puede editarse o eliminarse.
 ## Voz
 
 El proveedor de voz se elige de forma independiente al proveedor del modelo.
-Desde QA25, **Escuchar a Iris** prueba Edge TTS con la voz elegida. Edge TTS requiere internet y funciona sin clave. **Ver más voces** reúne los otros motores. Al abrir la configuración, se muestra el motor que ya está guardado.
+**Escuchar a Iris** prueba la **Voz de Microsoft** (el servicio Edge TTS) con la voz elegida. Requiere internet y funciona sin clave. **Ver más voces** reúne los otros motores. Al abrir la configuración, se muestra el motor que ya está guardado.
 
 | Motor | Tipo | Consideraciones |
 | --- | --- | --- |
-| Edge TTS | Remoto ligero | Necesita internet; no requiere GPU local. |
+| Voz de Microsoft (Edge TTS) | Remoto ligero | Necesita internet; no requiere GPU local. Microsoft recibe el texto que Iris lee. |
+| Voz de Windows | Local, ya instalada | Sin internet, cuenta, clave ni descargas. Suena más sencilla y solo habla los idiomas instalados en Windows. Iris la ofrece si la Voz de Microsoft no responde. |
 | Kokoro | Local opcional | Ligero frente a stacks mayores; requiere instalar su extra aprobado (≈ 222 MB + modelo de ≈ 330 MB al primer uso). Voces en español. |
 | ElevenLabs | API opcional | Requiere cuenta y clave; clonación sujeta a consentimiento y términos. |
 | MiniMax | API opcional | Clave propia de voz; no utiliza el OAuth del proveedor de IA. Clonación según cuenta. |
-| Fish Audio | API opcional | Clave propia, búsqueda de voces por idioma con muestra gratis y clonación privada en Fish. `s2.1-pro-free` seleccionado inicialmente para pruebas sujetas a límites; modelos de pago identificados. Síntesis y búsqueda probadas con una cuenta real el 2026-10-21; clonación real pendiente. |
+| Fish Audio | API opcional | Clave propia, búsqueda de voces por idioma con muestra gratis y clonación privada en Fish. `s3-pro-free` seleccionado inicialmente para pruebas sujetas a límites (reemplaza a `s2.1-pro-free`: quien lo tenía guardado pasa solo); modelos de pago identificados. Síntesis y búsqueda probadas con una cuenta real el 2026-10-21; clonación real pendiente. |
 | Fish Speech | Servidor propio | Iris conecta con el servidor que administres; no es la API alojada de Fish Audio. |
 | Coqui / NeuTTS | Local en desarrollo | Sin extra en el paquete Windows: dependen de paquetes sin wheel (docopt, llama-cpp-python) e Iris no compila en el equipo del usuario. |
 | HF Qwen3-TTS | Local opcional | Extra aprobado grande (≈ 435 MB + pesos al primer uso); el paquete actual usa CPU. Experimental por su demora. |
@@ -163,7 +163,7 @@ simuladas; eso no verifica calidad, demora ni permisos efectivos de una cuenta.
 
 ### Guardar y cambiar la voz
 
-En Voz, **Guardar voz · nombre del motor** guarda el proveedor seleccionado, su voz y sus opciones. No guarda los cambios pendientes de IA, identidad o avatar, ni genera audio. Una clave vacía conserva la guardada. En QA22, el mensaje confirma que **Iris la usará en su próxima respuesta**, sin cerrar la ventana ni detener Core. El resumen final también sigue guardando la configuración completa.
+En Voz, **Guardar voz · nombre del motor** guarda el proveedor seleccionado, su voz y sus opciones. No guarda los cambios pendientes de IA, identidad o avatar, ni genera audio. Una clave vacía conserva la guardada. El mensaje confirma que **Iris la usará en su próxima respuesta**, sin cerrar la ventana ni detener Core. El resumen final también sigue guardando la configuración completa.
 
 La acción principal queda en una barra visible al pie del paso de voz al desplazarte. Elegir una voz del catálogo Fish también marca los
 cambios pendientes. Explorar o escuchar muestras no guarda automáticamente una
@@ -172,7 +172,7 @@ elección; el botón permite confirmar cuándo quieres conservarla.
 La muestra gratuita de Fish y **Escuchar voz seleccionada** comparten controles de reproducir, pausar y posición con los colores de Iris, accesibles con teclado. La prueba de una frase propia sigue siendo una síntesis con el proveedor y puede consumir cuota.
 
 Core puede seguir funcionando aunque cierres la ventana: por eso cerrar y abrir
-Iris no era suficiente para aplicar una voz en candidatos anteriores. QA22
+Iris no bastaba para aplicar una voz en versiones antiguas. Ahora Core
 comprueba la selección guardada antes de cada frase y solo reconstruye el motor
 cuando cambió la configuración de voz.
 
@@ -187,9 +187,8 @@ voz nueva no arranca o no produce audio, aparece un aviso; no vuelve a la voz
 anterior en silencio. Una configuración de voz ilegible o inválida conserva la
 voz que estaba funcionando.
 
-Alcance de la validación de QA22 (informe interno no distribuido):
-los controles de carga/cancelación fueron sintéticos; falta la prueba instalada
-con voz y proveedor reales.
+Alcance de la validación (informe interno no distribuido): los controles de
+carga y cancelación se probaron con datos simulados.
 
 ## Tema y superficies
 
@@ -199,12 +198,12 @@ autoarranque son independientes del Gateway de Hermes.
 
 ## Rendimiento del avatar y la habitación
 
-En fuente posterior a QA16, **Iris OS → Ajustes → Rendimiento** ofrece **30 FPS**,
+**Iris OS → Ajustes → Rendimiento** ofrece **30 FPS**,
 **60 FPS** y **Sin límite**. El valor inicial es **60 FPS**; pulsa **Guardar
 rendimiento** para aplicarlo a la habitación y Companion abiertos y conservarlo
 para el siguiente inicio del perfil. No hace falta recargar el escritorio.
 
-En fuente posterior a QA19, la misma tarjeta añade **Calidad gráfica**:
+La misma tarjeta tiene **Calidad gráfica**:
 
 - **Ahorro:** reduce la resolución 3D, desactiva el suavizado por muestras y el
   brillo de posprocesado de la habitación. El texto y los controles siguen nítidos.
@@ -256,7 +255,7 @@ capturas, logs o archivos de prueba.
 3. Modifica sus opciones y continúa al resumen para guardarlas.
 4. Si se trata de un problema del motor, usa **Diagnóstico y reparación**;
    abrirlo solo consulta estado. Aplicar una activación/reinicio requiere su botón.
-5. Los cambios de voz TTS guardados se aplican a la siguiente respuesta en QA22.
+5. Los cambios de voz TTS guardados se aplican a la siguiente respuesta.
    Reinicia un servicio solo cuando el ajuste o el diagnóstico lo indique, por
    ejemplo al actualizar su código o cambiar una opción de arranque.
 

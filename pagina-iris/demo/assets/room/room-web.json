@@ -1,0 +1,153 @@
+{
+ "schema": 1,
+ "tools": {
+  "ktx": "ktx version: v4.4.2",
+  "python": "3.14.2",
+  "numpy": "2.4.2",
+  "pillow": "12.1.1"
+ },
+ "pictures": [
+  {
+   "file": "cyber-floor-panels.ktx2",
+   "source": "face/public/assets/room/cyber-floor-panels-v1.png",
+   "source_sha256": "40dfa2fec579db0178f22cccfc5bf2af684434e35fdab4dd37e6db231d6229b0",
+   "source_size": [
+    1254,
+    1254
+   ],
+   "size": [
+    1024,
+    1024
+   ],
+   "codec": "etc1s",
+   "origin": "bottom-left",
+   "alpha": false,
+   "pass": null,
+   "source_bytes": 2375855,
+   "bytes": 215240,
+   "sha256": "b527a57f37222940468f265238f16810e23dcab24200a09f51c9fb1549f79c74"
+  },
+  {
+   "file": "cyber-circular-rug.ktx2",
+   "source": "face/public/assets/room/cyber-circular-rug-muted-v2.png",
+   "source_sha256": "e627c72daf440ed9f858ddbf95e417674defa48bc62f3f3037f8f4d4b39401ea",
+   "source_size": [
+    1254,
+    1254
+   ],
+   "size": [
+    1024,
+    1024
+   ],
+   "codec": "etc1s",
+   "origin": "bottom-left",
+   "alpha": true,
+   "pass": "mute_outer_ring",
+   "source_bytes": 1995466,
+   "bytes": 155982,
+   "sha256": "ee4cd040f3dd21a35cba9328abf34ce66ec4e881fe4d0e1f951a713de5cb5f9b"
+  },
+  {
+   "file": "cyber-wall-complete.ktx2",
+   "source": "face/public/assets/room/cyber-wall-complete-v1.png",
+   "source_sha256": "b731b238438272609f2a3d65467b43bb9a6013b92b66981ab687bd8e7d655ddf",
+   "source_size": [
+    1774,
+    887
+   ],
+   "size": [
+    2048,
+    1024
+   ],
+   "codec": "etc1s",
+   "origin": "bottom-left",
+   "alpha": false,
+   "pass": null,
+   "source_bytes": 2022634,
+   "bytes": 353020,
+   "sha256": "21bd3656565aba457fe8c98391cf3665d630a6c90596718c956673cafbe6b27c"
+  },
+  {
+   "file": "cyber-window-city.ktx2",
+   "source": "face/public/assets/room/cyber-window-city-v2.png",
+   "source_sha256": "cee223a2274408fad5ba8953b43472be3f98672019b8a3ca8b26746e60d5451a",
+   "source_size": [
+    1834,
+    858
+   ],
+   "size": [
+    2048,
+    1024
+   ],
+   "codec": "etc1s",
+   "origin": "bottom-left",
+   "alpha": false,
+   "pass": null,
+   "source_bytes": 2920433,
+   "bytes": 528580,
+   "sha256": "6b10d6c5351e54ebdb7775c346551ed00cb57ca3e3ab0523657b688affb6e474"
+  },
+  {
+   "file": "sakura-window-city.ktx2",
+   "source": "face/public/assets/room/sakura-window-city-v1.png",
+   "source_sha256": "7059bed722de0a934b72d70cd2cc8580e7b5fb156d1f89ab77aa442a33582c9e",
+   "source_size": [
+    1836,
+    857
+   ],
+   "size": [
+    2048,
+    1024
+   ],
+   "codec": "etc1s",
+   "origin": "bottom-left",
+   "alpha": false,
+   "pass": null,
+   "source_bytes": 2935666,
+   "bytes": 505623,
+   "sha256": "d8759189d33f56d64be3e70dfb59a1e64fa61304db8343617341b1780f3b67a6"
+  },
+  {
+   "file": "hacker-window-city.ktx2",
+   "source": "face/public/assets/room/hacker-window-city-v1.png",
+   "source_sha256": "d6b564c81b0d21464c74251b6361686ffba10d139699d202dd0f24f91427bbaa",
+   "source_size": [
+    1836,
+    857
+   ],
+   "size": [
+    2048,
+    1024
+   ],
+   "codec": "etc1s",
+   "origin": "bottom-left",
+   "alpha": false,
+   "pass": null,
+   "source_bytes": 2640881,
+   "bytes": 476501,
+   "sha256": "d0c5b89d26e15c2a2528081c03f431d083db024c6e1e962e3153c95f2b23a87d"
+  },
+  {
+   "file": "classic-window-city.ktx2",
+   "source": "face/public/assets/room/classic-window-city-v1.png",
+   "source_sha256": "345e44ee35857c70ef2f59aa95f718e1f5083bc690602bd960daad0db134baf0",
+   "source_size": [
+    1836,
+    857
+   ],
+   "size": [
+    2048,
+    1024
+   ],
+   "codec": "etc1s",
+   "origin": "bottom-left",
+   "alpha": false,
+   "pass": null,
+   "source_bytes": 2826542,
+   "bytes": 466591,
+   "sha256": "52d7a4a47306428f2ac48b36e5e801cc4ca21da853baf570dd6a4325a49bbaca"
+  }
+ ],
+ "bytes": 2701537,
+ "seconds": 100.7
+}

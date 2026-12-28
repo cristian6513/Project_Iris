@@ -40,7 +40,7 @@
         "shy": "tripo:timida",
         "scared": "tripo:asustada",
         "clap": "tripo:aplaudir",
-        "heart": "tripo:corazon (manos en C de frente, Claude 2026-11-09)",
+        "heart": "claude:corazon_nuevo (ta-da, corazón ante el pecho con guiño, puños tímidos; Claude 2026-12-17, dedos posados por el dueño 2026-12-22)",
         "apologize": "tripo:disculpa_2",
         "shrug": "tripo:no_se",
         "idea": "tripo:ya_se",
@@ -464,7 +464,7 @@
         "bed_roll_prone",
         "bed_roll_supine"
     ],
-    "_facial_profiles_note": "Acentos temporales sobre la emoción de la respuesta. eyes controla la mirada, el ritmo de parpadeo y el reposo de los párpados. mouth.open solo actúa en silencio. No modifica huesos corporales ni archivos VRMA. moments da a un clip de reposo su propia emoción, que cambia durante el clip y cede ante la del agente.",
+    "_facial_profiles_note": "Acentos temporales sobre la emoción de la respuesta. eyes controla la mirada, el ritmo de parpadeo y el reposo de los párpados. mouth.open solo actúa en silencio. No modifica huesos corporales ni archivos VRMA. moments da a un clip de reposo su propia emoción, que cambia durante el clip y cede ante la del agente. Con gesture: true los moments son parte del gesto (el corazón): no ceden ante el agente y cambian al ritmo del gesto. marks: [{at, mark, seconds}] hace aparecer una expresión en ese momento; mark puede ser una lista y se usa la primera que tenga el avatar.",
     "facial_profiles": {
         "idle": {
             "emotion": "neutral",
@@ -1414,6 +1414,43 @@
         "heart": {
             "emotion": "cariñosa",
             "strength": 0.7,
+            "gesture": true,
+            "moments": [
+                {
+                    "from": 0,
+                    "to": 0.62,
+                    "emotion": "sorprendida",
+                    "strength": 0.6
+                },
+                {
+                    "from": 0.62,
+                    "to": 2.05,
+                    "emotion": "cariñosa",
+                    "strength": 0.7
+                },
+                {
+                    "from": 2.05,
+                    "to": 3.35,
+                    "emotion": "feliz",
+                    "strength": 0.7
+                }
+            ],
+            "marks": [
+                {
+                    "at": 1.02,
+                    "mark": [
+                        "wink",
+                        "blinkRight",
+                        "blinkLeft"
+                    ],
+                    "seconds": 0.75
+                },
+                {
+                    "at": 2.42,
+                    "mark": "blink",
+                    "seconds": 1.1
+                }
+            ],
             "eyes": {
                 "gaze": "natural",
                 "blinkInterval": 4,

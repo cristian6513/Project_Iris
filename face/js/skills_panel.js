@@ -14,7 +14,9 @@
 // Reuses .memory-* classes from styles.css since the visual language
 // (modal, dark panel, gold buttons) matches by design.
 
+import { errorText } from './error_text.js?v=1';
 import { irisAlert } from './iris_dialog.js?v=9';
+import { modalFocus } from './modal_focus.js?v=1';
 (function () {
     'use strict';
 
@@ -32,6 +34,7 @@ import { irisAlert } from './iris_dialog.js?v=9';
         if (!m) return;
         m.classList.remove('hidden');
         m.setAttribute('aria-hidden', 'false');
+        (els.focus ||= modalFocus(m)).opened();
         refresh();
         document.addEventListener('keydown', onKeyDown);
     }
@@ -40,6 +43,7 @@ import { irisAlert } from './iris_dialog.js?v=9';
         const m = els.modal;
         if (!m) return;
         m.classList.add('hidden');
+        els.focus?.closed();
         m.setAttribute('aria-hidden', 'true');
         document.removeEventListener('keydown', onKeyDown);
     }
@@ -55,7 +59,8 @@ import { irisAlert } from './iris_dialog.js?v=9';
             const res = await fetch('/api/skills/list', { cache: 'no-store' });
             if (!res.ok) {
                 const txt = await res.text().catch(() => '');
-                throw new Error(`HTTP ${res.status} ${txt.slice(0, 200)}`);
+                console.warn('[skills]', res.status, txt.slice(0, 200));
+                throw new Error(`HTTP ${res.status}`);
             }
             const data = await res.json();
             state.skills = Array.isArray(data.skills) ? data.skills : [];
@@ -63,7 +68,7 @@ import { irisAlert } from './iris_dialog.js?v=9';
         } catch (err) {
             els.list.innerHTML =
                 `<p class="memory-empty" style="color:#fca5a5">` +
-                `Error cargando skills:<br><code>${escapeHtml(err.message || err)}</code></p>`;
+                `${escapeHtml(errorText(err, 'No pude leer las habilidades. Vuelve a intentarlo.'))}</p>`;
             els.stats.innerHTML = '<span>—</span>';
         }
     }
@@ -158,7 +163,7 @@ import { irisAlert } from './iris_dialog.js?v=9';
             e.target.checked = !enabled;
             if (row) row.classList.toggle('enabled', !enabled);
             void irisAlert({ title: 'No se guardó la preferencia', icon: 'warning',
-                message: `No se pudo guardar la preferencia: ${err.message || err}` });
+                message: errorText(err, 'No se pudo guardar la preferencia. Vuelve a intentarlo.') });
         }
     }
 
