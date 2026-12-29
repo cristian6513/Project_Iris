@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { REPORT_FORM, connectReportButtons, reportCard, reportFormReady, reportUrl, windowsName } from '../../face/js/problem_report.js';
+import { DISCORD_INVITE, REPORT_FORM, connectReportButtons, reportCard, reportFormReady, reportUrl, windowsName } from '../../face/js/problem_report.js';
 
 const FORM = { id: `1FAIpQL${'x'.repeat(40)}`, technical: '123456789' };
 const nav = (platform, platformVersion) => ({ userAgentData: { getHighEntropyValues: async () => ({ platform, platformVersion }) } });
@@ -19,12 +19,16 @@ test('Windows 10 and 11 are told apart; another browser is not guessed', async (
     for (const other of [nav('Linux', '6.8'), nav('Windows', ''), {}, undefined]) assert.equal(await windowsName(other), '');
 });
 
-test('without a form, or with a wrong one, there is no card, no address and no listener', () => {
+test('without a form, or with a wrong one, there is no card, no address and no report button', () => {
     for (const form of [{}, { id: '', technical: '' }, { ...FORM, id: 'https://example.test/x' }, { ...FORM, technical: 'entry.1' }]) {
         assert.equal(reportFormReady(form), false);
         assert.equal(reportCard('x', form), '');
         assert.equal(reportUrl({ version: '1' }, form), '');
-        connectReportButtons({ addEventListener: () => assert.fail('no listener') }, { form });
+        const button = { hidden: false }, opened = []; let click;
+        connectReportButtons({ querySelectorAll: () => [button], addEventListener: (_type, run) => { click = run; } }, { form, open: (url) => opened.push(url) });
+        assert.equal(button.hidden, true);
+        click({ target: { closest: (selector) => selector === '[data-report-problem]' } }); assert.deepEqual(opened, []);
+        click({ target: { closest: (selector) => selector === '[data-open-discord]' } }); assert.deepEqual(opened, [DISCORD_INVITE]);
     }
 });
 
@@ -45,4 +49,16 @@ test('Ajustes and Diagnóstico show it, and the privacy page tells it when there
     assert.match(shell, /\$\{reportCard\('settings-report'\)\}/); assert.match(shell, /\$\{reportCard\('doctor-report'\)\}/);
     const page = readFileSync(new URL('../../pagina-iris/privacidad/index.html', import.meta.url), 'utf8');
     if (reportFormReady(REPORT_FORM)) assert.match(page, /Reportar un problema/);
+});
+
+test('the control center shows both next to updates, and Discord is the website\'s invitation', () => {
+    const read = (path) => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
+    const html = read('face/index.html'), row = html.slice(html.indexOf('class="panel-shortcuts-row"'), html.indexOf('id="panel-camera"'));
+    assert.deepEqual([...row.matchAll(/<button[^]*?<\/button>/g)].map(([button]) => button.replace(/<[^>]*>/g, '').trim()),
+        ['Buscar actualizaciones', 'Permisos', 'Reportar un problema', 'Discord']);
+    assert.match(row, /data-report-problem/); assert.match(row, /data-open-discord/);
+    assert.match(read('face/js/app.js'), /connectReportButtons\(document\.getElementById\('panel-shortcuts'\), \{ version:/);
+    assert.match(reportCard('x', FORM), /data-open-discord/);
+    assert.ok(read('pagina-iris/site.config.json').includes(`"${DISCORD_INVITE}"`));
+    connectReportButtons(null, { form: FORM });  // a surface without the panel
 });

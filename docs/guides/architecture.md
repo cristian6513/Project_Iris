@@ -189,7 +189,7 @@ Los juegos y lectores de `games/` son paquetes de este mismo tipo que viajan con
 `core/included_games.py` instala o actualiza los que falten, sin la ventana de Windows. Solo lo
 hace con los archivos de la propia carpeta de IRIS y si su huella es la que está escrita en el
 código. Ninguna ruta HTTP llega a esa vía: por HTTP cada uno se prepara para revisarlo y se instala
-tras **Aceptar** en la ventana, como cualquier app. Una marca en `packages.sqlite3` recuerda los
+tras **Instalar** en la ventana, como cualquier app. Una marca en `packages.sqlite3` recuerda los
 que la persona ya tuvo, para no volver a poner uno que quitó.
 
 Actualizar o desinstalar recoge el worker y sus acciones/skill administradas,
@@ -199,6 +199,19 @@ reintento visible ante error. Las apps no salen de un catálogo remoto. Los plug
 motor de IA sí, y siguen otro camino: `core/engine_plugins.py` instala la versión exacta
 del catálogo de Hermes y la deja desactivada. Véase
 [Iris Store](iris-store.md#plugins-del-motor-de-ia).
+
+Las habilidades de IA y los servidores MCP se instalan solo por `POST /api/ai-installs`
+(`core/skill_installs.py`), los pida la persona en **Habilidades de IA** o la IA en el chat con
+`scripts/install_request.py` de la skill `iris-os`. `core/skill_installs_worker.py` usa el
+instalador del propio motor: descarga a cuarentena, revisa y se detiene; Core enseña el nombre, el
+origen y lo encontrado en una ventana de Windows (`core/install_confirmation.py`), y solo con
+**Instalar** el motor termina con lo mismo que revisó. Mientras esa ventana está abierta, Core
+responde «no» a los clics y teclas de la IA. Las órdenes equivalentes del motor
+(`hermes skills install`, `hermes mcp add`, `hermes plugins install`…) están en `approvals.deny`,
+que la terminal de la IA respeta en todos los modos; `core/hermes_api_tools_worker.py` las mantiene
+ahí sin tocar `approvals.mode` ni las reglas de la persona. No cubre lo que la IA escriba a mano
+(una carpeta de skills copiada o clonada, `config.yaml` cambiado desde un programa) ni lo que la
+persona haga en su propia terminal.
 
 El runtime Windows incluye dos Python distintos, web local y Hermes fijado.
 Iris actualiza ese conjunto mediante su canal; no ejecuta `hermes update` dentro

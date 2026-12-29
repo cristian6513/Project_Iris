@@ -1,6 +1,6 @@
 /** Passive projection of the saved Home, never a second shell or widget host. */
 import { homeApp, orderedHomeRefs } from './os_desktop_home.js?v=13';
-import { widgetLayout } from './os_widgets.js?v=19';
+import { widgetLayout } from './os_widgets.js?v=20';
 
 export function homePreviewItems(layout, widgets, registry, catalog) {
     if (!layout) return [];

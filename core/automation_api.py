@@ -54,7 +54,7 @@ RECONCILE_EVERY_S = 60.0
 READY_SOURCES = {"iris_idle"}
 SOURCE_PENDING = {
     "desktop_idle": "Activa la observación de Windows en un equipo compatible para usar esta condición.",
-    "observed_absence": "La ausencia observada por la cámara se habilita cuando se valide F03.",
+    "observed_absence": "La ausencia observada por la cámara todavía no está disponible.",
 }
 
 

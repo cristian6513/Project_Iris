@@ -8,6 +8,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { BRAIN_HINT, lastReply } from '../../face/js/brain_state.js';
 import { SidePanel, messageTime } from '../../face/js/panel.js';
 
 const SAID = 1_765_497_660; // seconds, as Core stores a line's time
@@ -64,6 +65,8 @@ test('a resumed conversation keeps each line\'s own time', () => {
     fakeDocument();
     const panel = chat();
     panel.replaceMessages = SidePanel.prototype.replaceMessages;
+    panel.showLastReply = SidePanel.prototype.showLastReply;
+    panel.setBrainData = (data) => { panel.brain = data; };
     panel.replaceMessages([
         { role: 'user', content: 'acuérdame en 2 minutos que tengo que revisar el correo', timestamp: SAID - 120 },
         { role: 'IRIS', content: 'Listo, te aviso.', timestamp: SAID - 118 },
@@ -72,16 +75,26 @@ test('a resumed conversation keeps each line\'s own time', () => {
     ]);
     assert.deepEqual(panel.messages.map((m) => m.time.getTime() / 1000), [SAID - 120, SAID - 118, SAID]);
     assert.match(panel.lines[2].innerHTML, new RegExp(shown(SAID)));
+    assert.equal(panel.brain.text, '¡Hora de revisar el correo!', '«Estado de Iris» follows the conversation');
 });
 
 test('the history Core replays on connect passes each line\'s stored time to the chat', () => {
     const app = readFileSync(new URL('../../face/js/app.js', import.meta.url), 'utf8');
     const replay = app.match(/case 'chat_history':([^]*?)case 'chat_history_replace':/)[1];
-    const added = [];
+    const added = [], brain = [];
     new Function('payload', replay.replace(/\bbreak;/g, 'return;'))
-        .call({ panel: { addMessage: (...args) => added.push(args) } },
+        .call({ panel: { addMessage: (...args) => added.push(args), showLastReply: (messages) => brain.push(lastReply(messages)) } },
             { messages: [{ role: 'IRIS', content: 'Hola', emotion: 'feliz', timestamp: SAID }] });
     assert.deepEqual(added, [['IRIS', 'Hola', 'feliz', { time: SAID, announce: false }]]);
+    assert.deepEqual(brain, [{ text: 'Hola', emocion: 'feliz' }], '«Estado de Iris» shows it after a reload');
+});
+
+test('«Estado de Iris» shows the last answer of a restored conversation, and claims nothing without one', () => {
+    assert.equal(lastReply(), null);
+    assert.equal(lastReply([{ role: 'user', content: 'Hola' }, { role: 'IRIS', content: '  ' }]), null);
+    assert.deepEqual(lastReply([{ role: 'IRIS', content: 'Una', emotion: 'feliz' }, { role: 'IRIS', content: 'Dos' }, { role: 'user', content: 'Gracias' }]),
+        { text: 'Dos', emocion: '' });
+    assert.doesNotMatch(BRAIN_HINT, /no has hablado/, 'a reload cannot know that');
 });
 
 test('the panel lists scheduled task results and never announces them: Core does, once', async () => {
@@ -123,6 +136,6 @@ test('the cache keys follow every module this change touched', () => {
     assert.ok(version(read('js/face_bootstrap.js'), /\.\/app\.js\?v=(\d+)'/) >= 477);
     assert.ok(version(read('index.html'), /face_bootstrap\.js\?v=(\d+)"/) >= 54);
     for (const file of ['js/app_notice.js', 'js/calendar_notice.js', 'js/inbox_app.js', 'js/inbox_notice.js', 'js/inbox_voice.js']) {
-        assert.match(read(file), /\.\/inbox_state\.js\?v=9'/, file);
+        assert.match(read(file), /\.\/inbox_state\.js\?v=10'/, file);
     }
 });

@@ -34,6 +34,7 @@ _IRIS_SKILL_REQUIRED = (
     "scripts/visual_request.py",
     "scripts/background_task.py",
     "scripts/desktop_action.py",
+    "scripts/install_request.py",
     "references/action-contracts.md",
 )
 _MANAGED_MARKER = ".iris-managed.json"

@@ -561,7 +561,7 @@ def test_store_api_exposes_components_and_pins_manual_calls_to_the_installation(
             await manager.close()
     server = FastAPI(lifespan=lifespan)
     from core.install_confirmation import InstallConfirmation
-    yes = InstallConfirmation(show=lambda title, text, stop: True)  # the person's «Aceptar» in Windows (H07)
+    yes = InstallConfirmation(show=lambda title, text, stop: True)  # the person's «Instalar» in Windows (H07)
     server.include_router(create_app_packages_router(lambda: home, bundled_ids=APP_IDS, icon_names=ICON_NAMES, extensions=manager,
                                                      confirmation=yes))
     buffer = io.BytesIO()
@@ -638,3 +638,124 @@ def test_work_under_the_lock_runs_to_the_end_and_a_timeout_still_arrives():
         with pytest.raises(OSError):
             await _thread_to_the_end(slow, True)
     asyncio.run(scenario())
+
+
+# ---------------------------------------------------------------- «Empezar con IRIS»
+
+STARTS = '''from pathlib import Path
+def handle(action, args, context):
+    if action == 'iris_start':
+        with (context.data_dir / 'starts.txt').open('a') as file:
+            file.write(context.caller + ' ')
+        if (context.data_dir / 'broken').exists():
+            raise RuntimeError('no')
+    return {}
+'''
+START = {'action': 'iris_start', 'label': 'Empezar a trabajar', 'effect': 'local', 'arguments': {}, 'audience': 'ui'}
+
+
+def starting_package(app_id='vigia', version='1.0.0', start=START):
+    manifest = copy.deepcopy(MANIFEST)
+    manifest.update(id=app_id, name=app_id.title(), version=version)
+    manifest['extension'].update(skill=False, operations=[MANIFEST['extension']['operations'][0], *([start] if start else [])])
+    return package(manifest=manifest, backend=STARTS)
+
+
+def test_an_app_starts_with_iris_only_when_the_person_says_so(tmp_path):
+    home = tmp_path / 'iris'
+
+    def times(app_id):
+        return (home / 'apps/app-packages/data' / app_id / 'starts.txt').read_text().split()
+
+    def manager():
+        return AppExtensions(lambda: home, registry=AppActionRegistry(), hermes_home=lambda: tmp_path / 'hermes')
+
+    async def scenario():
+        first = manager()
+        assert await first.starts() == {} and not (home / 'apps').exists()  # nothing installed: no store appears
+        await first.install(starting_package(), expected=None)
+        await first.install(starting_package('roto'), expected=None)
+        await first.install(starting_package('quieta', start=None), expected=None)
+        try:
+            assert await first.starts() == {'vigia': False, 'roto': False}  # off until chosen; the third does not offer it
+            await first.start_apps()
+            assert not first.workers
+            assert await first.set_start('quieta', True) is False and await first.set_start('ninguna', True) is False
+            assert await first.set_start('roto', True) and await first.set_start('vigia', True)  # it starts now, too
+            assert times('vigia') == ['ui'] and set(first.workers) == {'roto', 'vigia'}
+        finally:
+            await first.close()
+
+        (home / 'apps/app-packages/data/roto/broken').touch()
+        second = manager()  # IRIS opens again
+        try:
+            await second.start_apps()
+            assert times('roto') == ['ui', 'ui'] and times('vigia') == ['ui', 'ui']  # one that fails does not stop the next
+            old = open_store(home).get('vigia')['installation']
+            await second.install(starting_package(version='1.1.0'), expected=old)
+            assert (await second.starts())['vigia'] is True  # an update keeps the choice
+            assert await second.set_start('vigia', False) and times('vigia') == ['ui', 'ui']
+            await second.set_start('vigia', True)
+            await second.uninstall('vigia')
+            await second.install(starting_package(), expected=None)
+            assert (await second.starts())['vigia'] is False  # an uninstall forgets it
+        finally:
+            await second.close()
+    asyncio.run(scenario())
+
+
+@pytest.mark.parametrize('start', [{**START, 'arguments': {'why': 'string'}}, {**START, 'audience': 'iris'}])
+def test_only_the_documented_start_operation_counts(tmp_path, start):
+    async def scenario():
+        manager = AppExtensions(lambda: tmp_path / 'iris', registry=AppActionRegistry(), hermes_home=lambda: tmp_path / 'hermes')
+        try:
+            await manager.install(starting_package(start=start), expected=None)
+            assert await manager.starts() == {} and await manager.set_start('vigia', True) is False
+        finally:
+            await manager.close()
+    asyncio.run(scenario())
+
+
+def test_the_start_switch_over_http(tmp_path):
+    from fastapi import FastAPI
+    from starlette.testclient import TestClient
+    from core.app_packages import create_app_packages_router
+    manager = AppExtensions(lambda: tmp_path / 'iris', registry=AppActionRegistry(), hermes_home=lambda: tmp_path / 'hermes')
+    server = FastAPI()
+    server.include_router(create_app_packages_router(lambda: tmp_path / 'iris', bundled_ids=APP_IDS, icon_names=ICON_NAMES,
+                                                     extensions=manager))
+    origin, url = {'origin': 'http://127.0.0.1'}, '/api/app-packages/vigia/start'
+    with TestClient(server, base_url='http://127.0.0.1', client=('127.0.0.1', 12345)) as http:
+        assert http.get('/api/app-packages/starts').json() == {'apps': {}}
+        assert http.put(url, json={'on': True}, headers=origin).status_code == 404
+        http.portal.call(lambda: manager.install(starting_package(), expected=None))
+        assert http.put(url, json={'on': True}).status_code == 403  # no origin: not Iris' window
+        for wrong in ({}, {'on': 1}, {'on': True, 'x': 1}, [True]):
+            assert http.put(url, json=wrong, headers=origin).status_code == 422
+        assert http.put(url, json={'on': True}, headers=origin).json() == {'app': 'vigia', 'on': True}
+        assert http.get('/api/app-packages/starts').json() == {'apps': {'vigia': True}}
+        http.portal.call(manager.close)
+
+
+def test_core_wakes_the_chosen_apps_once_iris_is_on_screen(monkeypatch):
+    from core import websocket_server as server
+    seen = []
+
+    class Apps:
+        chosen = {'vigia': False}
+
+        async def starts(self):
+            return self.chosen
+
+        async def start_apps(self):
+            seen.append('start')
+
+    async def room():
+        seen.append('room')
+    monkeypatch.setattr(server, '_app_extensions', Apps())
+    monkeypatch.setattr(server, '_after_the_room', room)
+    asyncio.run(server.run_starting_apps())
+    assert seen == []
+    Apps.chosen = {'vigia': True}
+    asyncio.run(server.run_starting_apps())
+    assert seen == ['room', 'start']

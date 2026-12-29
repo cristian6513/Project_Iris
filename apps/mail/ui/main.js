@@ -1,7 +1,7 @@
 /** F13. Three-pane mail reader from the user's mockup, inside the existing app host. */
-import { osIconSvg } from '../../../face/js/os_icons.js?v=3';
+import { osIconSvg } from '../../../face/js/os_icons.js?v=4';
 import { createMailClient } from './adapter.js?v=4';
-import { FOLDERS, FILTERS, createMailState, eligible, accountStatus, messageDate, initials } from './state.js?v=2';
+import { FOLDERS, FILTERS, createMailState, eligible, withoutAccount, accountStatus, messageDate, initials } from './state.js?v=3';
 import { createAppModelPicker } from '../../../face/js/app_model_picker.js?v=1';
 
 export function createApp(context = {}, { fetchImpl, timers = globalThis } = {}) {
@@ -29,6 +29,7 @@ export function createApp(context = {}, { fetchImpl, timers = globalThis } = {})
     const syncTargets = () => (state.data?.accounts || []).filter((account) => eligible(account) && (!state.account || state.account === account.id)).map((account) => account.id);
     // Gmail of Nous in use but not read since IRIS started: «Actualizar Gmail» reads it too.
     const nousPending = () => state.data?.nous_pending === true && !state.account;
+    const noAccount = () => !state.error && withoutAccount(state.data);
     const accountName = (account, fallback = 'Cuenta de Google') => `${account?.email || fallback}${account?.source === 'nous' ? ' · Nous' : ''}`;
     function clearDetail() {
         detailEpoch += 1; client.abortDetail(); state.selected = ''; state.detail = null;
@@ -284,6 +285,7 @@ export function createApp(context = {}, { fetchImpl, timers = globalThis } = {})
         if (state.loading) return 'Leyendo el correo guardado…';
         if (state.error) return 'No se pudo consultar esta vista.';
         if (nousPending() && !state.data.accounts.some(eligible)) return 'Falta leer tu correo de Nous. Pulsa «Actualizar Gmail».';
+        if (noAccount()) return 'Conecta una cuenta de Google y leerás tu correo aquí.';
         if (!state.data?.available) return 'La conexión de Google no está disponible.';
         if (!state.data.accounts.some(eligible)) return 'Conecta una cuenta con permiso de Correo en Conexiones.';
         if (state.data.warnings?.length) return 'No hay mensajes mostrables en esta vista incompleta.';
@@ -292,7 +294,7 @@ export function createApp(context = {}, { fetchImpl, timers = globalThis } = {})
     function listing() {
         const center = el('section', 'center'); center.setAttribute('aria-label', 'Lista de mensajes'); center.append(mobileControls(), toolbar());
         const status = el('div', 'status'); status.setAttribute('role', 'status'); status.setAttribute('aria-live', 'polite');
-        status.append(el('p', 'status-text', state.error || (state.loading ? 'Leyendo la copia local…' : state.notice || 'Copia local · no es todo tu buzón')));
+        status.append(el('p', 'status-text', state.error || (state.loading ? 'Leyendo la copia local…' : state.notice || (noAccount() ? 'Todavía no hay una cuenta conectada.' : 'Copia local · no es todo tu buzón'))));
         const accounts = (state.data?.accounts || []).filter(eligible).filter(account => !state.account || account.id === state.account);
         if (accounts.length) {
             const automatic = accounts.filter(account => account.sync_enabled === true).length;
@@ -312,7 +314,10 @@ export function createApp(context = {}, { fetchImpl, timers = globalThis } = {})
         for (const warning of state.data?.warnings || []) status.append(el('p', 'warning', warning.message));
         center.append(status);
         const list = el('div', 'list'); list.dataset.scroll = 'list';
-        if (state.loading || !state.data?.messages.length) list.append(el('p', 'empty', empty()));
+        if (state.loading || !state.data?.messages.length) {
+            list.append(el('p', 'empty', empty()));
+            if (!state.loading && noAccount()) list.append(button('connect', 'Conectar una cuenta', 'connect', () => context.openApp?.('conexiones')));
+        }
         else for (const message of state.data.messages) {
             const row = button('message', '', `message:${message.id}`, () => select(message.id), { pressed: state.selected === message.id });
             row.dataset.unread = String(message.unread);
@@ -337,7 +342,8 @@ export function createApp(context = {}, { fetchImpl, timers = globalThis } = {})
         else if (state.detailError) panel.append(el('p', 'detail-error', state.detailError), button('detail-retry', 'Reintentar', 'detail-retry', () => select(state.selected)));
         else if (!state.detail) {
             panel.append(icon('mail'), el('h2', 'detail-title', 'Tu correo, en tu espacio'),
-                el('p', 'detail-empty', state.loading || state.error ? empty() : 'Selecciona un mensaje para leerlo. Iris consultará su texto en Gmail.'));
+                el('p', 'detail-empty', state.loading || state.error ? empty()
+                    : noAccount() ? 'Cuando conectes tu cuenta, aquí leerás tus mensajes.' : 'Selecciona un mensaje para leerlo. Iris consultará su texto en Gmail.'));
         } else {
             const message = state.detail;
             const head = el('div', 'detail-head'); head.append(el('h2', 'detail-title', message.subject), el('span', 'mode', 'Solo lectura'));

@@ -4,7 +4,7 @@ import { zipSync } from 'three/addons/libs/fflate.module.js';
 import { Parser } from 'three/addons/libs/mmdparser.module.js';
 import { VRMExpression, VRMExpressionManager, VRMExpressionMorphTargetBind, VRMHumanoid } from '@pixiv/three-vrm';
 import { disposeAvatarTree } from './avatar_lifecycle.js?v=4';
-import { irisForm } from './iris_dialog.js?v=9';
+import { irisForm } from './iris_dialog.js?v=10';
 import { archiveKey, extensionOf, openPmxPackage, PMX_AVATAR_LIMIT, PMX_AVATAR_EXPANDED_LIMIT, PMX_PACKAGE_LIMIT } from './pmx_archive.js';
 import { useMmdAmbient, useOverlayAlpha } from './pmx_material.js?v=2';
 // Brows, eyes and mouth per emotion, merged into one morph each (the loader copies the mesh per morph).

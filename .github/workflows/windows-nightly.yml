@@ -91,7 +91,7 @@ jobs:
         env:
           PYTHONUTF8: "1"
         run: |
-          uv run --no-sync pytest -q -rs tests/test_avatar_archives.py tests/test_engine_contract.py tests/test_engine_skill_policy.py tests/test_hermes_microphone_release.py tests/test_google_worker.py tests/test_google_worker_review.py | Tee-Object -Variable report
+          uv run --no-sync pytest -q -rs tests/test_avatar_archives.py tests/test_engine_contract.py tests/test_engine_skill_policy.py tests/test_engine_skill_installs.py tests/test_hermes_microphone_release.py tests/test_google_worker.py tests/test_google_worker_review.py | Tee-Object -Variable report
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           if ($report -match '\d+ skipped') { throw 'A test was skipped: see its reason above.' }
 

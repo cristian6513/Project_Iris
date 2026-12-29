@@ -518,7 +518,7 @@ def test_nothing_downloads_without_aceptar_in_windows(tmp_path, monkeypatch):
             assert [card["name"] for card in listing["plugins"]] == ["demo", "chat"] and listing["job"] is None
             refused = await api.post("/api/engine-plugins/install", json={"name": "demo", "sha": SHA}, headers=ORIGIN)
             assert refused.status_code == 409 and refused.json()["error"]["code"] == "not_confirmed"
-            assert "Cancelar" in refused.json()["error"]["message"]
+            assert "«No»" in refused.json()["error"]["message"]
             assert runner.calls == []
             title, text = person.seen[0]
             assert title == TITLE and "desactivado" in text and "Permisos" in text and "Hermes" not in text
@@ -569,7 +569,7 @@ def test_enabling_asks_in_windows_and_names_hooks_disabling_does_not(tmp_path, m
             assert done["state"] == "done"
             title, text = person.seen[-1]
             assert title == ENABLE_TITLE
-            assert "ganchos (hooks)" in text and "no se pueden limitar" in text
+            assert "funciones automáticas" in text and "no se puede limitar" in text
             again = await api.post("/api/engine-plugins/demo/enable", headers=ORIGIN)
             assert again.json() == {"job": None, "message": "Ya está activado."}
             seen = len(person.seen)
@@ -649,19 +649,21 @@ def test_permisos_blocks_name_engine_plugins_while_one_is_not_allowed(tmp_path, 
 def test_the_dialogs_say_full_access_and_what_permisos_cannot_limit():
     from core.install_confirmation import dialog_text, dialog_title
 
-    request = PluginRequest(title="Demo", version="1.2.0", action="install", tier="official", tools=2, hooks=1)
+    request = PluginRequest(title="Demo", version="1.2.0", action="install", tier="official", tools=2, hooks=1,
+                            origin="https://github.com/x/demo")
     text = dialog_text(request)
     assert dialog_title(request) == TITLE
     assert "plugin oficial del motor de IA «Demo» 1.2.0" in text
     assert "versión exacta que revisó el catálogo" in text and "No se descargan paquetes de Python" in text
     assert "Se instala desactivado" in text and "acceso completo" in text
-    assert text.endswith("Si no lo pediste tú en Iris Store, pulsa Cancelar.")
+    assert text.endswith("Si no lo pediste tú en Iris Store o en Habilidades de IA, pulsa «No».")
+    assert "Origen: https://github.com/x/demo\n" in text
     enable = PluginRequest(title="Demo", version="1.2.0", action="enable", tools=2, hooks=1, middleware=1)
     text = dialog_text(enable)
     assert dialog_title(enable) == ENABLE_TITLE
-    assert "acceso completo" in text and "Sus ganchos (hooks) y su middleware no se pueden limitar" in text
-    assert "declara 1 gancho(s) (hooks) y 1 middleware" in text
-    assert text.endswith("Si no lo pediste tú en Permisos, pulsa Cancelar.")
+    assert "acceso completo" in text and "(sus funciones automáticas) no se puede limitar" in text
+    assert "declara 2 funciones automáticas" in text
+    assert text.endswith("Si no lo pediste tú en Permisos, pulsa «No».")
     assert "Hermes" not in dialog_text(request) + text
 
 
@@ -704,3 +706,15 @@ def test_the_worker_runs_without_a_console_window(tmp_path, monkeypatch):
     if hermes_runtime.os.name == "nt":
         assert seen["creationflags"] & 0x08000000, "CREATE_NO_WINDOW"
     assert seen["stdin"] is engine_plugins.subprocess.DEVNULL
+
+
+def test_the_cards_of_habilidades_de_ia_get_what_their_button_needs():
+    from core.engine_plugins import with_installer
+
+    card = {"name": "demo", "sha": SHA, "available": True, "reason": "", "allowed": False, "installed": True}
+    rows = [{"name": "demo", "kind": "plugin", "installed": False}, {"name": "otro", "kind": "plugin", "installed": False},
+            {"name": "demo", "installed": True}]
+    joined = with_installer(rows, [card])
+    assert joined[0] == {"name": "demo", "kind": "plugin", "installed": True, "installer": {
+        "sha": SHA, "available": True, "reason": "", "allowed": False, "managed": True}}
+    assert joined[1:] == rows[1:], "a plugin outside the catalog and a server of the person stay as they are"

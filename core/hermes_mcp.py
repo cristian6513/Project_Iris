@@ -155,8 +155,7 @@ def _catalog_entry_from_cli(name: str, status: str, description: str) -> dict[st
         "enabled_tools": [],
         "post_install": "",
         "status": status,
-        "install_command": f"hermes mcp install {name}",
-        "install_supported": True,
+        "install_supported": False,  # Hermes 1.0 has no such command, and an installed IRIS has no ``hermes``
     }
 
 

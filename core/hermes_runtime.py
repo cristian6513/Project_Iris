@@ -369,6 +369,7 @@ def run_hermes_cli(
             "output": "",
             "error": (message := hermes_failure_message(exc)),
             "detail": message,
+            "timed_out": isinstance(exc, subprocess.TimeoutExpired),
             "cli_path": cli,
             "source": "hermes-cli",
         }
@@ -401,7 +402,7 @@ def _parse_status(output: str) -> dict[str, str]:
         "model": _line_value(output, "Model"),
         "provider": _line_value(output, "Provider"),
         "env_file": _line_value(output, ".env file"),
-        "gateway_service": _line_value(output, "Gateway Service"),
+        "gateway_service": _line_value(output, "Gateway Service") or _line_value(output, "Gateway"),
         "scheduled_jobs": _line_value(output, "Scheduled Jobs"),
         "sessions": _line_value(output, "Sessions"),
     }
@@ -410,10 +411,10 @@ def _parse_status(output: str) -> dict[str, str]:
 def hermes_diagnostics() -> dict[str, Any]:
     """Return a compact, secret-free Hermes diagnostics snapshot."""
     commands = {
-        "status": (["status"], 8),
-        "skills": (["skills", "list", "--source", "all"], 10),
-        "mcp": (["mcp", "catalog"], 8),
-        "cron": (["cron", "status"], 8),
+        "status": (["status"], 20),  # 10 s alone on the reference PC, more next to the other three
+        "skills": (["skills", "list", "--source", "all"], 20),
+        "mcp": (["mcp", "catalog"], 20),
+        "cron": (["cron", "status"], 20),
     }
     with ThreadPoolExecutor(max_workers=len(commands)) as executor:
         futures = {
@@ -430,6 +431,7 @@ def hermes_diagnostics() -> dict[str, Any]:
     parsed_status = _parse_status(status.get("output", ""))
     return {
         "success": bool(status.get("success")) or bool(resolve_hermes_cli()),
+        "incomplete": any(result.get("timed_out") for result in results.values()),
         "hermes_home": str(get_hermes_home()),
         "config_path": str(get_hermes_config_path()),
         "env_path": str(get_hermes_env_path()),
@@ -490,7 +492,7 @@ def _summarize_cron_output(output: str) -> dict[str, Any]:
         return {
             "jobs": 0,
             "gateway_running": False if gateway_down else (True if gateway_up else None),
-            "message": "Gateway detenido: las rutinas no se ejecutan solas." if gateway_down else "No scheduled jobs.",
+            "message": "El servicio de IA está detenido: las tareas programadas no se ejecutan solas." if gateway_down else "No scheduled jobs.",
         }
     rows = [
         line for line in text.splitlines()
@@ -499,7 +501,7 @@ def _summarize_cron_output(output: str) -> dict[str, Any]:
     return {
         "rows": max(0, len(rows)),
         "gateway_running": False if gateway_down else (True if gateway_up else None),
-        "message": "Gateway detenido: las rutinas no se ejecutan solas." if gateway_down else "",
+        "message": "El servicio de IA está detenido: las tareas programadas no se ejecutan solas." if gateway_down else "",
     }
 
 

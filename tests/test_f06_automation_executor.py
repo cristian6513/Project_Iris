@@ -1047,7 +1047,7 @@ def test_rules_start_paused_and_enabling_needs_confirmation_and_a_ready_source(a
                                                                                "threshold_s": 300}}).json()
     refused = api.client.put(f"/api/automations/rules/{camera['id']}",
                              json={"expected_revision": 1, "enabled": True, "confirm": True})
-    assert refused.status_code == 409 and "F03" in refused.json()["detail"]["message"]
+    assert refused.status_code == 409 and "todavía no está disponible" in refused.json()["detail"]["message"]
     assert refused.json()["detail"]["code"] == "rule_not_ready"
     voice = api.client.post("/api/automations/rules", json={**RULE, "delivery": {"voice": True}}).json()
     assert voice["problem"] == ""  # F08b exists; voice remains globally opt-in.

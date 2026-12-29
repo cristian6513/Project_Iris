@@ -52,9 +52,9 @@ test('Permisos lists the installed plugins with the full-access note and what it
         card('nuevo', { installed: false })]);
     assert.match(root.innerHTML, /Plugins del motor de IA/);
     assert.ok(root.innerHTML.includes(PLUGIN_NOTE));
-    assert.match(PLUGIN_NOTE, /ganchos \(hooks\) y su middleware no se pueden limitar/);
+    assert.match(PLUGIN_NOTE, /sus funciones automáticas\) no se puede limitar/);
     assert.match(root.innerHTML, /<strong>1\/3<\/strong>/, 'only installed plugins, one allowed');
-    assert.match(root.innerHTML, /Plugin demo<\/strong><small>Bloqueado · 2 herramientas · 1 gancho o middleware que Permisos no limita/);
+    assert.match(root.innerHTML, /Plugin demo<\/strong><small>Bloqueado · 2 herramientas · 1 función automática que Permisos no limita/);
     assert.match(root.innerHTML, /Plugin fuera<\/strong><small>Activo fuera de IRIS/);
     assert.match(root.innerHTML, /Plugin libre<\/strong><small>Permitido · 2 herramientas/);
     assert.doesNotMatch(root.innerHTML, /Plugin nuevo/);
@@ -77,9 +77,9 @@ test('«Permitir» asks Core, which asks in Windows; the panel says where to ans
     assert.ok(root.innerHTML.includes(PLUGIN_ENABLE_WAIT));
     assert.match(root.innerHTML, /data-plugin-action="enable"[^>]*disabled/, 'buttons wait meanwhile');
     answer({ ok: false, status: 409, json: async () => ({ error: { code: 'not_confirmed',
-        message: 'No se hizo nada: elegiste Cancelar en la ventana de Windows.' } }) });
+        message: 'No se hizo nada: elegiste «No» en la ventana de Windows.' } }) });
     await click;
-    assert.match(root.innerHTML, /elegiste Cancelar en la ventana de Windows/);
+    assert.match(root.innerHTML, /elegiste «No» en la ventana de Windows/);
     assert.equal(app.busy, '');
     assert.equal(calls.filter((call) => call.url === '/api/engine-plugins/demo/enable' && call.method === 'POST').length, 1);
 });

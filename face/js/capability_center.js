@@ -1,6 +1,6 @@
 import { errorText } from './error_text.js?v=1';
-import { irisConfirm } from './iris_dialog.js?v=9';
-import { osIconSvg } from './os_icons.js?v=3';
+import { irisConfirm } from './iris_dialog.js?v=10';
+import { osIconSvg } from './os_icons.js?v=4';
 import {
     ENFORCEMENT_LABELS,
     PERMISSION_MODES,
@@ -11,8 +11,8 @@ import {
 // «Plugins del motor de IA» (core/engine_plugins.py): installed from Iris Store, allowed here.
 export const PLUGIN_API = '/api/engine-plugins';
 export const PLUGIN_NOTE = 'Un plugin permitido tiene acceso completo, como el motor de IA. Mientras está bloqueado, sus '
-    + 'herramientas no llegan al motor de IA. Sus ganchos (hooks) y su middleware no se pueden limitar: solo se apagan '
-    + 'bloqueando el plugin.';
+    + 'herramientas no llegan al motor de IA. Lo que hace por su cuenta (sus funciones automáticas) no se puede limitar: '
+    + 'solo se apaga bloqueando el plugin.';
 export const PLUGIN_ENABLE_WAIT = 'Confirma la activación del plugin en la ventana de Windows que se abrió.';
 
 const UNKNOWN_COUNT = Object.freeze({ loading: '…', failed: '—' });
@@ -180,7 +180,7 @@ export class CapabilityCenterApp {
             const missing = card.env_missing.length;
             const detail = [
                 tools ? `${tools} ${tools === 1 ? 'herramienta' : 'herramientas'}` : 'sin herramientas declaradas',
-                hooks ? `${hooks} ${hooks === 1 ? 'gancho o middleware' : 'ganchos o middleware'} que Permisos no limita` : '',
+                hooks ? `${hooks} ${hooks === 1 ? 'función automática' : 'funciones automáticas'} que Permisos no limita` : '',
                 missing ? `${missing === 1 ? 'le falta 1 clave' : `le faltan ${missing} claves`} (Iris Store)` : '',
             ].filter(Boolean).join(' · ');
             return `
@@ -505,7 +505,7 @@ export class CapabilityCenterApp {
                     <div>${this.state.actionGrants.map(row => `<article><strong>${escapeHtml(row.app)}</strong><span>${escapeHtml(row.label || row.action)}</span><button type="button" data-forget-action="${escapeHtml(row.id)}" ${this.busy ? 'disabled' : ''}>Volver a preguntar</button></article>`).join('') || `<p class="cap-empty">${this._known('No hay operaciones recordadas.')}</p>`}</div>
                 </section>
                 <section class="cap-audit-panel">
-                    <header><div><span>Ledger local</span><small>Sin prompts, comandos ni secretos persistidos.</small></div><button type="button" data-cap-action="clear-audit" ${!audit.length || this.busy || this.loading ? 'disabled' : ''}>Limpiar</button></header>
+                    <header><div><span>Registro de decisiones</span><small>Se guarda en este equipo, sin tus mensajes, comandos ni claves.</small></div><button type="button" data-cap-action="clear-audit" ${!audit.length || this.busy || this.loading ? 'disabled' : ''}>Limpiar</button></header>
                     <div>${audit.slice(0, 24).map((item) => `
                         <article><time>${escapeHtml(timeLabel(item.at))}</time><strong>${escapeHtml(item.kind)}</strong><span>${escapeHtml(item.capability || item.verdict)}</span><p>${escapeHtml(item.detail)}</p></article>
                     `).join('') || `<p class="cap-empty">${this._known('Aún no hay decisiones registradas.')}</p>`}</div>

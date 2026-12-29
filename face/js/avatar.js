@@ -528,7 +528,7 @@ export class VRMAvatar {
                 const load = async () => {
                     const response = await fetch(url, { cache: 'no-store' });
                     if (!response.ok) throw new Error('No se pudo leer el ZIP MMD guardado.');
-                    const { loadPmxAvatar } = await import('./pmx_avatar.js?v=18');
+                    const { loadPmxAvatar } = await import('./pmx_avatar.js?v=19');
                     const vrm = await loadPmxAvatar(new Uint8Array(await response.arrayBuffer()), { simulate: true });
                     await onModel({ scene: vrm.scene, userData: { vrm }, animations: [] });
                 };

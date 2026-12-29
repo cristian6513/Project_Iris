@@ -24,8 +24,9 @@
  *   would burn an entire context window on a reminder.
  */
 import { errorText } from './error_text.js?v=1';
-import { irisConfirm } from './iris_dialog.js?v=9';
+import { irisConfirm } from './iris_dialog.js?v=10';
 import { modalFocus } from './modal_focus.js?v=1';
+import { countOf } from './plural.js?v=1';
 
 (() => {
     'use strict';
@@ -129,16 +130,16 @@ import { modalFocus } from './modal_focus.js?v=1';
     function renderStats(stats, filteredTotal) {
         const total = stats.count || 0;
         const oldest = stats.oldest_ts ? new Date(stats.oldest_ts * 1000) : null;
-        const parts = [`${total} turnos en total`];
+        const parts = [`${countOf(total, 'mensaje')} en total`];
         if (oldest) parts.push(`desde ${oldest.toLocaleDateString()}`);
-        parts.push(`${filteredTotal} en este filtro`);
+        parts.push(`${filteredTotal} con estos filtros`);
         statsEl.textContent = parts.join(' · ');
     }
 
     function renderList(rows) {
         turns = rows;
         if (!rows.length) {
-            listEl.innerHTML = '<p class="memory-empty">Nada coincide con el filtro.</p>';
+            listEl.innerHTML = '<p class="memory-empty">No hay mensajes con estos filtros.</p>';
             updateSelectionUI();
             return;
         }
@@ -212,9 +213,11 @@ import { modalFocus } from './modal_focus.js?v=1';
 
     function updateSelectionUI() {
         const count = selected.size;
-        selCountEl.textContent = `${count} ${count === 1 ? 'turno seleccionado' : 'turnos seleccionados'}`;
+        selCountEl.textContent = count ? countOf(count, 'mensaje seleccionado', 'mensajes seleccionados') : 'Nada seleccionado';
+        // What reminding IRIS of them costs, in words: the AI counts tokens, but nobody else does.
         const tokens = estimateTokens();
-        tokenEstEl.textContent = `~${tokens.toLocaleString()} tokens`;
+        tokenEstEl.hidden = !count;
+        tokenEstEl.textContent = tokens < 2000 ? 'Texto corto' : tokens < 5000 ? 'Texto largo' : 'Texto muy largo: gasta más de tu plan de IA';
         tokenEstEl.classList.toggle('warn',   tokens >= 2000 && tokens < 5000);
         tokenEstEl.classList.toggle('danger', tokens >= 5000);
         const has = count > 0;
@@ -239,10 +242,10 @@ import { modalFocus } from './modal_focus.js?v=1';
         const tokens = estimateTokens();
         if (tokens > 5000 && !await irisConfirm({
             title: 'Recordar a IRIS', icon: 'info',
-            message: `Vas a enviar unos ${tokens} tokens como recordatorio a tu proveedor de IA.`,
+            message: 'Es un texto muy largo: puede gastar más de lo normal de tu plan de IA.',
             question: '¿Deseas continuar?', confirmLabel: 'Enviar recordatorio',
         })) return;
-        setLoading(btnRecall, '⏳ Enviando…');
+        setLoading(btnRecall, 'Enviando…');
         try {
             const res = await fetch('/api/memory/recall', {
                 method: 'POST',
@@ -255,13 +258,13 @@ import { modalFocus } from './modal_focus.js?v=1';
                 throw new Error(`HTTP ${res.status}`);
             }
             const data = await res.json();
-            flashStatus(`✓ ${data.turns_count} turnos recordados — IRIS respondió.`);
+            flashStatus(`✓ IRIS recordó ${countOf(data.turns_count, 'mensaje')}.`);
             // Close modal so the user sees the avatar's TTS reply.
             setTimeout(closeModal, 600);
         } catch (e) {
             flashStatus(`✗ ${errorText(e, 'No se pudo completar. Vuelve a intentarlo.')}`, true);
         } finally {
-            restore(btnRecall, '💬 Recordar a IRIS');
+            restore(btnRecall, 'Recordar a IRIS');
         }
     });
 
@@ -269,10 +272,10 @@ import { modalFocus } from './modal_focus.js?v=1';
         if (!selected.size) return;
         if (!await irisConfirm({
             title: 'Borrar de la memoria', icon: 'trash', tone: 'danger',
-            message: `Se borrarán ${selected.size} turno(s) de la memoria local.`,
+            message: `${selected.size === 1 ? 'Se borrará 1 mensaje' : `Se borrarán ${selected.size} mensajes`} de la memoria de IRIS en este equipo.`,
             question: '¿Deseas continuar?', confirmLabel: 'Borrar', confirmIcon: 'trash',
         })) return;
-        setLoading(btnDelete, '⏳ Borrando…');
+        setLoading(btnDelete, 'Borrando…');
         try {
             // Use the clear endpoint with a turn_ids body via DELETE — the
             // server has a separate selective endpoint via POST. Actually
@@ -287,13 +290,13 @@ import { modalFocus } from './modal_focus.js?v=1';
             });
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
             const data = await res.json();
-            flashStatus(`✓ ${data.deleted} turnos borrados.`);
+            flashStatus(`✓ ${countOf(data.deleted, 'mensaje borrado', 'mensajes borrados')}.`);
             selected.clear();
             await refresh();
         } catch (e) {
             flashStatus(`✗ ${errorText(e, 'No se pudo completar. Vuelve a intentarlo.')}`, true);
         } finally {
-            restore(btnDelete, '🗑️ Borrar seleccionados');
+            restore(btnDelete, 'Borrar seleccionados');
         }
     });
 
@@ -302,7 +305,7 @@ import { modalFocus } from './modal_focus.js?v=1';
         const scope = allSess ? 'all' : 'session';
         const label = allSess ? 'TODA la memoria de TODAS las sesiones' : 'la sesión actual';
         if (!await irisConfirm({
-            title: 'Limpiar memoria', icon: 'trash', tone: 'danger',
+            title: 'Borrar la memoria', icon: 'trash', tone: 'danger',
             message: `Vas a borrar ${label}. Esta acción no se puede deshacer.`,
             question: '¿Seguro?', confirmLabel: 'Borrar', confirmIcon: 'trash',
         })) return;
@@ -311,7 +314,7 @@ import { modalFocus } from './modal_focus.js?v=1';
             message: 'Se borrará todo el historial de todas las sesiones.',
             question: '¿Borrarlo de verdad?', confirmLabel: 'Borrar todo', confirmIcon: 'trash',
         })) return;
-        setLoading(btnClearAll, '⏳ Borrando…');
+        setLoading(btnClearAll, 'Borrando…');
         try {
             const params = new URLSearchParams({ scope, confirm: 'true' });
             const res = await fetch('/api/memory/clear?' + params.toString(), {
@@ -319,13 +322,13 @@ import { modalFocus } from './modal_focus.js?v=1';
             });
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
             const data = await res.json();
-            flashStatus(`✓ ${data.deleted} turnos borrados.`);
+            flashStatus(`✓ ${countOf(data.deleted, 'mensaje borrado', 'mensajes borrados')}.`);
             selected.clear();
             await refresh();
         } catch (e) {
             flashStatus(`✗ ${errorText(e, 'No se pudo completar. Vuelve a intentarlo.')}`, true);
         } finally {
-            restore(btnClearAll, '⚠️ Limpiar todo');
+            restore(btnClearAll, 'Borrar todo');
         }
     });
 
@@ -340,7 +343,7 @@ import { modalFocus } from './modal_focus.js?v=1';
             message: 'Esas conversaciones no se pueden recuperar después.',
             question: '¿Borrarlas de verdad?', confirmLabel: 'Borrar sesiones', confirmIcon: 'trash',
         })) return;
-        setLoading(btnResetHermes, '⏳ Reseteando…');
+        setLoading(btnResetHermes, 'Borrando…');
         try {
             const res = await fetch('/api/memory/reset-hermes', {
                 method: 'POST',
@@ -373,9 +376,9 @@ import { modalFocus } from './modal_focus.js?v=1';
     }
     function flashStatus(msg, isError = false) {
         statsEl.textContent = msg;
-        statsEl.style.color = isError ? '#ff8a8a' : '#8aff9a';
+        statsEl.dataset.tone = isError ? 'error' : 'ready';
         setTimeout(() => {
-            statsEl.style.color = '';
+            delete statsEl.dataset.tone;
             // Re-fetch stats so the user sees the updated count after
             // clear/delete operations.
             fetch('/api/memory/stats').then(r => r.json()).then(s =>

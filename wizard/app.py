@@ -4882,7 +4882,7 @@ async def llm_setup() -> JSONResponse:
 
 
 class ProviderResponseCheck(BaseModel):
-    provider: Literal["openai", "nous", "xai"]
+    provider: Literal["openai", "nous", "xai", "openrouter"]  # the cards of QUICK_SIGN_IN (wizard.js)
     model: str = Field(min_length=1, max_length=240)
 
 

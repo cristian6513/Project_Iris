@@ -308,7 +308,7 @@ CAPABILITY_DEFINITIONS: tuple[dict[str, Any], ...] = (
             "descarga nada al usarlo. El motor de IA te pregunta antes de cada clic, tecla o texto, y "
             "«Permitir una vez» vale solo para ese paso. Mirar la pantalla o listar ventanas no pregunta: "
             "por eso también se apaga si bloqueas «Capturas de pantalla a petición» o «Capturas que Iris "
-            "decide pedir». No se habilita automáticamente para Vision Assistant, y las tareas en segundo "
+            "decide pedir». No se activa solo para el asistente de visión, y las tareas en segundo "
             "plano nunca lo usan. Bloquearlo apaga el control del equipo del motor de IA y las acciones de "
             "escritorio que Iris decide hacer (teclas multimedia y ventanas)."
         ),
@@ -506,7 +506,7 @@ CAPABILITY_DEFINITIONS: tuple[dict[str, Any], ...] = (
         "hermes_tools": [],
         "description": (
             "Recordatorios del calendario y los que le pidas a Iris, avisos de apps, resultados de tareas "
-            "programadas, de tareas y de automatizaciones, y avisos de Vision Assistant que aparecen solos."
+            "programadas, de tareas y de automatizaciones, y avisos del asistente de visión que aparecen solos."
         ),
         "note": (
             "Bloquear: no aparecen ni se leen solos; esperan en la Bandeja, también los resultados de tareas. "
@@ -1205,7 +1205,7 @@ def capability_center_snapshot(
                 "available": approvals_available,
                 "mode": "hermes-native",
                 "detail": (
-                    "Dry-run oficial; nunca ejecuta el comando."
+                    "Es una prueba: nunca ejecuta el comando."
                     if approvals_available
                     else "El motor de IA no responde a la prueba de confirmaciones."
                     if has_pantheon_guards

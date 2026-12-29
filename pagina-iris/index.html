@@ -53,7 +53,7 @@
                 "disambiguatingDescription": "Asistente de IA de escritorio con avatar 3D (VRM o MMD), voz, memoria y un escritorio propio en tu equipo; integra Hermes Agent, de Nous Research, como motor de IA.",
                 "applicationCategory": "UtilitiesApplication",
                 "operatingSystem": "Windows 10, Windows 11 (64 bits)",
-                "softwareVersion": "0.9.15",
+                "softwareVersion": "0.9.16",
                 "license": "terminos/#licencias",
                 "isAccessibleForFree": true,
                 "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
@@ -62,6 +62,8 @@
                     "Memoria e identidad propias",
                     "Avatar 3D con doce emociones; también tu propio avatar VRM o MMD (PMX)",
                     "Escritorio IRIS OS con apps y temas",
+                    "Tres juegos incluidos: ajedrez, huerto y carrera",
+                    "Lector de Word, Excel, PowerPoint y PDF",
                     "Desktop Companion para Windows",
                     "Micrófono y cámara apagados hasta que tú los permitas",
                     "Permisos que puedes bloquear uno a uno, también los que vienen encendidos"
@@ -124,6 +126,8 @@
         <symbol id="i-video" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="3.5"/><path d="m10.5 9.5 4 2.5-4 2.5z"/></symbol>
         <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11m-4.5-4.5L12 15l4.5-4.5"/><path d="M5 19h14"/></symbol>
         <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.8 1c0 1.7-2.4 2.2-2.4 3.7"/><path d="M12 17.2h.01"/></symbol>
+        <symbol id="i-games" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="11" rx="5"/><path d="M8 10.5v4M6 12.5h4"/><path d="M15.5 11.5h.01M17.5 13.5h.01"/></symbol>
+        <symbol id="i-document" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/></symbol>
         <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.2 4.2L19 7"/></symbol>
         <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
         <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5.5A1.5 1.5 0 0 0 14.5 4h-9A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8"/></symbol>
@@ -177,10 +181,10 @@
 
         <main class="home" id="home">
             <section class="hero" aria-labelledby="hero-title">
-                <span class="hero-kicker"><i></i>Beta en desarrollo · v0.9.15</span>
+                <span class="hero-kicker"><i></i>Beta en desarrollo · v0.9.16</span>
                 <h1 id="hero-title"><span class="h1-iris">IRIS</span><span class="h1-os">OS</span></h1>
                 <p class="lede">Una IA que puedes ver, escuchar y hacer tuya.</p>
-                <p class="sub">IRIS combina voz, memoria, avatar, herramientas y un escritorio propio, y funciona en tu PC. El acceso público todavía está en preparación.</p>
+                <p class="sub">IRIS combina voz, memoria, avatar, herramientas y un escritorio propio, y funciona en tu PC. <strong>La beta pública abre el 1 de enero de 2027.</strong></p>
                 <div class="hero-actions">
                     <a class="btn primary" href="#que-es" data-open="que-es">Conocer IRIS <svg class="ico"><use href="#i-arrow"/></svg></a>
                     <a class="btn" href="#funciones" data-open="funciones">Ver qué puede hacer</a>
@@ -210,7 +214,7 @@
                 <nav class="home-tiles" aria-label="Accesos del inicio">
                     <button type="button" data-open="estado" data-accent="cyan"><span class="os-icon"><svg><use href="#i-activity"/></svg></span><strong>Estado</strong></button>
                     <button type="button" data-open="preguntas" data-accent="amber"><span class="os-icon"><svg><use href="#i-help"/></svg></span><strong>Preguntas</strong></button>
-                    <button type="button" data-open="arquitectura" data-accent="cyan"><span class="os-icon"><svg><use href="#i-gateway"/></svg></span><strong>Arquitectura</strong></button>
+                    <button type="button" data-open="juegos" data-accent="cyan"><span class="os-icon"><svg><use href="#i-games"/></svg></span><strong>Juegos</strong></button>
                     <button type="button" data-open="historia" data-accent="magenta"><span class="os-icon"><svg><use href="#i-routines"/></svg></span><strong>Historia</strong></button>
                 </nav>
             </div>
@@ -376,6 +380,12 @@
                         <p>IRIS en una ventana flotante de Windows, presente mientras trabajas. Con el modo juego (beta), mira la ventana de un juego que elijas y te ayuda cuando le preguntas.</p>
                         <button class="feat-link" type="button" data-open="companion">Conocerlo <svg class="ico"><use href="#i-arrow"/></svg></button>
                     </section>
+                    <section class="card feat" data-accent="magenta">
+                        <span class="os-icon"><svg><use href="#i-games"/></svg></span>
+                        <h3>Juegos</h3>
+                        <p>Ajedrez contra IRIS, un huerto para cuidar con ella y una carrera por la ciudad. Ya vienen incluidos.</p>
+                        <button class="feat-link" type="button" data-open="juegos">Verlos <svg class="ico"><use href="#i-arrow"/></svg></button>
+                    </section>
                 </div>
             </section>
 
@@ -433,6 +443,16 @@
                         <h3>IRIS Player</h3>
                         <p>Tu música local, de la carpeta que elijas. Funciona incluso sin el motor de IA.</p>
                     </section>
+                    <section class="card feat" data-accent="amber">
+                        <span class="os-icon"><svg><use href="#i-document"/></svg></span>
+                        <h3>Documentos y PDF</h3>
+                        <p>Abre Word, Excel, PowerPoint, OpenDocument y texto, y lee, anota o rellena un PDF. Los archivos se leen en tu PC; si le pides a IRIS un resumen, el texto va a tu proveedor de IA.</p>
+                    </section>
+                    <section class="card feat" data-accent="magenta">
+                        <span class="os-icon"><svg><use href="#i-help"/></svg></span>
+                        <h3>Reportar un problema</h3>
+                        <p>Un botón en Ajustes y en Diagnóstico abre un formulario en tu navegador. IRIS solo escribe su versión y la de Windows; tú cuentas qué pasó y decides si lo envías.</p>
+                    </section>
                 </div>
             </section>
 
@@ -467,7 +487,7 @@
         <article class="app" id="instalar" data-app="instalar" data-title="Instalar" data-subtitle="Cómo probarla" data-icon="terminal" data-accent="cyan" data-size="m" data-group="start" data-route="3" data-next="companion">
             <p class="kicker">IRIS OS / Instalar</p>
             <h2 class="app-title">Prueba IRIS en tu equipo.</h2>
-            <p class="lede">El instalador para Windows está en preparación.</p>
+            <p class="lede">La beta pública para Windows abre el 1 de enero de 2027. Ese día podrás descargarla aquí.</p>
 
             <div class="download-card">
                 <span class="os-icon"><svg><use href="#i-download"/></svg></span>
@@ -475,7 +495,7 @@
                     <h3>Descargar IRIS para Windows</h3>
                     <p>El paquete incluye Python y el motor de IA. Requiere WebView2; si falta, el instalador te indica cómo obtenerlo de Microsoft. Después, el asistente te guía para elegir proveedor, modelo y voz.</p>
                 </div>
-                <button class="btn" type="button" disabled aria-disabled="true">Próximamente</button>
+                <button class="btn" type="button" disabled aria-disabled="true">Desde el 1 de enero</button>
             </div>
             <ul class="req-list" aria-label="Requisitos">
                 <li><b>Windows</b> 10 u 11, 64 bits</li>
@@ -498,11 +518,11 @@
             </table>
             <p class="note" id="requisitos-nota"><strong>Son estimaciones.</strong> Todavía no se ha medido IRIS en equipos modestos, así que pueden cambiar. Los modelos de IA o de voz que funcionan en tu PC piden más memoria, más disco y, a veces, una tarjeta gráfica potente.</p>
             <ul class="check-list">
-                <li><span><strong>Espacio.</strong> El instalador actual pesa 377,6 MB e IRIS ocupa 1,26 GB ya instalada. Cada actualización descarga unos 546 MB y necesita alrededor de 2,3 GB libres mientras se instala.</span></li>
-                <li><span><strong>Aviso de Windows.</strong> El instalador de la beta no está firmado, así que Windows puede avisarte de que no reconoce al editor. Cuando la descarga esté lista, usa solo el enlace de esta web.</span></li>
+                <li><span><strong>Espacio.</strong> El instalador actual pesa 378,9 MB e IRIS ocupa 1,26 GB ya instalada. Cada actualización descarga unos 547 MB y necesita alrededor de 2,3 GB libres mientras se instala.</span></li>
+                <li><span><strong>Aviso de Windows.</strong> El instalador de la beta no está firmado, así que Windows puede avisarte de que no reconoce al editor. Cuando la descarga esté lista, usa solo el enlace de esta web. Si no te deja instalarla, mira <a href="#preguntas" data-open="preguntas">Preguntas</a>.</span></li>
             </ul>
 
-            <p class="note">La descarga pública aún no está disponible. Puedes seguir los avances mientras termina la validación de la beta. Antes de instalarla, lee los <a href="terminos/">términos</a> y la <a href="privacidad/">privacidad</a>.</p>
+            <p class="note">Hasta el 1 de enero puedes seguir los avances en nuestras redes. Antes de instalarla, lee los <a href="terminos/">términos</a> y la <a href="privacidad/">privacidad</a>.</p>
             <div class="window-actions">
                 <button class="btn" type="button" data-open="comunidad">Seguir novedades <svg class="ico"><use href="#i-arrow"/></svg></button>
                 <!-- community:discord · build.mjs pone aquí el botón del Discord de site.config.json → community, o nada si no hay -->
@@ -512,6 +532,33 @@
                 <span class="os-icon"><svg><use href="#i-permissions"/></svg></span>
                 <p><strong>El wizard no instala modelos de IA sin avisarte.</strong> Tampoco instala Ollama ni LM Studio por su cuenta. La primera vez que hables por el micrófono, el motor de IA descarga un modelo pequeño (unos 150 MB) para pasar tu voz a texto en tu equipo.</p>
             </div>
+        </article>
+
+        <article class="app" id="juegos" data-app="juegos" data-title="Juegos" data-subtitle="Vienen con IRIS" data-icon="games" data-accent="magenta" data-size="l" data-group="discover" data-next="instalar">
+            <p class="kicker">IRIS OS / Juegos</p>
+            <h2 class="app-title">IRIS también juega.</h2>
+            <p class="lede">Tres juegos incluidos en la beta. Están en Aplicaciones → Juegos y se pueden jugar sin internet.</p>
+
+            <div class="game-grid">
+                <section class="card game" data-accent="cyan">
+                    <img src="assets/game-chess.webp" width="800" height="500" alt="Tablero de ajedrez en 3D de Iris Chess, con piezas blancas y moradas a mitad de partida" loading="lazy" decoding="async">
+                    <h3>Iris Chess</h3>
+                    <p>Ajedrez en 3D. Juega contra IRIS, contra un rival de cinco niveles o con otra persona en el mismo PC.</p>
+                </section>
+                <section class="card game" data-accent="magenta">
+                    <img src="assets/game-corre.webp" width="800" height="500" alt="Iris corre: Iris en pixel art salta sobre un virus en una ciudad de noche" loading="lazy" decoding="async">
+                    <h3>Iris corre</h3>
+                    <p>Salta y agáchate por la ciudad, los tejados, el metro y un servidor. Recoge poderes y derrota al jefe virus.</p>
+                </section>
+                <section class="card game" data-accent="amber">
+                    <img src="assets/game-huerto.webp" width="800" height="500" alt="Las seis parcelas de Huerto de Iris, con flores, cristales y brotes en distintas etapas" loading="lazy" decoding="async">
+                    <h3>Huerto de Iris</h3>
+                    <p>Siembra, riega y cosecha en seis parcelas. Las plantas siguen creciendo aunque cierres la ventana, e IRIS puede ayudarte a cuidarlas.</p>
+                </section>
+            </div>
+
+            <p class="note">Jugar al ajedrez contra IRIS o pedirle que cuide el huerto usa el proveedor de IA que elijas; si es remoto, necesita internet. Los juegos se pueden desinstalar y recuperar desde Iris Store.</p>
+            <p class="note">Las imágenes son de los juegos reales. Las plantas del huerto se adelantaron para la foto.</p>
         </article>
 
         <article class="app" id="companion" data-app="companion" data-title="Desktop Companion" data-subtitle="IRIS mientras trabajas" data-icon="companion" data-accent="amber" data-size="m" data-group="discover" data-next="privacidad">
@@ -703,16 +750,16 @@
                     <span class="theme-meta"><strong>Classic</strong><span class="swatches"><i></i><i></i></span><small>Limpio y profesional · transición slide</small></span>
                 </button>
             </div>
-            <p class="note">En IRIS OS también puedes elegir tus propios colores, fondo y foto de perfil.</p>
+            <p class="note">En IRIS OS también puedes elegir tus propios colores, fondo, tipo de letra y foto de perfil.</p>
         </article>
 
         <article class="app" id="estado" data-app="estado" data-title="Estado" data-subtitle="Beta y compatibilidad" data-icon="activity" data-accent="cyan" data-size="m" data-group="discover" data-next="comunidad">
             <p class="kicker">IRIS OS / Estado</p>
             <h2 class="app-title">Beta en desarrollo, camino al lanzamiento.</h2>
-            <p class="lede">La beta 0.9.15 está en pruebas. El lanzamiento público llegará cuando todo esté validado con hardware y cuentas reales.</p>
+            <p class="lede">La beta 0.9.16 está en pruebas y se abre al público el 1 de enero de 2027. La primera versión estable llegará después, cuando todo esté validado con hardware y cuentas reales.</p>
 
             <div class="stat-row">
-                <div class="card" data-accent="cyan"><b>0.9.15</b><span>versión beta actual</span></div>
+                <div class="card" data-accent="cyan"><b>0.9.16</b><span>versión beta actual</span></div>
                 <div class="card" data-accent="magenta"><b>12</b><span>emociones que IRIS muestra en su cara</span></div>
                 <div class="card" data-accent="amber"><b>2</b><span>sistemas verificados en CI: Windows y Linux</span></div>
             </div>
@@ -786,7 +833,11 @@
                 </section>
                 <section class="card" data-accent="cyan">
                     <h3>¿Cuándo puedo instalarla?</h3>
-                    <p>IRIS está en beta. El instalador para Windows está en preparación, y el lanzamiento público llegará cuando todo esté validado con hardware y cuentas reales.</p>
+                    <p>La beta pública para Windows abre el 1 de enero de 2027 y se descargará desde esta web. La primera versión estable llegará después, cuando todo esté validado con hardware y cuentas reales.</p>
+                </section>
+                <section class="card" data-accent="amber">
+                    <h3>¿Y si Windows no me deja instalarla?</h3>
+                    <p>La beta todavía no tiene firma digital, por eso Windows puede avisarte. Si la descargaste de esta web, pulsa «Más información» y luego «Ejecutar de todas formas». Si no te aparece esa opción, puede que el Control inteligente de aplicaciones de Windows 11 la esté bloqueando. No lo desactives por IRIS: cuéntanos qué mensaje te sale en <a href="#comunidad" data-open="comunidad">Comunidad</a>. También preparamos una versión para Microsoft Store, todavía sin fecha.</p>
                 </section>
                 <section class="card" data-accent="magenta">
                     <h3>¿Esta web me rastrea?</h3>
@@ -887,6 +938,8 @@
                 <li><span class="rm-status" data-status="beta">En la beta</span><div><strong>Calendario y Correo</strong><p>Lectura de Google Calendar y Gmail, recordatorios y funciones de IA opcionales.</p></div></li>
                 <li><span class="rm-status" data-status="beta">En la beta</span><div><strong>Automatizaciones</strong><p>Tareas que habilitas tú y resultados que puedes revisar en la Bandeja.</p></div></li>
                 <li><span class="rm-status" data-status="beta">En la beta</span><div><strong>Iris Store y apps propias</strong><p>Instalación, actualización y retirada de paquetes locales, con widgets y funciones para Iris, y plugins oficiales del motor de IA.</p></div></li>
+                <li><span class="rm-status" data-status="beta">En la beta</span><div><strong>Juegos incluidos</strong><p>Iris Chess, Iris corre y Huerto de Iris.</p></div></li>
+                <li><span class="rm-status" data-status="beta">En la beta</span><div><strong>Lectores de documentos y PDF</strong><p>Word, Excel, PowerPoint, OpenDocument, texto y PDF, con anotaciones y formularios.</p></div></li>
                 <li><span class="rm-status" data-status="beta">En la beta</span><div><strong>Tu propio avatar y doce emociones</strong><p>Avatares VRM y MMD (PMX), caras que combinan varios gestos y una boca que forma las vocales.</p></div></li>
                 <li><span class="rm-status" data-status="beta">En la beta</span><div><strong>Modo juego en Companion</strong><p>IRIS mira la ventana del juego que eliges y responde a lo que le preguntas.</p></div></li>
                 <li><span class="rm-status" data-status="beta">En la beta</span><div><strong>Mimos</strong><p>Acaricia su cabeza o pícale la mejilla, en la app y en Companion. También puedes probarlo en la demo.</p></div></li>

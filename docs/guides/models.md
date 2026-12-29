@@ -55,8 +55,8 @@ cerrarse. Solo fuerza el cierre si tarda más de 30 segundos.
 ## Predeterminado de Hermes y varios proveedores
 
 Cambiar el predeterminado es una acción aparte y pide confirmación. Puede afectar
-a otras conversaciones que usan ese valor, a los canales y a las rutinas de
-Hermes. No equivale a cambiar solo el modelo de la conversación abierta.
+a otras conversaciones que usan ese valor, a los canales y a las tareas
+programadas. No equivale a cambiar solo el modelo de la conversación abierta.
 
 En el wizard, **Guardar proveedor** pliega la sección al quedar configurada.
 **Cambiar proveedor** modifica el principal; **Agregar otro proveedor** guarda
@@ -71,7 +71,7 @@ La selección es independiente del modelo principal. Las opciones dependen de
 los proveedores, credenciales y capacidades que confirme el Hermes conectado;
 un endpoint configurado fuera de Iris puede requerir administrarse desde Hermes.
 
-Las señales de presencia/movimiento de Vision Assistant se calculan localmente.
+Las señales de presencia/movimiento del asistente de visión se calculan localmente.
 En cambio, una foto a petición puede usar un proveedor remoto. Antes de tomarla,
 Iris muestra el destino y pide el permiso correspondiente, salvo que hayas
 recordado ese destino de forma explícita. Permitir la cámara no autoriza enviar

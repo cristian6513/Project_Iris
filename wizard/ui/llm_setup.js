@@ -69,6 +69,31 @@
         return state.primary && !form.touched ? 'not-ready' : 'unsaved';
     }
 
+    // The next thing to do in the provider form, so nobody leaves without a model or without saving.
+    // `form` is what is on screen: {provider, signIn, waiting, connected, hasKey, needsList, list, model}; `list` is
+    // 'idle', 'loading', 'ready' or 'error'. Null: the form is folded, or it only adds another provider.
+    function guide(state, requested = '', form = {}, engine = 'ok') {
+        if (view(state, requested) !== 'change') return null;
+        const listed = !form.needsList || form.list === 'ready';
+        const step = !form.provider ? 0 : form.model ? 2 : listed || form.connected ? 1 : 0;
+        const text = !form.provider ? 'Elige con qué IA va a pensar IRIS. Si no quieres pagar, prueba una con modelos gratuitos.'
+            : form.list === 'loading' ? 'Buscando tus modelos…'
+                : step === 2 ? 'Modelo elegido. Ahora pulsa «Guardar proveedor».'
+                    : step === 1 && !listed ? 'Cuenta conectada, pero no se cargaron los modelos. Pulsa «Cargar modelos».'
+                        : step === 1 ? `${form.connected ? 'Cuenta conectada. ' : form.needsList ? 'Lista cargada. ' : ''}Ahora elige un modelo.`
+                            : form.signIn ? form.waiting ? 'Entra en la página del proveedor. IRIS se da cuenta sola cuando terminas.'
+                                : 'Pulsa «Conectar cuenta» y entra en la página del proveedor.'
+                                : form.hasKey ? 'Ahora pulsa «Cargar modelos».' : 'Pega tu clave y pulsa «Cargar modelos».';
+        const labels = [
+            !form.provider || !form.needsList ? 'Elige tu IA' : form.signIn ? 'Conecta tu cuenta' : 'Pega tu clave',
+            'Elige un modelo', 'Guarda', engine === 'running' ? 'Reinicia IRIS' : 'Inicia IRIS',
+        ];
+        return {
+            step, text,
+            steps: labels.map((label, index) => ({ label, state: index < step ? 'done' : index === step ? 'now' : 'next' })),
+        };
+    }
+
     // The Gateway refuses to start without a ready main provider: say so before trying.
     function gatewayGate(state, engine = 'ok') {
         if (engine === 'missing') return { allowed: false, reason: 'Primero prepara el motor de IA (arriba).' };
@@ -94,6 +119,6 @@
     }
 
     globalThis.IrisLlmSetup = Object.freeze({
-        EMPTY, normalize, view, formOwnsProvider, pending, gatewayGate, authLabel, listedProviders,
+        EMPTY, normalize, view, formOwnsProvider, pending, guide, gatewayGate, authLabel, listedProviders,
     });
 })();

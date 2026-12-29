@@ -11,7 +11,7 @@
  */
 
 import { errorText } from './error_text.js?v=1';
-import { normalizeSelectorState } from './model_selector_state.js?v=6';
+import { normalizeSelectorState } from './model_selector_state.js?v=7';
 import {
     catalogView,
     draftFromState,
@@ -19,7 +19,7 @@ import {
     sameDraft,
     toggleModel,
     toggleProvider,
-} from './model_catalog_state.js?v=4';
+} from './model_catalog_state.js?v=5';
 
 function el(tag, className, text) {
     const node = document.createElement(tag);

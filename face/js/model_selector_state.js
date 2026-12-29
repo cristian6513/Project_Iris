@@ -225,7 +225,7 @@ export function defaultAction(state) {
         label: `Usar ${conv.model} como predeterminado`,
         confirm:
             `El motor de IA usará ${conv.model} (${providerLabel(state, conv.provider)}) en todo lo que no tenga un modelo propio: ` +
-            'otras conversaciones, canales de mensajería y rutinas.',
+            'otras conversaciones, canales de mensajería y tareas programadas.',
     };
 }
 

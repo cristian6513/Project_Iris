@@ -4050,6 +4050,38 @@ body:not([data-runtime-mode="packaged"]) [data-runtime-only="packaged"] {
     padding-top: 14px;
     border-top: 1px solid var(--os-line, rgba(115, 247, 255, 0.18));
 }
+/* The steps and «Guardar proveedor» stay in sight while the form is taller than the window (as .voice-save-row). */
+html:has(#llm-editor:not([hidden]) #llm-guide:not([hidden])) { scroll-padding-bottom: calc(130px * var(--iris-text-scale, 1)); }
+#llm-editor .llm-editor-actions {
+    position: sticky;
+    bottom: 12px;
+    z-index: 5;
+    padding: 12px 14px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--void-1, #10121d);
+    box-shadow: 0 -8px 24px rgba(0,0,0,.35);
+}
+.llm-guide { flex: 1 1 100%; min-width: 0; }
+.llm-guide ol { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0; padding: 0; list-style: none; counter-reset: llm-step; }
+.llm-guide li { display: flex; align-items: center; gap: 6px; color: var(--text-dim); font-size: 12px; counter-increment: llm-step; }
+.llm-guide li::before {
+    content: counter(llm-step);
+    display: grid;
+    place-items: center;
+    width: 18px;
+    height: 18px;
+    border: 1px solid currentColor;
+    border-radius: 50%;
+    font-size: 10px;
+}
+.llm-guide li[data-state="now"] { color: var(--installer-accent, #73f7ff); font-weight: 700; }
+.llm-guide li[data-state="done"] { color: var(--os-green, #5cffad); }
+.llm-guide li[data-state="done"]::before { content: '✓'; }
+.llm-guide p { margin: 8px 0 0; color: var(--text); font-size: 14px; font-weight: 600; line-height: 1.45; }
+/* Nothing to save yet: in its place, or it would cover the cards one has to choose from. */
+#llm-editor:not(:has(input[name="llm_provider"]:checked)) .llm-editor-actions { position: static; }
+@media (max-height: 520px) { #llm-editor .llm-editor-actions { position: static; } }
 .llm-editor-intro {
     margin: 4px 0 12px;
     padding: 10px 12px;
@@ -4323,6 +4355,19 @@ body[data-wizard-step="0"] :is(.installer-hero, .setup-welcome-actions, #setup-s
     overflow:visible;
     padding-right:0;
 }
+@media (min-width: 900px) { .provider-grid.provider-recommended { grid-template-columns:repeat(2, minmax(0, 1fr)); } }
+.provider-free { margin-top:6px; color:var(--text-dim); font-size:12px; line-height:1.5; }
+.provider-free-badge {
+    display:inline-block;
+    margin-right:4px;
+    padding:1px 8px;
+    border:1px solid color-mix(in srgb, var(--os-green, #5cffad) 40%, transparent);
+    border-radius:999px;
+    color:var(--os-green, #5cffad);
+    font-weight:600;
+}
+.api-key-field label.model-free-only { display:flex; flex-direction:row; align-items:center; justify-content:flex-start; width:fit-content; gap:7px; margin:2px 0 8px; font-size:13px; cursor:pointer; }
+.api-key-field label.model-free-only[hidden] { display:none; }
 .provider-grid.provider-recommended[hidden] { display:none !important; }
 .provider-grid.provider-recommended .radio-content > span,
 .voice-engine-recommended .radio-content > span {
@@ -4398,7 +4443,7 @@ html:has(.wizard-step.active .voice-save-row) { scroll-padding-bottom: 116px; }
 .voice-save-row { position: sticky; bottom: 12px; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 20px 0 16px; padding: 10px 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--void-1, #10121d); box-shadow: 0 -8px 24px rgba(0,0,0,.35); }
 .voice-save-row p { flex-basis: 100%; margin: 0; }
 /* Clip decoration without creating an unscrolled ancestor for the voice bar. */
-.os-installer-shell:has(.wizard-step.active[data-step="4"]) { overflow: clip; }
+.os-installer-shell:has(.wizard-step.active:is([data-step="3"], [data-step="4"])) { overflow: clip; }
 .voice-save-row #voice-save-status { color: var(--text, #edf2fa); }
 .voice-save-row #save-voice-selection:disabled { cursor: wait; }
 @media (max-width: 480px) { .voice-save-row { position: static; padding: 12px; gap: 8px; } .voice-save-row #save-voice-selection { width: 100%; } }

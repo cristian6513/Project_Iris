@@ -110,19 +110,20 @@ test('the real shell passes the shared home model only to its reviewed app manag
     const source = await readFile(new URL('../../face/js/hermes_activity.js', import.meta.url), 'utf8');
     const code = source.match(/^    _appContext\([^]*?^    \}/m)[0];
     const registry = { get: (id) => ({ id }) }, model = {}, installed = { has: (id) => id === 'enfoque' };
-    const notices = { load() {}, set() {} }, trust = { list: () => [] };
-    const method = new Function('OS_APPS', 'INSTALLED', 'osIconSvg', 'appNoticeModes', 'askIrisTrust', `return ({${code}})._appContext`)(
-        registry, installed, (name) => `<svg data-icon="${name}">`, () => notices, trust);
+    const notices = { load() {}, set() {} }, trust = { list: () => [] }, starts = { load() {}, set() {} };
+    const method = new Function('OS_APPS', 'INSTALLED', 'osIconSvg', 'appNoticeModes', 'askIrisTrust', 'appStarts', `return ({${code}})._appContext`)(
+        registry, installed, (name) => `<svg data-icon="${name}">`, () => notices, trust, () => starts);
     const calls = [];
     const view = { _homePreferences: model, refreshInstalledApps: () => calls.push('refresh'), _appInUse: (id) => calls.push(`in-use:${id}`) };
     assert.equal(method.call(view, 'app-manager').desktopHome, model);
     assert.equal(method.call(view, 'app-manager').appRegistry, registry);
     assert.equal(method.call(view, 'app-manager').installedApps, installed);
     assert.equal(method.call(view, 'calendar').desktopHome, undefined);
-    // Each installed app's notices and «Avisar a Iris» trust are managed only there.
+    // Each installed app's notices, «Avisar a Iris» trust and «Empezar con IRIS» are managed only there.
     assert.equal(method.call(view, 'app-manager').appNotices, notices);
     assert.equal(method.call(view, 'app-manager').askIrisTrust, trust);
-    for (const key of ['appNotices', 'askIrisTrust']) assert.equal(method.call(view, 'calendar')[key], undefined, key);
+    assert.equal(method.call(view, 'app-manager').appStarts, starts);
+    for (const key of ['appNotices', 'askIrisTrust', 'appStarts']) assert.equal(method.call(view, 'calendar')[key], undefined, key);
     // F17: only Iris Store learns the installed apps, gets the shell's icon set and may update the desktop.
     const store = method.call(view, 'store');
     assert.equal(store.installedApps, installed);

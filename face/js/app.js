@@ -26,14 +26,14 @@ import { guardBloom } from './bloom_guard.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
-import { AvatarManager } from './avatar.js?v=59';
+import { AvatarManager } from './avatar.js?v=60';
 import { avatarUrl, IRIS_AVATAR_URL } from './avatar_state.js?v=9';
 import { ParticleSystem } from './particles.js?v=6';
 import { EmotionFx } from './emotion_fx.js?v=1';
 import { TouchReactions } from './touch_reactions.js?v=3';
 import { TouchSounds } from './touch_sounds.js?v=1';
 import { WebSocketManager } from './websocket.js?v=4';
-import { ManualVoiceController } from './manual_voice.js?v=9';
+import { ManualVoiceController } from './manual_voice.js?v=10';
 import { LiveAnnouncer } from './live_announcer.js?v=1';
 import { SubtitleManager } from './subtitles.js?v=2';
 import { applyTextSize } from './text_size.js?v=2';
@@ -51,7 +51,7 @@ import { prepareFirstFrame, requestClippedShaders, requestPassShaders, requestSh
 import { getRoomAction } from './room_actions.js?v=30';
 import { FloatingBook, ThinkingCloud, DataStream, MemorySymbol } from './contextual_fx.js?v=2';
 import { IdleSystem } from './idle_system.js?v=74';
-import { SidePanel } from './panel.js?v=95';
+import { SidePanel } from './panel.js?v=96';
 import { RoomSurfaceVisibility } from './room_surface_visibility.js?v=2';
 import { normalizeRoomText, ROOM_STATUS_LABELS } from './room_labels.js?v=2';
 import { AmbientAudio } from './ambient_audio.js?v=2';
@@ -60,29 +60,30 @@ import { applyVisionCalibration } from './vision_calibration_command.js?v=1';
 import { buildVisionSignal } from './vision_signal_policy.js?v=2';
 import { buildVisionActivity } from './vision_activity.js?v=1';
 import { VisionPresentation } from './vision_presentation.js?v=2';
-import { InboxNotice } from './inbox_notice.js?v=4';
-import { InboxVoicePlayer } from './inbox_voice.js?v=4';
-import { CalendarNotice } from './calendar_notice.js?v=8';
-import { AppNotice } from './app_notice.js?v=4';
+import { InboxNotice } from './inbox_notice.js?v=5';
+import { InboxVoicePlayer } from './inbox_voice.js?v=5';
+import { CalendarNotice } from './calendar_notice.js?v=9';
+import { AppNotice } from './app_notice.js?v=5';
 import { askIrisSender } from './app_ask_iris.js?v=3';
 import { EmotionClassifier } from './emotion_classifier.js';
 import { SpeechAnimator } from './speech_animator.js?v=5';
 import { MicroLife } from './micro_life.js?v=14';
-import { HermesActivityCanvas, refreshAppCatalog } from './hermes_activity.js?v=168';
+import { HermesActivityCanvas, refreshAppCatalog } from './hermes_activity.js?v=169';
 import { EngineStatus } from './engine_status.js?v=3';
 import { errorText } from './error_text.js?v=1';
 import { isEngineWakePhrase, wakeListeningLabel, wakeSayText } from './wake_settings_state.js?v=2';
-import { loadInstalledApps } from './os_app_sources.js?v=11';
+import { loadInstalledApps } from './os_app_sources.js?v=12';
 import { openChatSurface } from './open_chat_surface.js?v=1';
-import { SnapshotPrompt, SnapshotRequests } from './vision_snapshot.js?v=4';
-import { ScreenSnapshotRequests } from './screen_snapshot.js?v=2';
-import { DesktopActionRequests, desktopActionNotice } from './desktop_actions.js?v=1';
-import { BackgroundApprovalRequests } from './background_task_bar.js?v=4';
+import { SnapshotPrompt, SnapshotRequests } from './vision_snapshot.js?v=5';
+import { ScreenSnapshotRequests } from './screen_snapshot.js?v=3';
+import { DesktopActionRequests, desktopActionNotice } from './desktop_actions.js?v=2';
+import { BackgroundApprovalRequests } from './background_task_bar.js?v=5';
 import { FrameLimiter } from './frame_limiter.js?v=2';
 import { GraphicsQuality, avatarTextureLimit } from './graphics_quality.js?v=3';
 import { offerSaving, slowSuggestion, suggestSavingOnSoftwareRendering } from './software_rendering.js?v=3';
 import { SlowRendering } from './slow_rendering.js?v=1';
-import { irisConfirm } from './iris_dialog.js?v=9';
+import { irisConfirm } from './iris_dialog.js?v=10';
+import { connectReportButtons } from './problem_report.js?v=2';
 import { cachedNotice, checkForUpdates, createUpdateNoticeStorage, rememberSnapshot, showUpdateDot } from './update_notice.js?v=2';
 import { prepareNotificationChatDraft } from './notification_chat_draft.js?v=1';
 import { AnimationDirector } from './animation_director.js?v=7';
@@ -793,6 +794,7 @@ class IrisApp {
             this.panel?.close?.();
             this.activityCanvas?.openApp?.('permissions');
         });
+        connectReportButtons(document.getElementById('panel-shortcuts'), { version: () => this.config?.iris_version || '' });
         // F17: after Iris Store reloads the page to add or remove an app, return to the desktop.
         this.activityCanvas?.resumeAfterReload?.();
         window.addEventListener('IRIS:cron-activity', (ev) => {
@@ -1502,7 +1504,7 @@ class IrisApp {
             this.activityCanvas?.applyVisionAssistantState?.(await response.json());
         } catch (err) {
             console.warn('[vision] kill switch could not persist settings:', err);
-            this.subtitles?.show('Cámara cerrada; no pude guardar el apagado de Vision Assistant.', 3200);
+            this.subtitles?.show('Cámara cerrada; no pude guardar que el asistente de visión quede apagado.', 3200);
         }
     }
 
@@ -1607,7 +1609,7 @@ class IrisApp {
         const paused = Number(this.visionAssistant.paused_until || 0) > Date.now() / 1000;
         if (!this.visionAssistant.enabled || paused || this._cameraAnalysisNoticeShown) return;
         this._cameraAnalysisNoticeShown = true;
-        this.subtitles?.show('La cámara funciona, pero Vision Assistant no pudo arrancar en este equipo. '
+        this.subtitles?.show('La cámara funciona, pero el asistente de visión no pudo arrancar en este equipo. '
             + 'Puedes seguir usando la cámara y las fotos.', 6000);
     }
 
@@ -1873,7 +1875,7 @@ class IrisApp {
                     let upload = file;
                     if (ext !== 'vrm' && ext !== 'glb') {
                         // ZIP, RAR and 7z, by content: Core converts RAR and 7z (avatar_archive.js).
-                        const { prepareAvatarUpload } = await import('./avatar_archive.js?v=1');
+                        const { prepareAvatarUpload } = await import('./avatar_archive.js?v=2');
                         const prepared = await prepareAvatarUpload(file, {
                             signal: isCurrent.signal,
                             onStatus: message => { if (message) this.subtitles?.show(message, 30000); },
@@ -2217,7 +2219,7 @@ class IrisApp {
                     this.subtitles?.show(
                         payload.reason === 'capability-policy-changed'
                             ? 'La cámara se cerró por lo que indica la app Permisos.'
-                            : 'La cámara pasó a otra superficie de IRIS.',
+                            : 'La cámara pasó a otra ventana de IRIS.',
                         3000,
                     );
                 }
@@ -2350,6 +2352,7 @@ class IrisApp {
 
             case 'chat_history':
                 this._resolveHistory?.();  // its waiters run once these lines are shown
+                if (!this._chatHydrated) this.panel?.showLastReply?.(payload.messages);
                 // Backend replays the last ~30 turns when a new client
                 // connects so a page reload doesn't wipe the chat. We
                 // only render this once per page load — subsequent

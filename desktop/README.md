@@ -125,7 +125,7 @@ comprobación antes de publicar un canal real. Sale con error si:
   clave privada.
 
 El canal beta está en GitHub Releases:
-`https://github.com/cristian6513/Project_Iris/releases/download/channel-beta/beta.json`.
+`https://github.com/cristian6513/iris-os/releases/download/channel-beta/beta.json`.
 
 - Lo firma la clave de producción `134f4752bd9967f4`, creada con
   `keygen --protect`: la privada está cifrada con DPAPI fuera del repositorio.

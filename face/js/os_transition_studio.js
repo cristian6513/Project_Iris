@@ -1,7 +1,7 @@
 import { BUILTIN_TRANSITIONS, TRANSITION_LIMITS, exportTransition, parseTransitionFile, themeTransitions, validateTransition } from './os_transition_format.js?v=1';
 import { TransitionPlayer } from './os_transition_player.js?v=1';
 import { TRANSITION_EXAMPLE_CSS } from './os_transition_examples.js?v=1';
-import { irisConfirm } from './iris_dialog.js?v=9';
+import { irisConfirm } from './iris_dialog.js?v=10';
 
 const builtinLabels = ['Sin animación', 'Fade', 'Slide', 'Zoom', 'Glitch', 'Iris'];
 const builtinAnimations = { fade: 'irisWindowFade', slide: 'irisWindowSlide', zoom: 'irisWindowZoom', glitch: 'irisDesktopGlitch', iris: 'irisWindowIris' };

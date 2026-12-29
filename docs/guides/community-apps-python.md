@@ -231,6 +231,22 @@ En `iris_notices`, `at` usa **segundos**, no los milisegundos de JavaScript.
 Las preferencias y cuotas se aplican a ambos caminos. Un aviso guarda información
 en la Bandeja y puede mostrar una tarjeta; no envía por sí solo un mensaje a Iris.
 
+### Empezar con IRIS
+
+El worker de tu app arranca con la primera llamada, no al abrir IRIS. Si la app tiene
+trabajo sin ventana (vigilar una hora, escuchar en la red de casa), declara esta operación:
+
+```json
+{"action": "iris_start", "label": "Empezar a trabajar", "effect": "local", "arguments": {}, "audience": "ui"}
+```
+
+En **Administrar aplicaciones** aparece entonces «Empezar con IRIS», **apagado** hasta que la
+persona lo encienda. Encendido, IRIS llama a `iris_start` una vez en cada arranque, cuando
+Iris ya está en pantalla, y también en el momento de encenderlo. Actualizar conserva la
+elección; desinstalar la olvida. Devuelve enseguida y deja el trabajo en un hilo: rige el
+mismo límite de tiempo que en cualquier llamada. La app debe funcionar también sin esto, y
+llamar dos veces a `iris_start` no puede duplicar nada.
+
 ### Enviar información a Iris y abrir otra app
 
 Prepara el texto y los datos antes del clic. Un botón HTML con su manejador de
@@ -359,7 +375,7 @@ la base de datos, y se restaura o completa la copia correspondiente.
 
 Desinstalar retira la app, sus acciones, worker y skill administrada. Conserva
 los datos por defecto; puedes marcar **Eliminar también sus datos al desinstalar**.
-Entonces Core pide «Aceptar» en una ventana de Windows
+Entonces Core pide «Borrar» en una ventana de Windows
 (`DELETE /api/app-packages/<id>?keep_data=false` responde 409 si no lo recibe).
 Una carpeta de datos cambiada por fuera o con enlaces se conserva con aviso. Reinstalar recupera
 los datos conservados. Los componentes Python nunca se sirven como archivos web.

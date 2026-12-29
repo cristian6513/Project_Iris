@@ -39,6 +39,8 @@ _MAX_MODELS_PER_PROVIDER = 400
 _STORE_NAME = "conversation_models.json"
 # Virtual routing modes in Hermes' picker that are not a provider a turn can lock.
 _VIRTUAL_PROVIDERS = frozenset({"moa"})
+# The one name of the engine's list that is not a brand: as the setup calls it (wizard/providers.py).
+_LABELS = {"Custom endpoint": "Otro servicio compatible con OpenAI"}
 
 
 class SelectionError(ValueError):
@@ -374,7 +376,7 @@ def normalize_inventory(payload: Any) -> dict[str, Any]:
             continue
         providers.append({
             "id": slug,
-            "label": _clean_text(row.get("name") or slug, 80) or slug,
+            "label": _LABELS.get(row.get("name")) or _clean_text(row.get("name") or slug, 80) or slug,
             "current": current,
             "authenticated": authenticated,
             "models": models,

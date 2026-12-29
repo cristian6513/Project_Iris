@@ -4,8 +4,10 @@ import {
     continuityTimeLabel,
     filterContinuitySessions,
     normalizeContinuitySnapshot,
-} from './continuity_state.js?v=5';
-import { irisConfirm, irisForm } from './iris_dialog.js?v=9';
+} from './continuity_state.js?v=6';
+import { irisConfirm, irisForm } from './iris_dialog.js?v=10';
+import { osIconSvg } from './os_icons.js?v=4';
+import { countOf } from './plural.js?v=1';
 
 const escapeHtml = (value = '') => String(value ?? '')
     .replace(/&/g, '&amp;')
@@ -13,6 +15,13 @@ const escapeHtml = (value = '') => String(value ?? '')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#039;');
+
+/** The engine calls the first profile «default». */
+const profileLabel = (name = '') => (!name || name === 'default' ? 'Principal' : name);
+
+/** Where a conversation was held; a channel (Telegram, Discord…) keeps its own name. */
+const SOURCES = Object.freeze({ api_server: 'IRIS', api: 'IRIS', cli: 'Consola', tui: 'Consola', cron: 'Tarea programada' });
+const sourceLabel = (source = '') => SOURCES[source] || (source ? source[0].toUpperCase() + source.slice(1) : 'IRIS');
 
 export class ContinuityCenterApp {
     constructor({
@@ -131,13 +140,13 @@ export class ContinuityCenterApp {
                     <button class="continuity-profile-main" type="button" data-continuity-profile="${escapeHtml(profile.name)}">
                         <span class="continuity-profile-sigil">${escapeHtml(profile.name.slice(0, 2).toUpperCase())}</span>
                         <span>
-                            <strong>${escapeHtml(profile.name)}</strong>
+                            <strong>${escapeHtml(profileLabel(profile.name))}</strong>
                             <small>${escapeHtml(model)}</small>
                         </span>
                         ${profile.active ? '<em>ACTIVO</em>' : ''}
                     </button>
                     <div class="continuity-profile-meta">
-                        <span>${escapeHtml(profile.gateway || 'unknown')}</span>
+                        <span>${profile.gateway === 'running' ? 'En marcha' : 'En pausa'}</span>
                         ${profile.distribution ? `<span>${escapeHtml(profile.distribution)}</span>` : ''}
                         ${activate}
                     </div>
@@ -153,15 +162,15 @@ export class ContinuityCenterApp {
             return `
                 <button type="button" class="active" data-continuity-workspace="all">
                     <strong>Conversaciones</strong>
-                    <span>Esta versión no expone carpetas por la API segura.</span>
+                    <span>Esta versión no muestra las carpetas.</span>
                 </button>`;
         }
         return [
-            `<button type="button" class="${this.workspace === 'all' ? 'active' : ''}" data-continuity-workspace="all"><strong>Todos</strong><span>${profileWorkspaces.length} contextos</span></button>`,
+            `<button type="button" class="${this.workspace === 'all' ? 'active' : ''}" data-continuity-workspace="all"><strong>Todos</strong><span>${countOf(profileWorkspaces.length, 'carpeta')}</span></button>`,
             ...profileWorkspaces.map((workspace) => `
                 <button type="button" class="${this.workspace === workspace.id ? 'active' : ''}" data-continuity-workspace="${escapeHtml(workspace.id)}">
                     <strong>${escapeHtml(workspace.label)}</strong>
-                    <span>${workspace.sessionCount} sesiones · ${escapeHtml(workspace.profile)}</span>
+                    <span>${countOf(workspace.sessionCount, 'sesión', 'sesiones')} · ${escapeHtml(workspace.profile)}</span>
                 </button>`),
         ].join('');
     }
@@ -197,7 +206,7 @@ export class ContinuityCenterApp {
                 && this.snapshot.gatewayProfile
                 && selectedProfile.name !== this.snapshot.gatewayProfile
             ) {
-                return '<div class="continuity-empty"><strong>Perfil fuera del Gateway activo</strong><span>Actívalo y reinicia el Gateway para consultar sus sesiones sin cruzar credenciales ni memoria.</span></div>';
+                return '<div class="continuity-empty"><strong>Este perfil no está en uso</strong><span>Pulsa «Usar al reiniciar» y reinicia IRIS para ver sus sesiones.</span></div>';
             }
             return '<div class="continuity-empty"><strong>No hay coincidencias</strong><span>Cambia los filtros o inicia una conversación con IRIS.</span></div>';
         }
@@ -214,8 +223,8 @@ export class ContinuityCenterApp {
                     <small>${escapeHtml(session.preview || 'Sin vista previa guardada')}</small>
                     <span class="continuity-session-meta">
                         <b>${escapeHtml(continuityTimeLabel(session.lastActive))}</b>
-                        <b>${session.messageCount} mensajes</b>
-                        <b>${escapeHtml(session.source)}</b>
+                        <b>${countOf(session.messageCount, 'mensaje')}</b>
+                        <b>${escapeHtml(sourceLabel(session.source))}</b>
                     </span>
                 </span>
             </button>`).join('');
@@ -245,10 +254,10 @@ export class ContinuityCenterApp {
             ? 'Esta sesión está archivada. Restáurala antes de continuar.'
             : canResume
                 ? 'IRIS reemplazará el chat visible y seguirá esta conversación donde quedó.'
-                : 'El Gateway debe anunciar historial de mensajes y continuidad autenticada para evitar mezclar conversaciones.';
+                : 'El motor de IA no está listo para continuarla. Revisa Diagnóstico.';
         return `
             <div class="continuity-detail-head">
-                <span>${escapeHtml(session.profile)} / ${escapeHtml(session.source)}</span>
+                <span>${escapeHtml(profileLabel(session.profile))} / ${escapeHtml(sourceLabel(session.source))}</span>
                 <strong>${escapeHtml(session.title)}</strong>
                 <p>${escapeHtml(session.preview || 'Esta sesión no tiene vista previa.')}</p>
             </div>
@@ -256,7 +265,7 @@ export class ContinuityCenterApp {
                 <div><dt>Modelo</dt><dd>${escapeHtml(session.model || 'No registrado')}</dd></div>
                 <div><dt>Mensajes</dt><dd>${session.messageCount}</dd></div>
                 <div><dt>Tokens</dt><dd>${session.inputTokens + session.outputTokens}</dd></div>
-                <div><dt>Contexto</dt><dd>${escapeHtml(session.workspaceLabel || 'No expuesto')}</dd></div>
+                <div><dt>Carpeta</dt><dd>${escapeHtml(session.workspaceLabel || 'Ninguna')}</dd></div>
             </dl>
             <div class="continuity-detail-actions">
                 <button type="button" data-continuity-copy-id="${escapeHtml(session.id)}">Copiar ID</button>
@@ -267,20 +276,20 @@ export class ContinuityCenterApp {
             <div class="continuity-resume-boundary">
                 <strong>Continuar dentro de IRIS</strong>
                 <p>${escapeHtml(resumeCopy)}</p>
-                <button type="button" data-continuity-resume ${canResume && !isCurrent && !this.busyAction ? '' : 'disabled'}>${isCurrent ? 'Conversación activa' : this.busyAction === 'resume' ? 'Cambiando contexto…' : 'Reanudar de forma segura'}</button>
+                <button type="button" data-continuity-resume ${canResume && !isCurrent && !this.busyAction ? '' : 'disabled'}>${isCurrent ? 'Conversación activa' : this.busyAction === 'resume' ? 'Cambiando de conversación…' : 'Continuar esta conversación'}</button>
             </div>`;
     }
 
     _createMarkup() {
-        const sources = this.snapshot.profiles.map(({ name }) => `<option value="${escapeHtml(name)}">${escapeHtml(name)}</option>`).join('');
+        const sources = this.snapshot.profiles.map(({ name }) => `<option value="${escapeHtml(name)}">${escapeHtml(profileLabel(name))}</option>`).join('');
         return `
             <form class="continuity-create ${this.createOpen ? 'open' : ''}" data-continuity-create-form>
-                <header><strong>Nuevo perfil</strong><button type="button" data-continuity-create-close aria-label="Cerrar creación">x</button></header>
+                <header><strong>Nuevo perfil</strong><button type="button" data-continuity-create-close aria-label="Cerrar creación">${osIconSvg('close')}</button></header>
                 <label>Nombre<input name="name" required maxlength="64" pattern="[A-Za-z0-9][A-Za-z0-9_-]{0,63}" placeholder="trabajo"></label>
                 <label>Descripción<input name="description" maxlength="280" placeholder="Qué debe hacer este perfil"></label>
-                <label>Base<select name="clone_mode"><option value="blank">Perfil nuevo — requiere setup</option><option value="config">Config + identidad + skills + memoria + .env</option><option value="all">Estado completo (sin historial)</option></select></label>
+                <label>Base<select name="clone_mode"><option value="blank">Perfil nuevo, por configurar</option><option value="config">Copiar configuración, identidad, skills, memoria y claves</option><option value="all">Copiar todo, menos las conversaciones</option></select></label>
                 <label>Perfil de origen<select name="clone_from">${sources}</select></label>
-                <p>Los modos clonados pueden copiar API keys, identidad y memoria. El motor de IA hace la copia y deja fuera sesiones, state.db y copias de seguridad; IRIS no abre esos archivos.</p>
+                <p>Si copias otro perfil, también se copian sus claves, su identidad y su memoria. Las conversaciones no se copian.</p>
                 <button type="submit">Crear perfil</button>
             </form>`;
     }
@@ -304,18 +313,18 @@ export class ContinuityCenterApp {
                     <div class="continuity-stats">
                         <article><span>Perfiles</span><strong>${counts.profiles ?? this.snapshot.profiles.length}</strong></article>
                         <article><span>Sesiones</span><strong>${counts.sessions ?? this.snapshot.sessions.length}</strong></article>
-                        <article><span>Workspaces</span><strong>${counts.workspaces ?? this.snapshot.workspaces.length}</strong></article>
+                        <article><span>Carpetas</span><strong>${counts.workspaces ?? this.snapshot.workspaces.length}</strong></article>
                     </div>
                     <div class="continuity-hero-actions">
                         ${this._modeMarkup()}
-                        <button type="button" data-continuity-refresh ${this.loading ? 'disabled' : ''}>${this.loading ? 'Leyendo perfiles…' : 'Sincronizar'}</button>
+                        <button type="button" data-continuity-refresh ${this.loading ? 'disabled' : ''}>${this.loading ? 'Leyendo perfiles…' : 'Actualizar'}</button>
                         <button type="button" data-continuity-session-create ${this.snapshot.supports.sessionCreate && this.snapshot.supports.resumeInIris && !this.busyAction ? '' : 'disabled'}>Nueva conversación</button>
                         <button type="button" data-continuity-create-open ${this.snapshot.supports.profiles ? '' : 'disabled'}>Nuevo perfil</button>
                     </div>
                 </header>
                 <div class="continuity-notice ${this.error || this.snapshot.error ? 'error' : ''}">
                     <strong>${escapeHtml(this.notice || this.error || this.snapshot.error || this.snapshot.notice || 'Preparando Perfiles y sesiones…')}</strong>
-                    <span>${escapeHtml(this.snapshot.hermesVersion || 'Versión del motor de IA sin detectar')} · Perfil CLI: ${escapeHtml(this.snapshot.activeProfile)}${this.snapshot.gatewayProfile ? ` · Gateway: ${escapeHtml(this.snapshot.gatewayProfile)}` : ''}</span>
+                    <span>${escapeHtml(this.snapshot.hermesVersion || 'Versión del motor de IA sin detectar')} · Perfil en uso: ${escapeHtml(profileLabel(this.snapshot.gatewayProfile || this.snapshot.activeProfile))}</span>
                 </div>
                 <div class="continuity-grid">
                     <aside class="continuity-profiles">
@@ -324,17 +333,17 @@ export class ContinuityCenterApp {
                     </aside>
                     <main class="continuity-journey">
                         <header class="continuity-journey-tools">
-                            <label><span>Buscar continuidad</span><input type="search" data-continuity-search value="${escapeHtml(this.query)}" placeholder="Título, modelo o actividad"></label>
+                            <label><span>Buscar</span><input type="search" data-continuity-search value="${escapeHtml(this.query)}" placeholder="Título, modelo o actividad"></label>
                         </header>
-                        <nav class="continuity-workspaces" aria-label="Contextos de trabajo">${this._workspaceMarkup()}</nav>
+                        <nav class="continuity-workspaces" aria-label="Carpetas">${this._workspaceMarkup()}</nav>
                         <div class="continuity-session-list">${this._sessionsMarkup()}</div>
                     </main>
                     <aside class="continuity-detail">${this._detailMarkup()}</aside>
                 </div>
                 <footer class="continuity-doctrine">
-                    <span>FUENTE DE VERDAD</span>
-                    <strong>El motor de IA conserva perfiles, memoria y sesiones.</strong>
-                    <p>IRIS organiza la experiencia y aplica el tema; no abre ni copia esa base de datos.</p>
+                    <span>DÓNDE SE GUARDA</span>
+                    <strong>El motor de IA guarda perfiles, memoria y sesiones.</strong>
+                    <p>IRIS solo los muestra aquí: no los copia.</p>
                 </footer>
                 ${this._createMarkup()}
             </section>`;
@@ -403,12 +412,12 @@ export class ContinuityCenterApp {
         const agreed = await this.dialogs.confirm({
             title: 'Cambiar de perfil',
             icon: 'swap',
-            message: `El motor de IA usará «${name}» cuando se reinicie. Hasta entonces sigue con el perfil actual.`,
+            message: `El motor de IA usará «${profileLabel(name)}» cuando se reinicie. Hasta entonces sigue con el perfil actual.`,
             question: '¿Continuar?',
             confirmLabel: 'Usar al reiniciar',
         });
         if (!agreed) return;
-        this.notice = `Activando ${name}…`;
+        this.notice = `Activando «${profileLabel(name)}»…`;
         this.render();
         try {
             const result = await this._request('/api/hermes/continuity/profiles/activate', {

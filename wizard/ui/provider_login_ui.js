@@ -33,6 +33,7 @@ function _closeOAuthStream() {
     if (connect) {
         connect.disabled = false;
         connect.textContent = 'Conectar cuenta';
+        connect.className = 'btn-primary btn-sm';
     }
     const panel = document.getElementById('oauth-flow-panel');
     if (panel) panel.style.display = 'none';
@@ -79,9 +80,13 @@ function _renderProviderLogin(state) {
     const status = document.getElementById('oauth-flow-log');
     const connect = document.getElementById('btn-auth-oauth');
     if (!panel || !box || !status || !connect) return;
+    if (typeof renderLlmGuide === 'function') renderLlmGuide();
     panel.style.display = 'block';
     connect.disabled = ['starting', 'pending'].includes(state.status);
-    connect.textContent = connect.disabled ? 'Conectando…'
+    // Once connected, the next step is the model: this button steps aside.
+    const connected = state.status === 'approved';
+    connect.className = `${connected ? 'btn-secondary' : 'btn-primary'} btn-sm`;
+    connect.textContent = connect.disabled ? 'Conectando…' : connected ? 'Volver a conectar'
         : state.provider === 'openai' ? 'Conectar con ChatGPT'
             : state.provider === 'xai' ? 'Conectar con xAI' : 'Conectar cuenta';
     const signature = JSON.stringify(state);
@@ -144,7 +149,8 @@ function _renderProviderLogin(state) {
     } else if (state.status === 'starting') {
         status.textContent = 'Preparando el inicio de sesión…';
     } else if (state.status === 'approved') {
-        status.textContent = 'Sesión iniciada. Comprueba abajo los modelos disponibles para tu cuenta.';
+        box.style.display = 'none';
+        status.textContent = 'Cuenta conectada. Elige abajo un modelo.';
     } else {
         status.textContent = state.message || 'No se pudo completar el acceso.';
         if (state.status === 'external') {

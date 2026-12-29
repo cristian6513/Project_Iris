@@ -2,11 +2,12 @@
  * IRIS OS command palette + Hermes slash autocomplete.
  *
  * The catalogue is lazy-loaded from the installed Hermes registry the first
- * time the user types `/` or presses Ctrl/Cmd+K. Unsupported upstream
- * commands stay visible with a terminal-only badge; they are never forwarded
- * to the language model as ordinary chat.
+ * time the user types `/` or presses Ctrl/Cmd+K. Commands that only exist in
+ * the engine's own terminal show when nothing else matches what was typed, with
+ * a badge; they are never forwarded to the language model as ordinary chat.
  */
 import { errorText } from './error_text.js?v=1';
+import { countOf } from './plural.js?v=1';
 
 const FALLBACK_COMMANDS = [
     { name: 'help', command: '/help', description: 'Explorar los comandos de Iris y del motor de IA.', category: 'Info', source: 'IRIS', execution: 'client', action: 'palette', available: true, availability: 'Disponible', aliases: [], subcommands: [] },
@@ -38,6 +39,12 @@ function tokenMatch(item, rawQuery) {
     const haystack = commandSearchText(item);
     return tokens.every((token) => haystack.includes(token.replace(/^\//, '')));
 }
+
+/** What IRIS can do comes alone; the engine's terminal commands only when nothing else matches. */
+export const usableFirst = (items) => {
+    const usable = items.filter((item) => item.available);
+    return usable.length ? usable : items;
+};
 
 export class IrisCommandPalette {
     constructor({ input, composer, onExecute = null, onNotice = null } = {}) {
@@ -82,7 +89,7 @@ export class IrisCommandPalette {
                 <span class="command-menu-key">Tab completa · Enter ejecuta</span>
             </div>
             <div id="slash-command-list" class="command-menu-list" role="listbox" aria-label="Comandos disponibles"></div>
-            <div class="command-menu-foot">Comandos de Iris y del motor de IA · los de terminal están marcados</div>
+            <div class="command-menu-foot">Comandos de Iris y del motor de IA</div>
         `;
         this.composer.prepend(menu);
         this.inlineMenu = menu;
@@ -108,8 +115,7 @@ export class IrisCommandPalette {
                     <kbd>Ctrl K</kbd>
                 </label>
                 <div class="command-palette-meta">
-                    <span data-command-count>Cargando catálogo…</span>
-                    <span><i class="command-dot is-ready"></i> Integrado <i class="command-dot is-terminal"></i> Solo terminal</span>
+                    <span data-command-count>Cargando comandos…</span>
                 </div>
                 <div class="command-palette-list" role="listbox" aria-label="Paleta de comandos"></div>
                 <footer class="command-palette-footer">↑↓ navegar <span>Enter ejecutar</span> <span>Esc cerrar</span></footer>
@@ -205,22 +211,22 @@ export class IrisCommandPalette {
                         subcommand: sub,
                         completion: `/${canonical} ${sub}`,
                         available: exact.available && supported,
-                        availability: supported ? exact.availability : 'No integrado',
-                        reason: supported ? exact.reason : `/${canonical} ${sub} sigue disponible en la consola del motor de IA, pero IRIS OS no integra todavía ese subcomando.`,
+                        availability: supported ? exact.availability : 'No disponible en IRIS',
+                        reason: supported ? exact.reason : `/${canonical} ${sub} solo existe en la consola del motor de IA; IRIS OS todavía no lo tiene.`,
                     };
                 });
             if (variants.length) return variants;
         }
 
-        let rows = this.commands;
+        let rows = usableFirst(this.commands);
         if (commandTerm) {
             const prefixRows = this.commands.filter((item) => item.name.startsWith(commandTerm)
                 || (item.aliases || []).some((alias) => alias.startsWith(commandTerm)));
             // Keep slash completion predictable: prose descriptions belong to
             // Ctrl+K search, not to command-name completion. A contains match
             // is used only when there is no prefix match at all.
-            rows = prefixRows.length ? prefixRows : this.commands.filter((item) => item.name.includes(commandTerm)
-                || (item.aliases || []).some((alias) => alias.includes(commandTerm)));
+            rows = usableFirst(prefixRows.length ? prefixRows : this.commands.filter((item) => item.name.includes(commandTerm)
+                || (item.aliases || []).some((alias) => alias.includes(commandTerm))));
         }
         return rows.map((item) => ({ ...item, completion: `/${item.name}` }));
     }
@@ -252,7 +258,7 @@ export class IrisCommandPalette {
         if (!rows.length) {
             const empty = document.createElement('div');
             empty.className = 'command-menu-empty';
-            empty.textContent = 'No hay coincidencias. Prueba /help para explorar el catálogo.';
+            empty.textContent = 'No hay coincidencias. Prueba /help para ver los comandos.';
             host.appendChild(empty);
             return;
         }
@@ -285,7 +291,7 @@ export class IrisCommandPalette {
             source.textContent = commandSourceLabel(item.source);
             const availability = document.createElement('em');
             availability.className = item.available ? 'is-ready' : 'is-terminal';
-            availability.textContent = item.available ? 'Listo' : (item.availability || 'Solo terminal');
+            availability.textContent = item.available ? 'Listo' : (item.availability || 'No disponible en IRIS');
             tags.append(source, availability);
             row.append(glyph, copy, tags);
             row.addEventListener('mouseenter', () => {
@@ -368,7 +374,7 @@ export class IrisCommandPalette {
         if (!clean.startsWith('/')) return false;
         if (!this._loaded) {
             this.loadCatalogue();
-            this.onNotice?.('Actualizando el catálogo de comandos…');
+            this.onNotice?.('Actualizando la lista de comandos…');
             return true;
         }
         const name = clean.slice(1).split(/\s+/, 1)[0].toLocaleLowerCase('es');
@@ -381,7 +387,7 @@ export class IrisCommandPalette {
         if (item.execution === 'client' && argument) {
             const supported = item.integrated_subcommands || [];
             if (!supported.includes(argument)) {
-                this.onNotice?.(`/${item.name} ${argument} no está integrado en IRIS OS. Puedes usar /${item.name}${supported.length ? ` ${supported.join('|')}` : ' sin argumentos'} o usar la consola del motor de IA.`);
+                this.onNotice?.(`/${item.name} ${argument} no funciona en IRIS OS. Puedes usar /${item.name}${supported.length ? ` ${supported.join('|')}` : ' sin argumentos'}.`);
                 return true;
             }
         }
@@ -438,17 +444,14 @@ export class IrisCommandPalette {
     _renderGlobal() {
         if (!this.globalList) return;
         const query = this.globalInput?.value || '';
-        const allMatches = this.commands.filter((item) => tokenMatch(item, query));
+        const allMatches = usableFirst(this.commands.filter((item) => tokenMatch(item, query)));
         this._globalSuggestions = allMatches.slice(0, 60);
         this._globalIndex = Math.min(this._globalIndex, Math.max(0, this._globalSuggestions.length - 1));
-        const available = this._globalSuggestions.filter((item) => item.available).length;
         if (this.globalCount) {
             const shown = allMatches.length > this._globalSuggestions.length
-                ? `${this._globalSuggestions.length} de ${allMatches.length} resultados`
-                : `${allMatches.length} resultados`;
-            this.globalCount.textContent = this._loaded
-                ? `${shown} · ${available} integrados ahora`
-                : 'Actualizando el catálogo de comandos…';
+                ? `${this._globalSuggestions.length} de ${allMatches.length} comandos`
+                : countOf(allMatches.length, 'comando');
+            this.globalCount.textContent = this._loaded ? shown : 'Actualizando la lista de comandos…';
         }
         this._renderRows(this.globalList, this._globalSuggestions, this._globalIndex, (_index, item) => this._pickGlobal(item), 'global');
     }

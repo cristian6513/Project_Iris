@@ -268,7 +268,7 @@ test('a failed analysis stays quiet unless Vision Assistant needs it', async () 
     const needed = analysisHarness({ assistant: true, start: fail });
     await needed.app._startCameraAnalysis(video());
     await needed.app._startCameraAnalysis(video()); // a later consumer: no retry, no second notice
-    assert.deepEqual(needed.shown, ['La cámara funciona, pero Vision Assistant no pudo arrancar en este equipo. '
+    assert.deepEqual(needed.shown, ['La cámara funciona, pero el asistente de visión no pudo arrancar en este equipo. '
         + 'Puedes seguir usando la cámara y las fotos.']);
     assert.doesNotMatch(needed.shown[0], /análisis local|Hermes/);
     assert.equal(needed.indicator.dataset.state, 'error');

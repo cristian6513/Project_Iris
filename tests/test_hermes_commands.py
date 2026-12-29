@@ -177,8 +177,7 @@ def test_command_ui_is_lazy_dynamic_and_does_not_send_slashes_as_normal_chat() -
     assert "/api/hermes/commands" in palette
     assert "this.loadCatalogue();" in palette
     assert "event.ctrlKey || event.metaKey" in palette
-    assert "Solo terminal" in palette
-    assert "No integrado" in palette
+    assert "No disponible en IRIS" in palette
     assert "item.integrated_subcommands" in palette
     assert "IRIS:skills-changed" in palette
     assert 'elif msg_type == "hermes_command":' in server

@@ -64,12 +64,12 @@ Por defecto es visual. Para leer un resumen de resultados:
 2. Marca **Leer un resumen al volver** en cada tarea que lo permita.
 3. Mantén una superficie local actualizada, visible y con foco. No puede haber
    chat, escritura, micrófono o Hey Hermes activos. El silencio de Bandeja, los
-   horarios de la regla y **Focus de Iris** bloquean el resumen hablado.
+   horarios de la regla y **No molestar** bloquean el resumen hablado.
 
-Focus de Iris silencia estos resúmenes, sin pausar trabajos ni borrar resultados.
+**No molestar** silencia estos resúmenes, sin pausar trabajos ni borrar resultados.
 También se consulta el estado de notificaciones disponible en Windows; no se
 promete detectar todas las variantes de Focus/No molestar del sistema. Para
-asegurar silencio usa el control de Iris.
+asegurar silencio usa el de Iris.
 
 El resumen es breve, de hasta tres tareas, y usa resultados ya guardados: no
 pide otra respuesta a una IA. Los avisos de Vision y Calendario conservan su

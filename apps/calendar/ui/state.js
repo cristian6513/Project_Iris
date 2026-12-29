@@ -66,6 +66,15 @@ export function dateLabel(day, options = {}) {
         .format(new Date(`${day}T12:00:00Z`));
 }
 
+/** «Diciembre de 2026»: a label that opens a line, with only its first letter in upper case. */
+export const headLabel = (text) => text.charAt(0).toLocaleUpperCase('es') + text.slice(1);
+
+/** Nobody has connected a calendar yet: how everyone starts, not a problem to report. */
+export function withoutAccount(data) {
+    return Boolean(data) && !data.accounts?.length && data.nous_unread !== true
+        && (data.needs_account === true || (data.available === true && data.complete === true));
+}
+
 export function eventOnDay(event, day, timeZone) {
     if (!validDate(day)) return false;
     if (event.all_day) return validDate(event.start_date) && validDate(event.end_date)

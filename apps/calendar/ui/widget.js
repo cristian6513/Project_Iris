@@ -1,6 +1,6 @@
 /** F12b: a compact consumer of F11's cache. No OAuth, sync, reminders, TTS or model calls. */
-import { defaultTimeZone, dayAt, addDays, viewRange, dateLabel,
-    filterEvents, getCalendarSource, createCalendarSource } from './state.js?v=2';
+import { defaultTimeZone, dayAt, addDays, viewRange, dateLabel, headLabel, withoutAccount,
+    filterEvents, getCalendarSource, createCalendarSource } from './state.js?v=3';
 
 export function createWidget({ root, config, openApp = () => {}, configure = () => false },
     { source = null, fetchImpl = null, now = () => Date.now(), documentLike = globalThis.document } = {}) {
@@ -55,8 +55,10 @@ export function createWidget({ root, config, openApp = () => {}, configure = () 
         })().finally(() => { starting = null; });
         return starting;
     }
+    const noAccount = () => !state.error && withoutAccount(state.data);
     function statusMessage() {
         if (!state.data) return state.error || 'Leyendo tu calendario…';
+        if (noAccount()) return 'Todavía no hay una cuenta conectada.';
         if (state.data.available !== true) return 'Calendario no disponible. Revisa Conexiones.';
         if (state.error) return 'No se pudo actualizar la vista. Se conserva la última copia guardada.';
         if (state.data.accounts.some((account) => account.auth_state === 'reauth_required')) return 'Una cuenta necesita volver a conectarse. Los datos pueden estar desactualizados.';
@@ -76,7 +78,7 @@ export function createWidget({ root, config, openApp = () => {}, configure = () 
         header.append(title, button('Abrir Calendario', 'open', () => open())); app.append(header);
         const todayCard = el('div', 'today');
         todayCard.append(el('strong', 'date-number', String(Number(today().slice(-2)))),
-            el('span', 'date-label', dateLabel(today(), { weekday: 'long', month: 'long' })));
+            el('span', 'date-label', headLabel(dateLabel(today(), { weekday: 'long', month: 'long' }))));
         app.append(todayCard);
         const allEvents = filterEvents(state.data?.events || [], { hidden: state.hidden });
         const events = state.filters.length ? allEvents.filter((event) => state.filters.includes(event.calendar_key)) : allEvents;
@@ -118,10 +120,10 @@ export function createWidget({ root, config, openApp = () => {}, configure = () 
             item.append(el('span', 'event-time', when), el('strong', 'event-title', event.title || 'Sin título'),
                 el('small', 'event-account', accounts.find((account) => account.id === event.account_id)?.label || 'Google Calendar')); app.append(item);
         }
-        if (!upcoming.length) app.append(el('p', 'empty', state.error || !state.data || state.data.complete !== true || state.data.available !== true
+        if (!upcoming.length) app.append(el('p', 'empty', noAccount() ? 'Aquí verás tus próximos eventos.' : state.error || !state.data || state.data.complete !== true || state.data.available !== true
             ? 'No se puede confirmar si hay eventos en esta vista.' : unknown ? 'Los calendarios elegidos ya no están disponibles.' : 'Sin eventos guardados con esta selección.'));
-        const count = !state.data ? 'Lectura pendiente' : `${ordered.length > 3 ? '3 de ' + ordered.length : ordered.length} eventos en ${state.data.complete === true && state.data.available === true ? 'la copia guardada' : 'esta vista incompleta'}`;
-        app.append(el('small', 'period', `Hasta ${dateLabel(addDays(range().end, -1))} · ${count}`), details);
+        const count = !state.data ? 'Lectura pendiente' : `${ordered.length > 3 ? '3 de ' + ordered.length : ordered.length} ${ordered.length === 1 ? 'evento' : 'eventos'} en ${state.data.complete === true && state.data.available === true ? 'la copia guardada' : 'esta vista incompleta'}`;
+        if (!noAccount()) app.append(el('small', 'period', `Hasta ${dateLabel(addDays(range().end, -1))} · ${count}`), details);
         const dates = connected.map((account) => (account.sync?.['calendar.read'] || account.sync)?.last_success_at).filter((value) => Number.isFinite(Date.parse(value)));
         if (dates.length) app.append(el('small', 'last-sync', `Última lectura: ${new Date(dates.sort()[0]).toLocaleString('es', { timeZone: state.zone })}`));
         app.append(el('small', 'zone', state.zone));

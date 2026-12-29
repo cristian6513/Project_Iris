@@ -255,3 +255,10 @@ def test_store_with_the_wrong_shape_is_set_aside(tmp_path, document):
     store = ms.ConversationModelStore(path)
     assert store.selection(None, "s1") is None
     assert (tmp_path / "models.json.corrupt").read_text("utf-8") == document
+
+
+def test_a_server_of_ones_own_has_the_name_the_setup_gives_it():
+    rows = [{"slug": "custom", "name": "Custom endpoint", "models": ["m"], "is_current": True, "authenticated": True},
+            {"slug": "custom:casa", "name": "Casa", "models": ["m"], "is_current": False, "authenticated": True}]
+    labels = [row["label"] for row in ms.normalize_inventory({"providers": rows})["providers"]]
+    assert labels == ["Otro servicio compatible con OpenAI", "Casa"]

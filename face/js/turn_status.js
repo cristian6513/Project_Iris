@@ -41,8 +41,8 @@ const TOOL_STEPS = Object.freeze({
     image_generate: 'Creando una imagen',
     computer_use: 'Usando el equipo',
     delegate_task: 'Trabajando con un ayudante',
-    cronjob: 'Preparando una rutina',
-    cronjob_manage: 'Preparando una rutina',
+    cronjob: 'Preparando una tarea programada',
+    cronjob_manage: 'Preparando una tarea programada',
     memory: 'Consultando la memoria',
     session_search: 'Buscando en conversaciones anteriores',
 });

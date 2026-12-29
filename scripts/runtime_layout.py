@@ -69,6 +69,7 @@ _SKILL_FILES = frozenset({
     "iris-os/hermes-skills/iris-os/scripts/visual_request.py",
     "iris-os/hermes-skills/iris-os/scripts/background_task.py",
     "iris-os/hermes-skills/iris-os/scripts/desktop_action.py",
+    "iris-os/hermes-skills/iris-os/scripts/install_request.py",
     "iris-os/hermes-skills/iris-os/references/action-contracts.md",
     "iris-os/hermes-skills/iris-os/references/background.md",
     "iris-os/hermes-skills/iris-os/references/desktop.md",

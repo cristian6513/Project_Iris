@@ -10,7 +10,7 @@
  * that stubs window.confirm keeps working.
  */
 
-import { osIconSvg } from './os_icons.js?v=3';
+import { osIconSvg } from './os_icons.js?v=4';
 
 // The same line icons as the IRIS OS desktop (the badge is the «IRIS OS» mark).
 function icon(name, className = 'iris-dialog-svg') {

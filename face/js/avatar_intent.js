@@ -1,4 +1,4 @@
-import { ARCHIVE_EXTENSIONS, extensionOf, isSplitArchiveName, prepareAvatarUpload } from './avatar_archive.js?v=1';
+import { ARCHIVE_EXTENSIONS, extensionOf, isSplitArchiveName, prepareAvatarUpload } from './avatar_archive.js?v=2';
 
 /**
  * Quick Configuration's avatar actions: the latest one wins (Codex qa10 review, R5).

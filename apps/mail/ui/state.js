@@ -8,6 +8,11 @@ export function createMailState() {
 export function eligible(account) {
     return account?.granted === true && ['connected', 'partial'].includes(account.auth_state);
 }
+/** Nobody has connected a mailbox yet: how everyone starts, not a problem to report. */
+export function withoutAccount(data) {
+    return Boolean(data) && !data.accounts?.length && data.nous_pending !== true
+        && (data.needs_account === true || data.available === true);
+}
 export function accountStatus(account) {
     if (account.auth_state === 'disconnected') return 'Desconectada';
     if (account.auth_state === 'reauth_required') return 'Vuelve a conectar';

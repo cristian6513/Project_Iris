@@ -32,6 +32,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Iterable, Mapping
 
+from core.engine_plugin_summaries import SUMMARIES
+
 CATALOG_DIR = "plugin-catalog"
 REMOVED_FILE = "removed.yaml"
 TIERS = ("official", "verified", "community")
@@ -418,6 +420,7 @@ def mcp_screen_entries(
         rows.append({
             "name": entry.name,
             "title": entry.title,
+            "summary": SUMMARIES.get(entry.name, ""),  # ours, in Spanish; "description" is the catalog's
             "description": entry.description,
             "source": "Catálogo de plugins",
             "kind": "plugin",

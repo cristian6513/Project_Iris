@@ -63,7 +63,7 @@ function header(response, name) {
 }
 
 async function chooseModel(models, signal) {
-    const { irisForm } = await import('./iris_dialog.js?v=9');
+    const { irisForm } = await import('./iris_dialog.js?v=10');
     const answer = await irisForm({
         title: 'Elige un modelo',
         message: 'El archivo trae varios modelos. IRIS guardará el que elijas con sus texturas.',
@@ -130,7 +130,7 @@ export async function convertAvatarArchive(file, {
  */
 export async function prepareAvatarUpload(file, {
     signal, onStatus, fetchImpl, FileImpl = globalThis.File,
-    loadPmx = () => import('./pmx_avatar.js?v=18'),
+    loadPmx = () => import('./pmx_avatar.js?v=19'),
     convert = convertAvatarArchive,
 } = {}) {
     let source = await avatarSourceKind(file);

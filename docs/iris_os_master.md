@@ -19,7 +19,7 @@ Los cortes siguientes son históricos y conservan su texto original.
 ### Corte de QA22 — 2026-11-08 (histórico)
 
 QA22 (informe interno no distribuido) fue la referencia Windows
-x64 de la [beta pública 0.9.2 de GitHub](https://github.com/cristian6513/Project_Iris/releases/tag/v0.9.2-beta), con ID ddd205bd y
+x64 de la [beta pública 0.9.2 de GitHub](https://github.com/cristian6513/iris-os/releases/tag/v0.9.2-beta), con ID ddd205bd y
 Companion 0.1.8. El [estado actual](estado-actual.md) distingue la beta publicada,
 la fuente posterior y la QA manual. Microsoft Store se prepara por separado
 con un envío en borrador y un [prototipo MSIX local](../desktop/msix/README.md).
@@ -221,7 +221,7 @@ El Wizard tiene nueve pasos físicos y cuatro recorridos lógicos. El conteo vis
 - Configura autostart (solo en desarrollo).
 - En la versión instalada (A08.6) deriva pasos y controles de las capacidades del runtime: el Hermes incluido se configura y repara sin instalador externo, autostart ni precheck de Python/Git/uv; los canales que el motor no puede iniciar se muestran «No disponible» con su motivo; las licencias de terceros se leen del inventario del paquete (Manual · 10 / Licencias).
 - La versión instalada se distribuye como una carpeta movible (A08.7): `Iris.exe` y el runtime privado, con rutas relativas, límite de longitud de la carpeta comprobado al abrir y licencias del ejecutable. Desktop no reutiliza ni detiene servicios de otra instalación, de un Hermes ajeno o de otro programa que ocupe sus puertos, y explica en la ventana por qué no arranca.
-- La versión instalada se actualiza como un conjunto Iris + Hermes desde el canal de Iris (A08.8): manifiesto firmado con Ed25519, descarga verificada, cada versión en su propia carpeta y cambio de versión con reversión. Si la versión nueva no arranca, se vuelve sola a la anterior; «Volver a…» deja elegir la anterior desde Ajustes → Sistema. Desarrollo sigue con Git y `hermes update`. El canal beta se publica en GitHub Releases (`cristian6513/Project_Iris`), firmado con la clave de producción.
+- La versión instalada se actualiza como un conjunto Iris + Hermes desde el canal de Iris (A08.8): manifiesto firmado con Ed25519, descarga verificada, cada versión en su propia carpeta y cambio de versión con reversión. Si la versión nueva no arranca, se vuelve sola a la anterior; «Volver a…» deja elegir la anterior desde Ajustes → Sistema. Desarrollo sigue con Git y `hermes update`. El canal beta se publica en GitHub Releases (`cristian6513/iris-os`), firmado con la clave de producción.
 - Ejecuta siete chequeos encadenados: CLI, configuración, puerto del Gateway, `/health`, credenciales del provider, WebSocket IRIS y el extra de la voz local elegida. No envía un chat real ni consume tokens durante el diagnóstico.
 - Lista voces, reproduce pruebas, clona voz y administra extras opcionales aprobados en entornos aislados del perfil (instalar, cancelar, reparar, quitar).
 - Configura `Hey Hermes` o `Hey + nombre` mediante el runtime nativo, conserva frases de perfil existentes y sube modelos/animaciones.
@@ -765,7 +765,7 @@ Estas mejoras son más pequeñas que las iniciativas anteriores, pero elevan muc
 | UX-010 | Cámara | Prueba de cámara/micrófono desde el OS sin reabrir el Wizard. |
 | UX-011 | Cámara | Indicador persistente y accesible de privacidad. |
 | UX-012 | Marketplace | **Cerrado:** filtros por tipo, estado, categoría y búsqueda incremental para Skills y MCP. |
-| UX-013 | Marketplace | **Parcial:** Administrar, Ver requisitos, Copiar para el chat (habilidades, con revisión previa) y Copiar comando (MCP) son honestos; Instalar/Configurar/Probar requieren contratos Hermes seguros antes de habilitarse. |
+| UX-013 | Marketplace | **Parcial:** Administrar, Ver requisitos, Copiar para el chat (con revisión previa) e Instalar, que siempre pregunta en una ventana de Windows (`core/skill_installs.py`; las tarjetas MCP usan el instalador de Iris Store). Configurar/Probar requieren contratos Hermes seguros antes de habilitarse. |
 | UX-014 | Routines | Búsqueda y filtros de historial por fecha, ejecución y estado. |
 | UX-015 | Desktop | **Cerrado:** el indicador sintético se llama `Runtime Pulse`, explica que no es CPU y mantiene CPU/memoria/disco como métricas reales separadas. |
 | UX-016 | Wizard | Sustituir cachebusters manuales de JS/CSS por versión del build. |

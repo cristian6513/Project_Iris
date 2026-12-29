@@ -5,7 +5,7 @@ applyStoredReducedMotion();
 
 // Observe failures while fetching, parsing or evaluating the room's module graph,
 // even when the code that normally starts the app never gets to run.
-void import('./app.js?v=491').then(({ startIrisFace }) => startIrisFace()).catch(error => {
+void import('./app.js?v=492').then(({ startIrisFace }) => startIrisFace()).catch(error => {
     console.error('IRIS init failed:', error);
     publishDesktopFaceState('error');
     const loading = document.getElementById('loading-screen');

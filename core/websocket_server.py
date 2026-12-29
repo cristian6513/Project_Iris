@@ -111,13 +111,14 @@ from core.app_actions import AppActionBridge, AppActionRegistry, OperationReject
 from core.google_api import create_google_router, require_local_peer
 from core.desktop_widgets import create_desktop_widgets_router, forget_app
 from core.app_packages import create_app_packages_router, installed_catalog
-from core.engine_plugins import EnginePlugins, create_engine_plugins_router
+from core.engine_plugins import EnginePlugins, create_engine_plugins_router, with_installer
 from core import computer_use, engine_supervisor
 from core.safe_errors import invalid_request, log_failure, told
 from core.hermes_bridge import APPROVAL_ASKER
 from core.open_turns import OpenTurn, OpenTurns
 from core.hermes_mcp import _engine_version as hermes_engine_version
 from core.install_confirmation import InstallConfirmation
+from core.skill_installs import SkillInstalls, create_skill_installs_router
 from core.workspace_sync import get_hermes_home
 from core.app_extensions import AppExtensions
 from core.included_games import IncludedGames
@@ -345,6 +346,10 @@ def _cache_get(key: str, ttl_s: float, *, force: bool = False) -> Any | None:
 
 
 def _cache_set(key: str, value: Any) -> Any:
+    # A report cut short by a time limit is shown once and never kept: the next look asks again.
+    if isinstance(value, dict) and value.get("incomplete"):
+        _api_cache.pop(key, None)
+        return value
     _api_cache[key] = (time.monotonic(), value)
     return value
 
@@ -610,6 +615,7 @@ app.include_router(create_app_packages_router(get_iris_home, bundled_ids=BUNDLED
 def _engine_plugins_changed() -> None:
     """A plugin was installed, enabled, disabled or removed: Permisos' blocks follow now."""
     _invalidate_capability_center_cache()
+    _api_cache.pop("mcp:catalog", None)
     try:
         hermes_runtime.keep_unusable_tools_off(None)  # every turn checks again anyway
     except Exception:
@@ -617,11 +623,25 @@ def _engine_plugins_changed() -> None:
 
 
 # Iris Store › Plugins del motor de IA: the engine's reviewed catalog (official and verified only);
-# install and enable each need «Aceptar» in a Windows box; Permisos allows each plugin.
+# install and enable each need a yes in a Windows box; Permisos allows each plugin.
 _engine_plugins = EnginePlugins(get_hermes_home, hermes_runtime.get_hermes_repo,
                                 lambda: hermes_engine_version(hermes_runtime.get_hermes_repo()),
                                 confirmation=_install_confirmation, on_change=_engine_plugins_changed)
 app.include_router(create_engine_plugins_router(_engine_plugins))
+
+
+def _ai_installs_changed() -> None:
+    """The chat, «Skills» and «Habilidades de IA» see the new skill or MCP server at once."""
+    from core import skills_bridge
+
+    skills_bridge.invalidate_cache()
+    _api_cache.clear()
+
+
+# Any skill or MCP server, from «Habilidades de IA» or asked for in the chat: each needs a yes in a
+# Windows box that says where it comes from and what the engine's scanner found.
+app.include_router(create_skill_installs_router(SkillInstalls(confirmation=_install_confirmation,
+                                                              on_change=_ai_installs_changed)))
 
 
 def _computer_control_mode() -> str:
@@ -1335,7 +1355,7 @@ async def _handle_face_message(websocket: WebSocket, message: Any) -> None:
                 "type": "protocol_error",
                 "payload": {
                     "message": (
-                        "Vision Assistant procesa señales solo en el equipo principal."
+                        "El asistente de visión solo funciona en el equipo principal."
                     )
                 },
             })
@@ -2689,6 +2709,9 @@ async def _ask_computer_use(origin: Any, question: str, request: dict[str, Any])
     if await asyncio.to_thread(_computer_control_mode) == "deny":
         await _computer_use_audit(request, "deny", "bloqueado en Permisos")
         return "deny"
+    if _install_confirmation.pending:  # only the person answers that Windows box
+        await _computer_use_audit(request, "deny", "hay una ventana de instalación esperando tu respuesta")
+        return "deny"
     surface = _desktop_confirm_surface(origin)
     if surface is None:
         await _computer_use_audit(request, "deny", "sin ventana de Iris para preguntar")
@@ -3335,21 +3358,34 @@ GAMES_AFTER_ROOM_S = 3.0
 GAMES_WITHOUT_ROOM_S = 120.0  # no window, or a room that could not be drawn
 
 
+async def _after_the_room() -> None:
+    try:
+        await asyncio.wait_for(_room_shown.wait(), GAMES_WITHOUT_ROOM_S)
+    except TimeoutError:
+        return
+    await asyncio.sleep(GAMES_AFTER_ROOM_S)
+
+
+async def run_starting_apps() -> None:
+    """Wake the installed apps the person chose to start with IRIS (started by core.agent). None by default."""
+    try:
+        if any((await _app_extensions.starts()).values()):
+            await _after_the_room()
+            await _app_extensions.start_apps()
+    except asyncio.CancelledError:
+        raise
+    except Exception as exc:  # an unreadable store: each app still starts when its window opens
+        logger.warning("The apps that start with IRIS could not be checked: %s", exc)
+
+
 async def run_included_games() -> None:
     """Install or update the games that come with IRIS, once, at Core's start (started by core.agent).
 
     A start with nothing to do reads one small table. Otherwise it waits until Iris is on screen, so
     neither Core's start nor the first image is slower; the desktop shows the games when they end.
     """
-    async def room_shown() -> None:
-        try:
-            await asyncio.wait_for(_room_shown.wait(), GAMES_WITHOUT_ROOM_S)
-        except TimeoutError:
-            return
-        await asyncio.sleep(GAMES_AFTER_ROOM_S)
-
     try:
-        await _included_games.run(room_shown, changed=lambda: broadcast_to_face("desktop_apps_changed", {}))
+        await _included_games.run(_after_the_room, changed=lambda: broadcast_to_face("desktop_apps_changed", {}))
     except asyncio.CancelledError:
         raise
     except Exception as exc:  # an unreadable store or folder: IRIS goes on without them
@@ -4731,8 +4767,8 @@ async def _calibrate_vision(action: str) -> None:
         or record.role not in {"face", "desktop_companion"}
         or not owner.client or not is_loopback_host(owner.client.host)):
         raise HTTPException(status_code=409, detail=(
-            "Necesitas Vision activo y una cámara ya autorizada en Face o Companion actualizado. "
-            "Calibrar no abre ni transfiere la cámara."))
+            "Necesitas el asistente de visión activo y la cámara encendida en IRIS o en el Companion. "
+            "Calibrar no enciende la cámara."))
     now = time.time()
     try:
         await asyncio.wait_for(owner.send_json({
@@ -4851,15 +4887,15 @@ async def save_vision_assistant_settings(
                     status_code=409,
                     detail=(
                         "La cámara está bloqueada en la app Permisos. "
-                        "Cambia su política antes de activar Vision Assistant."
+                        "Permítela ahí antes de activar el asistente de visión."
                     ),
                 )
             if camera_permission["verdict"] == "ask":
                 raise HTTPException(
                     status_code=409,
                     detail=(
-                        "Confirma explícitamente el uso local de la cámara para "
-                        "activar Vision Assistant."
+                        "Confirma que la cámara se use en este equipo para "
+                        "activar el asistente de visión."
                     ),
                 )
             camera_confirmation_granted = payload.get("confirm_camera") is True
@@ -4902,7 +4938,7 @@ async def save_vision_assistant_settings(
         await asyncio.to_thread(updated.save)
     except OSError as exc:
         logger.exception("Could not persist Vision Assistant settings")
-        raise HTTPException(status_code=500, detail=save_error(exc, "No pude guardar Vision Assistant.")) from exc
+        raise HTTPException(status_code=500, detail=save_error(exc, "No pude guardar el asistente de visión.")) from exc
 
     running_agent = getattr(app.state, "agent", None)
     if running_agent is not None:
@@ -7439,7 +7475,7 @@ async def capability_center_clear_audit(payload: CapabilityConfirmRequest) -> JS
     _invalidate_capability_center_cache()
     return JSONResponse({
         "success": True,
-        "message": "Ledger local eliminado.",
+        "message": "Registro borrado.",
         "policy": policy,
     })
 
@@ -8373,7 +8409,12 @@ async def mcp_catalog(force: bool = False) -> JSONResponse:
         raise _logged_http_error(500, "No se pudo leer el catálogo MCP.", "Could not read Hermes MCP catalog", exc) from exc
     if not result.get("success"):
         raise HTTPException(status_code=400, detail=result.get("error") or "No se pudo leer el catálogo MCP.")
-    return JSONResponse(_cache_set(cache_key, result))
+    try:  # what each card needs to install itself the way Iris Store does
+        cards = (await asyncio.to_thread(_engine_plugins.listing))["plugins"]
+    except Exception:
+        logger.warning("Could not read which engine plugins can be installed", exc_info=True)
+        cards = []
+    return JSONResponse(_cache_set(cache_key, {**result, "catalog": with_installer(result["catalog"], cards)}))
 
 
 # Hermes Cron Bridge

@@ -15,7 +15,7 @@
 // (modal, dark panel, gold buttons) matches by design.
 
 import { errorText } from './error_text.js?v=1';
-import { irisAlert } from './iris_dialog.js?v=9';
+import { irisAlert } from './iris_dialog.js?v=10';
 import { modalFocus } from './modal_focus.js?v=1';
 (function () {
     'use strict';
@@ -78,9 +78,9 @@ import { modalFocus } from './modal_focus.js?v=1';
         const enabled = state.skills.filter(s => s.enabled).length;
         const eligible = state.skills.filter(s => s.eligible).length;
         els.stats.innerHTML =
-            `<span><strong>${total}</strong> skills · ` +
-            `<strong>${eligible}</strong> elegibles · ` +
-            `<strong>${enabled}</strong> habilitadas</span>`;
+            `<span><strong>${total}</strong> ${total === 1 ? 'skill' : 'skills'} · ` +
+            `<strong>${eligible}</strong> ${eligible === 1 ? 'lista' : 'listas'} · ` +
+            `<strong>${enabled}</strong> ${enabled === 1 ? 'activada' : 'activadas'}</span>`;
 
         const q = (els.search.value || '').trim().toLowerCase();
         const onlyEligible = els.onlyEligible.checked;
@@ -112,10 +112,10 @@ import { modalFocus } from './modal_focus.js?v=1';
 
     function renderSkill(s) {
         const eligibilityBadge = s.eligible
-            ? '<span class="skill-badge ok">✓ listo</span>'
-            : '<span class="skill-badge warn">⚠ requiere setup</span>';
+            ? '<span class="skill-badge ok">Lista</span>'
+            : '<span class="skill-badge warn">Falta configurarla</span>';
         const sourceBadge = (s.source === 'hermes-bundled')
-            ? '<span class="skill-badge dim">bundled</span>'
+            ? '<span class="skill-badge dim">Incluida</span>'
             : `<span class="skill-badge dim">${escapeHtml(s.source || '')}</span>`;
         const emoji = s.emoji || '🧩';
         return `

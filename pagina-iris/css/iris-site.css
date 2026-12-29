@@ -1471,6 +1471,28 @@ a { color: var(--accent); }
 .feat-link .ico { width: 13px; height: 13px; }
 .feat-link:hover { text-decoration: underline; text-underline-offset: 3px; }
 
+/* Games: real captures of each one */
+.game-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+    margin-top: 22px;
+}
+
+.game { padding: 10px 10px 16px; }
+.game img {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 8 / 5;
+    object-fit: cover;
+    border-radius: 9px;
+    border: 1px solid color-mix(in srgb, var(--card-accent) 22%, transparent);
+}
+.game :is(h3, p) { margin-inline: 6px; }
+.game h3 { margin-top: 14px; font: 700 0.98rem/1.2 var(--font-body); color: var(--ink); }
+.game p { margin-top: 6px; font-size: 0.84rem; line-height: 1.5; }
+
 /* Architecture */
 .arch-scroll { margin-top: 20px; overflow-x: auto; padding-bottom: 6px; }
 
@@ -2475,6 +2497,9 @@ a { color: var(--accent); }
 
 @container (max-width: 720px) {
     .feat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .game-grid { grid-template-columns: 1fr; }
+    .game { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr); grid-template-rows: auto 1fr; column-gap: 12px; padding: 10px; }
+    .game img { grid-row: 1 / -1; align-self: start; }
     .meaning,
     .stat-row,
     .mini-grid { grid-template-columns: 1fr; }
@@ -2484,6 +2509,7 @@ a { color: var(--accent); }
 
 @container (max-width: 560px) {
     .app { padding: 20px 18px 26px; }
+    .game { display: block; padding-bottom: 16px; }
     .feat-grid,
     .theme-grid,
     .qa-grid,

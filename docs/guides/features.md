@@ -8,7 +8,7 @@ experiencia visual con identidad, voz, memoria y varias superficies.
 Consulta [Estado actual](../estado-actual.md) para saber qué está en la beta publicada, qué
 está solo en el código y qué falta por comprobar.
 
-## Wizard y Hermes Doctor
+## Wizard y Diagnóstico
 
 - detección de SO, arquitectura, CPU, RAM y GPU;
 - instalación nueva, recorrido rápido y reparación;
@@ -108,7 +108,7 @@ y en [Privacidad y seguridad](privacy-security.md#tareas-en-segundo-plano).
 
 ## Apps existentes y capacidades de Hermes
 
-La disponibilidad de skills, MCP, delegación o rutinas se negocia con Hermes.
+La disponibilidad de skills, MCP, delegación o tareas programadas se negocia con Hermes.
 La UI debe ocultar o degradar lo que el backend no anuncie.
 
 Iris puede usar unas pocas acciones fijas en Windows: las teclas
@@ -120,9 +120,9 @@ Permisos, en «Preguntar» de fábrica. Detalle en
 Con **Control del equipo**, Iris puede además usar el ratón y el teclado en otros programas.
 Pregunta antes de cada acción. Véase [Permisos](capability-permission-center.md#control-del-equipo).
 
-Mission Board y Async Agents sondean periódicamente su estado solo mientras su
+El Tablero de tareas y Agentes consultan periódicamente su estado solo mientras su
 superficie es visible; minimizar, ocultar la página o cerrar el OS lo detiene.
-Routines y Gateway Doctor cargan historial y logs tanto en pestañas como en
+Tareas programadas y Diagnóstico cargan historial y registros tanto en pestañas como en
 ventanas. Consulta la [verificación de aplicaciones](os-app-verification.md)
 para las correcciones, pruebas y límites de esta revisión.
 
@@ -140,14 +140,22 @@ marcados como referencias no leídas para evitar promesas falsas.
 **Habilidades de IA** consulta el Skills Hub real de Hermes por páginas y usa su búsqueda
 remota para no limitar los resultados a la primera carga. Permite buscar y
 filtrar por tipo, categoría y estado, y distingue con claridad lo disponible de
-lo instalado. Los comandos usan el `identifier` exacto publicado por Hermes,
-incluso cuando el nombre visible está truncado o se repite entre fuentes.
-IRIS solo muestra una acción ejecutable cuando el catálogo aporta un comando
-seguro y verificable; copiarla no equivale a haber instalado ni configurado la
-capacidad. En una habilidad, **Copiar para el chat** copia un mensaje que le pide a la
-IA leerla sin instalarla, contar qué hace y si ve algo raro, y esperar tu respuesta.
-Es una ayuda, no una garantía: una habilidad puede llevar texto para engañar a la IA. Skills Hub y MCP Tools se reservan para administrar
-lo que Hermes ya conoce.
+lo instalado. Se usa el `identifier` exacto publicado por Hermes, incluso cuando el
+nombre visible está truncado o se repite entre fuentes.
+
+**Instalar** descarga y revisa la habilidad, y después abre una ventana de Windows con su
+nombre, su origen y lo que encontró el revisor automático. Solo se instala si pulsas
+**Instalar** ahí; con **No**, o si nadie responde en 2 minutos, no queda nada. Es la misma
+ventana si la instalación la pide la IA en el chat: la IA no puede saltársela ni responderla,
+y su terminal rechaza las órdenes del motor que instalan por otro lado. Un servidor MCP que
+pidas en el chat muestra la orden completa que ejecutará o la dirección a la que se conecta.
+Las tarjetas MCP son plugins del catálogo revisado del motor: se instalan desactivados y se
+activan en **Permisos**; si una no se puede usar en este equipo, dice por qué.
+
+**Copiar para el chat** copia un mensaje que le pide a la IA leer la habilidad sin instalarla,
+contar qué hace y si ve algo raro, y esperar tu respuesta. Es una ayuda, no una garantía: una
+habilidad puede llevar texto para engañar a la IA, y el revisor puede equivocarse. Skills y
+Herramientas MCP se reservan para administrar lo que Hermes ya conoce.
 
 IRIS no usa **skills.sh** ni **ClawHub**, porque no revisan lo que publican, y rechaza las skills de
 una lista de repositorios revocados. Ni la pantalla ni el motor las buscan, muestran, instalan o
@@ -341,7 +349,7 @@ partes continúan experimentales y requieren pruebas en navegador, red y
 hardware reales. IRIS debe solicitar permisos por superficie y evitar que dos
 ventanas compitan por la misma cámara.
 
-Vision Assistant permanece apagado y bloqueado por defecto. El vídeo se procesa
+El asistente de visión permanece apagado y bloqueado por defecto. El vídeo se procesa
 en la superficie local que posee la cámara; Core recibe únicamente señales
 resumidas de presencia y movimiento. El contexto emocional derivado tiene un
 permiso independiente (`vision.context`): solo puede incorporarse al contexto

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { desktopStatus } from '../../face/js/os_desktop_status.js';
+import { desktopStatus, sidebarStatus } from '../../face/js/os_desktop_status.js';
 
 const connected = { runtimeChecked: true, runtimeReady: true };
 test('desktop status distinguishes checking, disconnected, idle and confirmed active work', () => {
@@ -9,11 +9,37 @@ test('desktop status distinguishes checking, disconnected, idle and confirmed ac
     assert.equal(desktopStatus({ runtimeChecked: true }).text, 'Sin conexión local');
     assert.equal(desktopStatus(connected).text, 'En espera');
     for (const [state, word] of [['thinking','Pensando'],['speaking','Respondiendo'],['tool','herramienta'],['skill','habilidad'],
-        ['subagent','tareas'],['job','rutina'],['waiting','respuesta'],['done','terminado'],['error','atención']]) {
+        ['subagent','tareas'],['job','tarea programada'],['waiting','respuesta'],['done','terminado'],['error','atención']]) {
         assert.ok(desktopStatus({ ...connected, state }).text.includes(word));
     }
     assert.equal(desktopStatus({ ...connected, runtimeReady: false, state: 'thinking' }).tone, 'offline');
     assert.equal(desktopStatus({ ...connected, state: 'unknown' }).text, 'En espera');
+});
+test('the sidebar never says that IRIS is online while the header says that the AI is not ready', () => {
+    assert.deepEqual(sidebarStatus(), { text: 'Comprobando', tone: 'checking' });
+    assert.deepEqual(sidebarStatus({ runtimeChecked: true }), { text: 'Sin conexión', tone: 'offline' });
+    assert.deepEqual(sidebarStatus(connected), { text: 'En línea', tone: 'ready' });
+    for (const engine of ['ai', 'restarting', 'starting', 'failed', 'setup', 'unresponsive']) {
+        const side = sidebarStatus({ ...connected, engine }), header = desktopStatus({ ...connected, engine });
+        assert.doesNotMatch(side.text, /línea/i, engine);
+        assert.equal(side.tone, header.tone, `${engine}: both places use one tone`);
+        assert.notEqual(side.tone, 'ready');
+        assert.equal(sidebarStatus({ runtimeChecked: true, engine }).tone, 'offline', 'no Core at all comes first');
+    }
+});
+test('the real sidebar follows the engine as soon as its state changes', async () => {
+    const source = await readFile(new URL('../../face/js/hermes_activity.js', import.meta.url), 'utf8');
+    const extract = name => source.match(new RegExp(`^    ${name}\\([^]*?^    \\}`, 'm'))[0];
+    const methods = new Function('sidebarStatus', `return ({${['setEngineState', '_renderCoreStatus'].map(extract).join(',')}})`)(sidebarStatus);
+    const node = { textContent: 'En línea', dataset: {} }; let reads = 0;
+    const shell = { ...methods, _runtimeStatusLoadedAt: 1, _runtimeStatus: { status: 'running' }, _gatewayLoadedAt: 1,
+        _renderDesktopStatus() {}, loadGatewayStatus(force) { reads += Number(force); },
+        panel: { querySelectorAll: selector => selector === '.os-profile-core-status' ? [node] : [] } };
+    shell.setEngineState('ai');
+    assert.deepEqual([node.textContent, node.dataset.tone], ['Falta tu IA', 'waiting']);
+    shell.setEngineState('');
+    assert.deepEqual([node.textContent, node.dataset.tone], ['En línea', 'ready']);
+    assert.equal(reads, 2, 'each change asks the service again: IRIS Player and Diagnóstico hear it');
 });
 test('arming wake never claims a user recording; only confirmed capture/transcription does', () => {
     assert.equal(desktopStatus({ ...connected, wake: { active: true, state: 'listening' } }).text, 'En espera');

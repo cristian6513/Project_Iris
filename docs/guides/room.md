@@ -26,6 +26,9 @@ La cabecera del Centro de control incluye
 **Donaciones**, que abre la página de [Ko-fi de Iris](https://ko-fi.com/cristian_irisos)
 en el navegador únicamente al pulsarla. No añade un pago dentro de Iris.
 
+**Accesos rápidos** tiene cuatro botones: **Buscar actualizaciones**, **Permisos**, **Reportar un problema**
+(el formulario de Google) y **Discord** (la invitación a la comunidad). Los dos últimos abren el navegador.
+
 Al abrir el escritorio, los controles de la habitación quedan fuera de la
 navegación con Tab y del árbol de accesibilidad. Al salir vuelven a su estado
 anterior; los módulos que estaban cerrados siguen cerrados. El botón **Chat**

@@ -169,7 +169,7 @@ test('the tab reads once it is shown and saves the chosen model for that profile
     assert.equal(app.status.textContent, 'Consultando al motor de IA… puede tardar unos segundos.');
     fetch.calls[0].resolve(reply(raw({ profile: 'coder' })));
     await loading;
-    assert.equal(app.profileChip.textContent, 'Perfil del motor de IA: coder');
+    assert.equal(app.profileChip.textContent, 'Perfil: coder');
     assert.equal(button(app, 'Guardar').disabled, true);
 
     const model = radio(app, 'model');
@@ -211,7 +211,7 @@ test('a reload asked for during a save waits, and a profile switch is reported',
     assert.match(app.status.textContent, /Consultando|Comprobando/);
     fetch.calls[2].resolve(reply(raw({ profile: 'coder' })));
     await settle();
-    assert.equal(app.profileChip.textContent, 'Perfil del motor de IA: coder');
+    assert.equal(app.profileChip.textContent, 'Perfil: coder');
 });
 
 test('a read-only profile keeps every control disabled and says why', async () => {
@@ -237,5 +237,5 @@ test('an older read cannot replace a newer one', async () => {
     await second;
     fetch.calls[0].resolve(reply(raw({ profile: 'viejo' })));
     await first;
-    assert.equal(app.profileChip.textContent, 'Perfil del motor de IA: nuevo');
+    assert.equal(app.profileChip.textContent, 'Perfil: nuevo');
 });

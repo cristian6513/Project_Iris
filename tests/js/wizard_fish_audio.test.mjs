@@ -294,3 +294,11 @@ test('sample controls can pause and seek with accessible labels',async()=>{
     assert.equal(toggle['aria-label'],'Reproducir muestra');
     seek.value='500';seek.events.input();assert.equal(audio.currentTime,60);
 });
+
+test('the Fish section says what the free plan allows, next to the model choice, and the manual agrees',()=>{
+    const page = readFileSync(new URL('../../wizard/ui/index.html', import.meta.url), 'utf8');
+    const help = readFileSync(new URL('../../wizard/ui/help.html', import.meta.url), 'utf8');
+    const section = page.slice(page.indexOf('id="fish-audio-model"'), page.indexOf('id="fish-audio-query"'));
+    assert.match(section, /id="fish-audio-use-note">Con el plan gratis de Fish, el audio es solo para uso personal\. Para uso comercial necesitas uno de pago\.</);
+    assert.match(help, /Con el plan gratis de Fish, el audio es solo para uso personal; para uso comercial necesitas uno de pago\./);
+});

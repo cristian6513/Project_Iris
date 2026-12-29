@@ -97,6 +97,7 @@ textarea.iris-mail-classification-input { min-height: 100px; resize: vertical; }
 .iris-mail-classification-result .iris-mail-privacy-copy { grid-column: auto; white-space: pre-wrap; }
 .iris-mail-classification .iris-mail-privacy-copy { grid-column: auto; }
 .iris-mail-app .iris-mail-classification-enable { background: color-mix(in srgb,var(--mail-second) 15%,transparent); border-color: var(--mail-second); }
+.iris-mail-app .iris-mail-connect { align-self: flex-start; margin-left: 10px; border-color: var(--mail-accent); color: var(--mail-accent); font-weight: 700; }
 .iris-mail-empty,.iris-mail-detail-empty,.iris-mail-detail-error { color: var(--mail-muted); padding: 25px 10px; }
 .iris-mail-app :is(.iris-mail-rail,.iris-mail-list,.iris-mail-detail) { scrollbar-width: thin; scrollbar-color: color-mix(in srgb,var(--mail-accent) 28%,transparent) transparent; }
 @container mail (max-width: 1000px) {

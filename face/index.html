@@ -12,17 +12,17 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Syne:wght@600;700;800&family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 
-    <link rel="stylesheet" href="css/styles.css?v=102">
-    <link rel="stylesheet" href="css/command_center.css?v=2">
+    <link rel="stylesheet" href="css/styles.css?v=104">
+    <link rel="stylesheet" href="css/command_center.css?v=3">
     <link rel="stylesheet" href="css/notifications.css?v=3">
     <link rel="stylesheet" href="css/automations.css?v=6">
     <link rel="stylesheet" href="css/inbox.css?v=3">
     <link rel="stylesheet" href="css/os_widgets.css?v=3">
-    <link rel="stylesheet" href="css/os_desktop_home.css?v=11">
+    <link rel="stylesheet" href="css/os_desktop_home.css?v=12">
     <link rel="stylesheet" href="css/os_theme_preview.css?v=2">
     <link rel="stylesheet" href="css/os_transitions.css?v=3">
     <link rel="stylesheet" href="css/iris_dialog.css?v=7">
-    <link rel="stylesheet" href="css/iris_os_responsive.css?v=8">
+    <link rel="stylesheet" href="css/iris_os_responsive.css?v=9">
     <link rel="stylesheet" href="css/command_palette.css?v=4">
     <link rel="stylesheet" href="css/iris_player.css?v=5">
     <link rel="stylesheet" href="css/room_atmosphere.css?v=1">
@@ -133,14 +133,14 @@
             <div class="memory-panel">
                 <header class="memory-header">
                     <div class="memory-title">
-                        <span class="memory-icon" aria-hidden="true">ME</span>
+                        <span class="memory-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 7h10v10H7z"/><path d="M9 3v4m3-4v4m3-4v4M9 17v4m3-4v4m3-4v4M3 9h4m-4 3h4m-4 3h4m10-6h4m-4 3h4m-4 3h4"/></svg></span>
                         <h2 id="memory-title">Memoria de IRIS</h2>
                     </div>
-                    <button class="memory-close" id="memory-close" aria-label="Cerrar Memoria">x</button>
+                    <button class="memory-close" id="memory-close" aria-label="Cerrar Memoria"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
                 </header>
 
                 <div class="memory-stats" id="memory-stats">
-                    <span>Cargando...</span>
+                    <span>Cargando…</span>
                 </div>
 
                 <div class="memory-filters">
@@ -151,10 +151,10 @@
                         <option value="30">Últimos 30 días</option>
                     </select>
                     <input id="memory-search" type="text" class="memory-input" aria-label="Buscar en tus conversaciones"
-                           placeholder="Buscar palabra..." />
+                           placeholder="Buscar una palabra" />
                     <label class="memory-checkbox">
                         <input type="checkbox" id="memory-allsessions" />
-                        Todas las sesiones
+                        Incluir otras conversaciones
                     </label>
                 </div>
 
@@ -163,10 +163,10 @@
                 </div>
 
                 <div class="memory-selection-bar" id="memory-selection-bar">
-                    <span id="memory-selection-count">0 turnos seleccionados</span>
-                    <span id="memory-token-estimate" class="memory-tokens">~0 tokens</span>
+                    <span id="memory-selection-count">Nada seleccionado</span>
+                    <span id="memory-token-estimate" class="memory-tokens" hidden></span>
                     <button class="memory-btn-link" id="memory-select-all">Seleccionar todo</button>
-                    <button class="memory-btn-link" id="memory-select-none">Limpiar selección</button>
+                    <button class="memory-btn-link" id="memory-select-none">Quitar selección</button>
                 </div>
 
                 <footer class="memory-footer">
@@ -177,7 +177,7 @@
                         Borrar seleccionados
                     </button>
                     <button class="memory-btn memory-btn-danger" id="memory-clear-all">
-                        Limpiar todo
+                        Borrar todo
                     </button>
                     <button class="memory-btn memory-btn-secondary" id="memory-reset-hermes"
                             title="Borra todas las conversaciones que guardó el motor de IA. La memoria local de IRIS no se toca.">
@@ -199,26 +199,26 @@
             <div class="memory-panel">
                 <header class="memory-header">
                     <div class="memory-title">
-                        <span class="memory-icon" aria-hidden="true">SK</span>
-                        <h2 id="skills-title">Skills disponibles</h2>
+                        <span class="memory-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3l2.2 5 5.3.5-4 3.5 1.2 5.2L12 14.5 7.3 17.2 8.5 12l-4-3.5 5.3-.5L12 3z"/></svg></span>
+                        <h2 id="skills-title">Skills instaladas</h2>
                     </div>
-                    <button class="memory-close" id="skills-close" aria-label="Cerrar habilidades">x</button>
+                    <button class="memory-close" id="skills-close" aria-label="Cerrar habilidades"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
                 </header>
 
                 <div class="memory-stats" id="skills-stats">
-                    <span>Cargando...</span>
+                    <span>Cargando…</span>
                 </div>
 
                 <div class="memory-filters">
                     <input id="skills-search" type="text" class="memory-input" aria-label="Buscar habilidad"
-                           placeholder="Buscar skill..." />
+                           placeholder="Buscar una skill" />
                     <label class="memory-checkbox">
                         <input type="checkbox" id="skills-only-eligible" />
-                        Solo elegibles
+                        Solo las listas
                     </label>
                     <label class="memory-checkbox">
                         <input type="checkbox" id="skills-only-enabled" />
-                        Solo habilitadas
+                        Solo las activadas
                     </label>
                 </div>
 
@@ -228,7 +228,7 @@
 
                 <footer class="memory-footer">
                     <button class="memory-btn memory-btn-secondary" id="skills-refresh">
-                        Refrescar
+                        Actualizar
                     </button>
                 </footer>
             </div>
@@ -418,12 +418,12 @@
                     const file    = fileInput.files?.[0];
 
                     if (!safe) {
-                        status.textContent = 'Error: Escribe un nombre de pose valido.';
+                        status.textContent = 'Error: escribe un nombre de pose válido.';
                         status.style.color = '#ff8a8a';
                         return;
                     }
                     if (!file) {
-                        status.textContent = 'Error: Selecciona un archivo de animacion.';
+                        status.textContent = 'Error: elige un archivo de animación.';
                         status.style.color = '#ff8a8a';
                         return;
                     }
@@ -573,9 +573,9 @@
                         btn.dataset.pose = p.name;
                         btn.textContent = p.label;
                         if (p.hasVRMA) {
-                            btn.title = 'Usa animacion VRMA profesional';
+                            btn.title = 'Usa una animación VRMA';
                         } else if (p.tier === 'custom') {
-                            btn.title = 'Accion de escena - camina e interactua con el entorno';
+                            btn.title = 'Acción de escena: camina y usa lo que hay en la habitación';
                         } else {
                             btn.title = 'Pose procedural';
                         }
@@ -627,7 +627,8 @@
 
             <!-- Quick access: what testers could not find (2026-11-18). Updates live in IRIS OS →
                  Ajustes; a dot shows when a new version is out (update_notice.js, never spoken).
-                 Permissions shape what Iris may use. -->
+                 Permissions shape what Iris may use. Reports and Discord open in the
+                 browser (problem_report.js). -->
             <div id="panel-shortcuts" class="panel-section">
                 <div class="panel-section-header"><span>Accesos rápidos</span></div>
                 <div class="panel-section-body">
@@ -636,6 +637,10 @@
                                 title="Abre IRIS OS en Ajustes y busca una versión nueva">Buscar actualizaciones<span class="panel-shortcut-dot" aria-hidden="true" hidden></span></button>
                         <button id="panel-open-permissions" type="button" class="panel-shortcut"
                                 title="Abre la app de Permisos: qué puede usar Iris">Permisos</button>
+                        <button type="button" class="panel-shortcut" data-report-problem
+                                title="Abre el formulario en tu navegador; tú lo envías"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 21V4M5 4.500h13l-2.800 4.250L18 13H5"/></svg>Reportar un problema</button>
+                        <button type="button" class="panel-shortcut" data-open-discord
+                                title="Abre en tu navegador la invitación a la comunidad de IRIS OS"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M8.700 17.400 7.200 20c-2-.5-3.700-1.400-5-2.600C2 12.700 2.900 8.700 5.100 5.300A15 15 0 0 1 9.300 4l.8 1.700h3.800l.8-1.700a15 15 0 0 1 4.200 1.300c2.200 3.400 3.100 7.400 2.900 12.100-1.300 1.200-3 2.100-5 2.600l-1.500-2.600M7 16.600c3.200 1.500 6.800 1.500 10 0M9 11.400v1.200M15 11.400v1.200"/></svg>Discord</button>
                     </div>
                 </div>
             </div>
@@ -704,7 +709,7 @@
             <div id="panel-brain" class="panel-section">
                 <div class="panel-section-header"><span>Estado de Iris</span></div>
                 <div class="panel-section-body">
-                    <div id="brain-state"><p class="brain-hint">Todavía no has hablado con IRIS. Cuando IRIS te responda, aquí verás qué dijo y con qué ánimo.</p></div>
+                    <div id="brain-state"><p class="brain-hint">Cuando IRIS te responda, aquí verás qué dijo y con qué ánimo.</p></div>
                 </div>
             </div>
         </div>
@@ -730,8 +735,8 @@
     <link rel="stylesheet" href="/face/css/os_shell.css?v=3">
     <link rel="stylesheet" href="/face/css/os_fonts.css?v=3">
     <link rel="stylesheet" href="/face/css/text_size.css?v=2">
-    <script type="module" src="js/face_bootstrap.js?v=68"></script>
-    <script type="module" src="js/memory_panel.js?v=7"></script>
-    <script type="module" src="js/skills_panel.js?v=7"></script>
+    <script type="module" src="js/face_bootstrap.js?v=69"></script>
+    <script type="module" src="js/memory_panel.js?v=8"></script>
+    <script type="module" src="js/skills_panel.js?v=8"></script>
 </body>
 </html>

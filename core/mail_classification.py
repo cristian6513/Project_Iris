@@ -267,6 +267,8 @@ class MailClassificationRuntime:
     def inbox_rows(self):
         """Synchronous Inbox projection. Grants are checked now, never cached by the UI."""
         settings = self._store.settings()
+        if not settings["bindings"]:
+            return []  # nobody asked to sort any account: there is nothing that could fail to be read
         eligible = self._owner().mail_classifier_live(settings["bindings"])
         return [row for row in self._store.rows() if row["account_id"] in eligible and row["notification"]
                 and self._owner().mail_classifier_target_live(row["account_id"], settings["bindings"][row["account_id"]], row["remote_id"])][:300]

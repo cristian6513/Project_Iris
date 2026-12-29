@@ -41,8 +41,9 @@ function skillFiles(id, path) {
  * What the button of a skill copies for the chat: the AI only reads it, says what it found and waits.
  *
  * It carries the identifier and nothing else of the card: strangers write the names and descriptions.
- * A skill can carry text that fools the AI, so this helps the person decide; the engine's own scan
- * (never skipped with --force) and the refused sources (core/skill_policy.py) do not depend on it.
+ * A skill can carry text that fools the AI, so this helps the person decide; the engine's own scan,
+ * the refused sources (core/skill_policy.py) and the Windows box (core/skill_installs.py) do not
+ * depend on it.
  */
 export function skillReviewRequest(command = '', path = '') {
     const id = skillIdentifier(command);
@@ -53,10 +54,27 @@ export function skillReviewRequest(command = '', path = '') {
 2. Para verla: hermes skills inspect ${id}
    Eso enseña solo el principio. Lee también el resto y sus otros archivos, sin ejecutarlos: están en ${skillFiles(id, path)}. Si algo no lo puedes leer, dímelo. No hace falta que mires nada más.
 3. Cuéntame en pocas palabras qué hace, de dónde viene, qué archivos, claves, programas o páginas usa y si ves algo raro. Si no ves nada, di «no vi nada raro», no que es segura.
-4. Espera mi respuesta. Solo si te digo que sí: hermes skills install ${id} --yes
-   No uses --force. Si el motor de IA la bloquea, no la instales de otra forma y dime por qué.
+4. Espera mi respuesta. Solo si te digo que sí, carga la skill iris-os y ejecuta su script install_request.py con --skill ${id}
+   IRIS me enseñará una ventana de Windows y ahí decido yo. Si la rechazo o el motor de IA la bloquea, no la instales de otra forma y dime por qué.
 
 Si el comando hermes no existe, escribe python -m hermes_cli.main en su lugar, sin buscarlo.`;
+}
+
+// The categories of the engine's catalogs, in the words people read. One that is not here shows as it comes.
+const CATEGORY_LABELS = Object.freeze({
+    general: 'General', official: 'Oficial', plugin: 'Plugin', managed: 'Conexión', stdio: 'En este equipo', http: 'En internet',
+    sse: 'En internet', 'autonomous-ai-agents': 'Agentes de IA', blockchain: 'Blockchain', communication: 'Comunicación',
+    creative: 'Creatividad', 'data-science': 'Datos', devops: 'Servidores', email: 'Correo', finance: 'Finanzas', gaming: 'Juegos',
+    health: 'Salud', mcp: 'MCP', media: 'Multimedia', migration: 'Mudanza de datos', mlops: 'Modelos de IA', 'note-taking': 'Notas',
+    payments: 'Pagos', productivity: 'Productividad', research: 'Investigación', security: 'Seguridad', 'smart-home': 'Casa inteligente',
+    'social-media': 'Redes sociales', 'software-development': 'Programación', tools: 'Herramientas', web: 'Internet',
+    'web-development': 'Páginas web',
+});
+
+export function categoryLabel(category = '') {
+    const name = clean(category) || 'general';
+    if (CATEGORY_LABELS[name.toLowerCase()]) return CATEGORY_LABELS[name.toLowerCase()];
+    return name[0].toUpperCase() + name.slice(1).replace(/-/g, ' ');
 }
 
 function skillEntry(entry = {}) {
@@ -74,39 +92,81 @@ function skillEntry(entry = {}) {
         installed,
         state: installed ? 'installed' : (eligible ? 'ready' : 'setup'),
         command,
-        action: installed ? 'manage' : (command ? 'copy' : (entry.homepage ? 'docs' : 'details')),
+        installId: installed ? '' : skillIdentifier(command),
+        action: installed ? 'manage' : (skillIdentifier(command) ? 'install' : 'details'),
     };
 }
 
+/** The engine's MCP servers are plugins of its reviewed catalog: Iris Store's installer installs them. */
 function mcpEntry(entry = {}) {
     const name = clean(entry.name || 'mcp');
     const sourceId = clean(entry.id || name);
     const installed = Boolean(entry.installed);
-    const safeCliName = /^[A-Za-z0-9._/-]+$/.test(name);
-    const command = cleanCommand(
-        entry.install_command
-        || entry.post_install
-        || (!installed && safeCliName && entry.install_supported === true
-            ? `hermes mcp install ${name}`
-            : ''),
-    );
+    const plugin = entry.installer || {};
+    const pin = !installed && plugin.available === true && /^[0-9a-f]{40}$/.test(clean(plugin.sha)) ? clean(plugin.sha) : '';
     const transport = clean(entry.transport || 'managed');
-    const configurable = Boolean(command || entry.source || entry.description);
     return {
         ...entry,
         id: sourceId.startsWith('mcp/') ? sourceId : `mcp/${sourceId}`,
         name,
+        title: clean(entry.title) || name,
         kind: 'mcp',
         kindLabel: 'MCP',
-        category: transport,
+        category: clean(entry.category) || transport,
         source: clean(entry.source || 'Catálogo MCP'),
         installed,
-        eligible: configurable,
-        state: installed ? 'installed' : (configurable ? 'ready' : 'setup'),
-        command,
+        eligible: Boolean(pin),
+        state: installed ? 'installed' : (pin ? 'ready' : 'setup'),
+        installId: pin ? name : '',
+        pin,
+        unavailable: installed ? '' : clean(plugin.reason),
         tags: [transport, clean(entry.auth || 'none')].filter(Boolean),
-        action: installed ? 'manage' : (command ? 'copy' : (entry.homepage ? 'docs' : 'details')),
+        action: installed ? (plugin.managed ? 'permissions' : 'manage') : (pin ? 'install' : 'details'),
     };
+}
+
+async function answerOf(response) {
+    try {
+        return await response.json() || {};
+    } catch {
+        return {};
+    }
+}
+
+/**
+ * Install what a card names. Core asks in a Windows box before anything reaches the engine, so this
+ * only sends the request, says what is going on (`onText`) and returns `{ ok, declined, message }`.
+ */
+export async function installFromMarketplace({ kind = '', id = '', pin = '' } = {}, {
+    request = (...args) => fetch(...args),
+    wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+    onText = () => {},
+} = {}) {
+    const post = (url, body) => request(url, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+    });
+    const lost = { ok: false, message: 'IRIS dejó de responder. Mira si se instaló antes de repetirlo.' };
+    try {
+        if (kind === 'skill') {
+            onText('Descargando y revisando la habilidad. Después, una ventana de Windows te preguntará si la instalas.');
+            const answer = await answerOf(await post('/api/ai-installs', { schema: 'iris.install-request/v1', skill: id }));
+            return { ok: answer.status === 'installed', declined: answer.status === 'declined', message: clean(answer.message) || 'No se pudo instalar. Prueba otra vez.' };
+        }
+        onText('Responde en la ventana de Windows de IRIS: ahí dice de dónde viene y qué podrá hacer.');
+        const answer = await answerOf(await post('/api/engine-plugins/install', { name: id, sha: pin }));
+        let job = answer.job;
+        if (!job?.id) return { ok: false, declined: answer.error?.code === 'not_confirmed', message: clean(answer.error?.message) || 'No se pudo instalar. Prueba otra vez.' };
+        while (job.state === 'running') {
+            onText(clean(job.phase_text) || 'Instalando…');
+            await wait(1000);
+            const next = await answerOf(await request(`/api/engine-plugins/jobs/${encodeURIComponent(job.id)}`, { cache: 'no-store' }));
+            if (!next.job) return lost;
+            job = next.job;
+        }
+        return { ok: job.state === 'done', message: clean(job.message) || 'No se pudo instalar. Prueba otra vez.' };
+    } catch {
+        return lost;
+    }
 }
 
 export function marketplaceEntries(skills = [], mcps = []) {
@@ -149,8 +209,11 @@ export function filterMarketplaceEntries(entries = [], filters = {}) {
         if (!query) return true;
         const haystack = [
             entry.name,
+            entry.title,
+            entry.summary,
             entry.description,
             entry.category,
+            categoryLabel(entry.category),
             entry.source,
             entry.kindLabel,
             ...(Array.isArray(entry.tags) ? entry.tags : []),

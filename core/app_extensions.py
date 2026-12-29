@@ -11,6 +11,7 @@ import logging
 import os
 from pathlib import Path
 import secrets
+import sqlite3
 import subprocess
 import sys
 import uuid
@@ -26,6 +27,15 @@ from core.engine_skill_lock import set_skill_locks
 from core.profile_sqlite import StoreLock
 
 logger = logging.getLogger(__name__)
+
+# An app that can work without its window offers this operation. Core calls it when IRIS starts, only
+# for the apps the person switched on in «Administrar aplicaciones».
+START_OPERATION = 'iris_start'
+
+
+def _offers_start(manifest) -> bool:
+    return any(op['action'] == START_OPERATION and not op['arguments'] and callable_by(op, 'ui')
+               for op in (manifest.get('extension') or {}).get('operations', []))
 
 
 def _components(files, kind):
@@ -557,6 +567,42 @@ class AppExtensions:
                     finally:
                         self.notices_changed()  # also when cancelled: the write did happen
         return answer
+
+    async def starts(self) -> dict[str, bool]:
+        """Installed apps that can start with IRIS → whether the person switched each one on."""
+        async with self.lock:
+            store = await self._reconcile()
+            if store is None:
+                return {}
+            chosen, rows = await _thread_to_the_end(store.starts), await _thread_to_the_end(store.list)
+        return {row['id']: row['id'] in chosen for row in rows if _offers_start(row['manifest'])}
+
+    async def set_start(self, app_id, on: bool) -> bool:
+        """Keep the person's choice; switched on, the app also starts now. False: it does not offer it."""
+        async with self.lock:
+            store = await self._reconcile()
+            row = await _thread_to_the_end(store.get, app_id) if store else None
+            if row is None or not _offers_start(row['manifest']):
+                return False
+            await _thread_to_the_end(store.set_start, app_id, on)
+        if on:
+            await self._start(app_id)
+        return True
+
+    async def start_apps(self) -> None:
+        """Wake the apps that start with IRIS, one after another; one that fails never stops the rest."""
+        for app_id, on in (await self.starts()).items():
+            if on:
+                await self._start(app_id)
+
+    async def _start(self, app_id) -> None:
+        try:
+            answer = await self.call(app_id, START_OPERATION, {}, caller='ui')
+        except (ValueError, OSError, sqlite3.Error) as exc:
+            logger.warning('La app %s no pudo empezar con IRIS: %s', app_id, type(exc).__name__)
+        else:
+            if answer['status'] != 'ok':
+                logger.warning('La app %s no pudo empezar con IRIS: %s', app_id, answer['status'])
 
     async def for_installation(self, app_id, installation, work):
         """Run ``work(app_name)`` in a thread only while ``installation`` is the app's current one.

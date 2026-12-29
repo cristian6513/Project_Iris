@@ -7,9 +7,10 @@ report that the frontend can render later as a setup center.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import re
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, wait
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -24,9 +25,17 @@ from core.hermes_runtime import (
     run_hermes_cli,
 )
 from core.hermes_compatibility import hermes_compatibility
-from core.safe_errors import told
+from core.safe_errors import log_failure, told
 
 logger = logging.getLogger("IRIS.doctor")
+
+# The person waits this long for the engine's commands, at most. `status` alone takes 7-10 s on the
+# reference PC. One that is still working then is told as late, never as broken.
+COMMANDS_WAIT_S = 25
+_LATE = {"success": False, "returncode": None, "output": "", "timed_out": True,
+         "error": "El motor de IA tardó más de lo normal en responder."}
+_TRY_AGAIN = "Espera un momento y pulsa «Actualizar»."
+_REINSTALL = "Vuelve a instalar IRIS OS con su instalador: tus datos se conservan."
 
 
 def _utc_now() -> str:
@@ -110,7 +119,8 @@ def _parse_status(output: str) -> dict[str, str]:
         "model": _line_value(output, "Model"),
         "provider": _line_value(output, "Provider"),
         "env_file": _line_value(output, ".env file"),
-        "gateway_service": _line_value(output, "Gateway Service"),
+        # Hermes 1.0 prints a short summary whose row is just «Gateway».
+        "gateway_service": _line_value(output, "Gateway Service") or _line_value(output, "Gateway"),
         "scheduled_jobs": _line_value(output, "Scheduled Jobs"),
         "sessions": _line_value(output, "Sessions"),
     }
@@ -151,7 +161,7 @@ def _summarize_cron(output: str) -> dict[str, Any]:
     return {
         "gateway_running": False if gateway_down else (True if gateway_up else None),
         "no_jobs": no_jobs,
-        "warning": "El servicio de IA está detenido: las rutinas no se ejecutan solas." if gateway_down else "",
+        "warning": "El servicio de IA está detenido: las tareas programadas no se ejecutan solas." if gateway_down else "",
     }
 
 
@@ -163,7 +173,7 @@ def _kanban_probe() -> dict[str, Any]:
     except Exception as exc:
         return {
             "success": False,
-            "error": told(logger, exc, "No pude leer el tablero de misiones. Vuelve a comprobarlo en un momento."),
+            "error": told(logger, exc, "No pude leer el Tablero de tareas. Vuelve a comprobarlo en un momento."),
             "counts": {},
             "task_count": None,
         }
@@ -219,6 +229,31 @@ def _iris_skill_check(home: Path) -> dict[str, Any]:
     return check("warning", "No se pudo revisar la skill de IRIS OS del motor de IA.", _SKILL_RETRY)
 
 
+def _service_answers() -> bool | None:
+    """Whether the engine's service answers right now, whatever its slower commands say."""
+    try:
+        from core.config import IRISConfig
+        from wizard.health_check import HERMES_DEFAULT_URL, check_gateway_health
+
+        health = asyncio.run(check_gateway_health(IRISConfig.load().hermes_url or HERMES_DEFAULT_URL))
+        return bool(health.get("ok"))
+    except Exception as exc:
+        log_failure(logger, "AI engine health", exc, level=logging.WARNING)
+        return None
+
+
+def _run_commands(commands: dict[str, list[str]]) -> tuple[dict[str, dict[str, Any]], bool | None]:
+    """The engine's commands at once, and its health; nothing here waits past COMMANDS_WAIT_S."""
+    executor = ThreadPoolExecutor(max_workers=len(commands) + 1)
+    health = executor.submit(_service_answers)
+    futures = {name: executor.submit(run_hermes_cli, args, timeout=COMMANDS_WAIT_S)
+               for name, args in commands.items()}
+    wait([health, *futures.values()], timeout=COMMANDS_WAIT_S)
+    executor.shutdown(wait=False)  # A late command ends by its own limit; nobody waits for it.
+    return ({name: future.result() if future.done() else dict(_LATE) for name, future in futures.items()},
+            health.result() if health.done() else None)
+
+
 def _overall_status(checks: list[dict[str, Any]]) -> str:
     statuses = {str(c.get("status")) for c in checks}
     if "error" in statuses:
@@ -244,41 +279,41 @@ def hermes_doctor() -> dict[str, Any]:
 
     checks.append(_check(
         "hermes_home",
-        "Hermes home",
+        "Carpeta del motor de IA",
         "ok" if home.exists() else "warning",
-        "Hermes home encontrado." if home.exists() else "Hermes home no existe todavía.",
-        recommendation="" if home.exists() else "Ejecuta Hermes una vez para inicializar su carpeta local.",
+        "La carpeta de datos del motor de IA existe." if home.exists() else "El motor de IA todavía no tiene su carpeta de datos.",
+        recommendation="" if home.exists() else "Elige tu IA en Configuración: IRIS crea la carpeta al guardarla.",
         meta=_path_state(home),
     ))
     checks.append(_check(
         "hermes_repo",
-        "Hermes install",
+        "Motor de IA instalado",
         "ok" if repo.exists() else "error",
-        "Instalación de Hermes encontrada." if repo.exists() else "No se encontró la instalación de Hermes.",
-        recommendation="" if repo.exists() else "Reinstala Hermes o define HERMES_REPO/HERMES_AGENT_ROOT.",
+        "El motor de IA está instalado." if repo.exists() else "No se encontró el motor de IA.",
+        recommendation="" if repo.exists() else _REINSTALL,
         meta=_path_state(repo),
     ))
     checks.append(_check(
         "hermes_cli",
-        "Hermes CLI",
+        "Programa del motor de IA",
         "ok" if cli else "error",
-        "Hermes CLI listo." if cli else "IRIS no puede encontrar el ejecutable de Hermes.",
-        recommendation="" if cli else "Verifica la instalación fácil de Hermes o reinicia la terminal para refrescar PATH.",
+        "El programa del motor de IA está listo." if cli else "IRIS no encuentra el programa del motor de IA.",
+        recommendation="" if cli else _REINSTALL,
         meta={"cli_path": cli or ""},
     ))
     checks.append(_check(
         "config_file",
-        "Config",
+        "Ajustes del motor de IA",
         "ok" if config.exists() else "warning",
-        "config.yaml existe." if config.exists() else "config.yaml no existe.",
-        recommendation="" if config.exists() else "Completa el setup de Hermes para crear config.yaml.",
+        "Los ajustes del motor de IA están guardados (config.yaml)." if config.exists() else "El motor de IA todavía no tiene ajustes guardados.",
+        recommendation="" if config.exists() else "Elige tu IA en Configuración para crearlos.",
         meta=_path_state(config),
     ))
     checks.append(_check(
         "env_file",
-        "Environment",
+        "Claves del motor de IA",
         "ok" if env_file.exists() else "info",
-        ".env existe sin exponer secretos." if env_file.exists() else ".env no existe; es válido cuando Hermes gestiona credenciales mediante OAuth u otro almacén.",
+        "El archivo de claves existe; aquí no se muestra lo que guarda." if env_file.exists() else "No hay archivo de claves. Es normal si entraste con tu cuenta en vez de una clave.",
         recommendation="",
         meta=_path_state(env_file),
     ))
@@ -286,19 +321,27 @@ def hermes_doctor() -> dict[str, Any]:
     # Hermes 1.0 removed `hermes mcp catalog` and optional-mcps/ (MCP servers are entries of its
     # plugin catalog now); there the row reads the configured servers with `hermes mcp list`.
     mcp_catalog_cli = (repo / "optional-mcps").is_dir()
-    commands = {
-        "version": (["--version"], 6),
-        "status": (["status"], 10),
-        "cron": (["cron", "status"], 10),
-        "skills": (["skills", "list", "--source", "all"], 12),
-        "mcp": (["mcp", "catalog"] if mcp_catalog_cli else ["mcp", "list"], 10),
-    }
-    with ThreadPoolExecutor(max_workers=len(commands)) as executor:
-        futures = {
-            name: executor.submit(run_hermes_cli, args, timeout=timeout)
-            for name, (args, timeout) in commands.items()
-        }
-        results = {name: future.result() for name, future in futures.items()}
+    results, service_ok = _run_commands({
+        "version": ["--version"],
+        "status": ["status"],
+        "cron": ["cron", "status"],
+        "skills": ["skills", "list", "--source", "all"],
+        "mcp": ["mcp", "catalog"] if mcp_catalog_cli else ["mcp", "list"],
+    })
+    late = {name for name, result in results.items() if result.get("timed_out")}
+    # A late answer is no failure while the service itself answers.
+    late_status = "info" if service_ok else "warning"
+
+    def state(name: str, failed: str = "warning") -> str:
+        return "ok" if results[name].get("success") else (late_status if name in late else failed)
+
+    def said(name: str, good: str, bad: str) -> str:
+        return good if results[name].get("success") else (_LATE["error"] if name in late else bad)
+
+    def advice(name: str, bad: str) -> str:
+        if results[name].get("success"):
+            return ""
+        return ("" if service_ok else _TRY_AGAIN) if name in late else bad
 
     version = results["version"]
     status = results["status"]
@@ -308,7 +351,7 @@ def hermes_doctor() -> dict[str, Any]:
     kanban = _kanban_probe()
 
     # Reuse the version probe already executed in the parallel Doctor batch.
-    # This avoids invoking the Hermes launcher twice on every refresh while
+    # This avoids invoking the engine's launcher twice on every refresh while
     # keeping the IRIS policy visible next to Hermes' own health checks.
     compatibility = hermes_compatibility(version_result=version)
     checks.extend(compatibility.get("checks", []))
@@ -321,34 +364,38 @@ def hermes_doctor() -> dict[str, Any]:
 
     checks.append(_check(
         "version",
-        "Versión de Hermes",
-        "ok" if version.get("success") else "warning",
-        (version.get("output") or "Versión no disponible.")[:160],
+        "Versión del motor de IA",
+        state("version"),
+        said("version", (version.get("output") or "Versión no disponible.")[:160], "El motor de IA no dijo su versión."),
         detail=_output_excerpt(version) if not version.get("success") else "",
-        recommendation="" if version.get("success") else "Actualiza Hermes o verifica que el CLI responda.",
+        recommendation=advice("version", _REINSTALL),
         meta=_command_summary(version),
     ))
     checks.append(_check(
         "status",
-        "Runtime status",
-        "ok" if status.get("success") else "error",
-        "Hermes status responde." if status.get("success") else "Hermes status fallo.",
+        "Estado del motor de IA",
+        state("status", "error"),
+        said("status", "El motor de IA responde.", "El motor de IA no pudo dar su estado."),
         detail=_output_excerpt(status) if not status.get("success") else "",
-        recommendation="" if status.get("success") else "Ejecuta `hermes status` fuera de IRIS para ver el error completo.",
+        recommendation=advice("status", "Pulsa «Actualizar». Si sigue igual, usa «Reiniciar IRIS» aquí, en Servicio de IA."),
         meta={"parsed": parsed_status, "command": _command_summary(status)},
     ))
 
     gateway_text = (parsed_status.get("gateway_service") or "").lower()
-    gateway_stopped = "stopped" in gateway_text or cron_summary.get("gateway_running") is False
+    # Its health is the truth of this moment; the commands' text only answers when nobody else does.
+    gateway_stopped = (not service_ok) if service_ok is not None else (
+        "stopped" in gateway_text or cron_summary.get("gateway_running") is False)
+    if service_ok:
+        cron_summary["warning"] = ""
     checks.append(_check(
         "gateway",
         "Servicio de IA",
-        "warning" if gateway_stopped else ("ok" if parsed_status.get("gateway_service") else "info"),
-        "El servicio de IA está detenido; las rutinas no se ejecutan solas." if gateway_stopped else "El servicio de IA no tiene bloqueos.",
-        recommendation="Inicia el servicio de IA desde IRIS antes de probar las rutinas." if gateway_stopped else "",
+        "warning" if gateway_stopped else ("ok" if service_ok or parsed_status.get("gateway_service") else "info"),
+        "El servicio de IA está detenido; las tareas programadas no se ejecutan solas." if gateway_stopped else "El servicio de IA está en marcha.",
+        recommendation="Pulsa «Iniciar IRIS» en Servicio de IA para que las tareas programadas se ejecuten." if gateway_stopped else "",
         actions=[{
             "id": "start_gateway",
-            "label": "Iniciar gateway",
+            "label": "Iniciar el servicio de IA",
             "method": "POST",
             "endpoint": "/api/start-gateway",
             "risk": "safe",
@@ -357,20 +404,20 @@ def hermes_doctor() -> dict[str, Any]:
     ))
     checks.append(_check(
         "cron",
-        "Cron/Routines",
-        "ok" if cron.get("success") and not cron_summary.get("warning") else "warning",
-        cron_summary.get("warning") or ("Cron responde." if cron.get("success") else "Cron no respondio correctamente."),
+        "Tareas programadas",
+        "warning" if cron_summary.get("warning") else state("cron"),
+        cron_summary.get("warning") or said("cron", "Las tareas programadas responden.", "Las tareas programadas no respondieron bien."),
         detail=_output_excerpt(cron) if not cron.get("success") else "",
-        recommendation="Arranca el gateway para que los cron se ejecuten y entreguen resultados." if cron_summary.get("warning") else "",
+        recommendation="Pulsa «Iniciar IRIS» en Servicio de IA para que las tareas programadas se ejecuten." if cron_summary.get("warning") else advice("cron", _TRY_AGAIN),
         meta={"summary": cron_summary, "command": _command_summary(cron)},
     ))
     checks.append(_check(
         "skills_installed",
-        "Installed skills",
-        "ok" if skills.get("success") else "warning",
-        "Skills instaladas/listadas por Hermes." if skills.get("success") else "No se pudo leer la lista de skills.",
+        "Skills instaladas",
+        state("skills"),
+        said("skills", "El motor de IA lee sus skills instaladas.", "No se pudo leer la lista de skills."),
         detail=_output_excerpt(skills) if not skills.get("success") else "",
-        recommendation="" if skills.get("success") else "Prueba `hermes skills list --source all` para validar el catálogo local.",
+        recommendation=advice("skills", "Abre la app Skills y pulsa «Actualizar»."),
         meta={"summary": skills_summary, "command": _command_summary(skills)},
     ))
     checks.append(_iris_skill_check(home))
@@ -385,23 +432,20 @@ def hermes_doctor() -> dict[str, Any]:
     ))
     checks.append(_check(
         "mcp_catalog",
-        "MCP catalog",
-        "ok" if mcp.get("success") else "warning",
-        ("Catálogo de herramientas disponible." if mcp_catalog_cli else "Servidores MCP configurados legibles.")
-        if mcp.get("success") else
-        ("No se pudo leer el catálogo de herramientas." if mcp_catalog_cli else "No se pudo leer la lista de servidores MCP."),
+        "Herramientas MCP",
+        state("mcp"),
+        said("mcp", "El motor de IA lee sus herramientas MCP.", "No se pudo leer la lista de herramientas MCP."),
         detail=_output_excerpt(mcp) if not mcp.get("success") else "",
-        recommendation="" if mcp.get("success") else (
-            f"Prueba `hermes mcp {'catalog' if mcp_catalog_cli else 'list'}` y revisa si Hermes está actualizado."),
+        recommendation=advice("mcp", "Abre Herramientas MCP y pulsa «Actualizar»."),
         meta={"summary": mcp_summary, "command": _command_summary(mcp)},
     ))
     checks.append(_check(
         "kanban",
-        "Mission board",
+        "Tablero de tareas",
         "ok" if kanban.get("success") else "warning",
-        "Kanban de Hermes responde." if kanban.get("success") else "Kanban/Mission Board no respondio.",
+        "El Tablero de tareas responde." if kanban.get("success") else "El Tablero de tareas no respondió.",
         detail=str(kanban.get("error") or "")[:700],
-        recommendation="" if kanban.get("success") else "Revisa que Hermes tenga disponible `hermes_cli.kanban_db` y que la instalación esté completa.",
+        recommendation="" if kanban.get("success") else "Abre el Tablero de tareas y pulsa «Actualizar».",
         meta=kanban,
     ))
 
@@ -419,16 +463,17 @@ def hermes_doctor() -> dict[str, Any]:
     overall = _overall_status(checks)
     compatibility_state = str(compatibility.get("overall_status") or "")
     summary_label = (
-        "Hermes listo"
+        "Motor de IA listo"
         if overall == "ready"
-        else str(compatibility.get("summary", {}).get("label") or "Revisar Hermes")
+        else str(compatibility.get("summary", {}).get("label") or "Revisa el motor de IA")
         if compatibility_state in {"warning", "error"}
-        else ("Hermes con errores" if overall == "error" else "Revisar Hermes")
+        else ("El motor de IA tiene errores" if overall == "error" else "Revisa el motor de IA")
     )
     return {
         "success": overall != "error",
         "generated_at": _utc_now(),
         "overall_status": overall,
+        "incomplete": bool(late),  # Core shows this report and does not keep it.
         "summary": {
             "label": summary_label,
             "headline": compatibility.get("summary", {}).get("headline", ""),
@@ -467,7 +512,7 @@ def hermes_doctor() -> dict[str, Any]:
         "quick_actions": [
             {
                 "id": "refresh_doctor",
-                "label": "Actualizar Doctor",
+                "label": "Actualizar",
                 "method": "GET",
                 "endpoint": "/api/hermes/doctor",
                 "risk": "safe",

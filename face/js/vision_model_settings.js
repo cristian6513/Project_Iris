@@ -60,12 +60,12 @@ export class VisionModelApp {
         const head = el('header', 'vision-model-head');
         const intro = el('div', 'vision-model-intro');
         intro.append(
-            el('span', 'vision-model-kicker', 'Modelo auxiliar'),
+            el('span', 'vision-model-kicker', 'Para mirar imágenes'),
             el('strong', '', 'Modelo de visión'),
             el('p', '', 'Elige qué modelo mira las imágenes: las que adjuntas al chat y las fotos que le pidas a Iris. '
                 + 'No cambia el modelo de tus conversaciones.'),
         );
-        this.profileChip = el('span', 'vision-model-profile', 'Perfil del motor de IA: …');
+        this.profileChip = el('span', 'vision-model-profile', 'Perfil: …');
         head.append(intro, this.profileChip);
 
         this.modes = el('fieldset', 'vision-model-modes');
@@ -81,7 +81,7 @@ export class VisionModelApp {
 
         this.route = el('div', 'vision-model-route');
         this.route.setAttribute('role', 'status');
-        this.routeTitle = el('strong', '', 'Ruta efectiva');
+        this.routeTitle = el('strong', '', 'Qué pasará con tus imágenes');
         this.routeLines = el('ul', 'vision-model-route-lines');
         this.lastLine = el('p', 'vision-model-last', '');
         this.route.append(this.routeTitle, this.routeLines, this.lastLine);
@@ -215,7 +215,7 @@ export class VisionModelApp {
         if (!this.surface) return;
         const state = this.state;
         const busy = this.saving || (this.loading && !state);
-        this.profileChip.textContent = `Perfil del motor de IA: ${state?.profile || '…'}`;
+        this.profileChip.textContent = `Perfil: ${state?.profile === 'default' ? 'Principal' : state?.profile || '…'}`;
 
         const { groups, excluded } = choiceGroups(state, this.draft);
         const selected = this.draft?.mode === 'model' ? this.draft.key : '';

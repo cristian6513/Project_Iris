@@ -17,7 +17,7 @@
     <header class="manual-topbar">
         <a class="manual-brand" href="index.html" aria-label="Volver a Configuración">
             <span class="manual-brand-mark">I/O</span>
-            <span><strong>IRIS OS</strong><small>MANUAL DE USO · 22 DIC 2026</small></span>
+            <span><strong>IRIS OS</strong><small>MANUAL DE USO · 28 DIC 2026</small></span>
         </a>
         <div class="manual-top-status">
             <span><i></i><b id="manual-edition-label">CYBER EDITION · DOCUMENTACIÓN LOCAL</b></span>
@@ -124,7 +124,7 @@
                     <article data-runtime-only="development"><span>01</span><h3>Primera instalación</h3><p>Recorre el flujo completo. El asistente puede instalar el motor de IA cuando el equipo cumple los requisitos.</p><small>Ideal: equipo nuevo o sin el motor de IA</small></article>
                     <article data-runtime-only="packaged"><span>01</span><h3>Primera configuración</h3><p>Elige apariencia, asistente, IA, voz y avatar. El motor de IA ya viene incluido; no necesitas instalar otro ni Python, Git o uv.</p><small>Ideal: primer arranque de Iris</small></article>
                     <article><span>02</span><h3>Cambiar una configuración</h3><p>Abre directamente Apariencia, Asistente, IA, Voz o Avatar y termina en el resumen. Sus enlaces permiten volver a corregir una sección sin repetir todo el recorrido.</p><small>Ideal: cambiar solo una sección</small></article>
-                    <article data-runtime-only="development"><span>03</span><h3>Reparar el motor</h3><p>Clasifica una instalación dañada, muestra diagnóstico y permite reparar o reintentar conservando la configuración útil.</p><small>Ideal: CLI roto o gateway caído</small></article>
+                    <article data-runtime-only="development"><span>03</span><h3>Reparar el motor</h3><p>Clasifica una instalación dañada, muestra diagnóstico y permite reparar o reintentar conservando la configuración útil.</p><small>Ideal: el motor de IA no arranca</small></article>
                     <article data-runtime-only="packaged"><span>03</span><h3>Diagnóstico y reparación</h3><p>Abre IA con los detalles del equipo. Consultar no reinicia nada: elige y aplica una acción si hace falta. Si el motor falta o está dañado, se repara reinstalando Iris.</p><small>Ideal: el motor no responde</small></article>
                     <article><span>+</span><h3>Opciones sin pasos extra</h3><p>Mensajería, diagnóstico, otros motores de voz, clonación, animaciones y Companion se despliegan cuando los necesitas. La activación por voz se configura después desde Ajustes de IRIS OS; se conserva la preferencia existente.</p><small>Todo sigue disponible</small></article>
                 </div>
@@ -232,7 +232,7 @@
                     <div><small>MODEL</small><strong>Local / API / OAuth</strong></div>
                 </div>
 
-                <div class="manual-note"><b>Empieza con una cuenta que ya tengas</b><p>El asistente destaca <strong>ChatGPT</strong> (cuenta con acceso a Codex), <strong>Nous Portal</strong> y <strong>Grok</strong>. Los modelos y planes disponibles dependen de tu cuenta. En <strong>Más proveedores</strong> están las demás opciones, como OpenCode Go, que usa su clave API y un modelo del plan.</p><p>Después de guardar el proveedor principal, <strong>Probar respuesta</strong> envía una frase de prueba y puede usar parte de tu cuota. <strong>Cargar modelos</strong> consulta la lista sin generar una respuesta.</p></div>
+                <div class="manual-note"><b>Empieza con una cuenta que ya tengas, o gratis</b><p>El asistente muestra primero <strong>Nous Portal</strong>, <strong>OpenRouter</strong>, <strong>ChatGPT</strong> (cuenta con acceso a Codex) y <strong>Grok</strong>. Nous Portal y OpenRouter llevan la etiqueta <strong>Tiene modelos gratuitos</strong>: tienen límites y la lista cambia. Los modelos y planes disponibles dependen de tu cuenta. En <strong>Más proveedores</strong> están las demás opciones, como OpenCode Go, que usa su clave API y un modelo del plan.</p><p>Después de guardar el proveedor principal, <strong>Probar respuesta</strong> envía una frase de prueba y puede usar parte de tu cuota. <strong>Cargar modelos</strong> consulta la lista sin generar una respuesta.</p></div>
                 <div class="auth-table-wrap">
                     <table class="manual-table">
                         <thead><tr><th>Proveedor</th><th>Método mostrado</th><th>Qué significa</th></tr></thead>
@@ -251,7 +251,7 @@
                 </div>
 
                 <ol class="manual-steps">
-                    <li>En <strong>Inteligencia artificial</strong>, elige proveedor y método de acceso. Conecta tu cuenta para cargar sus modelos, o pega la API key y pulsa <strong>Cargar modelos</strong>. Después elige el modelo y pulsa <strong>Guardar proveedor</strong>. Consultar la lista no cambia el principal ni guarda la clave nueva.</li>
+                    <li>En <strong>Inteligencia artificial</strong>, elige proveedor y método de acceso. Conecta tu cuenta para cargar sus modelos, o pega la API key y pulsa <strong>Cargar modelos</strong>. Después elige el modelo y pulsa <strong>Guardar proveedor</strong>. La barra de abajo te dice siempre qué falta. Si la lista mezcla modelos gratuitos y de pago, marca <strong>Solo gratuitos</strong>. Consultar la lista no cambia el principal ni guarda la clave nueva.</li>
                     <li>Al guardarlo, aparece la tarjeta <strong>Proveedor configurado</strong>, con el principal. <strong>Cambiar proveedor</strong> modifica ese principal; <strong>Agregar otro proveedor</strong> guarda otra credencial sin sustituirlo. Sus modelos pueden usarse desde el selector del chat. Los servidores locales y endpoints propios se configuran como principal.</li>
                     <li><strong>Mensajería</strong> es opcional. El botón <strong>Iniciar IRIS</strong> va después: espera a que el proveedor esté guardado y pase sus comprobaciones. Si ya está activo, ofrece <strong>Reiniciar IRIS</strong>. Reinicia el asistente sin cerrar tus ventanas; puede interrumpir una respuesta en curso. <strong>Abrir IRIS OS</strong> abre el escritorio.</li>
                 </ol>
@@ -324,7 +324,7 @@
                             <tr><td>Fish Speech S2</td><td>Servidor local</td><td>Servidor Linux/WSL/Docker instalado aparte; 24 GB de VRAM recomendados; referencia de 10–30 s + texto o <code>reference_id</code></td><td>Ya operas un servidor Fish Speech compatible.</td></tr>
                             <tr><td>ElevenLabs</td><td>Cloud</td><td>Cuenta, API key, permiso de clonación en el plan y audio subido</td><td>Priorizas una clonación administrada.</td></tr>
                             <tr><td>MiniMax</td><td>Cloud</td><td>API key de TTS; voz inicial <code>Spanish_Wiselady</code>; para clonar, WAV de 10 s–5 min y <code>voice_id</code> válido</td><td>Quieres voz multilingüe; iniciar sesión con tu cuenta de IA (OAuth) no sustituye esta key.</td></tr>
-                            <tr><td>Fish Audio</td><td>Cloud</td><td>API key propia y una voz del catálogo o clonada. El catálogo se filtra por idioma y cada voz tiene una muestra gratis, que no gasta cuota. Para crear una voz privada Iris acepta WAV de 10–60 s; la transcripción es opcional.</td><td>Quieres buscar voces o clonar sin ejecutar el modelo en tu equipo. El modelo de pruebas viene seleccionado; las opciones de pago están identificadas.</td></tr>
+                            <tr><td>Fish Audio</td><td>Cloud</td><td>API key propia y una voz del catálogo o clonada. El catálogo se filtra por idioma y cada voz tiene una muestra gratis, que no gasta cuota. Para crear una voz privada Iris acepta WAV de 10–60 s; la transcripción es opcional.</td><td>Quieres buscar voces o clonar sin ejecutar el modelo en tu equipo. El modelo de pruebas viene seleccionado; las opciones de pago están identificadas. Con el plan gratis de Fish, el audio es solo para uso personal; para uso comercial necesitas uno de pago.</td></tr>
                         </tbody>
                     </table>
                 </div>
@@ -415,13 +415,13 @@
                     <li>La elección pertenece a esa conversación. Si IRIS ya está respondiendo, el cambio se aplica en el siguiente mensaje. El estado <strong>Confirmado</strong> indica qué modelo respondió; elegirlo no confirma todavía una respuesta.</li>
                     <li>Si aparece un fallo, lee el motivo y vuelve a Predeterminado o elige otro modelo. Que un nombre aparezca en el catálogo no garantiza acceso con tu cuenta. <strong>Detener</strong> interrumpe el turno, sin borrar la selección.</li>
                 </ol>
-                <div class="manual-note"><b>Principal y conversación no son lo mismo</b><p><strong>Cambiar el predeterminado de IRIS</strong> es una acción separada y pide confirmación: también puede afectar a otras conversaciones, canales y rutinas. En <strong>Aplicaciones → Modelos</strong> puedes organizar el selector y elegir la ruta de <strong>Visión</strong>; esta última es independiente del modelo del chat.</p></div>
+                <div class="manual-note"><b>Principal y conversación no son lo mismo</b><p><strong>Cambiar el predeterminado de IRIS</strong> es una acción separada y pide confirmación: también puede afectar a otras conversaciones, canales y tareas programadas. En <strong>Aplicaciones → Modelos</strong> puedes organizar el selector y elegir la ruta de <strong>Visión</strong>; esta última es independiente del modelo del chat.</p></div>
             </section>
 
             <section id="vision" class="manual-section manual-module" data-search="cámara vision visión assistant foto tomar imagen mano permiso destino presencia movimiento apagar pantalla captura ventana monitor compartir">
                 <header class="module-heading">
                     <span>11 / ASISTENCIA VISUAL</span>
-                    <div><h2>La cámara, cuando tú lo decides</h2><p>La vista de cámara, las señales locales de Vision Assistant y el análisis de una foto tienen permisos y usos diferentes.</p></div>
+                    <div><h2>La cámara, cuando tú lo decides</h2><p>La vista de cámara, las señales locales del asistente de visión y el análisis de una foto tienen permisos y usos diferentes.</p></div>
                 </header>
                 <ol class="manual-steps">
                     <li>Abre <strong>Cámara</strong> y utiliza sus controles para permitir o apagar la captura. El permiso del sistema o del navegador también debe estar concedido.</li>
@@ -499,7 +499,7 @@
                 <div class="manual-note"><b>Relevancia con IA: opcional y apagada</b><div><p>En <strong>Configurar clasificación</strong>, elige cuentas, carpetas, criterios, proveedor/modelo, campos y máximo diario. <strong>Revisar destino</strong> permite ver qué enviarás antes de <strong>Autorizar y activar desde ahora</strong>. Puede enviar al modelo extractos y, si lo autorizas, texto del mensaje. No cambia el modelo del chat.</p><p>La primera actualización correcta de Gmail después de activar establece una base; después se admiten mensajes nuevos, sin clasificar el historial en bloque. Los importantes pueden llegar a Bandeja. Marcar normal, importante o incierto en Iris solo corrige el resultado local; no modifica Gmail. <strong>Pausar clasificación</strong> detiene nuevos trabajos, pero una petición que ya salió puede haber consumido cuota.</p></div></div>
             </section>
 
-            <section id="automations" class="manual-section manual-module" data-search="automatizaciones regla inactividad windows tareas rutinas horario pausa activar bandeja notificaciones volver resumen voz focus silencio">
+            <section id="automations" class="manual-section manual-module" data-search="automatizaciones regla inactividad windows tareas programadas rutinas horario pausa activar bandeja notificaciones volver resumen voz no molestar focus silencio">
                 <header class="module-heading">
                     <span>16 / TAREAS Y AVISOS</span>
                     <div><h2>Dejar una tarea y consultar su resultado</h2><p>Automatizaciones usa condiciones de inactividad. Tareas programadas trabaja con horarios. Son aplicaciones distintas y necesitan que Iris y su motor sigan funcionando.</p></div>
@@ -511,7 +511,7 @@
                     <li>Abre <strong>Notificaciones → Bandeja</strong> para leer resultados y recordatorios. Marcar leído, posponer, descartar y silenciar son acciones diferentes; mostrar el aviso no lo marca leído.</li>
                 </ol>
                 <div class="manual-note"><b>Qué significa inactividad</b><p><strong>Iris sin usar</strong> mide interacción dentro de Iris. <strong>Windows sin usar</strong> es otra opción, apagada inicialmente y con consentimiento propio; consulta el tiempo de la última entrada, no lo que escribes. Ninguna demuestra que te hayas ido físicamente. Bloquear, suspender o perder la observación interrumpe la continuidad. La ausencia ante la cámara no se ofrece como disparador habilitable.</p></div>
-                <div class="manual-note"><b>Leer resultados al volver</b><p>La entrega es visual por defecto. Para oír un resumen, activa <strong>Entregas por voz</strong> y <strong>Leer un resumen al volver</strong> en la tarea. Requiere una superficie local visible y con foco, y no interrumpe una conversación o captura activa. <strong>Focus de Iris</strong> y el silencio de Bandeja lo bloquean. Con TTS remoto, el resumen sale del equipo; los avisos de Cámara y Calendario siguen siendo silenciosos. No es un saludo automático de bienvenida.</p></div>
+                <div class="manual-note"><b>Leer resultados al volver</b><p>La entrega es visual por defecto. Para oír un resumen, activa <strong>Entregas por voz</strong> y <strong>Leer un resumen al volver</strong> en la tarea. Requiere que IRIS o el Companion esté a la vista y en primer plano, y no interrumpe una conversación o captura activa. <strong>No molestar</strong> y el silencio de Bandeja lo bloquean. Con TTS remoto, el resumen sale del equipo; los avisos de Cámara y Calendario siguen siendo silenciosos. No es un saludo automático de bienvenida.</p></div>
             </section>
 
             <section id="player" class="manual-section manual-module" data-search="iris player música audio canciones carpeta biblioteca reproducir pausar volumen favoritos widget skill local">
@@ -528,7 +528,7 @@
                 <div class="manual-note"><b>Qué no hace</b><p>No sube tu audio al proveedor de IA, descarga música ni conecta Spotify o Apple Music. Las pistas se presentan a partir de sus archivos; no se promete que se hayan analizado musicalmente. La app y el widget también sirven como ejemplo de integración para quienes contribuyen al proyecto.</p></div>
             </section>
 
-            <section id="store" class="manual-section manual-module" data-search="plugins del motor de ia oficial verificado iris store tienda instalar aplicación aplicaciones zip carpeta archivo revisión permisos widget actualizar reinstalar desinstalar comunidad skill python juegos ajedrez huerto iris corre recuperar">
+            <section id="store" class="manual-section manual-module" data-search="habilidades de ia skills mcp servidor permiso ventana de windows plugins del motor de ia oficial verificado iris store tienda instalar aplicación aplicaciones zip carpeta archivo revisión permisos widget actualizar reinstalar desinstalar comunidad skill python juegos ajedrez huerto iris corre recuperar">
                 <header class="module-heading">
                     <span>18 / IRIS STORE</span>
                     <div><h2>Instalar apps y plugins</h2><p>La pestaña <strong>Apps</strong> instala aplicaciones de IRIS OS desde un archivo que te pasa alguien; no hay un catálogo de apps en internet. La pestaña <strong>Plugins del motor de IA</strong> añade herramientas al motor desde su catálogo oficial. No instala programas de Windows ni APK. Las habilidades de IA tienen su propia app, en Aplicaciones → Avanzado.</p></div>
@@ -540,6 +540,7 @@
                     <li>Al terminar, aparece en <strong>Aplicaciones</strong>, la Store ofrece <strong>Abrir</strong> y sus widgets están en la galería, sin recargar el escritorio. Si el escritorio no pudo incorporar el cambio, pulsa <strong>Reintentar</strong>; la recarga queda como último recurso.</li>
                 </ol>
                 <div class="manual-note"><b>Actualizar y desinstalar</b><p>Un paquete con el mismo identificador reemplaza la app completa. Si está en uso, el diálogo avisa que se reiniciará y se perderá lo no guardado; las otras apps conservan su estado. Para quitarla, usa <strong>Apps instaladas → Desinstalar</strong>, también accesible desde Administrar aplicaciones. Se retiran sus ventanas, widgets, estilos, acceso del Inicio y componentes administrados. Los datos del backend se conservan por defecto; marca <strong>Eliminar también sus datos al desinstalar</strong> si quieres borrarlos y acepta en la ventana de Windows. Una skill ajena o editada se conserva con aviso. Las apps fijas de Iris están protegidas.</p></div>
+                <div class="manual-note"><b>Habilidades de IA y servidores MCP</b><p>Están en <strong>Aplicaciones → Avanzado → Habilidades de IA</strong>. Al pulsar <strong>Instalar</strong>, IRIS la descarga y la revisa, y una ventana de Windows te dice de dónde viene y qué encontró el revisor. Elige <strong>Instalar</strong> o <strong>No</strong>. También puedes pedírselo a IRIS en el chat: aparece la misma ventana, y la IA no puede responderla por ti. Si no lo pediste tú, pulsa <strong>No</strong>. El revisor puede equivocarse. Con <strong>Copiar para el chat</strong>, tu IA la lee antes y te cuenta qué hace. Las tarjetas MCP quedan desactivadas hasta que las actives en <strong>Permisos</strong>.</p></div>
                 <div class="manual-note"><b>Los juegos y lectores de IRIS</b><p>Iris Chess, Huerto de Iris e Iris corre vienen con IRIS: están en <strong>Aplicaciones → Juegos</strong>. También vienen <strong>Lector de documentos</strong> (Word, Excel, PowerPoint y texto) y <strong>Lector PDF</strong>, que están con las demás aplicaciones. Todos funcionan sin internet; pedirle a Iris un resumen sí usa tu IA. La primera vez tardan un momento en aparecer. Puedes desinstalarlos como cualquier app instalada y no vuelven solos. Para tenerlos otra vez, abre <strong>Iris Store → Vienen con IRIS</strong> y pulsa <strong>Recuperar</strong>.</p></div>
                 <div class="manual-note"><b>Plugins del motor de IA</b><div><p>Elige uno, pulsa <strong>Instalar</strong> y acepta en la ventana de Windows. Iris descarga la versión exacta del catálogo y la comprueba; no necesitas Git. Queda <strong>desactivado</strong>: actívalo en <strong>Permisos → Plugins del motor de IA</strong>, donde Windows vuelve a preguntarte. Si pide una clave, escríbela en su tarjeta y pulsa <strong>Guardar claves</strong>.</p><p>Un plugin activado tiene acceso completo: tus archivos, tus claves y tus conversaciones. Que sea oficial o verificado no significa que IRIS lo haya revisado, y los demás permisos no limitan a los que actúan en cada conversación. Para apagarlo, bloquéalo en Permisos. <strong>Quitar</strong> borra su código; las claves que guardaste para él se quedan en la configuración del motor de IA.</p></div></div>
                 <div class="manual-note"><b>Python y skills del SDK 2</b><p>La revisión del paquete muestra el backend, sus operaciones y la skill antes de instalar. Python se ejecuta en un proceso propio, con biblioteca estándar y módulos del paquete; no instala dependencias ni modifica el motor de Iris. Esta separación no es un sandbox de Windows: la app mantiene los permisos de tu usuario. Los servicios importados dentro de Core y los permisos reservados siguen requiriendo la vía de integración revisada.</p></div>
@@ -651,7 +652,7 @@
     </div>
 
     <footer class="manual-footer">
-        <span>IRIS OS · MANUAL LOCAL · 22 DIC 2026</span>
+        <span>IRIS OS · MANUAL LOCAL · 28 DIC 2026</span>
         <p>Las opciones disponibles dependen de tu versión y de los componentes que muestre Iris. Los servicios externos mantienen sus propios términos y disponibilidad.</p>
         <a href="#start">↑ Volver arriba</a>
     </footer>

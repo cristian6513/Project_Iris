@@ -60,7 +60,7 @@ def test_vision_assistant_is_opt_in_by_default() -> None:
 
 @pytest.mark.parametrize("field", ["image", "frame", "audio", "data_url", "pixels"])
 def test_derived_signal_rejects_raw_media_fields(field: str) -> None:
-    with pytest.raises(VisionSignalError, match="no acepta contenido multimedia"):
+    with pytest.raises(VisionSignalError, match="no acepta fotos, video ni audio"):
         normalize_vision_signal({**_signal(True), field: "raw"})
 
 

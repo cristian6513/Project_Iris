@@ -6,9 +6,10 @@ const NOTICE_MODES = [['show', 'Mostrar y guardar en la Bandeja'], ['inbox', 'So
 
 export function createApp(context) {
     const { desktopHome: model, appRegistry: registry, openApp } = context;
-    const { appNotices = null, askIrisTrust = null } = context;
+    const { appNotices = null, askIrisTrust = null, appStarts = null } = context;
     let root, visible = false, unsubscribe, signature = '', pendingFocus = '';
     let noticeModes = null, noticeError = '';
+    let starts = {}, startError = '', starting = '';
     async function loadNoticeModes() {
         if (!appNotices) return;
         try { noticeModes = await appNotices.load(); noticeError = ''; } catch { noticeError = 'No se pudo leer qué apps pueden avisarte.'; }
@@ -17,6 +18,16 @@ export function createApp(context) {
     async function setNoticeMode(id, mode) {
         try { await appNotices.set(id, mode); noticeModes = { ...noticeModes, [id]: mode }; noticeError = ''; } catch { noticeError = 'No se guardó el cambio de avisos; inténtalo de nuevo.'; }
         render();
+    }
+    async function loadStarts() {
+        if (!appStarts) return;
+        try { starts = await appStarts.load(); startError = ''; } catch { startError = 'No se pudo leer qué apps empiezan con IRIS.'; }
+        render();
+    }
+    async function setStart(id, on) {
+        starting = id; render();
+        try { starts = { ...starts, [id]: await appStarts.set(id, on) }; startError = ''; } catch { startError = 'No se guardó si la app empieza con IRIS; inténtalo de nuevo.'; }
+        starting = ''; signature = ''; render();
     }
     const doc = globalThis.document;
     const node = (tag, text = '', className = '') => { const value = doc.createElement(tag); value.textContent = text; value.className = className; return value; };
@@ -28,12 +39,12 @@ export function createApp(context) {
         if (!root || !visible) return;
         // The registry revision changes when Iris Store installs or removes an app (F17).
         const trusted = askIrisTrust?.list() || [];
-        const stamp = JSON.stringify([model.layout, model.busy, !!model.loading, model.error, registry.revision ?? 0, noticeModes, noticeError, trusted]); if (stamp === signature) return; signature = stamp;
+        const stamp = JSON.stringify([model.layout, model.busy, !!model.loading, model.error, registry.revision ?? 0, noticeModes, noticeError, trusted, starts, startError, starting]); if (stamp === signature) return; signature = stamp;
         const focus = (root.contains(doc.activeElement) ? doc.activeElement?.dataset.managerKey : '') || pendingFocus;
         const disabled = model.busy || !!model.loading || !model.layout;
-        pendingFocus = disabled ? focus : '';
+        pendingFocus = disabled || starting ? focus : '';
         root.replaceChildren(node('h2', 'Tus aplicaciones'), node('p', 'Ocultar solo quita el icono del cajón. Las funciones y los accesos del inicio se conservan.', 'os-home-manager-hint'));
-        for (const message of [model.error, noticeError].filter(Boolean)) { const error = node('p', message); error.setAttribute('role', 'alert'); root.append(error); }
+        for (const message of [model.error, noticeError, startError].filter(Boolean)) { const error = node('p', message); error.setAttribute('role', 'alert'); root.append(error); }
         root.append(button(model.loading ? 'Leyendo…' : 'Actualizar lista', 'reload', () => void model.load(), model.busy || !!model.loading));
         const list = node('div', '', 'os-home-manager-list'); root.append(list);
         for (const app of registry.list()) {
@@ -52,6 +63,12 @@ export function createApp(context) {
                     select.value = noticeModes?.[app.id] || 'show'; select.disabled = !noticeModes;
                     select.addEventListener('change', () => void setNoticeMode(app.id, select.value));
                     notices.append(select); row.append(notices);
+                }
+                if (app.id in starts) {
+                    const start = node('label', '', 'os-home-manager-notices'), box = node('input');
+                    box.type = 'checkbox'; box.checked = starts[app.id]; box.disabled = starting === app.id; box.dataset.managerKey = `start:${app.id}`;
+                    box.addEventListener('change', () => void setStart(app.id, box.checked));
+                    start.append(box, node('span', 'Empezar con IRIS: trabaja aunque no la abras')); row.append(start);
                 }
                 if (trusted.includes(app.id)) {
                     row.append(node('p', 'Puede avisar a Iris sin preguntarte; cada aviso sigue necesitando tu clic.'),
@@ -78,7 +95,7 @@ export function createApp(context) {
     }
     return {
         mount(target) { root = target; root.classList.add('os-home-manager'); unsubscribe = model.subscribe(render); },
-        setVisibility({ visible: value }) { visible = value; if (value) { render(); void model.load(); void loadNoticeModes(); } },
+        setVisibility({ visible: value }) { visible = value; if (value) { render(); void model.load(); void loadNoticeModes(); void loadStarts(); } },
         refresh() { render(); },
         dispose() { unsubscribe?.(); root?.replaceChildren(); root = null; },
     };
