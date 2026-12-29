@@ -25,6 +25,9 @@
   },
   "installer_acceptance": false,
   "payload_files": 2268,
-  "content_tree_sha256": "9e17f826fba3dce374fcf3b750da7b570a536d1dc0b8d6e77ea4dd8b2b302051",
-  "content_tree_definition": "Sorted Git blob paths and SHA-256 values, excluding SOURCE.json"
+  "content_tree_sha256": "e4be65a0bdb109d0f4c89f545ebbd41d33a7499f695429ebbd3b62f73ea7c4be",
+  "content_tree_definition": "Sorted Git blob paths and SHA-256 values, excluding SOURCE.json",
+  "tests_corrected_after_freeze": [
+    "tests/js/pagina_iris_demo_browser.test.mjs"
+  ]
 }
