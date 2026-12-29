@@ -23,7 +23,7 @@ import {
     requestErrorText,
     statusView,
     turnNotice,
-} from './model_selector_state.js?v=6';
+} from './model_selector_state.js?v=7';
 
 const FILTER_THRESHOLD = 12;
 

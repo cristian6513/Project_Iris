@@ -1,5 +1,5 @@
-import { irisConfirm, irisImageConfirm } from './iris_dialog.js?v=9';
-import { captureFrame } from './vision_snapshot.js?v=4';
+import { irisConfirm, irisImageConfirm } from './iris_dialog.js?v=10';
+import { captureFrame } from './vision_snapshot.js?v=5';
 
 const cancelled = () => Object.assign(new Error('cancelled'), { reason: 'cancelled' });
 const stop = stream => stream?.getTracks?.().forEach(track => track.stop());

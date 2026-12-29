@@ -157,7 +157,7 @@ def notification_router(*, runtime, broadcast, vision_snapshot, calibrate=None) 
         ):
             raise HTTPException(
                 status_code=409,
-                detail="Primero habilita Vision Assistant y quita su pausa desde Configuración.",
+                detail="Primero activa el asistente de visión en la app Cámara y quita su pausa.",
             )
         runtime().set_notification_availability(payload.available)
         return await announce()

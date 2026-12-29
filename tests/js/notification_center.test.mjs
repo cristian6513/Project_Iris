@@ -116,5 +116,5 @@ test('visible availability expiry updates without polling and zero retention blo
     app.state.retentionDays = 0;
     app.render();
     assert.ok(root.innerHTML.includes('data-notify-action="availability" disabled'));
-    assert.ok(root.innerHTML.includes('No se guardarán nuevos avisos'));
+    assert.ok(root.innerHTML.includes('No se guardan avisos nuevos'));
 });

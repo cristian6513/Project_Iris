@@ -303,7 +303,7 @@ export class ManualVoiceController {
         this.conversation = { id, phase: 'arming' };
         if (!this.sendConversation({ action: 'start', id, client_id: this.clientId, confirmed: true })) {
             this.conversation = null;
-            this.failure = 'No pude conectar con Core para iniciar la conversación.';
+            this.failure = 'No pude iniciar la conversación. Revisa que IRIS siga abierto y vuelve a intentarlo.';
         }
         this.render();
         if (this.conversation) this.endConversationButton?.focus();

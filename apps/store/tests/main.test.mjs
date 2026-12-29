@@ -89,7 +89,7 @@ test('a Python app says first that it runs with your Windows permissions', async
     assert.ok(review.indexOf(kind) < review.indexOf(root.find('review-description')), 'before the description');
     assert.ok(root.find('warning').textContent.includes(WARNING), 'the review carries the warning');
     await root.find('install').click(); await settle();
-    assert.equal(asked.length, 0, 'the yes is a click in Windows, which defaults to Cancelar (core/install_confirmation.py)');
+    assert.equal(asked.length, 0, 'the yes is a click in Windows, which defaults to «No» (core/install_confirmation.py)');
 });
 
 test('«Solo interfaz» says honestly that it can use everything Iris uses', () => {
@@ -98,7 +98,7 @@ test('«Solo interfaz» says honestly that it can use everything Iris uses', () 
     assert.doesNotMatch(KIND_UI.text, /No instala nada que se ejecute fuera de Iris/);
 });
 
-test('while Core waits for the Windows dialog the Store says where to answer, and a «Cancelar» keeps the review', async () => {
+test('while Core waits for the Windows dialog the Store says where to answer, and a «No» keeps the review', async () => {
     let answer;
     const calls = core({ 'POST /api/app-packages/install': () => new Promise((resolve) => { answer = resolve; }) });
     const { root } = await mounted();
@@ -108,9 +108,9 @@ test('while Core waits for the Windows dialog the Store says where to answer, an
     assert.equal(root.find('status').textContent, WINDOWS_CONFIRM);
     assert.equal(root.find('install').disabled, true, 'one install at a time');
     answer({ ok: false, status: 409, json: async () => ({ error: { code: 'not_confirmed',
-        message: 'No se instaló: elegiste Cancelar en la ventana de Windows.' } }) });
+        message: 'No se instaló: elegiste «No» en la ventana de Windows.' } }) });
     await click; await settle();
-    assert.match(root.find('error').textContent, /elegiste Cancelar/);
+    assert.match(root.find('error').textContent, /elegiste «No»/);
     assert.ok(root.find('review'), 'the review stays, so «Instalar» can ask again');
     assert.equal(root.find('install').disabled, false);
     assert.equal(root.find('installed-demo'), undefined);
@@ -129,11 +129,11 @@ test('deleting Python app data is opt-in and asks once, in the Windows dialog of
     let click = root.find('uninstall-demo').click(); await settle();
     assert.equal(asked.length, 0, 'an app could press a dialog of the page (audit 2026-12-20)');
     assert.equal(root.find('status').textContent, WINDOWS_CONFIRM_ERASE);
-    // «Cancelar» in Windows: nothing changes and the choice stays marked.
+    // «No» in Windows: nothing changes and the choice stays marked.
     answer({ ok: false, status: 409, json: async () => ({ error: { code: 'not_confirmed',
-        message: 'No se desinstaló: elegiste Cancelar en la ventana de Windows.' } }) });
+        message: 'No se desinstaló: elegiste «No» en la ventana de Windows.' } }) });
     await click; await settle();
-    assert.match(root.find('error').textContent, /No se desinstaló: elegiste Cancelar/);
+    assert.match(root.find('error').textContent, /No se desinstaló: elegiste «No»/);
     assert.equal(root.find('remove-data-demo').checked, true);
     click = root.find('uninstall-demo').click(); await settle();
     answer({ ok: true, json: async () => ({ desktop_cleaned: true }) });
@@ -276,7 +276,7 @@ test('F17: updating an app that is open tells Core, whose Windows dialog says it
     }
 });
 
-test('a «Cancelar» in Windows, a non-zip file or an error from Core never installs anything', async () => {
+test('a «No» in Windows, a non-zip file or an error from Core never installs anything', async () => {
     const calls = core({ 'POST /api/app-packages/inspect': async () => ({ ok: false, status: 422,
         json: async () => ({ error: { code: 'reserved_id', message: 'El id «calendar» pertenece a una app incluida con Iris.' } }) }) });
     const { root } = await mounted({ confirm: async () => false });
@@ -288,13 +288,13 @@ test('a «Cancelar» in Windows, a non-zip file or an error from Core never inst
     assert.equal(globalThis.document.activeElement, root.find('error'));
     assert.equal(root.find('review'), undefined);
     const later = core({ 'POST /api/app-packages/install': async () => ({ ok: false, status: 409,
-        json: async () => ({ error: { code: 'not_confirmed', message: 'No se instaló: elegiste Cancelar en la ventana de Windows.' } }) }) });
+        json: async () => ({ error: { code: 'not_confirmed', message: 'No se instaló: elegiste «No» en la ventana de Windows.' } }) }) });
     const second = await mounted({ confirm: async () => { throw new Error('the page draws no install dialog'); } });
     await chooseZip(second.root);
     await second.root.find('install').click();
     await settle();
     assert.equal(later.filter((call) => call.url.endsWith('/install')).length, 1);
-    assert.match(second.root.find('error').textContent, /elegiste Cancelar/);
+    assert.match(second.root.find('error').textContent, /elegiste «No»/);
     assert.ok(second.root.find('review'), 'declining keeps the review');
     assert.equal(second.root.find('installed-demo'), undefined);
 });
@@ -475,14 +475,14 @@ test('plugins: the tab lists reviewed plugins with what they bring, and says why
     const { root } = await pluginsTab();
     assert.equal(root.find('tab-plugins').getAttribute('aria-selected'), 'true');
     assert.equal(root.find('plugins-warning').textContent, PLUGIN_WARNING);
-    assert.match(PLUGIN_WARNING, /no sus ganchos \(hooks\) ni su middleware/);
+    assert.match(PLUGIN_WARNING, /no lo que hace por su cuenta \(sus funciones automáticas\)/);
     const demo = root.find('plugin-demo');
     assert.match(demo.find('plugin-meta').textContent, /Oficial · Herramientas · v1\.2\.0 · pin 01234567/);
     assert.match(demo.find('plugin-tools').textContent, /Herramientas: demo_search/);
     assert.match(demo.find('plugin-hooks').textContent, /pre_tool_call/);
     assert.ok(demo.find('plugin-mcp'));
     assert.match(demo.find('plugin-env').textContent, /DEMO_REGION/);
-    assert.match(demo.find('plugin-hooks-note').textContent, /Permisos no puede limitarlos/);
+    assert.match(demo.find('plugin-hooks-note').textContent, /Permisos no puede limitarlas/);
     assert.match(demo.find('plugin-compatible').textContent, /Compatible con el motor de IA 1\.0\.0/);
     assert.ok(demo.find('install-plugin-demo'));
     const other = root.find('plugins-other');
@@ -523,13 +523,13 @@ test('plugins: «Instalar» sends the reviewed pin, says where to answer, and fo
     assert.ok(root.find('remove-plugin-demo'));
 });
 
-test('plugins: «Cancelar» in Windows installs nothing and the card can ask again', async () => {
+test('plugins: «No» in Windows installs nothing and the card can ask again', async () => {
     const calls = pluginCore({ install: async () => ({ ok: false, status: 409, json: async () => ({ error: { code: 'not_confirmed',
-        message: 'No se hizo nada: elegiste Cancelar en la ventana de Windows.' } }) }) });
+        message: 'No se hizo nada: elegiste «No» en la ventana de Windows.' } }) }) });
     const { root } = await pluginsTab();
     await root.find('install-plugin-demo').click();
     await settle();
-    assert.match(root.find('plugins-error').textContent, /elegiste Cancelar/);
+    assert.match(root.find('plugins-error').textContent, /elegiste «No»/);
     assert.equal(root.find('install-plugin-demo').disabled, false);
     assert.equal(calls.filter((call) => call.url.includes('/jobs/')).length, 0);
 });

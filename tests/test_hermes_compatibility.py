@@ -158,6 +158,7 @@ def test_doctor_embeds_the_iris_compatibility_report() -> None:
             patch("core.hermes_doctor.get_hermes_env_path", return_value=env),
             patch("core.hermes_doctor.resolve_hermes_cli", return_value="C:/Hermes/hermes.exe"),
             patch("core.hermes_doctor.run_hermes_cli", return_value=cli_result),
+            patch("core.hermes_doctor._service_answers", return_value=True),
             patch(
                 "core.hermes_doctor._kanban_probe",
                 return_value={"success": True, "error": "", "counts": {}, "task_count": 0},
@@ -168,7 +169,7 @@ def test_doctor_embeds_the_iris_compatibility_report() -> None:
     compatibility_probe.assert_called_once()
     assert compatibility_probe.call_args.kwargs["version_result"] == cli_result
     assert report["compatibility"] == compatibility
-    assert report["summary"]["label"] == "Hermes listo"
+    assert report["summary"]["label"] == "Motor de IA listo"
     env_check = next(check for check in report["checks"] if check["id"] == "env_file")
     assert env_check["status"] == "info"
     assert env_check not in report["issues"]
@@ -192,6 +193,7 @@ def test_doctor_reads_mcp_with_the_command_this_hermes_has(has_optional_mcps, co
             patch("core.hermes_doctor.get_hermes_env_path", return_value=home / ".env"),
             patch("core.hermes_doctor.resolve_hermes_cli", return_value="hermes"),
             patch("core.hermes_doctor.run_hermes_cli", return_value=cli_result) as run_cli,
+            patch("core.hermes_doctor._service_answers", return_value=True),
             patch("core.hermes_doctor._kanban_probe",
                   return_value={"success": True, "error": "", "counts": {}, "task_count": 0}),
         ):

@@ -241,7 +241,7 @@ test('the desktop and the Companion show the dialog and say they can', () => {
         assert.match(source, /case 'background_approval_request'/, path);
         assert.match(source, /case 'background_approval_cancel'/, path);
         assert.match(source, /'background_approval_answer'/, path);
-        assert.match(source, /background_task_bar\.js\?v=4/, path);
+        assert.match(source, /background_task_bar\.js\?v=5/, path);
     }
     const protocol = readFileSync(new URL('../../face/js/surface_protocol.js', import.meta.url), 'utf8');
     assert.match(protocol, /'confirms_background_approvals'/);

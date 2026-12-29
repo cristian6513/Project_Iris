@@ -486,6 +486,15 @@ class GoogleConnectionsService:
             raise GoogleServiceError("not_found")
         return session.public()
 
+    def _with_first_use(self, cache: dict[str, Any]) -> dict[str, Any]:
+        """Marks a cache read before anyone connected Google here. That is how everyone starts, so the
+        views invite to connect. A damaged client or an account that stopped working is not marked:
+        those stay a problem, said as such."""
+        if (self._client_configurable and self._client_source == "none" and not self._client_problem
+                and all(account.get("auth_state") == "disconnected" for account in cache["accounts"])):
+            return {**cache, "needs_account": True}
+        return cache
+
     async def calendar_cache(self) -> dict[str, Any]:
         """F11's bounded local projection. Never starts OAuth, sync or token renewal.
 
@@ -495,7 +504,7 @@ class GoogleConnectionsService:
         """
         store = await self._store(create=False)
         if store is None:
-            return {"available": self.available, "accounts": [], "calendars": [], "warnings": []}
+            return self._with_first_use({"available": self.available, "accounts": [], "calendars": [], "warnings": []})
         await self._ensure_client()
         async with self._sync_control:
             async with self._arbiter:
@@ -504,8 +513,8 @@ class GoogleConnectionsService:
                 busy = {key for key, task in self._sync_tasks.items()
                         if not task.done() and (self._sync_active.get(key) == "calendar.read"
                                                or "calendar.read" in self._sync_pending.get(key, ()))}
-                return await self._settle(asyncio.create_task(asyncio.to_thread(
-                    self._calendar_cache_sync, store, busy)))
+                return self._with_first_use(await self._settle(asyncio.create_task(asyncio.to_thread(
+                    self._calendar_cache_sync, store, busy))))
 
     def _calendar_cache_sync(self, store: GoogleStore, busy: set[str]) -> dict[str, Any]:
         accounts, calendars, warnings = [], [], []
@@ -662,7 +671,7 @@ class GoogleConnectionsService:
         """
         store = await self._store(create=False)
         if store is None:
-            return {"available": self.available, "accounts": [], "messages": [], "warnings": []}
+            return self._with_first_use({"available": self.available, "accounts": [], "messages": [], "warnings": []})
         await self._ensure_client()
         async with self._sync_control:
             async with self._arbiter:
@@ -671,7 +680,8 @@ class GoogleConnectionsService:
                 busy = {key for key, task in self._sync_tasks.items() if not task.done()
                         and (self._sync_active.get(key) == "gmail.read"
                              or "gmail.read" in self._sync_pending.get(key, ()))}
-                return await self._settle(asyncio.create_task(asyncio.to_thread(self._mail_cache_sync, store, busy)))
+                return self._with_first_use(await self._settle(asyncio.create_task(asyncio.to_thread(
+                    self._mail_cache_sync, store, busy))))
 
     def _mail_cache_sync(self, store: GoogleStore, busy: set[str]) -> dict[str, Any]:
         accounts, messages, warnings = [], [], []

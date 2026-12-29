@@ -296,10 +296,11 @@ la habitación. Un error del canal conserva el aviso de una versión ya detectad
 
 ## Reportar un problema
 
-El botón de Ajustes y Diagnóstico abre en el navegador el formulario público de Google del
+El botón del Centro de control, de Ajustes y de Diagnóstico abre en el navegador el formulario público de Google del
 proyecto (`face/js/problem_report.js`). La dirección lleva solo la versión de IRIS y si Windows es 10 u 11.
 IRIS no envía nada: no adjunta errores, registros, rutas ni conversaciones. La respuesta sale cuando la
-persona pulsa Enviar, y la guarda Google.
+persona pulsa Enviar, y la guarda Google. A su lado, **Discord** solo abre la invitación pública de la
+comunidad; IRIS no envía ningún dato.
 
 ## Datos locales
 

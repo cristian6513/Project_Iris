@@ -30,9 +30,9 @@ import {
     stateView,
     updatePayload,
     validateDraft,
-} from './automation_state.js?v=4';
-import { normalizeSelectorState, parseSelectionValue } from './model_selector_state.js?v=6';
-import { irisConfirm } from './iris_dialog.js?v=9';
+} from './automation_state.js?v=5';
+import { normalizeSelectorState, parseSelectionValue } from './model_selector_state.js?v=7';
+import { irisConfirm } from './iris_dialog.js?v=10';
 
 const ACTIVE_REFRESH_MS = 5000;
 const IDLE_REFRESH_MS = 20000;
@@ -275,7 +275,6 @@ export class AutomationApp {
         const limits = el('div', 'automation-limits');
         limits.append(
             el('p', '', 'Perfil del motor de IA: el predeterminado.'),
-            el('p', '', 'Límites de herramientas o de tokens por tarea: el motor de IA no los admite, así que no se ofrecen.'),
             el('p', '', 'El resultado siempre queda en la bandeja. La voz requiere también activar «Entregas por voz» y estar disponible.'),
         );
 
@@ -565,10 +564,10 @@ export class AutomationApp {
         this.counterValue.textContent = state ? String(state.rules.filter((r) => r.enabled).length).padStart(2, '0') : '—';
         this.status.textContent = this.saving ? 'Guardando…'
             : this.actionError ? this.actionError
-                : this.error ? (state ? `${this.error} Se muestra lo último que respondió Core.` : this.error)
+                : this.error ? (state ? `${this.error} Se muestra lo último que se pudo leer.` : this.error)
                     : this.loading && !state ? 'Cargando automatizaciones…'
                         : state?.storeProblem ? `El almacén de automatizaciones no está disponible: ${state.storeProblem}`
-                            : this.notice || (state ? 'Las automatizaciones corren en Core, no en esta ventana: cerrarla no las detiene.' : '');
+                            : this.notice || (state ? 'Siguen funcionando aunque cierres esta ventana, mientras IRIS esté abierto.' : '');
         this.status.dataset.tone = this.actionError || this.error || state?.storeProblem ? 'error' : this.notice ? 'ok' : 'info';
         for (const [id, button] of Object.entries(this.tabButtons)) {
             const selected = this.tab === id;
@@ -792,15 +791,15 @@ export class AutomationApp {
         const voice = el('section', 'automation-card');
         voice.append(el('span', 'automation-kicker', 'ENTREGAS POR VOZ'),
             el('p', '', 'Apagadas por defecto. Solo las tareas que marques para voz; el texto siempre queda en la bandeja.'),
-            el('small', 'automation-help', 'Se omiten con el chat, el micrófono o la escucha por voz activos, sin foco, en silencio o en Focus de Iris. Un aviso incierto no se repite solo.'));
+            el('small', 'automation-help', 'Se omiten con el chat, el micrófono o la escucha por voz activos, sin foco, en silencio o con «No molestar». Un aviso incierto no se repite solo.'));
         const voiceToggle = this._button(prefs?.returnVoice ? 'Desactivar entregas por voz' : 'Activar entregas por voz',
             () => void this.setVoicePreference('return_voice', !prefs?.returnVoice));
         voiceToggle.disabled = this.saving || !prefs?.voiceSupported;
-        const focusToggle = this._button(prefs?.focus ? 'Desactivar Focus de Iris' : 'Activar Focus de Iris',
+        const focusToggle = this._button(prefs?.focus ? 'Desactivar «No molestar»' : 'Activar «No molestar»',
             () => void this.setVoicePreference('focus', !prefs?.focus));
         focusToggle.disabled = this.saving || !prefs;
         voice.append(voiceToggle, focusToggle);
-        voice.append(el('small', 'automation-help', 'Focus de Iris silencia estos resúmenes; las tareas y sus resultados siguen disponibles.'));
+        voice.append(el('small', 'automation-help', '«No molestar» silencia estos resúmenes; las tareas y sus resultados siguen disponibles.'));
 
         const how = el('section', 'automation-card');
         how.append(el('span', 'automation-kicker', 'CÓMO FUNCIONA'));

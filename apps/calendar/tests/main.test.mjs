@@ -78,8 +78,8 @@ test('all four views render their actual date ranges and navigation is cache-onl
     for (const [view, part, count] of [['day', 'list-day', 1], ['week', 'list-day', 7], ['agenda', 'list-day', 1], ['month', 'day-cell', 42]]) {
         root.key(`view:${view}`).fire('click'); await settle(); assert.equal(root.findAll(part).length, count);
     }
-    root.key('next').fire('click'); await settle(); assert.match(root.find('period').textContent, /noviembre/);
-    root.key('today').fire('click'); await settle(); assert.match(root.find('period').textContent, /octubre/);
+    root.key('next').fire('click'); await settle(); assert.match(root.find('period').textContent, /Noviembre de 2026/);
+    root.key('today').fire('click'); await settle(); assert.match(root.find('period').textContent, /[Oo]ctubre/);
     assert.ok(calls.every((call) => call.method === 'GET')); app.dispose();
 });
 
@@ -112,7 +112,17 @@ test('query and calendar filters affect the actual events, and filter saves use 
 test('an empty account state offers the real Conexiones app', async () => {
     const { app, root, opened } = setup({ snapshot: { ...SNAPSHOT, accounts: [], calendars: [], events: [] } });
     await app.refresh({ opening: true }); root.find('connections').fire('click');
-    assert.deepEqual(opened, ['conexiones']); assert.equal(root.find('sync').disabled, true); assert.match(root.text(), /Conecta Calendario/); app.dispose();
+    assert.deepEqual(opened, ['conexiones']); assert.equal(root.find('sync').disabled, true);
+    assert.match(root.text(), /Conecta una cuenta de Google y verás tu agenda aquí/); app.dispose();
+});
+
+test('a first use without any account invites to connect one and warns about nothing', async () => {
+    const { app, root, opened } = setup({ snapshot: { ...SNAPSHOT, available: false, needs_account: true, accounts: [], calendars: [], events: [] } });
+    await app.refresh({ opening: true });
+    assert.equal(root.find('status-text').textContent, 'Todavía no hay una cuenta conectada.');
+    assert.equal(root.findAll('warning').length, 0);
+    assert.doesNotMatch(root.text(), /no están disponibles|no está disponible|Vista parcial|Revisa Conexiones/);
+    root.find('connect').fire('click'); assert.deepEqual(opened, ['conexiones']); app.dispose();
 });
 
 test('denying reminder confirmation sends no mutation; accepting explains visual-only effects', async () => {

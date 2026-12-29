@@ -13,23 +13,24 @@ import { CAMERA_ERROR_MESSAGES, attachCameraPreview, cameraErrorReason, hasLiveC
  */
 
 import { errorText } from './error_text.js?v=1';
-import { IrisCommandPalette } from './command_palette.js?v=10';
+import { countOf } from './plural.js?v=1';
+import { IrisCommandPalette } from './command_palette.js?v=11';
 import { commandCenterSummary, gatewayViewFromProbe, moduleStateView } from './command_center_state.js?v=6';
-import { osIconSvg } from './os_icons.js?v=3';
+import { osIconSvg } from './os_icons.js?v=4';
 import { bindRoomAtmosphereControls } from './room_atmosphere_controls.js?v=2';
 import { bindAvatarZoomControls } from './room_avatar_zoom.js?v=1';
 import { bindRoomLifeControls } from './room_routines.js?v=7';
 import { breezeEnabled, onReducedMotionChange, prefersReducedMotion, setBreezeEnabled } from './avatar_breeze.js?v=6';
 import { loadQRCode } from './local_qr.js';
-import { ModelSelector } from './model_selector.js?v=7';
-import { createAvatarActions } from './avatar_intent.js?v=22';
-import { irisConfirm } from './iris_dialog.js?v=9';
-import { BackgroundTaskBar } from './background_task_bar.js?v=4';
+import { ModelSelector } from './model_selector.js?v=8';
+import { createAvatarActions } from './avatar_intent.js?v=23';
+import { irisConfirm } from './iris_dialog.js?v=10';
+import { BackgroundTaskBar } from './background_task_bar.js?v=5';
 import { SeenMessages, newMessageId } from './shared_questions.js?v=1';
-import { TurnStatusBar, keepLastInView } from './turn_status.js?v=2';
+import { TurnStatusBar, keepLastInView } from './turn_status.js?v=3';
 import { attachmentDetail, attachmentIcon, splitAttachments, withAttachments } from './chat_attachments.js?v=1';
 import { faceGestures } from './emotions.js?v=3';
-import { brainSummary } from './brain_state.js?v=1';
+import { brainSummary, lastReply } from './brain_state.js?v=2';
 import { setTouchSoundsEnabled, touchSoundsEnabled } from './touch_sounds.js?v=1';
 import { TextSizeControl } from './text_size.js?v=2';
 
@@ -236,7 +237,11 @@ export class SidePanel {
             if (!text || !['user', 'IRIS'].includes(sender)) continue;
             this.addMessage(sender, text, entry?.emotion || 'neutral', { time: entry?.timestamp, announce: false });
         }
+        this.showLastReply(entries);
     }
+
+    /** «Estado de Iris» after a reload or a change of conversation: what IRIS answered last in it. */
+    showLastReply(entries = []) { this.setBrainData(lastReply(entries)); }
 
     /** «Estado de Iris»: what she answered and her mood; the raw data stays one click away. */
     setBrainData(data) {
@@ -258,7 +263,7 @@ export class SidePanel {
             add('div', 'brain-text', reply);
         }
         if (mood) add('p', 'brain-mood', mood);
-        if (Object.keys(details).length) {
+        if (Object.keys(details).some((key) => key !== 'emocion')) {
             const box = add('details', 'brain-details', '');
             const summary = document.createElement('summary');
             summary.textContent = 'Datos técnicos';
@@ -1401,7 +1406,7 @@ export class SidePanel {
         }
 
         const sections = [
-            { id: 'panel-shortcuts', key: 'shortcuts', icon: 'launch', title: 'Accesos rápidos', subtitle: 'Actualizaciones y permisos', status: 'local' },
+            { id: 'panel-shortcuts', key: 'shortcuts', icon: 'launch', title: 'Accesos rápidos', subtitle: 'Actualizaciones, permisos y ayuda', status: 'local' },
             { id: 'panel-camera', key: 'camera', icon: 'vision', title: 'Visión', subtitle: 'Cámara y asistencia visual', status: 'optional' },
             { id: 'panel-chat', key: 'chat', icon: 'chat', title: 'Chat', subtitle: 'Conversación con Iris', status: 'checking' },
             { id: 'panel-brain', key: 'status', icon: 'mind', title: 'Estado de Iris', subtitle: 'Actividad y respuesta', status: 'checking' },
@@ -2309,7 +2314,7 @@ export class SidePanel {
         section.id = 'panel-cron';
         section.innerHTML = `
             <div class="panel-section-header">
-                <span>Rutinas</span>
+                <span>Tareas programadas</span>
                 <span class="collapse-arrow" aria-hidden="true">v</span>
             </div>
             <div class="panel-section-body">
@@ -2320,13 +2325,13 @@ export class SidePanel {
                         <textarea id="cron-prompt" class="setting-input cron-prompt" rows="3" maxlength="1200"
                             placeholder="Qué debe hacer IRIS cuando se ejecute…"></textarea>
                         <div class="cron-actions">
-                            <button id="btn-cron-create" class="setting-btn" type="button">Crear rutina</button>
+                            <button id="btn-cron-create" class="setting-btn" type="button">Crear tarea</button>
                             <button id="btn-cron-refresh" class="setting-btn ghost" type="button">Actualizar</button>
                         </div>
                     </div>
-                    <div id="cron-status" class="cron-status dim">Cargando rutinas...</div>
+                    <div id="cron-status" class="cron-status dim">Cargando tus tareas…</div>
                     <div id="cron-list" class="cron-list"></div>
-                    <div class="cron-output-heading">Últimas entregas</div>
+                    <div class="cron-output-heading">Últimos resultados</div>
                     <div id="cron-output-list" class="cron-list cron-output-list"></div>
                 </div>
             </div>
@@ -2358,9 +2363,9 @@ export class SidePanel {
             const data = await res.json().catch(() => ({}));
             if (!res.ok || data.success === false) throw new Error(data.detail || data.error || `HTTP ${res.status}`);
             this._renderCronJobs(data.jobs || []);
-            status.textContent = data.count ? `${data.count} rutina(s) detectada(s)` : 'Sin rutinas programadas';
+            status.textContent = data.count ? countOf(data.count, 'tarea programada', 'tareas programadas') : 'Sin tareas programadas';
         } catch (e) {
-            status.textContent = `No pude leer las rutinas. ${errorText(e, 'Vuelve a intentarlo.')}`;
+            status.textContent = `No pude leer tus tareas programadas. ${errorText(e, 'Vuelve a intentarlo.')}`;
             list.innerHTML = '';
         }
     }
@@ -2371,7 +2376,7 @@ export class SidePanel {
         const prompt = section.querySelector('#cron-prompt')?.value?.trim() || '';
         const status = section.querySelector('#cron-status');
         if (!schedule || !prompt) {
-            if (status) status.textContent = 'Completa horario y tarea antes de crear la rutina.';
+            if (status) status.textContent = 'Escribe cuándo y qué debe hacer IRIS.';
             return;
         }
 
@@ -2386,10 +2391,10 @@ export class SidePanel {
             if (!res.ok || data.success === false) throw new Error(data.detail || data.error || `HTTP ${res.status}`);
             section.querySelector('#cron-name').value = '';
             section.querySelector('#cron-prompt').value = '';
-            this._emitCronActivity('Rutina creada', `${data.name || data.job?.name || 'Rutina'} - ${data.schedule || schedule}`);
+            this._emitCronActivity('Tarea programada creada', `${data.name || data.job?.name || 'Tarea'} - ${data.schedule || schedule}`);
             await this._loadCronJobs();
         } catch (e) {
-            if (status) status.textContent = `No pude crear la rutina. ${errorText(e, 'Vuelve a intentarlo.')}`;
+            if (status) status.textContent = `No pude crear la tarea programada. ${errorText(e, 'Vuelve a intentarlo.')}`;
         }
     }
 
@@ -2405,11 +2410,11 @@ export class SidePanel {
             const res = await fetch(url, { method });
             const data = await res.json().catch(() => ({}));
             if (!res.ok || data.success === false) throw new Error(data.detail || data.error || `HTTP ${res.status}`);
-            const labels = { pause: 'Rutina pausada', resume: 'Rutina reanudada', trigger: 'Rutina ejecutada', remove: 'Rutina eliminada' };
-            this._emitCronActivity(labels[action] || 'Rutina actualizada', data.message || data.job?.name || jobId);
+            const labels = { pause: 'Tarea programada en pausa', resume: 'Tarea programada reanudada', trigger: 'Tarea programada ejecutada', remove: 'Tarea programada eliminada' };
+            this._emitCronActivity(labels[action] || 'Tarea programada actualizada', data.message || data.job?.name || jobId);
             await this._loadCronJobs();
         } catch (e) {
-            if (status) status.textContent = `No pude cambiar la rutina. ${errorText(e, 'Vuelve a intentarlo.')}`;
+            if (status) status.textContent = `No pude cambiar la tarea programada. ${errorText(e, 'Vuelve a intentarlo.')}`;
         }
     }
 
@@ -2471,7 +2476,7 @@ export class SidePanel {
         const list = document.getElementById('cron-output-list');
         if (!list) return;
         if (!outputs.length) {
-            list.innerHTML = '<div class="cron-empty">Aún no hay entregas locales.</div>';
+            list.innerHTML = '<div class="cron-empty">Todavía no hay resultados.</div>';
             return;
         }
         list.innerHTML = outputs.map((output) => {

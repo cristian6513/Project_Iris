@@ -28,7 +28,7 @@ import {
     safeCalendarJoinUrl,
     sourceProblems,
     statusText,
-} from './inbox_state.js?v=9';
+} from './inbox_state.js?v=10';
 
 const LONG_TEXT = 420;
 
@@ -94,7 +94,7 @@ export class InboxApp {
         const hero = el('header', 'inbox-hero');
         const intro = el('div', 'inbox-intro');
         intro.append(el('span', 'inbox-kicker', 'IRIS OS / BANDEJA'), el('h2', '', 'Bandeja'),
-            el('p', '', 'Resultados de automatizaciones y avisos de Vision y Calendario, para cuando tú decidas.'));
+            el('p', '', 'Resultados de automatizaciones y avisos de la cámara y del Calendario, para cuando tú decidas.'));
         this.counter = el('div', 'inbox-counter');
         this.counterValue = el('strong', '', '—');
         this.counter.append(this.counterValue, el('span', '', 'SIN LEER'));
@@ -121,7 +121,7 @@ export class InboxApp {
         originLabel.append(el('span', '', 'Origen'));
         this.originSelect = el('select');
         this.originSelect.setAttribute('aria-label', 'Filtrar por origen');
-        for (const [value, label] of [['all', 'Todo'], ['automation', 'Automatizaciones'], ['vision', 'Vision'],
+        for (const [value, label] of [['all', 'Todo'], ['automation', 'Automatizaciones'], ['vision', 'Visión'],
             ['calendar', 'Calendario'], ['gmail', 'Correo'], ['meeting', 'Preparación IA'],
             ['background', 'Tareas en segundo plano'], ['cron', 'Recordatorios y tareas programadas'], ['app', 'Apps'],
             ['system', 'IRIS']]) {
@@ -295,7 +295,7 @@ export class InboxApp {
         this.counterValue.textContent = state ? String(state.unread).padStart(2, '0') : '—';
         this.status.textContent = this.busy ? 'Guardando…'
             : this.actionError ? this.actionError
-                : this.error ? (state ? `${this.error} Se muestra lo último que respondió Core.` : this.error)
+                : this.error ? (state ? `${this.error} Se muestra lo último que se pudo leer.` : this.error)
                     : this.loading && !state ? 'Cargando la bandeja…'
                         : this.notice || (state ? 'Abrir la bandeja o ver un aviso no marca nada como leído.' : '');
         this.status.dataset.tone = this.actionError || this.error ? 'error' : this.notice ? 'ok' : 'info';
@@ -362,11 +362,11 @@ export class InboxApp {
             }
         }
         card.append(el('p', 'inbox-item-state', item.origin === 'vision'
-            ? `${statusText(item, when)} Sus acciones están en la vista Vision.` : statusText(item, when)));
+            ? `${statusText(item, when)} Sus acciones están en la pestaña Visión.` : statusText(item, when)));
         const actions = el('div', 'inbox-actions');
         if (item.origin === 'vision') {
             if (this.onOpenVision) {
-                const open = this._button('Abrir en Vision', () => this.onOpenVision(item.sourceId));
+                const open = this._button('Abrir en Visión', () => this.onOpenVision(item.sourceId));
                 this._controls.set(`${item.key}:vision`, open);
                 actions.append(open);
             }
@@ -474,7 +474,7 @@ export class InboxApp {
             }
         }
         notice.append(el('small', 'inbox-help', 'Se aplaza mientras escribes en el chat, Iris habla o escucha, '
-            + 'o la ventana está oculta. El modo Focus de Windows todavía no se detecta.'));
+            + 'o la ventana está oculta. El modo «No molestar» de Windows todavía no se detecta.'));
 
         const how = el('section', 'inbox-card');
         how.append(el('span', 'inbox-kicker', 'CÓMO FUNCIONA'));
@@ -483,7 +483,7 @@ export class InboxApp {
             'Mostrada en un aviso no es leída: solo tú la marcas como leída.',
             'Posponer la trae de vuelta más tarde; no repite la tarea ni cambia su resultado.',
             'Los fallos se explican tal como ocurrieron.',
-            'Los avisos de Vision se gestionan en su propia vista.',
+            'Los avisos de la cámara se manejan en la pestaña Visión.',
             'Los recordatorios del Calendario no cambian el evento ni sus permisos en Google.',
         ]) list.append(el('li', '', line));
         how.append(list);

@@ -91,6 +91,6 @@ test('restoring Nous settings cannot select a saved model that the account can n
 });
 
 test('the filter field sits above the select and its metadata carries the lock', () => {
-    assert.match(html, /<input type="search" id="llm-model-filter" class="model-filter" hidden[^>]*oninput="filterModelOptions\(\)">\s*<select id="llm-model"/);
+    assert.match(html, /<input type="search" id="llm-model-filter" class="model-filter" hidden[^>]*oninput="filterModelOptions\(\)">\s*(<label class="model-free-only"[^\n]*<\/label>\s*)?<select id="llm-model"/);
     assert.match(source, /locked:\s+!!m\.locked,\s+lockReason: m\.lock_reason \|\| '',/);
 });

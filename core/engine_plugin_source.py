@@ -2,7 +2,7 @@
 
 The engine's own installer clones the plugin's repository with Git (a shallow, sparse checkout). A
 normal Windows PC has no Git for Windows, so Iris Store (``core.engine_plugins``) does this instead,
-only after «Aceptar» in the Windows box:
+only after «Instalar» in the Windows box:
 
 1. Download ``https://codeload.github.com/<owner>/<repo>/tar.gz/<sha>``: the archive GitHub builds
    with ``git archive`` at the catalog's 40-character pin. It is the same kind of archive the build

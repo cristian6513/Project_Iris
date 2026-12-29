@@ -37,7 +37,8 @@ No necesitas instalar Python, Git ni otro motor de IA. Si a Windows le falta Web
 componente gratuito de Microsoft, el instalador te lo dice y te ofrece la página oficial.
 
 **Lo único que necesitas tener es una cuenta o una clave de un proveedor de IA**, como
-ChatGPT, Nous Portal o Grok, o un modelo que ya funcione en tu equipo.
+Nous Portal, OpenRouter, ChatGPT o Grok, o un modelo que ya funcione en tu equipo. Nous Portal
+y OpenRouter tienen modelos gratuitos, con límites y una lista que cambia.
 
 ## Actualizar
 
@@ -188,9 +189,16 @@ comandos y rutas conservan el nombre técnico Hermes. La frase nativa
 
 ## Elegir proveedor
 
-El asistente destaca **ChatGPT**, **Nous Portal**
-y **Grok**. ChatGPT requiere acceso a Codex en la cuenta. Cada proveedor indica
-qué acceso admite. En **Más proveedores** puedes elegir otra ruta. **Cargar
+El asistente muestra primero **Nous Portal**, **OpenRouter**, **ChatGPT**
+y **Grok**. Nous Portal y OpenRouter llevan la etiqueta **Tiene modelos
+gratuitos**: tienen límites y la lista cambia. ChatGPT requiere acceso a Codex
+en la cuenta. Cada proveedor indica qué acceso admite.
+
+Los pasos son cuatro y una barra te dice siempre cuál falta: conecta tu cuenta
+(o pega tu clave), elige un modelo, pulsa **Guardar proveedor** y pulsa
+**Iniciar IRIS**. **Solo gratuitos** deja en la lista los modelos sin costo.
+
+En **Más proveedores** puedes elegir otra ruta. **Cargar
 modelos** consulta el catálogo. **Probar respuesta**, tras guardar el proveedor
 principal, envía una frase de prueba y puede usar parte de tu cuota.
 

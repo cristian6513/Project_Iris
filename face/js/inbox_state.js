@@ -235,7 +235,7 @@ export function sourceProblems(state) {
         out.push(state.sources.automation.message || 'No se pudieron leer los resultados de automatizaciones.');
     }
     if (state.sources.vision.status === 'unavailable') {
-        out.push(state.sources.vision.message || 'No se pudieron leer los avisos de Vision.');
+        out.push(state.sources.vision.message || 'No se pudieron leer los avisos de la cámara.');
     }
     if (state.sources.calendar?.status === 'unavailable') {
         out.push(state.sources.calendar.message || 'No se pudieron leer los avisos del calendario.');

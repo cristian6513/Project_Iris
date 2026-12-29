@@ -48,7 +48,7 @@ _IRIS_COMMANDS: tuple[dict[str, Any], ...] = (
     {"name": "camera", "description": "Abrir los controles de cámara de IRIS OS.", "category": "IRIS OS", "action": "camera"},
     {"name": "doctor", "description": "Abrir Diagnóstico.", "category": "IRIS OS", "action": "doctor"},
     {"name": "activity", "description": "Abrir el registro de actividad de Iris.", "category": "IRIS OS", "action": "activity"},
-    {"name": "missions", "description": "Abrir el tablero de misiones colaborativas.", "category": "IRIS OS", "action": "missions"},
+    {"name": "missions", "description": "Abrir el tablero de tareas.", "category": "IRIS OS", "action": "missions"},
     {"name": "routines", "description": "Abrir las tareas programadas.", "category": "IRIS OS", "action": "routines"},
     {"name": "chat", "description": "Volver al chat y enfocar el compositor.", "category": "IRIS OS", "action": "chat"},
 )
@@ -76,15 +76,15 @@ _DESCRIPTION_OVERRIDES = {
     "commands": "Explorar todos los comandos y skills disponibles.",
     "agents": "Abrir los agentes y tareas en ejecución.",
     "skills": "Abrir el catálogo de skills instaladas.",
-    "cron": "Abrir y administrar rutinas programadas.",
-    "kanban": "Abrir el tablero de misiones colaborativas.",
+    "cron": "Abrir y administrar tareas programadas.",
+    "kanban": "Abrir el tablero de tareas.",
     "tools": "Abrir las herramientas MCP conectadas.",
     "wake": "Controlar o consultar la escucha por voz.",
     "voice": "Abrir la configuración de voz.",
     "reasoning": "Cambiar el esfuerzo de razonamiento de IRIS.",
     "model": "Elegir el modelo de esta conversación o el predeterminado del motor de IA.",
     "status": "Mostrar el estado actual del motor de IA.",
-    "profile": "Mostrar el perfil activo y su directorio.",
+    "profile": "Mostrar el perfil activo y su carpeta.",
     "version": "Mostrar la versión instalada del motor de IA.",
 }
 
@@ -164,7 +164,7 @@ def _normalise_registry_row(raw: dict[str, Any], *, runtime_available: bool = Tr
     execution = "terminal"
     action = ""
     available = False
-    availability = "Solo terminal"
+    availability = "No disponible en IRIS"
     reason = "Este comando solo existe en la consola del motor de IA; IRIS OS todavía no puede ejecutarlo de forma segura."
     if name in _CLIENT_ACTIONS:
         execution = "client"

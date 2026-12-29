@@ -6,9 +6,11 @@ installed while Permisos does not allow them: ``plugin:*``), keeps Nous' hosted 
 blocks them (``apply_connectors_policy``) and, best effort, keeps Nous' free-tier guest off while
 the profile never chose (``keep_nous_guest_off``, Hermes 0.23+), the subagent cap of 250 steps
 and a skill index wide enough for Iris' own skills while the profile set neither
-(``keep_delegation_iteration_cap``, ``keep_skill_index_width``, Hermes 1.0+), and moves the places
+(``keep_delegation_iteration_cap``, ``keep_skill_index_width``, Hermes 1.0+), keeps the engine's
+install commands out of the AI's terminal (``keep_install_commands_off``), and moves the places
 that still name a Gemini model Google retired to Gemini 3.8 Flash (``keep_supported_gemini``).
-``--connectors-only`` runs just the connectors step, the cap, the index width and the Gemini step:
+``--connectors-only`` runs just the connectors step, the cap, the index width, the install commands
+and the Gemini step:
 Iris calls it before the gateway and Wake's ``hermes serve`` start. Every answer carries
 ``retired_models`` (``retired_models_report``) for Core's notice, and a refusal says ``why`` in one
 word (or an exception's class name) for Core's log: never text from the profile.
@@ -137,6 +139,48 @@ def keep_skill_index_width(config_path: Path, dependencies: list[Path]) -> None:
     if "index_desc_limit" not in (DEFAULT_CONFIG.get("skills") or {}):
         return  # Hermes 0.23 and older: a fixed width of 60.
     _write_unset_key(config_path, dependencies, "skills", "index_desc_limit", SKILL_INDEX_DESC_LIMIT)
+
+
+# The engine's own commands that install a skill, an MCP server or a plugin. IRIS installs them after
+# the person answers a Windows box (core.skill_installs, core.engine_plugins), so the AI may not run
+# these: ``approvals.deny`` stops them in its terminal in every approval mode. Neither the mode
+# (``approvals.mode``) nor the person's own terminal changes.
+INSTALL_COMMANDS_OFF = (
+    "*hermes* skills install *", "*hermes* skills snapshot import *", "*hermes* mcp add *",
+    "*hermes* plugins install *", "*hermes* plugins enable *", "*hermes* plugins pack install *",
+    "*npx* skills* add *",
+)
+
+
+def keep_install_commands_off(config_path: Path, dependencies: list[Path]) -> None:
+    """Keep ``INSTALL_COMMANDS_OFF`` in ``approvals.deny``, after the person's own rules (all kept).
+
+    Skipped for a managed key, an unexpected shape, an engine without that list, no config.yaml yet
+    and a config edited meanwhile (the next run tries again).
+    """
+    from hermes_cli import managed_scope
+    from hermes_cli.config import DEFAULT_CONFIG, atomic_config_write, is_managed, require_readable_config_before_write
+
+    if "deny" not in (DEFAULT_CONFIG.get("approvals") or {}):
+        return
+    if is_managed() or any(managed_scope.is_key_managed(name) for name in ("approvals", "approvals.deny")):
+        return
+    before = _hashes(dependencies)
+    if before[str(config_path)] is None:
+        return
+    raw = require_readable_config_before_write(config_path)
+    approvals = raw.get("approvals") or {}
+    rules = (approvals.get("deny") or []) if isinstance(approvals, dict) else None
+    if not isinstance(rules, list):
+        return
+    missing = [rule for rule in INSTALL_COMMANDS_OFF if rule not in rules]
+    if not missing:
+        return
+    replacement = copy.deepcopy(raw)
+    replacement["approvals"] = {**approvals, "deny": [*rules, *missing]}
+    if _hashes(dependencies) != before:
+        return
+    atomic_config_write(config_path, replacement)
 
 
 # ── Gemini models Google retired (owner decision 2026-12-09) ──
@@ -426,7 +470,7 @@ def retired_models_report(home: Path) -> dict:
 def keep_engine_defaults(config_path: Path, dependencies: list[Path]) -> None:
     """Iris' defaults for keys the profile never set; each step on its own, never raising."""
     for step in (keep_nous_guest_off, keep_delegation_iteration_cap, keep_skill_index_width,
-                 keep_supported_gemini):
+                 keep_install_commands_off, keep_supported_gemini):
         try:
             step(config_path, dependencies)
         except Exception:
@@ -881,12 +925,14 @@ def _profile_files(home: Path) -> tuple[Path, Path, list[Path]]:
 def connectors_only(wanted: list[str]) -> dict:
     """``apply_connectors_policy``: Iris runs it before the gateway and Wake start.
 
-    The subagent cap, the skill index width and the retired Gemini switch ride along, best effort,
+    The subagent cap, the skill index width, the install commands the AI may not run and the retired
+    Gemini switch ride along, best effort,
     so a task started from a channel or a scheduled job before the first Iris chat gets them too. (``nous.guest`` has its
     own start step: ``wizard.hermes_config.ensure_nous_guest_default``.)
     """
     config_path, ledger, dependencies = _profile_files(Path(os.environ["HERMES_HOME"]).resolve())
-    for step in (keep_delegation_iteration_cap, keep_skill_index_width, keep_supported_gemini):
+    for step in (keep_delegation_iteration_cap, keep_skill_index_width, keep_install_commands_off,
+                 keep_supported_gemini):
         try:
             step(config_path, dependencies)
         except Exception:

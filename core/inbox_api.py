@@ -131,7 +131,7 @@ class InboxService:
                 sources["vision"] = {"status": "ok", "message": "", "revision": revision}
             except Exception as exc:  # Vision's own view reports its problem; here it is only "unavailable"
                 logger.warning("Inbox: Vision notices unavailable: %s", exc)
-                sources["vision"] = {"status": "unavailable", "message": "No se pudieron leer los avisos de Vision."}
+                sources["vision"] = {"status": "unavailable", "message": "No se pudieron leer los avisos de la cámara."}
         if self._calendar is not None:
             try:
                 runtime = self._calendar_runtime()
@@ -250,7 +250,7 @@ class InboxService:
         profile, _, source_id = rest.partition(":")
         if origin == "vision":
             raise HTTPException(status_code=409, detail={
-                "code": "vision_actions", "message": "Este aviso se gestiona en la vista Vision."})
+                "code": "vision_actions", "message": "Este aviso se maneja en la pestaña Visión."})
         if (origin not in ("automation", "calendar", "gmail", "meeting", "background", "app", "system", "cron")
                 or profile != INBOX_PROFILE
                 or not re.fullmatch(r"[0-9a-f]{32}", source_id)):

@@ -48,7 +48,7 @@ def make_zip(entries, folder='demo/'):
 def app(home):
     server = FastAPI()
     server.include_router(create_desktop_widgets_router(lambda: home, installed=lambda: installed_catalog(home)))
-    # The person's «Aceptar» in the Windows dialog (audit H07); tests/test_install_confirmation.py covers «Cancelar».
+    # The person's «Instalar» in the Windows dialog (audit H07); tests/test_install_confirmation.py covers «No».
     yes = InstallConfirmation(show=lambda title, text, stop: True)
     server.include_router(create_app_packages_router(lambda: home, bundled_ids=APP_IDS, icon_names=ICON_NAMES, forget_app=forget_app,
                                                      confirmation=yes))

@@ -34,6 +34,11 @@ export const OS_ICON_PATHS = Object.freeze({
     download: '<path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/>',
     notes: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h6"/>',
     close: '<path d="M6 6l12 12M18 6 6 18"/>',
+    // The buttons of a window: minimize, dock to one side, maximize and go back to its size.
+    minimize: '<path d="M6 17.5h12"/>',
+    dock: '<rect x="4" y="5" width="16" height="14" rx="2"/><path d="M13.5 5v14"/>',
+    maximize: '<rect x="5" y="5" width="14" height="14" rx="2"/>',
+    restore: '<rect x="4.5" y="8.5" width="11" height="11" rx="2"/><path d="M8.5 5.5h9a2 2 0 0 1 2 2v9"/>',
     chevron: '<path d="m9 6 6 6-6 6"/>',
     warning: '<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/>',
     trash: '<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/>',

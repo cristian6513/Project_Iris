@@ -69,7 +69,7 @@ def platform_support(
                 "status": "best_effort",
                 "tier": "Tier 2",
                 "label": "Android/Termux con soporte limitado",
-                "detail": "Hermes mantiene Android/Termux ARM64 como Tier 2; algunas funciones no están disponibles.",
+                "detail": "El motor de IA solo admite Android/Termux de forma limitada; algunas funciones no están disponibles.",
                 "system": "Android/Termux",
                 "architecture": normalized_arch,
                 "supported": False,
@@ -78,7 +78,7 @@ def platform_support(
             "status": "unsupported",
             "tier": "No compatible",
             "label": "Android/Termux no compatible",
-            "detail": "Hermes sólo publica soporte Tier 2 para Android/Termux sobre ARM64.",
+            "detail": "El motor de IA solo admite Android/Termux sobre ARM64, y de forma limitada.",
             "system": "Android/Termux",
             "architecture": normalized_arch or "desconocida",
             "supported": False,
@@ -88,7 +88,7 @@ def platform_support(
             "status": "best_effort",
             "tier": "Tier 2",
             "label": "Nix con soporte limitado",
-            "detail": "Hermes mantiene Nix, NixOS y entornos Nix como Tier 2; las actualizaciones pueden romperse.",
+            "detail": "El motor de IA solo admite Nix y NixOS de forma limitada; una actualización puede romperlo.",
             "system": system_name or platform.system(),
             "architecture": normalized_arch or "desconocida",
             "supported": False,
@@ -99,7 +99,7 @@ def platform_support(
             "status": "supported",
             "tier": "Tier 1",
             "label": "Windows compatible",
-            "detail": "Hermes admite Windows 10/11 en x64 y ARM64 mediante su instalador nativo oficial; algunas funciones tienen límites de plataforma.",
+            "detail": "Tu Windows es compatible con IRIS y con su motor de IA.",
             "system": system_name or platform.system(),
             "architecture": normalized_arch,
             "supported": True,
@@ -109,7 +109,7 @@ def platform_support(
             "status": "supported",
             "tier": "Tier 1",
             "label": "Linux/WSL compatible",
-            "detail": "Hermes admite Linux y WSL2 en x64 y ARM64.",
+            "detail": "El motor de IA admite Linux y WSL2 en x64 y ARM64.",
             "system": system_name or platform.system(),
             "architecture": normalized_arch,
             "supported": True,
@@ -119,7 +119,7 @@ def platform_support(
             "status": "supported",
             "tier": "Tier 1",
             "label": "macOS Apple Silicon compatible",
-            "detail": "Hermes admite macOS sobre Apple Silicon.",
+            "detail": "El motor de IA admite macOS sobre Apple Silicon.",
             "system": system_name or platform.system(),
             "architecture": normalized_arch,
             "supported": True,
@@ -129,7 +129,7 @@ def platform_support(
             "status": "best_effort",
             "tier": "Best effort",
             "label": "Plataforma con soporte limitado",
-            "detail": "Esta combinación no forma parte de la matriz principal de Hermes; puede funcionar, pero IRIS no puede garantizar todas las funciones.",
+            "detail": "El motor de IA no se prueba en este sistema; puede funcionar, pero IRIS no puede garantizar todas las funciones.",
             "system": system_name or platform.system(),
             "architecture": normalized_arch or "desconocida",
             "supported": False,
@@ -138,7 +138,7 @@ def platform_support(
         "status": "unsupported",
         "tier": "No compatible",
         "label": "Plataforma no compatible",
-        "detail": "Hermes no publica soporte para esta combinación de sistema y arquitectura.",
+        "detail": "El motor de IA no admite esta combinación de sistema y procesador.",
         "system": system_name or platform.system(),
         "architecture": normalized_arch or "desconocida",
         "supported": False,
@@ -182,9 +182,9 @@ def hermes_compatibility(
     )
     platform_recommendation = ""
     if platform_status == "warning":
-        platform_recommendation = "Usa una plataforma Tier 1 de Hermes antes de habilitar automatizaciones críticas."
+        platform_recommendation = "No le confíes automatizaciones importantes en este sistema."
     elif platform_status == "error":
-        platform_recommendation = "Instala Hermes en Windows 10/11, Linux/WSL2 o macOS Apple Silicon compatibles."
+        platform_recommendation = "Usa IRIS en Windows 10 u 11."
     checks.append(_check(
         "iris_platform",
         "Plataforma",
@@ -199,15 +199,15 @@ def hermes_compatibility(
     layout_ok = bool(cli and repo.exists())
     layout_recommendation = ""
     if not cli:
-        layout_recommendation = "Instala o repara Hermes desde el asistente de IRIS; luego vuelve a ejecutar el diagnóstico."
+        layout_recommendation = "Vuelve a instalar IRIS OS con su instalador: tus datos se conservan."
     elif not repo.exists():
-        layout_recommendation = "El lanzador existe, pero IRIS no localiza su instalación administrada. Repara Hermes antes de actualizarlo."
+        layout_recommendation = "Falta parte del motor de IA. Vuelve a instalar IRIS OS con su instalador: tus datos se conservan."
     checks.append(_check(
         "iris_install_layout",
-        "Instalación administrada",
+        "Instalación completa",
         "ok" if layout_ok else "error",
-        "Lanzador y repositorio local detectados." if layout_ok else (
-            "No se encontró el lanzador de Hermes." if not cli else "La instalación de Hermes parece incompleta."
+        "El motor de IA está completo en este equipo." if layout_ok else (
+            "No se encontró el motor de IA." if not cli else "La instalación del motor de IA parece incompleta."
         ),
         recommendation=layout_recommendation,
         meta={
@@ -230,35 +230,39 @@ def hermes_compatibility(
     version = parse_hermes_version(version_text)
     if not cli:
         version_status = "error"
-        version_summary = "No hay versión que comprobar porque Hermes no está instalado."
-        version_recommendation = "Instala Hermes antes de habilitar el runtime de IRIS."
+        version_summary = "No hay versión que comprobar: falta el motor de IA."
+        version_recommendation = "Vuelve a instalar IRIS OS con su instalador: tus datos se conservan."
+    elif version_probe.get("timed_out"):
+        version_status = "info"  # A busy PC says nothing about the installation.
+        version_summary = "El motor de IA tardó en decir su versión."
+        version_recommendation = ""
     elif not version_probe.get("success"):
         version_status = "error"
-        version_summary = "IRIS localizó Hermes, pero el comando de versión no pudo ejecutarse."
-        version_recommendation = "Repara Hermes: un lanzador roto no es una instalación segura para IRIS."
+        version_summary = "El motor de IA está instalado, pero no pudo decir su versión."
+        version_recommendation = "Vuelve a instalar IRIS OS con su instalador: tus datos se conservan."
     elif not version:
         version_status = "warning"
-        version_summary = "Hermes respondió, pero no expuso una versión semántica reconocible."
-        version_recommendation = "Actualiza Hermes y vuelve a comprobar la compatibilidad."
+        version_summary = "El motor de IA respondió, pero IRIS no reconoce su versión."
+        version_recommendation = "Actualiza IRIS OS y vuelve a comprobarlo."
     elif version < IRIS_MIN_HERMES_VERSION:
         version_status = "warning"
         version_summary = (
-            f"Hermes {format_version(version)} funciona en modo de compatibilidad parcial; "
-            f"IRIS valida completamente desde {IRIS_MIN_HERMES_VERSION_TEXT}."
+            f"El motor de IA {format_version(version)} funciona con límites; "
+            f"IRIS lo admite por completo desde la {IRIS_MIN_HERMES_VERSION_TEXT}."
         )
-        version_recommendation = "Actualiza Hermes para habilitar las APIs modernas de capabilities y runs."
+        version_recommendation = "Actualiza IRIS OS para tener todas las funciones."
     elif version[:2] not in IRIS_VALIDATED_HERMES_SERIES:
         version_status = "warning"
         version_summary = (
-            f"Hermes {format_version(version)} cumple el mínimo, pero está fuera de la "
-            f"familia validada por IRIS ({IRIS_VALIDATED_HERMES_VERSION})."
+            f"El motor de IA {format_version(version)} cumple el mínimo, pero IRIS no se probó con él "
+            f"(probado con {IRIS_VALIDATED_HERMES_VERSION})."
         )
-        version_recommendation = "Comprueba las capacidades en tiempo de ejecución antes de habilitar automatizaciones críticas."
+        version_recommendation = "Prueba tus automatizaciones antes de confiar en ellas."
     else:
         version_status = "ok"
         version_summary = (
-            f"Hermes {format_version(version)} cumple el mínimo de IRIS "
-            f"({IRIS_MIN_HERMES_VERSION_TEXT}; validado con {IRIS_VALIDATED_HERMES_VERSION})."
+            f"El motor de IA {format_version(version)} es compatible con IRIS "
+            f"(mínimo {IRIS_MIN_HERMES_VERSION_TEXT}; probado con {IRIS_VALIDATED_HERMES_VERSION})."
         )
         version_recommendation = ""
     checks.append(_check(
@@ -278,12 +282,12 @@ def hermes_compatibility(
         recommendations.append(version_recommendation)
 
     config_status = "ok" if config.exists() else "warning"
-    config_recommendation = "" if config.exists() else "Completa la selección de proveedor/modelo en IRIS antes de iniciar el gateway."
+    config_recommendation = "" if config.exists() else "Elige tu IA en Configuración."
     checks.append(_check(
         "iris_hermes_config",
-        "Configuración base",
+        "Configuración de la IA",
         config_status,
-        "config.yaml detectado." if config.exists() else "Aún no hay config.yaml; es normal antes de terminar el setup.",
+        "Tu elección de IA está guardada." if config.exists() else "Todavía no elegiste tu IA; es normal antes de terminar la configuración.",
         recommendation=config_recommendation,
         meta={"path": str(config), "exists": config.exists()},
     ))
@@ -301,13 +305,16 @@ def hermes_compatibility(
     label = {
         "ready": "Compatible con IRIS",
         "warning": "Compatible con límites",
-        "error": "Hermes requiere atención",
+        "error": "El motor de IA necesita atención",
     }[overall]
     headline = {
-        "ready": "La base local de Hermes cumple la política de compatibilidad de IRIS.",
-        "warning": "IRIS puede continuar, pero algunas superficies avanzadas se degradarán o necesitarán actualización.",
-        "error": "IRIS no debería habilitar automatizaciones hasta reparar o instalar Hermes.",
+        "ready": "El motor de IA de este equipo es compatible con IRIS.",
+        "warning": "IRIS puede seguir, pero algunas funciones avanzadas pueden fallar o pedir una actualización.",
+        "error": "IRIS no puede trabajar bien hasta que se repare su motor de IA.",
     }[overall]
+    if overall == "ready" and version_probe.get("timed_out"):
+        label = "Compatibilidad sin confirmar"
+        headline = "El motor de IA tardó en decir su versión. Pulsa «Actualizar» en un momento."
     return {
         "success": overall != "error",
         "overall_status": overall,

@@ -88,6 +88,7 @@ def test_the_nightly_job_runs_what_ci_skips_and_a_skip_fails_it() -> None:
     for name in ("tests/js/os_window_focus.test.mjs", "tests/js/pagina_iris_demo_browser.test.mjs",
                  "tests/js/pagina_iris_interactions.test.mjs", "tests/test_avatar_archives.py",
                  "tests/test_engine_contract.py", "tests/test_engine_skill_policy.py",
+                 "tests/test_engine_skill_installs.py",
                  "tests/test_hermes_microphone_release.py",
                  "tests/test_google_worker.py", "tests/test_google_worker_review.py"):
         assert name in workflow and (ROOT / name).is_file(), name

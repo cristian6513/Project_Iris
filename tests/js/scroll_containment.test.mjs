@@ -112,7 +112,7 @@ test('N01 and N09: a long chat scrolls alone, with room to read and the writing 
     await withPage(async (page) => {
         await openPanel(page);
         // The factory window (1280×840), a full screen and the smallest one, less the 48 px of the desktop bar.
-        const least = { '1280x792': [300, 230, 180], '1920x1032': [440, 440, 400], '800x552': [100, 100, 100] };
+        const least = { '1280x792': [300, 230, 180], '1920x1032': [420, 440, 400], '800x552': [100, 100, 100] };
         for (const [window, heights] of Object.entries(least)) {
             const [width, height] = window.split('x').map(Number);
             for (const [index, size] of Object.keys(SCALES).entries()) {

@@ -57,7 +57,7 @@ Reason = Literal[
     "activity_meeting",
 ]
 REASON_TEXT = {
-    "notifications_muted": "Silenciaste temporalmente las nuevas sugerencias de Vision.",
+    "notifications_muted": "Silenciaste por un rato las sugerencias.",
     "notification_snoozed": "Pospusiste un aviso de este tipo; se espera antes de sugerir otro.",
     "notification_kind_disabled": (
         "Desactivaste este tipo de sugerencia; puedes volver a habilitarlo."
@@ -70,7 +70,7 @@ REASON_TEXT = {
     "stabilizing": "Esperando una señal de presencia estable.",
     "low_confidence": "La señal no tiene confianza suficiente para esta evaluación.",
     "absent": "Ausencia observada; el tiempo de presencia está detenido.",
-    "disabled": "Vision Assistant está desactivado.",
+    "disabled": "El asistente de visión está apagado.",
     "paused": "La observación está pausada.",
     "camera_released": "La cámara dejó de aportar señales; el tiempo está detenido.",
     "signal_gap": "Faltan señales recientes; ese intervalo no se cuenta.",

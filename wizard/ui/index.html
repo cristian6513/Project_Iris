@@ -7,7 +7,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=JetBrains+Mono:wght@300;400;500&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="wizard.css?v=57">
+    <link rel="stylesheet" href="wizard.css?v=58">
     <link rel="stylesheet" href="/ui/messaging.css?v=4">
     <link rel="stylesheet" href="/shared/iris_dialog.css?v=6">
     <link rel="stylesheet" href="/shared/text_size.css?v=2">
@@ -546,6 +546,7 @@
                 <div id="llm-model-section" class="api-key-field" style="display:none; margin-top:12px">
                     <label for="llm-model"><strong><wz-icon>🧪</wz-icon> Modelo</strong> <span class="dim">Selecciona el modelo de IA</span></label>
                     <input type="search" id="llm-model-filter" class="model-filter" hidden autocomplete="off" aria-label="Buscar modelo" oninput="filterModelOptions()">
+                    <label class="model-free-only" hidden><input type="checkbox" id="llm-free-only" onchange="filterModelOptions()"> Solo gratuitos</label>
                     <select id="llm-model" class="model-select">
                         <option value="__custom__">Otro modelo (escribir manualmente)</option>
                     </select>
@@ -572,6 +573,11 @@
                 </div>
 
                 <div class="llm-editor-actions">
+                    <!-- What is left to do. Stays in sight with the button (llm_setup.js, guide). -->
+                    <div id="llm-guide" class="llm-guide" hidden>
+                        <ol id="llm-guide-steps" aria-label="Pasos para configurar tu IA"></ol>
+                        <p id="llm-next" role="status"></p>
+                    </div>
                     <button class="btn-primary btn-sm" id="btn-save-llm" type="button" onclick="saveLlmProvider()">Guardar proveedor</button>
                     <button class="btn-primary btn-sm btn-outline" id="btn-cancel-llm" type="button" onclick="cancelLlmEdit()" hidden>Cancelar</button>
                     <span id="llm-save-status" class="llm-save-status" role="status"></span>
@@ -1040,6 +1046,7 @@
                         <option value="s2-pro">S2 Pro · de pago</option>
                     </select>
                     <p class="dim">Las tarifas y la disponibilidad dependen de Fish. Elegir una opción de pago puede consumir saldo al escuchar o usar la voz.</p>
+                    <p class="dim" id="fish-audio-use-note">Con el plan gratis de Fish, el audio es solo para uso personal. Para uso comercial necesitas uno de pago.</p>
                     <label for="fish-audio-query">Buscar en las voces de Fish Audio</label>
                     <div class="key-row">
                         <input type="search" id="fish-audio-query" placeholder="Nombre de la voz (opcional)" maxlength="80" style="min-width:0;" onkeydown="if (event.key === 'Enter') { event.preventDefault(); searchFishAudioVoices(); }">
@@ -1364,15 +1371,15 @@
     </dialog>
 
     <script src="/ui/provider_auth.js?v=2"></script>
-    <script src="/ui/provider_login_ui.js?v=9"></script>
+    <script src="/ui/provider_login_ui.js?v=10"></script>
     <script src="/ui/wizard_runtime.js?v=9"></script>
-    <script src="/ui/llm_setup.js?v=4"></script>
-    <script src="/ui/provider_catalog_ui.js?v=5"></script>
+    <script src="/ui/llm_setup.js?v=5"></script>
+    <script src="/ui/provider_catalog_ui.js?v=6"></script>
     <script src="/ui/messaging.js?v=9"></script>
     <script type="module" src="/shared/iris_dialog.js?v=9"></script>
     <script type="module" src="/ui/wizard_icons.js?v=4"></script>
     <script type="module" src="/ui/help_tips.js?v=1"></script>
     <script type="module" src="/ui/text_size_setting.js?v=2"></script>
-    <script src="/ui/wizard.js?v=100"></script>
+    <script src="/ui/wizard.js?v=101"></script>
 </body>
 </html>

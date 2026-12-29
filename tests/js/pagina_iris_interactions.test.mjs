@@ -511,13 +511,13 @@ test('W07: the tiles under IRIS\'s card open their apps and hide only where they
     const { page } = await freshPage(t, { viewport: { width: 1440, height: 900 } });
     await interactive(page);
     const tiles = page.locator('.home-tiles button');
-    assert.deepEqual(await tiles.allTextContents(), ['Estado', 'Preguntas', 'Arquitectura', 'Historia']);
+    assert.deepEqual(await tiles.allTextContents(), ['Estado', 'Preguntas', 'Juegos', 'Historia']);
     const card = await page.locator('.profile').boundingBox();
     const grid = await page.locator('.home-tiles').boundingBox();
     assert.ok(grid.y >= card.y + card.height, `the tiles sit under the card: ${JSON.stringify({ card, grid })}`);
     // Windows open over the desktop: each one is minimized once it has opened.
     await page.locator('.os-window[data-app="que-es"] [data-act="min"]').click();
-    for (const id of ['estado', 'preguntas', 'arquitectura', 'historia']) {
+    for (const id of ['estado', 'preguntas', 'juegos', 'historia']) {
         const window = await openApp(page, id);
         await window.locator('[data-act="min"]').click();
         await window.waitFor({ state: 'hidden' });

@@ -90,7 +90,8 @@ test('an older or nonconsenting Core enables only Iris inactivity; the other sou
     });
     assert.match(sourceView('iris_idle', state).help, /No teclear puede ser leer/);
     assert.equal(sourceView('desktop_idle', state).ready, false);
-    assert.match(sourceView('observed_absence', state).help, /F03/);
+    assert.match(sourceView('observed_absence', state).help, /Todavía no disponible/);
+    for (const id of ['desktop_idle', 'observed_absence']) assert.doesNotMatch(sourceView(id, state).help, /F0\d/, 'no internal codes');
     const closed = normalizeAutomations(payload({ sources: { iris_idle: { status: 'unknown', reason: 'iris_closed' } } }));
     assert.match(sourceView('iris_idle', closed).now, /sin observar/);
 });

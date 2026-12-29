@@ -1521,12 +1521,21 @@ body.drag-hover::after {
 }
 
 /* ============================================
-   Memory Panel Modal — 🧠 button + overlay
-   Lets the user manage what IRIS remembers.
-   Wired by face/js/memory_panel.js
+   Memoria de IRIS (#memory-modal) and Skills (#skills-modal): one window over everything.
+   Same look and theme colours as the Centro de control, from where Memoria opens.
+   Wired by face/js/memory_panel.js and face/js/skills_panel.js
    ============================================ */
 
 .memory-modal {
+    --iris-os-accent: var(--iris-theme-accent, #73f7ff);
+    --iris-os-accent-2: var(--iris-theme-accent-2, #ff74d4);
+    --iris-ready-color: var(--iris-theme-ready, #5cffad);
+    --memory-text: rgba(240, 249, 255, 0.96);
+    --memory-soft: rgba(225, 238, 248, 0.74);
+    --memory-line: color-mix(in srgb, var(--iris-os-accent) 20%, transparent);
+    --memory-field: rgba(1, 7, 15, 0.62);
+    --memory-wait: #ffd77a;
+    --memory-error: #ff9aad;
     position: fixed;
     inset: 0;
     z-index: 1000;
@@ -1534,6 +1543,7 @@ body.drag-hover::after {
     align-items: center;
     justify-content: center;
     pointer-events: auto;
+    color-scheme: dark;
 }
 .memory-modal.hidden {
     display: none;
@@ -1542,31 +1552,38 @@ body.drag-hover::after {
 .memory-backdrop {
     position: absolute;
     inset: 0;
-    background: rgba(2, 2, 8, 0.78);
+    background: rgba(2, 2, 8, 0.72);
     backdrop-filter: blur(6px);
 }
 
+/* The list gives its height first. When not even that is enough (large text in a small window) the
+   whole window scrolls and its buttons stay in sight: nothing is cut. */
 .memory-panel {
     position: relative;
-    width: min(820px, 92vw);
-    max-height: 86vh;
+    width: min(calc(820px * var(--iris-text-scale, 1)), 94vw);
+    max-height: 92vh;
     display: flex;
     flex-direction: column;
-    background: var(--iris-dark-surface);
-    border: 1px solid var(--glass-border-bright);
-    border-radius: 16px;
-    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(212, 160, 23, 0.05);
-    color: #f0f0f4;
-    font-family: var(--iris-ui-font, 'Outfit', system-ui, sans-serif);
-    overflow: hidden;
+    background:
+        radial-gradient(circle at 12% 0%, color-mix(in srgb, var(--iris-os-accent) 9%, transparent), transparent 42%),
+        linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0.008)),
+        rgb(4, 10, 20);
+    border: 1px solid var(--memory-line);
+    border-radius: 22px;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    color: var(--memory-text);
+    font-family: var(--iris-ui-font, IrisOutfit, system-ui, sans-serif);
+    overflow: hidden auto;
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--iris-os-accent) 34%, transparent) transparent;
 }
+.memory-panel > * { flex: none; }
 
 .memory-header {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 18px 22px 14px;
-    border-bottom: 1px solid rgba(212, 160, 23, 0.14);
+    padding: 16px 20px 12px;
 }
 .memory-title {
     display: flex;
@@ -1574,150 +1591,127 @@ body.drag-hover::after {
     gap: 12px;
 }
 .memory-title h2 {
-    font-family: var(--iris-ui-title-font, 'Syne', sans-serif);
+    font-family: var(--iris-ui-title-font, IrisSyne, system-ui, sans-serif);
     font-size: 18px;
     font-weight: 700;
     letter-spacing: 0.02em;
-    color: var(--iris-gold);
+    color: var(--memory-text);
     margin: 0;
 }
 .memory-icon {
-    font-size: 22px;
-    filter: drop-shadow(0 0 8px var(--iris-gold-glow));
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    border: 1px solid var(--memory-line);
+    border-radius: 11px;
+    background: color-mix(in srgb, var(--iris-os-accent) 10%, transparent);
+    color: var(--iris-os-accent);
 }
+.memory-icon svg { width: 20px; height: 20px; }
 .memory-close {
+    display: grid;
+    place-items: center;
     background: transparent;
     border: 1px solid rgba(255, 255, 255, 0.15);
-    color: #ddd;
-    width: 30px;
-    height: 30px;
-    border-radius: 8px;
+    color: var(--memory-soft);
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border-radius: 10px;
     cursor: pointer;
-    font-size: 18px;
-    line-height: 1;
-    transition: all 0.15s;
+    transition: background 0.15s, border-color 0.15s, color 0.15s;
 }
+.memory-close svg { width: 16px; height: 16px; }
 .memory-close:hover {
-    background: rgba(255, 80, 80, 0.18);
-    border-color: rgba(255, 80, 80, 0.5);
+    border-color: color-mix(in srgb, var(--memory-error) 55%, transparent);
+    background: color-mix(in srgb, var(--memory-error) 16%, transparent);
     color: #fff;
 }
+.memory-modal :is(button, input, select):focus-visible { outline: 2px solid var(--iris-os-accent); outline-offset: 2px; }
 
 .memory-stats {
-    padding: 8px 22px;
+    padding: 0 20px 10px;
     font-size: 12px;
-    color: rgba(255, 255, 255, 0.55);
-    background: rgba(255, 255, 255, 0.02);
-    border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+    color: var(--memory-soft);
 }
+.memory-stats[data-tone="ready"] { color: var(--iris-ready-color); }
+.memory-stats[data-tone="error"] { color: var(--memory-error); }
 
 .memory-filters {
     display: flex;
     flex-wrap: wrap;
     gap: 10px;
-    padding: 14px 22px;
+    padding: 12px 20px;
     align-items: center;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+    border-top: 1px solid var(--memory-line);
+    border-bottom: 1px solid var(--memory-line);
 }
 .memory-input {
-    background: rgba(255, 255, 255, 0.04);
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    color: #eee;
+    background: var(--memory-field);
+    border: 1px solid var(--memory-line);
+    color: var(--memory-text);
     padding: 8px 12px;
-    border-radius: 8px;
+    border-radius: 10px;
     font-size: 13px;
     font-family: inherit;
-    outline: none;
-    transition: border-color 0.15s, background 0.15s;
+    transition: border-color 0.15s;
 }
-.memory-input:focus {
-    border-color: var(--iris-gold);
-    background: rgba(212, 160, 23, 0.06);
-}
-/* Native <option> elements ignore most page CSS — they're rendered by
-   the OS in <select> popups. Setting an explicit solid background +
-   color on both <select> and <option> is the only reliable way to
-   keep them readable in dark mode (otherwise Windows / Chromium
-   render white-on-white when the parent has a translucent bg). */
-select.memory-input {
-    background-color: var(--iris-dark-elevated);
-    color: #eee;
-    appearance: none;
-    -webkit-appearance: none;
-    background-image: linear-gradient(45deg, transparent 50%, var(--iris-gold) 50%),
-                      linear-gradient(135deg, var(--iris-gold) 50%, transparent 50%);
-    background-position: calc(100% - 14px) 50%, calc(100% - 9px) 50%;
-    background-size: 5px 5px, 5px 5px;
-    background-repeat: no-repeat;
-    padding-right: 28px;
-}
+.memory-input::placeholder { color: rgba(225, 238, 248, 0.6); }
+.memory-input:hover, .memory-input:focus { border-color: color-mix(in srgb, var(--iris-os-accent) 55%, transparent); }
+/* Windows draws the open list: it needs its own solid colours to be readable. */
 select.memory-input option {
-    background-color: var(--iris-dark-elevated);
-    color: #eee;
+    background-color: #07101d;
+    color: #eef7ff;
 }
-select.memory-input option:checked,
-select.memory-input option:hover {
-    background-color: var(--iris-gold);
-    color: #1a1408;
-}
-#memory-search {
+#memory-search, #skills-search {
     flex: 1;
     min-width: 180px;
 }
 .memory-checkbox {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 8px;
     font-size: 12px;
-    color: rgba(255, 255, 255, 0.65);
+    color: var(--memory-soft);
     cursor: pointer;
     user-select: none;
 }
-.memory-checkbox input {
-    accent-color: var(--iris-gold);
-}
 
 .memory-list {
-    flex: 1;
+    flex: 1 1 260px;
     overflow-y: auto;
-    padding: 8px 22px 0;
-    min-height: 240px;
-    max-height: 50vh;
-}
-.memory-list::-webkit-scrollbar {
-    width: 8px;
-}
-.memory-list::-webkit-scrollbar-thumb {
-    background: rgba(212, 160, 23, 0.25);
-    border-radius: 4px;
+    padding: 8px 20px 0;
+    min-height: 130px;
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--iris-os-accent) 34%, transparent) transparent;
 }
 .memory-empty {
     text-align: center;
-    color: rgba(255, 255, 255, 0.49);
-    padding: 40px 12px;
-    font-style: italic;
+    color: var(--memory-soft);
+    padding: 36px 12px;
 }
 
 .memory-turn {
     display: flex;
-    gap: 10px;
+    gap: 12px;
+    margin-bottom: 6px;
     padding: 10px 12px;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.06);
     cursor: pointer;
-    transition: background 0.12s;
-    border-radius: 8px;
+    transition: background 0.12s, border-color 0.12s;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.018);
 }
 .memory-turn:hover {
-    background: rgba(212, 160, 23, 0.04);
+    border-color: var(--memory-line);
 }
 .memory-turn.selected {
-    background: rgba(212, 160, 23, 0.1);
-    border-bottom-color: rgba(212, 160, 23, 0.2);
+    background: color-mix(in srgb, var(--iris-os-accent) 11%, transparent);
+    border-color: color-mix(in srgb, var(--iris-os-accent) 42%, transparent);
 }
 .memory-turn input[type="checkbox"] {
-    accent-color: var(--iris-gold);
-    margin-top: 4px;
-    flex-shrink: 0;
+    margin-top: 2px;
 }
 .memory-turn-body {
     flex: 1;
@@ -1725,123 +1719,105 @@ select.memory-input option:hover {
 }
 .memory-turn-meta {
     font-size: 11px;
-    color: rgba(255, 255, 255, 0.49);
+    color: rgba(225, 238, 248, 0.62);
     margin-bottom: 4px;
     display: flex;
-    gap: 10px;
+    flex-wrap: wrap;
+    gap: 2px 10px;
 }
 .memory-turn-role {
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
+    font-weight: 700;
 }
-.memory-turn-role.role-user    { color: var(--iris-blue); }
-.memory-turn-role.role-IRIS   { color: var(--iris-gold); }
-.memory-turn-role.role-system  { color: #aa88ff; }
+.memory-turn-role.role-user    { color: var(--iris-os-accent); }
+.memory-turn-role:is(.role-alice, .role-iris) { color: var(--iris-os-accent-2); }
 .memory-turn-content {
     font-size: 13px;
     line-height: 1.45;
-    color: #e0e0e6;
+    color: var(--memory-text);
     overflow-wrap: anywhere;
 }
 
 .memory-selection-bar {
     display: flex;
     align-items: center;
-    gap: 14px;
-    padding: 10px 22px;
-    background: rgba(255, 255, 255, 0.02);
-    border-top: 1px solid rgba(255, 255, 255, 0.04);
+    gap: 6px 14px;
+    padding: 10px 20px;
+    border-top: 1px solid var(--memory-line);
     font-size: 12px;
-    color: rgba(255, 255, 255, 0.65);
+    color: var(--memory-soft);
     flex-wrap: wrap;
 }
 .memory-tokens {
-    color: var(--iris-gold);
+    color: var(--iris-os-accent);
     font-weight: 600;
-    font-variant-numeric: tabular-nums;
 }
 .memory-tokens.warn {
-    color: #f0a050;
+    color: var(--memory-wait);
 }
 .memory-tokens.danger {
-    color: #ff6464;
+    color: var(--memory-error);
 }
 .memory-btn-link {
     background: none;
     border: none;
-    color: var(--iris-blue);
+    color: var(--iris-os-accent);
     font-size: 12px;
     cursor: pointer;
     padding: 0;
     font-family: inherit;
     text-decoration: underline;
-    text-decoration-color: rgba(168, 216, 234, 0.3);
-    transition: color 0.15s;
+    text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
+    text-underline-offset: 3px;
 }
 .memory-btn-link:hover {
-    color: #c5e8f7;
+    color: #fff;
 }
 
 .memory-footer {
+    position: sticky;
+    bottom: 0;
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
-    padding: 14px 22px;
-    border-top: 1px solid rgba(212, 160, 23, 0.14);
-    background: rgba(0, 0, 0, 0.2);
+    padding: 12px 20px 16px;
+    border-top: 1px solid var(--memory-line);
+    background: rgb(4, 10, 20);
 }
 .memory-btn {
+    --memory-btn: var(--iris-os-accent);
     padding: 9px 14px;
-    border-radius: 8px;
+    border-radius: 10px;
     font-size: 13px;
+    font-weight: 600;
     font-family: inherit;
     cursor: pointer;
-    transition: all 0.15s;
-    border: 1px solid transparent;
+    transition: background 0.15s, border-color 0.15s;
+    border: 1px solid color-mix(in srgb, var(--memory-btn) 36%, transparent);
+    background: color-mix(in srgb, var(--memory-btn) 9%, transparent);
+    color: color-mix(in srgb, var(--memory-btn) 72%, white);
+}
+.memory-btn:hover:not(:disabled) {
+    border-color: color-mix(in srgb, var(--memory-btn) 62%, transparent);
+    background: color-mix(in srgb, var(--memory-btn) 20%, transparent);
 }
 .memory-btn:disabled {
-    opacity: 0.4;
+    opacity: 0.45;
     cursor: not-allowed;
 }
 .memory-btn-primary {
-    background: var(--iris-gold);
-    color: #1a1408;
-    font-weight: 700;
-    border-color: var(--iris-gold);
+    background: var(--memory-btn);
+    border-color: var(--memory-btn);
+    color: #03101a;
 }
 .memory-btn-primary:hover:not(:disabled) {
-    background: #e8b423;
-    box-shadow: 0 0 16px var(--iris-gold-glow);
+    background: color-mix(in srgb, var(--memory-btn) 84%, white);
 }
-.memory-btn-warn {
-    background: rgba(240, 160, 80, 0.12);
-    color: #f0a050;
-    border-color: rgba(240, 160, 80, 0.4);
-}
-.memory-btn-warn:hover:not(:disabled) {
-    background: rgba(240, 160, 80, 0.22);
-}
-.memory-btn-danger {
-    background: rgba(255, 80, 80, 0.1);
-    color: #ff8080;
-    border-color: rgba(255, 80, 80, 0.4);
-}
-.memory-btn-danger:hover:not(:disabled) {
-    background: rgba(255, 80, 80, 0.22);
-}
-.memory-btn-secondary {
-    background: rgba(168, 216, 234, 0.08);
-    color: var(--iris-blue);
-    border-color: rgba(168, 216, 234, 0.3);
-    margin-left: auto;
-}
-.memory-btn-secondary:hover:not(:disabled) {
-    background: rgba(168, 216, 234, 0.18);
-}
+.memory-btn-warn { --memory-btn: var(--memory-wait); }
+.memory-btn-danger { --memory-btn: var(--memory-error); }
+.memory-btn-secondary { margin-left: auto; }
 
 @media (max-width: 600px) {
-    .memory-panel { width: 96vw; max-height: 92vh; }
+    .memory-panel { width: 96vw; }
     .memory-header { padding: 14px 16px 12px; }
     .memory-stats, .memory-filters,
     .memory-list, .memory-selection-bar, .memory-footer { padding-left: 16px; padding-right: 16px; }
@@ -1853,21 +1829,15 @@ select.memory-input option:hover {
    Reuses .memory-modal + .memory-panel chrome from above; only the
    per-row layout is unique. Each row is a checkbox + emoji + name +
    2-3 small badges + a ? help button that toggles a description
-   block. Styling tries to read at a glance: enabled rows get a soft
-   gold tint, eligible badges go green, "needs setup" goes amber.   */
+   block: an enabled row takes the accent, a ready one says so in green
+   and one that still needs something, in amber.                      */
 .skill-row {
-    display: flex;
     flex-direction: column;
     gap: 6px;
-    padding: 10px 12px;
-    border-radius: 8px;
-    background: rgba(255,255,255,0.02);
-    border: 1px solid rgba(255,255,255,0.05);
-    transition: background 0.15s, border-color 0.15s;
 }
 .skill-row.enabled {
-    background: rgba(212, 160, 23, 0.08);
-    border-color: rgba(212, 160, 23, 0.30);
+    background: color-mix(in srgb, var(--iris-os-accent) 9%, transparent);
+    border-color: color-mix(in srgb, var(--iris-os-accent) 34%, transparent);
 }
 .skill-main {
     display: flex;
@@ -1877,72 +1847,51 @@ select.memory-input option:hover {
     user-select: none;
     flex-wrap: wrap;
 }
-.skill-main input[type="checkbox"] {
-    width: 16px;
-    height: 16px;
-    accent-color: #d4a017;
-    cursor: pointer;
-    flex-shrink: 0;
-}
 .skill-emoji {
     font-size: 18px;
     flex-shrink: 0;
 }
 .skill-name {
     font-weight: 600;
-    color: #f3f4f6;
+    color: var(--memory-text);
     flex-shrink: 0;
 }
 .skill-badge {
-    font-size: 10px;
-    padding: 2px 7px;
+    --badge: rgba(225, 238, 248, 0.7);
+    font-size: 11px;
+    padding: 2px 8px;
+    border: 1px solid color-mix(in srgb, var(--badge) 34%, transparent);
     border-radius: 999px;
-    font-family: "JetBrains Mono", ui-monospace, monospace;
-    text-transform: lowercase;
-    letter-spacing: 0.02em;
+    background: color-mix(in srgb, var(--badge) 10%, transparent);
+    color: var(--badge);
     flex-shrink: 0;
 }
-.skill-badge.ok {
-    background: rgba(74, 222, 128, 0.15);
-    color: #86efac;
-    border: 1px solid rgba(74, 222, 128, 0.3);
-}
-.skill-badge.warn {
-    background: rgba(232, 160, 32, 0.15);
-    color: #fcd34d;
-    border: 1px solid rgba(232, 160, 32, 0.3);
-}
-.skill-badge.dim {
-    background: rgba(255,255,255,0.05);
-    color: rgba(255,255,255,0.5);
-    border: 1px solid rgba(255,255,255,0.10);
-}
+.skill-badge.ok { --badge: var(--iris-ready-color); }
+.skill-badge.warn { --badge: var(--memory-wait); }
 .skill-help {
     margin-left: auto;
-    width: 22px;
-    height: 22px;
+    width: 24px;
+    height: 24px;
     border-radius: 50%;
-    border: 1px solid rgba(255,255,255,0.15);
+    border: 1px solid var(--memory-line);
     background: rgba(255,255,255,0.04);
-    color: rgba(255,255,255,0.7);
+    color: var(--memory-soft);
     cursor: pointer;
     font-weight: bold;
-    line-height: 20px;
     text-align: center;
     padding: 0;
     flex-shrink: 0;
 }
 .skill-help:hover {
-    background: rgba(212, 160, 23, 0.15);
-    color: #fcd34d;
-    border-color: rgba(212, 160, 23, 0.4);
+    background: color-mix(in srgb, var(--iris-os-accent) 16%, transparent);
+    color: #fff;
 }
 .skill-desc {
     margin-left: 28px;
     padding: 8px 10px;
-    border-left: 2px solid rgba(212, 160, 23, 0.3);
+    border-left: 2px solid color-mix(in srgb, var(--iris-os-accent) 40%, transparent);
     font-size: 12px;
-    color: rgba(255,255,255,0.7);
+    color: var(--memory-soft);
     line-height: 1.45;
     background: rgba(0,0,0,0.15);
     border-radius: 0 6px 6px 0;
@@ -3624,7 +3573,7 @@ select.memory-input option:hover {
 
 .workbench-timeline li {
     display: grid;
-    grid-template-columns: 46px 1fr;
+    grid-template-columns: max-content minmax(0, 1fr);
     gap: 10px;
     position: relative;
     padding: 10px 0 10px 12px;
@@ -3699,7 +3648,7 @@ select.memory-input option:hover {
 
 .mission-board-select {
     height: 30px;
-    max-width: 112px;
+    max-width: 180px;
     border: 1px solid rgba(255, 255, 255, 0.075);
     border-radius: 999px;
     background: rgba(4, 12, 21, 0.66);
@@ -5763,6 +5712,8 @@ body.IRIS-workbench-focus .workbench-shell::after {
     border-radius: 16px;
 }
 
+.os-doctor-actions[hidden] { display: none; }
+
 .os-doctor-actions button {
     height: 36px;
     padding: 0 14px;
@@ -6377,7 +6328,6 @@ body.IRIS-workbench-focus .workbench-shell::after {
     display: grid;
     gap: 10px;
     align-content: start;
-    max-height: min(55vh, 560px);
     overflow: auto;
     padding-right: 6px;
     scrollbar-gutter: stable;
@@ -7927,7 +7877,7 @@ body.IRIS-workbench-focus .workbench-shell::after {
 .os-sidebar-toggle {
     margin-top: auto;
     justify-content: center !important;
-    color: rgba(220, 240, 248, 0.56) !important;
+    color: rgba(236, 246, 252, 0.9) !important;
     border-color: transparent !important;
     background: rgba(255, 255, 255, 0.018) !important;
     font: 900 0.85rem/1 var(--font-display) !important;
@@ -9046,14 +8996,18 @@ body.IRIS-workbench-focus .workbench-shell::after {
     color: rgba(245, 252, 255, 0.92);
     font: 800 0.68rem/1 var(--font-body);
 }
-/* Labels in narrow boxes: the wide title font did not fit («Comprobaciones», «Programadas»). */
-.os-doctor-metrics span, .os-gateway-grid span { font: 800 0.62rem/1.2 var(--font-body); letter-spacing: 0.02em; }
+/* Labels in narrow boxes: the wide title font did not fit («Comprobaciones», «Programadas», «Completados»). */
+.os-doctor-metrics span, .os-gateway-grid span, .os-agents-metrics span, .mission-column header { font: 800 0.62rem/1.2 var(--font-body, var(--font-main)); letter-spacing: 0.02em; }
+.os-agents-metrics span, .mission-column header span { min-width: 0; overflow-wrap: anywhere; }
+.mission-column header strong { flex: none; }
 /* In a tall window the sections stay together at the top. */
 .os-section { align-content: start; }
 .os-compatibility-mark { font: 800 0.56rem/1.15 var(--font-body); letter-spacing: 0.05em; }
 .os-gateway-manager > p { margin: 0; color: rgba(220, 240, 248, 0.72); font-size: 0.74rem; line-height: 1.45; }
-/* The window signs keep their shape with any font of the person. */
-.os-window-titlebar button[data-window-action] { font-family: IrisSyne, system-ui, sans-serif; }
+/* The marks of a window's buttons: the drawing alone, in the colour of its button. */
+.os-window-titlebar button[data-window-action] .os-icon { width: 14px; height: 14px; border: 0; background: none; box-shadow: none; color: inherit; }
+.os-window-titlebar button[data-window-action] .os-icon svg { width: 14px; height: 14px; stroke-width: 2.1; }
+.os-window-titlebar button[data-window-action="close"]:hover { border-color: rgba(255, 125, 150, 0.6); background: rgba(255, 107, 136, 0.2); }
 .os-section-head > div > strong { display: block; margin-top: 6px; font-size: 1.05rem; }
 .os-section-head > div > p { margin: 5px 0 0; color: rgba(220, 240, 248, 0.72); font-size: 0.78rem; }
 .os-about { margin-top: 14px; }
@@ -10618,6 +10572,11 @@ body.IRIS-workbench-focus .workbench-shell::after {
 .os-marketplace-list .os-market-card p { -webkit-line-clamp: 3; color: var(--os-muted); line-height: 1.6; }
 .os-marketplace-list .os-market-details :is(span, a) { white-space: normal; overflow-wrap: anywhere; font: 400 12px/1.6 var(--font-main); }
 .os-marketplace-list .os-market-tags:empty { display: none; }
+.os-marketplace-list .os-market-original { font: 400 12px/1.6 var(--font-main); color: var(--os-muted); cursor: default; }
+.os-marketplace-list .os-market-original summary { width: max-content; max-width: 100%; color: var(--market-accent); cursor: pointer; }
+.os-marketplace-list .os-market-original p { display: block; margin-top: 6px; overflow-wrap: anywhere; }
+.os-marketplace-list .os-market-card { --skill-accent: var(--market-accent); }
+.os-skill-emoji svg { width: 60%; height: 60%; }
 .os-marketplace-list .os-market-card button { font: 600 12px/1.3 var(--font-main); }
 
 .os-marketplace-list .os-market-card[data-kind="mcp"] {
@@ -10639,7 +10598,22 @@ body.IRIS-workbench-focus .workbench-shell::after {
     cursor: pointer;
 }
 
-.os-marketplace-list .os-market-card button:hover {
+.os-marketplace-list .os-market-card footer {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+}
+
+.os-marketplace-list .os-market-card footer code { flex: 1 1 150px; }
+
+.os-marketplace-list .os-market-card button[data-market-action="install"] {
+    background: color-mix(in srgb, var(--market-accent) 24%, rgba(255, 255, 255, 0.025));
+    border-color: color-mix(in srgb, var(--market-accent) 46%, rgba(255, 255, 255, 0.08));
+}
+
+.os-marketplace-list .os-market-card button:disabled { opacity: 0.55; cursor: default; }
+
+.os-marketplace-list .os-market-card button:not(:disabled):hover {
     border-color: color-mix(in srgb, var(--market-accent) 46%, rgba(255, 255, 255, 0.08));
     background: color-mix(in srgb, var(--market-accent) 16%, rgba(255, 255, 255, 0.025));
 }
@@ -12004,7 +11978,9 @@ body.IRIS-workbench-focus .workbench-shell::after {
 }
 
 .vision-model-modes legend {
-    padding: 0 6px;
+    float: left; /* inside its box, not across the top line */
+    width: 100%;
+    padding: 0 0 4px;
     color: var(--os-muted);
     font: 700 0.66rem/1 var(--font-main);
     letter-spacing: 0.08em;
@@ -12202,3 +12178,72 @@ body.IRIS-workbench-focus .workbench-shell::after {
 /* The box around these already shows it, or would cut it. */
 :root .os-marketplace-search input:focus-visible { outline: none; }
 :root :is(.reasoning-pill-select, .os-voice-name-editor input):focus-visible { outline-offset: -2px; }
+
+/* ── Windows and controls (review of 2026-12-28) ──────────────────────── */
+
+/* One background per window, up to its edges: a section drew a second, darker box on it that ended
+   before the scroll bar. The window's view carries that shade now and the section none. */
+.os-window-body > .workbench-view:has(> .os-section) {
+    background:
+        linear-gradient(180deg, rgba(255, 255, 255, 0.03), rgba(255, 255, 255, 0.008)),
+        rgba(1, 7, 15, var(--iris-card-opacity, 0.65));
+}
+.hermes-workbench[data-transparent-cards] .os-window-body > .workbench-view > .os-section,
+.os-window-body > .workbench-view > .os-section {
+    border: 0;
+    background: none !important;
+    box-shadow: none;
+    backdrop-filter: none;
+}
+/* An app that draws its own surface and scrolls by itself fills its window too, like the Player. */
+.os-window-body > .workbench-view:is([data-workbench-view="notifications"], [data-workbench-view="permissions"],
+    [data-workbench-view="calendar"], [data-workbench-view="mail"], [data-workbench-view="continuity"],
+    [data-workbench-view="automations"], [data-workbench-view="conexiones"], [data-workbench-view="theme"]) {
+    padding: 0;
+    scrollbar-gutter: auto;
+}
+.os-window-body > .workbench-view[data-workbench-view="notifications"] { padding-top: 10px; }
+.os-window-body .notifications-switch { margin: 0 12px; }
+
+/* Skills: its list takes the height of the window, whatever it is. */
+.os-window-body .os-skills-section { display: flex; flex-direction: column; height: 100%; }
+.os-window-body .os-skills-section > * { flex: none; }
+.os-window-body .os-skills-section > .os-skills-list { flex: 1 1 0; min-height: 220px; }
+
+/* The sections of the menu are read over any wallpaper, also when they are not the open one. */
+.workbench-tabs button:not(.active) { color: rgba(236, 246, 252, 0.9); text-shadow: 0 1px 3px rgba(0, 0, 0, 0.75); }
+.workbench-tabs button:not(.active) .os-icon { opacity: 1; }
+/* The arrow points where the menu goes: to the left it folds, to the right it opens. */
+.os-sidebar-toggle .os-icon { border: 0 !important; background: none !important; color: inherit !important; transform: rotate(180deg); }
+.hermes-workbench[data-sidebar-collapsed="true"] .os-sidebar-toggle .os-icon { transform: none; }
+
+/* Check boxes of the desktop, the side panel and its windows, with the colours of the theme. The switches
+   of Theme Studio and the sizes of each app keep their own rules. */
+:where(.hermes-workbench, .side-panel, .memory-modal, .model-popover, .manual-voice-panel, .iris-dialog) input[type="checkbox"] {
+    --check: var(--iris-os-accent, var(--iris-theme-accent, #73f7ff));
+    appearance: none;
+    flex: none;
+    display: inline-grid;
+    place-content: center;
+    width: 18px;
+    height: 18px;
+    margin: 0;
+    padding: 0;
+    border: 1px solid color-mix(in srgb, var(--check) 52%, rgba(255, 255, 255, 0.18));
+    border-radius: 5px;
+    background: rgba(1, 7, 15, 0.6);
+    cursor: pointer;
+}
+:where(.hermes-workbench, .side-panel, .memory-modal, .model-popover, .manual-voice-panel, .iris-dialog) input[type="checkbox"]::before {
+    content: "";
+    width: 10px;
+    height: 10px;
+    background: #03101a;
+    clip-path: polygon(14% 48%, 0 62%, 40% 100%, 100% 20%, 85% 6%, 38% 70%);
+    transform: scale(0);
+}
+:where(.hermes-workbench, .side-panel, .memory-modal, .model-popover, .manual-voice-panel, .iris-dialog) input[type="checkbox"]:checked { border-color: var(--check); background: var(--check); }
+:where(.hermes-workbench, .side-panel, .memory-modal, .model-popover, .manual-voice-panel, .iris-dialog) input[type="checkbox"]:checked::before { transform: none; }
+:where(.hermes-workbench, .side-panel, .memory-modal, .model-popover, .manual-voice-panel, .iris-dialog) input[type="checkbox"]:focus-visible { outline: 2px solid var(--check); outline-offset: 2px; }
+:where(.hermes-workbench, .side-panel, .memory-modal, .model-popover, .manual-voice-panel, .iris-dialog) input[type="checkbox"]:disabled { opacity: 0.45; cursor: default; }
+.os-theme-options input[type="checkbox"]::before { content: none; }

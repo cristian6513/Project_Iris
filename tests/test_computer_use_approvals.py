@@ -313,3 +313,15 @@ def test_no_answer_in_time_is_no_and_the_dialog_closes(core, cua):
         computer_use.approval_timeout = original
     assert agent.choices == ["deny"] and face.closed()
     assert "nadie respondió" in audit(core)[0]["detail"]
+
+
+def test_while_a_windows_box_asks_to_install_something_the_ai_cannot_click(core, cua, monkeypatch):
+    """Only the person answers that box, so a click or a key meanwhile is a no, without a dialog."""
+    from types import SimpleNamespace
+
+    monkeypatch.setattr(core.server, "_install_confirmation", SimpleNamespace(pending=True))
+    agent = cua.cua(step("key"))
+    face = cua.surface(answer=True)
+    run(core, face)
+    assert agent.choices == ["deny"] and face.dialogs() == []
+    assert "esperando tu respuesta" in audit(core)[0]["detail"]

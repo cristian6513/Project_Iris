@@ -26,8 +26,6 @@ const ALLOWED = {
         // The wake phrase is the voice engine's own words; the user may choose another.
         'Hey Hermes · la frase del motor de voz',
         '«Hey Hermes» es la frase que trae el motor de voz.',
-        // Diagnóstico.
-        'IRIS<br><span>×</span><br>HERMES',
     ],
     'wizard/ui/help.html': [
         // Manual: the wake phrase, the licences and the engine's official guide.

@@ -1,4 +1,4 @@
-import { irisConfirm } from './iris_dialog.js?v=9';
+import { irisConfirm } from './iris_dialog.js?v=10';
 
 const ICONS = new Set(['player', 'desktop']);
 const clean = (value, limit) => String(value ?? '').replace(/\s+/g, ' ').trim().slice(0, limit);

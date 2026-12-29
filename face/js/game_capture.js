@@ -1,5 +1,5 @@
-import { irisConfirm } from './iris_dialog.js?v=9';
-import { captureFrame } from './vision_snapshot.js?v=4';
+import { irisConfirm } from './iris_dialog.js?v=10';
+import { captureFrame } from './vision_snapshot.js?v=5';
 import { GameShortcuts } from './game_shortcuts.js?v=1';
 import { layoutGameBubble } from './game_bubble.js?v=2';
 import { comboFromKeyEvent, displayCombo, gameModeView, gameWelcome, presetFor,

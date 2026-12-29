@@ -199,7 +199,7 @@ def from_vision(*, profile: str, notice: dict[str, Any], revision: int = 0) -> I
     try:
         return InboxItem(
             key=inbox_key("vision", profile, str(notice.get("id"))), origin="vision", profile=profile,
-            source_id=str(notice.get("id")), title=str(notice.get("title") or "Aviso de Vision")[:120],
+            source_id=str(notice.get("id")), title=str(notice.get("title") or "Aviso de la cámara")[:120],
             text=str(notice.get("body") or "")[:20_000], outcome="notice",
             # Vision does not record when a notice was read; its own read_at if any, else its creation.
             delivery=InboxDelivery(status=status,

@@ -2,7 +2,7 @@
  * The three panes follow the user's reference inside Iris' existing window, without a second shell.
  */
 import { VIEWS, validDate, validTimeZone, defaultTimeZone, dayAt, addDays, monthDays, viewRange,
-    moveDate, dateLabel, eventOnDay, eventsByDay, filterEvents, safeMeetingUrl, getCalendarSource, createCalendarSource } from './state.js?v=2';
+    moveDate, dateLabel, headLabel, withoutAccount, eventOnDay, eventsByDay, filterEvents, safeMeetingUrl, getCalendarSource, createCalendarSource } from './state.js?v=3';
 import { createPreparation } from './preparation.js?v=2';
 
 const CSS = 'iris-calendar';
@@ -72,7 +72,9 @@ export function createApp(context = {}, { fetchImpl = null, source = null,
     const dayEvents = (day) => renderedDays.get(day) || [];
     const activeRange = () => ({ ...viewRange(state.date, state.view), time_zone: state.zone });
     const today = () => dayAt(now(), state.zone);
-    const shortMonth = (day) => dateLabel(day, { day: undefined, month: 'long', year: 'numeric' });
+    const shortMonth = (day) => headLabel(dateLabel(day, { day: undefined, month: 'long', year: 'numeric' }));
+    const longDay = (day) => headLabel(dateLabel(day, { weekday: 'long' }));
+    const noAccount = () => !state.error && withoutAccount(state.data);
     const color = (node, value) => {
         // Only a literal hex colour from the calendar record reaches CSS, never a CSS expression.
         if (/^#[0-9a-f]{6}$/i.test(value || '')) node.style?.setProperty('--calendar-color', value);
@@ -292,8 +294,7 @@ export function createApp(context = {}, { fetchImpl = null, source = null,
             }
             accounts.append(group);
         }
-        if (state.data?.available === true && state.data.complete === true && !state.data.accounts.length
-            && !state.loading && !state.error) accounts.append(el('p', 'empty-small', 'Conecta una cuenta para ver tu agenda.'));
+        if (noAccount()) accounts.append(el('p', 'empty-small', 'Todavía no hay cuentas.'));
         const connections = button('connections', 'Gestionar conexiones', 'connections', () => context.openApp?.('conexiones'));
         accounts.append(connections); rail.append(accounts);
         const options = el('section', 'options');
@@ -355,6 +356,7 @@ export function createApp(context = {}, { fetchImpl = null, source = null,
         const period = scope === 'agenda' ? 'los próximos 31 días' : scope === 'period' ? 'este periodo' : 'este día';
         if (!state.data) return state.loading ? `Leyendo los eventos de ${period}…`
             : `No se pudieron consultar los eventos de ${period}. Puedes reintentar.`;
+        if (noAccount()) return scope === 'day' ? 'Sin eventos.' : 'Aquí aparecerá tu agenda.';
         if (state.data.available !== true) return 'Los eventos del calendario no están disponibles. Revisa Conexiones.';
         if (state.error) return `La última copia guardada no muestra eventos en ${period}; no se pudo actualizar.`;
         if (state.loading) return `Actualizando ${period}… La copia guardada no muestra eventos con estos filtros.`;
@@ -379,7 +381,7 @@ export function createApp(context = {}, { fetchImpl = null, source = null,
             const events = dayEvents(day);
             if (!events.length && state.view === 'agenda') continue;
             const section = el('section', 'list-day'); section.dataset.today = String(day === today());
-            section.append(button('list-date', dateLabel(day, { weekday: 'long' }), `list-date:${day}`, () => chooseDay(day)));
+            section.append(button('list-date', longDay(day), `list-date:${day}`, () => chooseDay(day)));
             section.append(...events.map((event) => eventButton(event)));
             if (!events.length) section.append(el('p', 'empty-small', emptyEventsMessage()));
             count += events.length; body.append(section);
@@ -391,7 +393,7 @@ export function createApp(context = {}, { fetchImpl = null, source = null,
     function detailPanel() {
         const panel = el('aside', 'detail');
         const head = el('div', 'detail-head');
-        head.append(el('h2', 'chosen-date', dateLabel(state.date, { weekday: 'long' })));
+        head.append(el('h2', 'chosen-date', longDay(state.date)));
         panel.append(head, el('h3', 'section-title', 'EN ESTE DÍA'));
         const events = dayEvents(state.date);
         const list = el('div', 'day-events'); list.append(...events.map((event) => eventButton(event)));
@@ -450,6 +452,7 @@ export function createApp(context = {}, { fetchImpl = null, source = null,
         const center = el('main', 'center'); center.append(toolbar());
         const status = el('div', 'status'); status.setAttribute('role', 'status'); status.setAttribute('aria-live', 'polite');
         const message = state.error || state.notice || (state.loading ? (state.data ? 'Actualizando la vista guardada…' : 'Leyendo el calendario guardado…')
+            : noAccount() ? 'Todavía no hay una cuenta conectada.'
             : state.data?.complete === false ? 'Vista parcial. Hay eventos que no se pueden mostrar; revisa los avisos.' : 'Datos guardados · solo lectura');
         status.append(el('p', 'status-text', message));
         if (state.error) status.append(button('retry', 'Reintentar', 'retry', () => consumer.read(activeRange())));
@@ -469,11 +472,17 @@ export function createApp(context = {}, { fetchImpl = null, source = null,
             }
         }
         center.append(status);
+        if (noAccount()) {
+            const invite = el('div', 'invite');
+            invite.append(el('p', 'invite-text', 'Conecta una cuenta de Google y verás tu agenda aquí.'),
+                button('connect', 'Conectar una cuenta', 'connect', () => context.openApp?.('conexiones')));
+            center.append(invite);
+        }
         if (!state.data && state.error) center.append(el('p', 'empty', 'No se pudo consultar tu calendario. No se ha cambiado ninguna cuenta.'));
         else {
             const content = el('div', 'content'); content.dataset.scroll = 'content';
             content.append(state.view === 'month' ? calendarMonth() : listView()); center.append(content);
-            if (state.data && !state.data.events.length && !state.loading) center.append(el('p', 'empty-caption',
+            if (state.data && !state.data.events.length && !state.loading && !noAccount()) center.append(el('p', 'empty-caption',
                 state.data.available === true && state.data.complete === true && !state.error && !connected().length
                     ? 'Conecta Calendario en Conexiones para empezar.' : emptyEventsMessage('period')));
         }

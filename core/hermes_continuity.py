@@ -185,7 +185,7 @@ def _workspace_projection(row: dict[str, Any]) -> tuple[str, str]:
     if not raw:
         return "", ""
     normalized = raw.replace("\\", "/").rstrip("/")
-    label = normalized.rsplit("/", 1)[-1] or "Workspace"
+    label = normalized.rsplit("/", 1)[-1] or "Carpeta"
     opaque_id = hashlib.sha256(normalized.casefold().encode("utf-8")).hexdigest()[:16]
     return f"ws_{opaque_id}", _clean_cell(label, maximum=100)
 
@@ -240,7 +240,7 @@ def summarize_workspaces(sessions: list[dict[str, Any]]) -> list[dict[str, Any]]
         key = (profile, workspace_id)
         current = grouped.setdefault(key, {
             "id": workspace_id,
-            "label": str(session.get("workspace_label") or "Workspace"),
+            "label": str(session.get("workspace_label") or "Carpeta"),
             "profile": profile,
             "session_count": 0,
             "last_active": 0.0,

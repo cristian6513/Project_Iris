@@ -2657,9 +2657,11 @@ function _renderAuthBadges(p) {
     return `<span class="auth-badge auth-badge-key" title="Pegas una clave de su página${envHint}."><wz-icon>🔑</wz-icon> Con clave</span>`;
 }
 
+// The first cards, in this order: the two that can be tried without paying go first.
 const QUICK_SIGN_IN = {
+    nous: { name: 'Nous Portal', hint: 'Conecta tu cuenta y usa un modelo disponible en tu plan.', free: true },
+    openrouter: { name: 'OpenRouter', hint: 'Conecta tu cuenta y elige entre modelos de muchas empresas.', free: true },
     openai: { name: 'ChatGPT', hint: 'Inicia sesión con tu cuenta de ChatGPT, si tu plan lo permite.' },
-    nous: { name: 'Nous Portal', hint: 'Conecta tu cuenta y usa un modelo disponible en tu plan.' },
     xai: { name: 'Grok', hint: 'Inicia sesión con tu cuenta de xAI, si tienes SuperGrok o X Premium+.' },
 };
 
@@ -2709,6 +2711,7 @@ function renderProviderList(filter = '') {
                     </div>
                     ${quick ? '' : `<div class="auth-badges">${_renderAuthBadges(p)}</div>`}
                     <span>${escapeHtml(hint || '')}</span>
+                    ${quick && QUICK_SIGN_IN[key].free ? `<div class="provider-free"><b class="provider-free-badge">Tiene modelos gratuitos</b> Tienen límites y la lista cambia.</div>` : ''}
                 </div>
             </label>
         `;
@@ -2736,6 +2739,9 @@ function renderProviderList(filter = '') {
             container.querySelectorAll('.radio-card').forEach(c => c.classList.remove('selected'));
             radio.closest('.radio-card')?.classList.add('selected');
             updateLLMProviderUI(radio.value, { preferSignIn: featuredIds.has(radio.value) });
+            // What this card asks for opens under the list: never behind the bar below.
+            ['llm-oauth-action-section', 'llm-key-section', 'llm-model-section'].map(id => document.getElementById(id))
+                .find(section => section?.offsetParent)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
         });
         if (radio.value === focusedProvider) radio.focus({ preventScroll: true });
     });
@@ -2770,6 +2776,7 @@ function _renderProviderWarning(provider) {
 
 // Q03: providers can list hundreds of models; a long list gets a filter instead of a cut.
 const MODEL_FILTER_MIN = 12;
+const _isFreeModel = m => m.free === true || /·\s*Gratis$/i.test(m.label || '');
 
 function _setProviderModelOptions(provider, useOAuth = false, preserveSelection = true) {
     const modelSelect = document.getElementById('llm-model');
@@ -2806,6 +2813,15 @@ function _setProviderModelOptions(provider, useOAuth = false, preserveSelection 
     let shown = query
         ? models.filter(m => m.value === previous || `${m.label} ${m.value}`.toLowerCase().includes(query))
         : models;
+    // «Solo gratuitos», where the list mixes both (OpenCode's free models only work in its own app).
+    const freeOnly = document.getElementById('llm-free-only');
+    if (freeOnly) {
+        const free = ['nous', 'openrouter'].includes(provider) ? selectable.filter(_isFreeModel).length : 0;
+        const row = freeOnly.closest('label');
+        if (freeOnly.dataset.provider !== provider) { freeOnly.checked = false; freeOnly.dataset.provider = provider; }
+        if (row) row.hidden = !free || free === selectable.length;
+        if (freeOnly.checked && !row?.hidden) shown = shown.filter(m => m.value === previous || (_isFreeModel(m) && !locked(m)));
+    }
     if (nous) shown = [...shown.filter(m => !locked(m)), ...shown.filter(locked)];
     modelSelect.innerHTML = (nous || access ? '<option value="" disabled>Elige un modelo disponible para tu cuenta</option>' : '') + shown.map(m => {
         const meta = MODEL_META[`${provider}::${m.value}`] || {};
@@ -3014,6 +3030,8 @@ function updateLLMProviderUI(provider, { preferSignIn = false } = {}) {
         } else {
             if (customModelSection) customModelSection.style.display = 'none';
         }
+        _setLlmStatus('llm-save-status');  // «falta el modelo» is answered
+        modelSelect.classList?.remove('field-attention');
         if (typeof markModelStepDone === 'function') markModelStepDone();
     };
     const customModelInput = document.getElementById('llm-custom-model');
@@ -3527,6 +3545,7 @@ function _seedSetupChecklist(state) {
 // OAuth, or "none" for local). Re-checks the DOM so callers can fire
 // it speculatively without worrying about premature state.
 function markModelStepDone() {
+    renderLlmGuide();
     if (llmSetup.known) {
         // The provider step knows: only a saved provider that passes the pre-flight is done.
         if (llmSetup.primary && llmSetup.primary.ready === true) _setSetupStep('model', 'done');
@@ -4415,6 +4434,38 @@ async function testProviderResponse() {
     }
 }
 
+// «Qué falta»: the four steps and the next one, always in sight next to «Guardar proveedor».
+function _llmGuide() {
+    const adding = IrisLlmSetup.view(llmSetup, llmView) === 'add';
+    const provider = adding ? '' : selectedLLMProvider();
+    const signIn = Boolean(document.getElementById('use-oauth')?.checked);
+    const list = _providerModelAccess?.context === JSON.stringify(_providerModelsDraft()) ? _providerModelAccess.state : 'idle';
+    return IrisLlmSetup.guide(llmSetup, llmView, {
+        provider, signIn, list, needsList: _providerModelsRequired(),
+        waiting: _irisProviderLogin?.session?.provider === provider && _irisProviderLogin.session.status === 'pending',
+        connected: signIn && (list === 'ready' || (wizardState.oauth_authenticated && wizardState.oauth_authenticated_provider === provider)),
+        hasKey: Boolean(document.getElementById('llm-api-key')?.value?.trim()),
+        model: provider ? selectedLLMModel(provider) : '',
+    }, gatewayEngine);
+}
+
+function renderLlmGuide() {
+    const box = document.getElementById('llm-guide');
+    if (!box) return;
+    const guide = _llmGuide();
+    box.hidden = !guide;
+    if (!guide) return;
+    const next = document.getElementById('llm-next');
+    if (next && next.textContent !== guide.text) next.textContent = guide.text;
+    document.getElementById('llm-guide-steps')?.replaceChildren(...guide.steps.map(({ label, state }) => {
+        const item = document.createElement('li');
+        item.dataset.state = state;
+        if (state === 'now') item.setAttribute('aria-current', 'step');
+        item.textContent = label;
+        return item;
+    }));
+}
+
 function _restoreLlmFormToPrimary() {
     document.querySelectorAll('input[name="llm_provider"]').forEach(radio => { radio.checked = false; });
     document.querySelectorAll('.provider-grid .radio-card').forEach(card => card.classList.remove('selected'));
@@ -4458,6 +4509,8 @@ async function cancelLlmEdit() {
 function _attentionTo(code) {
     const target = ['missing_base_url', 'invalid_base_url'].includes(code)
         ? document.getElementById('llm-base-url')
+        : code === 'missing_model'
+            ? ['llm-model', 'btn-load-provider-models'].map(id => document.getElementById(id)).find(node => node?.offsetParent && !node.disabled)
         : code === 'missing_oauth'
             ? document.getElementById('btn-auth-oauth')
             : ['missing_api_key', 'invalid_api_key', 'missing_credentials'].includes(code)
@@ -4605,11 +4658,13 @@ async function _saveLlmProvider() {
         if (gatewayEngine === 'running') gatewayNeedsRestart = true;
         const name = result.name || (LLM_PROVIDERS[result.provider] || {}).name || result.provider;
         const applied = gatewayEngine === 'running' ? ' Pulsa «Reiniciar IRIS» para aplicarlo.' : '';
+        const canStart = !applied && llmSetup.primary?.ready === true && IrisLlmSetup.gatewayGate(llmSetup, gatewayEngine).allowed;
         const message = adding
             ? `${name} agregado. Elige sus modelos en el selector de cada conversación.${applied}`
-            : `${name} guardado como proveedor principal.${applied}`;
+            : `${name} guardado como proveedor principal.${applied || (canStart ? ' Ahora pulsa «Iniciar IRIS», más abajo.' : '')}`;
         _setLlmStatus(llmSetup.primary?.ready === true ? 'llm-configured-status' : 'llm-save-status', message, 'ok');
         _renderGatewayGate();
+        if (canStart && !adding) document.getElementById('gateway-section')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
         return true;
     } finally {
         if (button) { button.disabled = false; delete button.dataset.busy; }
@@ -4668,7 +4723,10 @@ async function _persistLLMSelectionBeforeGateway() {
     const baseUrl  = document.getElementById('llm-base-url')?.value?.trim() || '';
 
     if (!provider || !model) {
-        return { status: 'error', message: !provider ? 'Selecciona un proveedor.' : 'Selecciona o escribe un modelo válido.' };
+        return {
+            status: 'error', code: provider ? 'missing_model' : '',
+            message: !provider ? 'Elige un proveedor de la lista.' : 'No se guardó: todavía falta el modelo.',
+        };
     }
 
     try {

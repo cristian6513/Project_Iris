@@ -32,16 +32,21 @@
     box-shadow: 0 0 10px currentColor !important;
 }
 
-.os-profile-core-status.is-ready {
+.os-profile-core-status[data-tone="ready"] {
     color: #5cffad !important;
 }
 
-.os-profile-core-status.is-offline {
+.os-profile-core-status:is([data-tone="offline"], [data-tone="error"]) {
     color: #ff7d96 !important;
     text-shadow: 0 0 10px rgba(255, 125, 150, 0.2) !important;
 }
 
-.os-profile-core-status.is-checking {
+.os-profile-core-status[data-tone="waiting"] {
+    color: #ffd18a !important;
+    text-shadow: none !important;
+}
+
+.os-profile-core-status[data-tone="checking"] {
     color: rgba(210, 231, 240, 0.62) !important;
     text-shadow: none !important;
 }

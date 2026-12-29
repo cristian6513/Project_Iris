@@ -13,7 +13,7 @@ Core installs them by itself, without the Windows dialog that every other app ne
 - their fingerprint is the one written here. One different byte and the game is not installed.
 
 ``IncludedGames.run`` is that way in. Core's start calls it (``core.agent``) and no route does: over
-HTTP a game can only be prepared for review, and it is installed after «Aceptar» in the dialog,
+HTTP a game can only be prepared for review, and it is installed after «Instalar» in the dialog,
 like any app.
 
 A game this profile already had never comes back by itself (``AppPackageStore.had``): who removed

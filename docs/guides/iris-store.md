@@ -50,11 +50,11 @@ La Store muestra las observaciones sobre el código antes de instalar.
      revisar. Es orientativa: no garantiza que la app sea segura;
    - los archivos que no se instalan (documentación y pruebas).
 5. Pulsa **Instalar**. Se abre una **ventana de Windows** que pregunta otra vez. La
-   app se instala solo si pulsas **Aceptar**; el botón marcado es **Cancelar**.
+   app se instala solo si pulsas **Instalar**; el botón marcado es **No**.
    Es una ventana de Windows y no de Iris porque las apps funcionan dentro de la
    página de Iris y podrían pulsar un botón dibujado allí. Una ventana de Windows
    no la puede pulsar ninguna app. Si no respondes en 2 minutos, no se instala.
-   Si esa ventana aparece y tú no pediste instalar nada, pulsa **Cancelar**.
+   Si esa ventana aparece y tú no pediste instalar nada, pulsa **No**.
 6. Listo, sin recargar nada: la app aparece al momento en **Aplicaciones**, la Store
    te ofrece **Abrir** y sus widgets ya están en **Personalizar › Widgets**.
 
@@ -128,8 +128,8 @@ concreto. No añade una ventana ni un icono: lo usa Iris cuando conversa contigo
 1. Abre **Iris Store › Plugins del motor de IA**. Cada tarjeta dice si es **Oficial** o
    **Verificado**, qué herramientas añade, si se ejecuta por su cuenta en cada conversación y qué
    avisos tiene.
-2. Pulsa **Instalar** y acepta en la ventana de Windows que se abre. El botón marcado es
-   **Cancelar**, y si no respondes en 2 minutos no se instala.
+2. Pulsa **Instalar** y acepta en la ventana de Windows que se abre: dice de dónde viene. El
+   botón marcado es **No**, y si no respondes en 2 minutos no se instala.
 3. Iris descarga de GitHub la versión exacta que indica el catálogo y la comprueba. La barra
    muestra el paso y los MB. No necesitas tener Git.
 4. El plugin queda **instalado y desactivado**. Para usarlo abre **Permisos › Plugins del motor de

@@ -119,8 +119,8 @@ test('opening the inbox asks once and marks nothing read', async () => {
     const [first, second] = app.list.children;
     assert.equal(first.dataset.key, `automation:default:${A}`);
     assert.ok(buttonIn(first, 'Marcar leída') && buttonIn(first, 'Posponer') && buttonIn(first, 'Ver en Automatizaciones'));
-    assert.deepEqual(second.querySelectorAll('button').map((b) => b.textContent), ['Abrir en Vision']); // Vision keeps its actions
-    assert.ok(second.texts().some((t) => /vista Vision/.test(t)));
+    assert.deepEqual(second.querySelectorAll('button').map((b) => b.textContent), ['Abrir en Visión']); // Vision keeps its actions
+    assert.ok(second.texts().some((t) => /Visión/.test(t)));
 });
 
 test('an action names the revision it saw; snooze sends the chosen delay', async () => {

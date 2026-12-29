@@ -15,6 +15,7 @@ def discover(request):
     slug = request["slug"]
     source = "hermes"
     recommendation_models = None
+    free_models = set()
     if request.get("use_oauth"):
         models = provider_model_ids(slug, force_refresh=True)
         source = "reference" if type(models).__name__ == "CuratedFallbackModels" else "hermes"
@@ -62,6 +63,11 @@ def discover(request):
             subscription_billed = getattr(hermes_models, "_is_subscription_billed", None)
             if callable(subscription_billed):
                 recommendation_models = {m for m in models if not subscription_billed(pricing.get(m))}
+        # The portal prices some models at zero without saying so in their name.
+        from hermes_cli import models as hermes_models
+        zero_cost, billed = (getattr(hermes_models, name, None) for name in ("_is_model_free", "_is_subscription_billed"))
+        if callable(zero_cost) and callable(billed):
+            free_models = {m for m in models if zero_cost(m, pricing) and not billed(pricing.get(m))}
 
     models = list(dict.fromkeys(str(m) for m in without_generation_models(models or []) if m))
     recommended = ""
@@ -76,8 +82,8 @@ def discover(request):
             if preferred in eligible:
                 recommended = preferred
     return {"status": "ok", "source": source, "recommended_model": recommended, "models": [
-        {"value": m, "label": m + (" · Gratis" if m.endswith((":free", "-free")) else "")}
-        for m in models]}
+        {"value": m, "label": m + (" · Gratis" if free else ""), "free": free}
+        for m in models for free in [m in free_models or m.endswith((":free", "-free"))]]}
 
 
 def check_response(request):
@@ -93,8 +99,10 @@ def check_response(request):
             model=model, messages=[{"role": "user", "content": "Responde solo: Hola."}],
             max_tokens=128, timeout=15,
         )
-        content = response.choices[0].message.content
-        if isinstance(content, str) and content.strip():
+        choice = response.choices[0]
+        content = choice.message.content
+        # A model that thinks can spend the whole limit before its first word: it did answer.
+        if (isinstance(content, str) and content.strip()) or getattr(choice, "finish_reason", None) == "length":
             return {"status": "ok"}
     except Exception as exc:
         status = getattr(exc, "status_code", None) or getattr(getattr(exc, "response", None), "status_code", None)

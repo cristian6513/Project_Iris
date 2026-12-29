@@ -1,12 +1,14 @@
-import { irisConfirm } from './iris_dialog.js?v=9';
+import { irisConfirm } from './iris_dialog.js?v=10';
+import { countOf } from './plural.js?v=1';
 /** Vision V2 tuning stays in the local inbox; opening these controls starts no sensor. */
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c =>
     ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const profiles = { custom: 'Personalizado', silent: 'Silencioso', company: 'Compañía', wellbeing: 'Bienestar', work: 'Trabajo' };
-const kinds = { long_session: 'Sesión larga', low_head_motion: 'Poco movimiento', returned: 'Regreso', none: 'Sin candidato' };
-const outcomes = { suppressed: 'Evitada', delivered: 'Entregada', eligible: 'Elegible', observe: 'Observando', deferred: 'Diferida' };
-const calibration = { idle: 'Sin calibrar', collecting: 'Midiendo ruido', ready: 'Calibrada para esta captura',
-    insufficient: 'Señal insuficiente: vuelve a intentar', noisy: 'Hubo demasiado movimiento: no se aplicó ajuste' };
+const kinds = { long_session: 'Sesión larga', low_head_motion: 'Poco movimiento', returned: 'Regreso', none: 'Nada que avisar' };
+const outcomes = { suppressed: 'Evitada', delivered: 'Entregada', eligible: 'Lista para avisar', observe: 'Observando', deferred: 'Para más tarde' };
+const surfaces = { face: 'IRIS', desktop_companion: 'Companion', legacy_face: 'Versión anterior', unknown: 'Sin dato' };
+const calibration = { idle: 'Sin calibrar', collecting: 'Midiendo…', ready: 'Calibrada para esta captura',
+    insufficient: 'No pude medir bien: vuelve a intentarlo', noisy: 'Hubo demasiado movimiento: no se aplicó ajuste' };
 export function normalizeExperience(raw = {}) {
     return { profile: Object.hasOwn(profiles, raw?.profile) ? raw.profile : 'custom',
         physical_suggestions: raw?.physical_suggestions !== false, greetings: raw?.greetings !== false,
@@ -30,46 +32,46 @@ export function filteredDiagnostics(rows, filter = {}) {
 export function renderVisionTuning(state, { busy, open, diagnosticFilter = {} } = {}) {
     const p = state.preferences.experience, policy = state.vision.effective_policy;
     const disabled = busy ? 'disabled' : '';
-    const selection = (field, choices, value) => `<select data-tune-field="${field}" aria-label="${field === 'profile' ? 'Perfil de Vision' : 'Rendimiento de Vision'}" ${disabled}>${Object.entries(choices).map(([k, v]) =>
+    const selection = (field, choices, value) => `<select data-tune-field="${field}" aria-label="${field === 'profile' ? 'Perfil de avisos' : 'Rendimiento del análisis'}" ${disabled}>${Object.entries(choices).map(([k, v]) =>
         `<option value="${k}" ${value === k ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select>`;
     const rows = filteredDiagnostics(state.diagnostics.rows, diagnosticFilter);
     const sensor = state.diagnostics.sensor;
     return `<section class="vision-tuning"><details data-detail-key="vision-tuning" ${open ? 'open' : ''}>
-        <summary>ADAPTA VISION A TI</summary>
+        <summary>ADÁPTALO A TI</summary>
         <h3>Tu ritmo, tus límites</h3>
         ${selection('profile', profiles, p.profile)}
         <button data-notify-action="tune-profile" ${disabled}>Aplicar perfil</button>
-        <small>Silencioso: 0 avisos/h. Compañía: 1/h, sesión desde 60 min. Bienestar: 2/h, sesión 45 min y poco movimiento 40 min. Trabajo: 1/h, sesión 90 min. Compañía y Trabajo omiten sugerencias físicas. Personalizado conserva tu política original.</small>
-        <p>${policy ? `Límites efectivos: ${policy.max_per_hour} aviso(s)/h · sesión desde ${Math.round(policy.long_session_seconds / 60)} min · separación global ${state.vision.effective_cooldown_minutes} min.` : 'Actualiza para consultar los límites efectivos.'}</p>
-        <small>Intervalos por tipo: ${policy ? Object.entries(policy.kind_cooldown_minutes || {}).map(([k, v]) => esc(kinds[k]) + ': ' + Number(v) + ' min').join(' · ') : '—'}. Nunca elimina recibos ni ignora actividad o permisos.</small>
+        <small>Silencioso: sin avisos. Compañía: 1 por hora, sesión desde 60 min. Bienestar: 2 por hora, sesión desde 45 min y poco movimiento desde 40 min. Trabajo: 1 por hora, sesión desde 90 min. Compañía y Trabajo no dan sugerencias físicas. Personalizado conserva lo que ya tenías.</small>
+        <p>${policy ? `Ahora: ${policy.max_per_hour === 1 ? '1 aviso' : `${policy.max_per_hour} avisos`} por hora como máximo · sesión larga desde ${Math.round(policy.long_session_seconds / 60)} min · al menos ${state.vision.effective_cooldown_minutes} min entre avisos.` : 'Pulsa «Actualizar» para ver tus límites.'}</p>
+        <small>Espera por tipo: ${policy ? Object.entries(policy.kind_cooldown_minutes || {}).map(([k, v]) => esc(kinds[k]) + ': ' + Number(v) + ' min').join(' · ') : '—'}. Nunca borra avisos ni se salta tus permisos.</small>
         <h3>Accesibilidad</h3>
         <button data-notify-action="tune-physical_suggestions" aria-pressed="${p.physical_suggestions}" ${disabled}>${p.physical_suggestions ? 'Desactivar sugerencias físicas' : 'Permitir sugerencias físicas'}</button>
         <small>Al desactivarlas, no se sugiere poco movimiento y la sesión larga propone organizar prioridades. No se infiere tu salud.</small>
         <button data-notify-action="tune-greetings" aria-pressed="${p.greetings}" ${disabled}>${p.greetings ? 'Desactivar gesto de saludo' : 'Permitir gesto de saludo'}</button>
         <small>El resumen sigue siendo opcional. La preferencia de movimiento reducido siempre tiene prioridad.</small>
         <h3>Rendimiento local</h3>
-        ${selection('performance', { economy: 'Ahorro · hasta 5 inferencias/s', balanced: 'Equilibrado · hasta 15/s', responsive: 'Fluido · hasta 30/s' }, p.performance)}
+        ${selection('performance', { economy: 'Ahorro · hasta 5 análisis por segundo', balanced: 'Equilibrado · hasta 15 por segundo', responsive: 'Fluido · hasta 30 por segundo' }, p.performance)}
         <button data-notify-action="tune-performance" ${disabled}>Aplicar rendimiento</button>
-        <small>Limita el análisis de Vision, no la cámara física ni los FPS del avatar. Pausa la inferencia al ocultarse o tras sobrecarga sostenida. No mide batería.</small>
+        <small>Limita el análisis de la imagen, no la cámara ni el movimiento de Iris. Se pausa si ocultas la ventana o el equipo está muy ocupado.</small>
         <h3>Calibración voluntaria</h3>
         <p>Con la cámara ya autorizada, mantén una posición cómoda y tranquila durante 15 segundos. Ajusta solo el ruido del movimiento; no calibra postura ni identifica personas.</p>
         <button data-notify-action="calibration-start" ${disabled}>Calibrar captura actual</button>
         <button data-notify-action="calibration-reset" ${disabled}>Restablecer calibración</button>
-        <small>Solo en RAM. Se pierde al cerrar la cámara. No abre ni transfiere sensores; necesita Face o Companion actualizado.</small>
+        <small>No se guarda: se pierde al cerrar la cámara. No enciende nada.</small>
         <p>${sensor ? esc(calibration[sensor.calibration] || 'Estado no disponible') + ' · ' + Number(sensor.progress) + '%' : 'No hay diagnóstico reciente de cámara. No se asume que esté funcionando.'}</p>
-        <button data-notify-action="tune-reset_feedback" ${disabled}>Restablecer intervalos por feedback</button>
-        <small>Conserva votos y tipos desactivados; no toca personalidad ni memoria.</small>
-        <p>Feedback de los avisos retenidos: ${state.items.filter(r => r.feedback === 'useful').length} útiles · ${state.items.filter(r => r.feedback === 'too_soon').length} muy pronto · ${state.items.filter(r => r.feedback === 'not_applicable').length} no aplican. ${state.unread} pendientes sin leer; no se presupone que los ignoraste.</p>
-        <h3>Diagnóstico de esta sesión de Core</h3>
-        <p>${sensor ? esc(sensor.surface) + ' · ' + esc(sensor.state) + ' · última inferencia ' + Number(sensor.latency_ms).toFixed(1) + ' ms · intervalo ' + Number(sensor.interval_ms) + ' ms' : 'Cámara / motor sin informe reciente, o retención apagada.'}</p>
-        <p>${state.diagnostics.suppressed_transitions} transiciones a decisiones evitadas entre las últimas 100. No representa precisión, salud ni un total histórico.</p>
+        <button data-notify-action="tune-reset_feedback" ${disabled}>Olvidar mis votos</button>
+        <small>Los votos solo ajustan estos avisos: no cambian la personalidad ni la memoria de Iris.</small>
+        <p>Tus votos en los avisos guardados: ${state.items.filter(r => r.feedback === 'useful').length} útiles · ${state.items.filter(r => r.feedback === 'too_soon').length} muy pronto · ${state.items.filter(r => r.feedback === 'not_applicable').length} no aplican. ${countOf(state.unread, 'aviso')} sin leer.</p>
+        <h3>Diagnóstico desde que abriste IRIS</h3>
+        <p>${sensor ? `${esc(surfaces[sensor.surface] || sensor.surface)} · ${esc(sensor.state)} · último análisis en ${Number(sensor.latency_ms).toFixed(1)} ms · cada ${Number(sensor.interval_ms)} ms` : 'Sin datos recientes de la cámara, o con el historial apagado.'}</p>
+        <p>De las últimas 100 decisiones, IRIS evitó ${countOf(state.diagnostics.suppressed_transitions, 'aviso')}.</p>
         <div class="notify-diagnostic-filters">${[['kind', kinds, 'Tipo'], ['outcome', outcomes, 'Resultado'],
-            ['surface', { face: 'Face', desktop_companion: 'Companion', legacy_face: 'Face antiguo', unknown: 'Sin superficie' }, 'Superficie']].map(([key, labels, title]) =>
+            ['surface', surfaces, 'Ventana']].map(([key, labels, title]) =>
             `<select data-diagnostic-filter="${key}" aria-label="Filtrar diagnóstico por ${title.toLowerCase()}"><option value="">${title}: todos</option>${Object.entries(labels).map(([k, v]) => `<option value="${k}" ${diagnosticFilter[key] === k ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select>`).join('')}</div>
         <button data-notify-action="diagnostic-filter" ${disabled}>Filtrar</button>
         <button data-notify-action="refresh" ${disabled}>Actualizar diagnóstico</button>
-        <ol class="notify-diagnostic-list">${rows.slice(0, 12).map(row => `<li><strong>${esc(kinds[row.kind])} · ${esc(outcomes[row.outcome])}</strong><small>${esc(row.surface)} · ${esc(row.explanation)}</small></li>`).join('') || '<li>Sin decisiones en este filtro.</li>'}</ol>
-        <small>Se muestran ${Math.min(12, rows.length)} de ${rows.length}. Historial de diagnóstico solo en RAM; los avisos y votos siguen tu retención local.</small>
+        <ol class="notify-diagnostic-list">${rows.slice(0, 12).map(row => `<li><strong>${esc(kinds[row.kind])} · ${esc(outcomes[row.outcome])}</strong><small>${esc(surfaces[row.surface] || row.surface)} · ${esc(row.explanation)}</small></li>`).join('') || '<li>Sin decisiones en este filtro.</li>'}</ol>
+        <small>Se muestran ${Math.min(12, rows.length)} de ${rows.length}. Esta lista se borra al cerrar IRIS; los avisos y tus votos se guardan los días que elegiste.</small>
         <button data-notify-action="diagnostic-export" ${disabled}>Exportar decisiones filtradas</button>
         <button data-notify-action="diagnostic-clear" ${disabled}>Borrar diagnóstico local</button>
     </details></section>`;
@@ -82,8 +84,8 @@ export async function handleVisionTuning(action, button, app) {
             ? { [key]: app.root.querySelector(`[data-tune-field="${key}"]`)?.value }
             : key === 'reset_feedback' ? {} : { enabled: !p[key] };
         if (await irisConfirm({
-            title: 'Ajuste de Vision', icon: 'gear',
-            message: 'Es un ajuste local. No activa sensores ni borra el presupuesto.',
+            title: 'Ajuste de avisos', icon: 'gear',
+            message: 'Solo cambia este equipo. No enciende la cámara ni borra tus límites.',
             question: '¿Aplicarlo?', confirmLabel: 'Aplicar ajuste',
         })) {
             await app._mutation('/experience', { action: key, ...fields });
@@ -92,9 +94,9 @@ export async function handleVisionTuning(action, button, app) {
     }
     if (action.startsWith('calibration-')) {
         if (await irisConfirm({
-            title: 'Calibrar Vision', icon: 'camera',
-            message: 'La solicitud va a la cámara que ya está activa: no se abrirá ni transferirá otra. Para calibrar, permanece a tu ritmo durante 15 segundos.',
-            question: '¿Enviarla?', confirmLabel: 'Calibrar',
+            title: 'Calibrar la cámara', icon: 'camera',
+            message: 'Usa la cámara que ya está encendida. Quédate en una posición cómoda durante 15 segundos.',
+            question: '¿Empezar?', confirmLabel: 'Calibrar',
         })) {
             await app._request('/calibration', { action: action.slice(12), confirm: true });
         }
@@ -108,7 +110,7 @@ export async function handleVisionTuning(action, button, app) {
     if (action === 'diagnostic-clear') {
         if (await irisConfirm({
             title: 'Borrar diagnóstico', icon: 'trash', tone: 'danger',
-            message: 'Se borra el diagnóstico en memoria. Se conservan avisos, votos y límites; si Vision sigue activo, podrá registrar nuevas decisiones.',
+            message: 'Se borra el diagnóstico en memoria. Se conservan avisos, votos y límites; si el asistente de visión sigue activo, anotará nuevas decisiones.',
             question: '¿Deseas continuar?', confirmLabel: 'Borrar', confirmIcon: 'trash',
         })) await app._request('/clear-diagnostics', { confirm: true });
         return true;

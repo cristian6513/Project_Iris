@@ -6,7 +6,7 @@ Revisión: 2026-10-16. Los controles F03 y sus arreglos deben contrastarse con e
 candidato instalado; recargar Face no reconstruye el ejecutable del Companion.
 
 El acceso principal a Cámara abre la vista. Si la cámara ya está encendida,
-volver a pulsarlo no la apaga ni desactiva Vision Assistant.
+volver a pulsarlo no la apaga ni desactiva el asistente de visión.
 
 Cerrar el panel, cambiar de sección o cerrar Iris OS oculta la vista previa y
 conserva la captura dentro de la página visible. Al volver, la vista usa el mismo
@@ -21,7 +21,7 @@ cámara después ni sustituir una captura más reciente.
 
 El modo Espejo se retiró de Face y Companion: ya no se copian la cabeza, los
 parpadeos ni las expresiones del usuario al avatar. La percepción local para
-Vision Assistant y las animaciones propias de Iris siguen disponibles.
+el asistente de visión y las animaciones propias de Iris siguen disponibles.
 
 ## Mirar una foto cuando lo pides
 

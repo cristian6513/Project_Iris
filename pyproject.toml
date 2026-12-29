@@ -263,6 +263,7 @@ face = [
     ".hermes/skills/iris-os/scripts/visual_request.py",
     ".hermes/skills/iris-os/scripts/background_task.py",
     ".hermes/skills/iris-os/scripts/desktop_action.py",
+    ".hermes/skills/iris-os/scripts/install_request.py",
 ]
 "share/iris-os/hermes-skills/iris-os/references" = [
     ".hermes/skills/iris-os/references/action-contracts.md",

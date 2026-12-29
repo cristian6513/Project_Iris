@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 from core import hermes_mcp
+from core.engine_plugin_summaries import SUMMARIES
 from core.hermes_plugin_catalog import (
     installed_plugins,
     mcp_screen_entries,
@@ -125,7 +126,7 @@ def test_installed_plugins_reads_names_and_switches(tmp_path):
     assert found == {"td": True, "touchdesigner": True, "spotify": False}
 
 
-def test_mcp_screen_entries_only_reviewed_windows_mcp_plugins(tmp_path):
+def test_mcp_screen_entries_only_reviewed_windows_mcp_plugins(tmp_path, monkeypatch):
     repo = _catalog(tmp_path, {
         "alpha.yaml": _entry("alpha", description="Bundles an MCP server", requires_hermes=">=0.23.6",
                              capabilities={"provides_tools": ["alpha_run"], "requires_env": ["DEMO_SERVICE_URL"]}),
@@ -140,6 +141,9 @@ def test_mcp_screen_entries_only_reviewed_windows_mcp_plugins(tmp_path):
     assert row["compatible"] is False and row["installed"] is True and row["enabled"] is True
     assert row["requires_env"] == ["DEMO_SERVICE_URL"] and row["auth"] == "variables"
     assert row["default_tools"] == ["alpha_run"] and row["pin"] == SHA[:12]
+    assert row["summary"] == "" and row["description"] == "Bundles an MCP server"  # new here: the catalog's own text
+    monkeypatch.setitem(SUMMARIES, "alpha", "Resumen en español.")
+    assert mcp_screen_entries(read_catalog(repo), engine_version="1.0.0")[0]["summary"] == "Resumen en español."
     everyone = mcp_screen_entries(read_catalog(repo), engine_version="1.0.0",
                                   tiers=("official", "verified", "community"))
     assert [r["name"] for r in everyone] == ["alpha", "beta"]

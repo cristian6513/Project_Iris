@@ -324,7 +324,7 @@ def test_over_http_a_game_is_only_installed_after_the_windows_dialog(tmp_path):
     body = {'token': review.json()['token']}
     assert api.post('/api/app-packages/install', json=body).status_code == 409, '«Cancelar»'
     assert 'iris-corre' not in profile.versions
-    assert api.post('/api/app-packages/install', json=body).status_code == 200, '«Aceptar»'
+    assert api.post('/api/app-packages/install', json=body).status_code == 200, '«Instalar»'
     assert profile.versions == SHIPPED
     assert len(asked) == 2 and 'viene con IRIS' in asked[0] and 'en las que confíes' not in asked[0]
 

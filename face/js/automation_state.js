@@ -8,7 +8,7 @@
  * user are kept as plain strings (the app sets them with textContent).
  */
 
-import { optionGroups, parseSelectionValue, selectionValue } from './model_selector_state.js?v=6';
+import { optionGroups, parseSelectionValue, selectionValue } from './model_selector_state.js?v=7';
 
 const text = (value, limit) => String(value ?? '').slice(0, limit);
 const number = (value, fallback = 0) => (Number.isFinite(Number(value)) ? Number(value) : fallback);
@@ -28,7 +28,7 @@ export const OCCURRENCE_STATES = Object.freeze({
     failed: { label: 'Fallida', tone: 'error', help: 'No terminó bien; el resultado explica por qué.' },
     cancelled: { label: 'Cancelada', tone: 'muted', help: 'No se envió al motor de IA.' },
 });
-const UNKNOWN_STATE = { label: 'Estado desconocido', tone: 'warning', help: 'Core devolvió un estado que esta versión no conoce.' };
+const UNKNOWN_STATE = { label: 'Estado desconocido', tone: 'warning', help: 'IRIS recibió un estado que esta versión no conoce.' };
 export const ACTIVE_STATES = new Set(['candidate', 'claimed', 'submitted', 'running', 'ambiguous', 'stopping']);
 export const CANCELLABLE_STATES = new Set(['candidate', 'claimed', 'submitted', 'running', 'ambiguous']);
 
@@ -40,8 +40,8 @@ export const SOURCES = Object.freeze({
         help: 'Cuenta el tiempo sin interacción en Iris mientras Iris está abierto. No teclear puede ser leer: '
             + 'no mide si estás frente al PC ni la actividad de Windows.',
     },
-    desktop_idle: { label: 'Windows sin usar', phrase: 'sin usar Windows', help: 'Cuenta solo intervalos observados sin teclado ni ratón en tu sesión de Windows. Funciona minimizado si Core sigue abierto. No demuestra ausencia física.' },
-    observed_absence: { label: 'Ausencia ante la cámara', phrase: 'de ausencia ante la cámara', help: 'Todavía no disponible: se habilita cuando se valide la cámara (F03).' },
+    desktop_idle: { label: 'Windows sin usar', phrase: 'sin usar Windows', help: 'Cuenta solo intervalos observados sin teclado ni ratón en tu sesión de Windows. Funciona aunque IRIS esté minimizado. No demuestra que no estés.' },
+    observed_absence: { label: 'Ausencia ante la cámara', phrase: 'de ausencia ante la cámara', help: 'Todavía no disponible.' },
 });
 
 export const LIMITS = Object.freeze({
@@ -270,7 +270,7 @@ export function errorText(body, fallback) {
     const detail = body?.detail;
     if (detail && typeof detail === 'object') {
         if (detail.code === 'revision_conflict') return 'La regla cambió en otro lugar. Recargué su última versión; revisa y vuelve a guardar.';
-        if (detail.code === 'invalid_rule') return 'Core rechazó la regla. Revisa los campos.';
+        if (detail.code === 'invalid_rule') return 'IRIS no aceptó la regla. Revisa los campos.';
         if (typeof detail.message === 'string' && detail.message) return detail.message;
     }
     if (typeof detail === 'string' && detail) return detail;

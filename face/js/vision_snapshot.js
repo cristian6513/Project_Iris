@@ -11,7 +11,7 @@
  * to at most 1280 px, and sent once; nothing is stored here.
  */
 
-import { irisConsent } from './iris_dialog.js?v=9';
+import { irisConsent } from './iris_dialog.js?v=10';
 
 const MAX_SIDE = 1280;
 const JPEG_QUALITY = 0.85;

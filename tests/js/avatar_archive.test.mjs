@@ -147,5 +147,5 @@ test('both surfaces accept ZIP, RAR and 7z and say so', () => {
     assert.match(panel, /ZIP, RAR o 7z/);
     assert.match(panel, /onStatus: message => showAvatarStatus\(message\)/);
     assert.match(app, /new Set\(\['vrm', 'glb', 'gltf', 'zip', 'rar', '7z'\]\)/);
-    assert.match(app, /import\('\.\/avatar_archive\.js\?v=1'\)/);
+    assert.match(app, /import\('\.\/avatar_archive\.js\?v=2'\)/);
 });

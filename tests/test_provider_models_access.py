@@ -1,7 +1,9 @@
 """Post-auth catalogs: account/method isolation, complete free lists, no credential writes."""
 import asyncio
 import json
+import re
 import sys
+from pathlib import Path
 from types import ModuleType, SimpleNamespace
 from unittest.mock import AsyncMock
 
@@ -75,6 +77,46 @@ def test_response_check_requires_intent_and_the_saved_oauth_route(client, monkey
     check.assert_not_called()
     assert client.post(url, json=selected, headers=headers).json() == {"status": "ok"}
     check.assert_awaited_once_with(slug="openai-codex", model="saved-model")
+
+
+def test_every_sign_in_card_can_check_its_answer(client, monkeypatch, tmp_path):
+    """«Probar respuesta» shows for every card of QUICK_SIGN_IN, so the route must accept them all."""
+    source = Path("wizard/ui/wizard.js").read_text(encoding="utf-8")
+    cards = re.findall(r"^    (\w+): \{", source.split("const QUICK_SIGN_IN = {", 1)[1].split("\n};", 1)[0], re.M)
+    assert set(cards) == {"nous", "openrouter", "openai", "xai"}
+    # OpenRouter's browser sign-in mints a key: that entry, and only that one, is a signed-in account.
+    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    pool = {slug: [{"auth_type": "oauth", "access_token": "x"}] for slug in ("nous", "openai-codex", "xai-oauth")}
+    pool["openrouter"] = [{"auth_type": "api_key", "source": "manual:openrouter_pkce", "access_token": "x"}]
+    (tmp_path / "auth.json").write_text(json.dumps({"credential_pool": pool}), encoding="utf-8")
+    check = AsyncMock(return_value={"status": "ok"})
+    monkeypatch.setattr(catalogs, "check_provider_response", check)
+    for card in cards:
+        monkeypatch.setattr(wizard.IRISConfig, "load", lambda card=card: SimpleNamespace(
+            llm_provider=card, llm_model="modelo", llm_use_oauth=True))
+        answer = client.post("/api/provider-response-check", json={"provider": card, "model": "modelo"},
+                             headers={"X-IRIS-Intent": "check-provider-response"})
+        assert (answer.status_code, answer.json()) == (200, {"status": "ok"}), card
+    assert [call.kwargs["slug"] for call in check.await_args_list].count("openrouter") == 1
+
+
+@pytest.mark.parametrize("content,finish,expected", [
+    ("Hola.", "stop", {"status": "ok"}),
+    (None, "length", {"status": "ok"}),  # it was still thinking when the limit came
+    (None, "stop", {"status": "error", "code": "no_response"}),
+])
+def test_response_probe_accepts_a_model_that_was_still_thinking(monkeypatch, content, finish, expected):
+    choice = SimpleNamespace(message=SimpleNamespace(content=content), finish_reason=finish)
+    completions = SimpleNamespace(create=lambda **kwargs: SimpleNamespace(choices=[choice]))
+    pkg, adapter = ModuleType("agent"), ModuleType("agent.auxiliary_client")
+    pkg.__path__ = []
+    adapter.resolve_provider_client = lambda provider, model: (
+        SimpleNamespace(chat=SimpleNamespace(completions=completions)), model)
+    monkeypatch.setitem(sys.modules, "agent", pkg)
+    monkeypatch.setitem(sys.modules, "agent.auxiliary_client", adapter)
+    namespace = {"__name__": "probe_test"}
+    exec(PROBE_SOURCE, namespace)
+    assert namespace["check_response"]({"slug": "openrouter", "model": "model"}) == expected
 
 
 def test_response_probe_uses_one_fixed_prompt_and_reports_a_provider_rejection(monkeypatch):
@@ -280,6 +322,35 @@ def test_nous_uses_fresh_plan_and_recommendations_without_fixed_model_count(monk
         assert len(result["models"]) == (8 if paid else 7)
         assert ("paid" in [m["value"] for m in result["models"]]) is paid
         assert calls == [("https://portal.example", True)]
+
+
+def test_nous_marks_as_free_what_the_portal_prices_at_zero_not_what_a_subscription_pays(monkeypatch):
+    prices = {"zero": {"prompt": "0"}, "plan": {"prompt": "0", "billing_mode": "subscription"}, "paid": {"prompt": "1"}}
+    ids = [*prices, "named:free"]
+    subscription = lambda entry: (entry or {}).get("billing_mode") == "subscription"  # noqa: E731
+
+    def module(name, **members):
+        obj = ModuleType(name)
+        obj.__dict__.update(members)
+        monkeypatch.setitem(sys.modules, name, obj)
+
+    same = lambda models, pricing, portal, *, force_refresh: (models, pricing)  # noqa: E731
+    module("hermes_cli", __path__=[])
+    module("hermes_cli.models", provider_model_ids=lambda slug, **kw: ids, partition_nous_models_by_tier=None,
+           union_with_portal_free_recommendations=same, union_with_portal_paid_recommendations=same,
+           _is_subscription_billed=subscription,
+           _is_model_free=lambda m, pricing: subscription(pricing.get(m)) or (pricing.get(m) or {}).get("prompt") == "0")
+    module("hermes_cli.auth", get_provider_auth_state=lambda slug: {})
+    module("hermes_cli.chat_catalog", without_generation_models=lambda models: models)
+    module("hermes_cli.nous_account", get_nous_portal_account_info=lambda **kw: SimpleNamespace(
+        logged_in=True, error=None, paid_service_access=True))
+    module("hermes_cli.models_pricing", get_pricing_for_provider=lambda slug: prices, nous_policy_allowed_ids=lambda: None,
+           restrict_to_nous_policy=lambda models, *a, **kw: models)
+    namespace = {"__name__": "probe_test"}
+    exec(PROBE_SOURCE, namespace)
+    rows = namespace["discover"]({"slug": "nous", "use_oauth": True})["models"]
+    assert [row["value"] for row in rows if row["free"]] == ["zero", "named:free"]
+    assert [row["label"] for row in rows] == ["zero · Gratis", "plan", "paid", "named:free · Gratis"]
 
 
 def test_nous_tls_failure_has_actionable_sanitized_copy(client, monkeypatch):

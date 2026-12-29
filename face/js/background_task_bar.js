@@ -1,4 +1,4 @@
-import { irisConfirm } from './iris_dialog.js?v=9';
+import { irisConfirm } from './iris_dialog.js?v=10';
 
 /**
  * «Trabajando en …» for the task Iris left running in the background

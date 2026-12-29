@@ -136,7 +136,7 @@ test('"usar como predeterminado" only for a conversation model that differs from
     const action = defaultAction(state({ conversation: { mode: 'custom', provider: 'fake-b', model: 'beta-1' } }));
     assert.equal(action.provider, 'fake-b');
     assert.equal(action.model, 'beta-1');
-    assert.match(action.confirm, /canales de mensajería y rutinas/);
+    assert.match(action.confirm, /canales de mensajería y tareas programadas/);
     assert.equal(defaultAction(state({ supported: false, conversation: { mode: 'custom', provider: 'fake-b', model: 'beta-1' } })), null);
 });
 

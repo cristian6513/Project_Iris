@@ -290,7 +290,7 @@ def test_os_windows_expose_dialog_semantics_focus_and_escape_close() -> None:
 
 def test_agent_events_only_render_visible_os_applications() -> None:
     source = (Path(__file__).resolve().parents[1] / "face" / "js" / "hermes_activity.js").read_text(encoding="utf-8")
-    panel = source[source.index("_renderPanel() {"):source.index("_gatewayRuntimeState()")]
+    panel = source[source.index("_renderPanel() {"):source.index("_gatewayRuntimeState() {")]
 
     assert "if (!this._open) return;" in panel
     assert "this._renderVisibleAppSurfaces();" in panel
@@ -335,7 +335,7 @@ def test_cron_speech_reports_backend_failures() -> None:
 
     assert "const response = await fetch('/api/cron/speak'" in speak_action
     assert "if (!response.ok)" in speak_action
-    assert "this._responseError(response, 'Narración de la rutina')" in speak_action
+    assert "this._responseError(response, 'Lectura en voz alta')" in speak_action
 
 
 def test_release_version_has_one_python_source_and_is_exposed() -> None:

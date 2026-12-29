@@ -166,6 +166,14 @@ test('opening with no accounts offers Conexiones without initiating OAuth', asyn
     assert.deepEqual(opened, ['conexiones']); assert.ok(calls.every((call) => call.method === 'GET')); app.dispose();
 });
 
+test('a first use without any account invites to connect one and does not call it a failure', async () => {
+    const { app, root, opened } = setup({ data: { ...DATA, available: false, needs_account: true, accounts: [], messages: [], total: 0 } });
+    await app.refresh({ opening: true });
+    assert.equal(root.find('empty').textContent, 'Conecta una cuenta de Google y leerás tu correo aquí.');
+    assert.doesNotMatch(root.text(), /no está disponible/);
+    root.find('connect').fire('click'); assert.deepEqual(opened, ['conexiones']); app.dispose();
+});
+
 test('unavailable and failed initial reads are not represented as an empty inbox', async () => {
     for (const result of [[200, { ...DATA, available: false, messages: [], accounts: [] }], [503, { error: { message: 'No disponible' } }]]) {
         const { app, root } = setup({ route: () => result }); await app.refresh({ opening: true });

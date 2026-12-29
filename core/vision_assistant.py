@@ -84,7 +84,7 @@ def normalize_vision_signal(payload: Any) -> dict[str, Any]:
     forbidden = FORBIDDEN_SIGNAL_FIELDS.intersection(str(key).casefold() for key in payload)
     if forbidden:
         names = ", ".join(sorted(forbidden))
-        raise VisionSignalError(f"Vision Assistant no acepta contenido multimedia ({names}).")
+        raise VisionSignalError(f"El asistente de visión no acepta fotos, video ni audio ({names}).")
     unknown = set(payload) - ALLOWED_SIGNAL_FIELDS
     if unknown:
         names = ", ".join(sorted(str(key) for key in unknown))

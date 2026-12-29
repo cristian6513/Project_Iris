@@ -120,8 +120,11 @@ class MailService:
         pending = cache.get("nous_pending") is True
         if pending:
             warnings.append({"code": "nous_pending"})
-        return {"schema": SCHEMA, "available": cache.get("available") is True, "read_only": True,
+        available = cache.get("available") is True
+        return {"schema": SCHEMA, "available": available, "read_only": True,
                 "nous_pending": pending,
+                # No account to read from, here or in Nous: Correo invites to connect one.
+                "needs_account": cache.get("needs_account") is True and not available and not pending,
                 "content_kind": "snippet", "accounts": accounts, "messages": messages,
                 "warnings": [dict(item, message=WARNINGS.get(item["code"], WARNINGS["invalid_message"]))
                              for item in {json.dumps(item, sort_keys=True): item for item in warnings}.values()]}

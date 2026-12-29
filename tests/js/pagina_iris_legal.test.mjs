@@ -158,8 +158,8 @@ test('MIT is announced for the code only, and the avatar keeps its own licence',
 
 test('the requirements are marked as estimates and warn about space and the unsigned installer', () => {
     const install = source('index.html').match(/<article class="app" id="instalar"[\s\S]*?<\/article>/)[0];
-    for (const text of ['8 GB', '12 GB', 'DirectX 11', 'Son estimaciones.', '377,6 MB', '1,26 GB', '2,3 GB', 'no está firmado']) {
+    for (const text of ['8 GB', '12 GB', 'DirectX 11', 'Son estimaciones.', '378,9 MB', '1,26 GB', '2,3 GB', 'no está firmado']) {
         assert.ok(install.includes(text), text);
     }
-    assert.match(install, /<button class="btn" type="button" disabled aria-disabled="true">Próximamente<\/button>/);
+    assert.match(install, /<button class="btn" type="button" disabled aria-disabled="true">Desde el 1 de enero<\/button>/);
 });

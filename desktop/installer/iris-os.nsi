@@ -483,7 +483,7 @@ Section "${PRODUCT}" SecMain
   WriteRegStr HKCU "${UNINST_KEY}" "InstallLocation" "$INSTDIR"
   WriteRegStr HKCU "${UNINST_KEY}" "UninstallString" '"$INSTDIR\${UNINSTALLER}"'
   WriteRegStr HKCU "${UNINST_KEY}" "QuietUninstallString" '"$INSTDIR\${UNINSTALLER}" /S'
-  WriteRegStr HKCU "${UNINST_KEY}" "URLInfoAbout" "https://github.com/cristian6513/Project_Iris"
+  WriteRegStr HKCU "${UNINST_KEY}" "URLInfoAbout" "https://github.com/cristian6513/iris-os"
   WriteRegStr HKCU "${UNINST_KEY}" "Comments" "Beta sin firma digital"
   WriteRegDWORD HKCU "${UNINST_KEY}" "NoModify" 1
   WriteRegDWORD HKCU "${UNINST_KEY}" "NoRepair" 1

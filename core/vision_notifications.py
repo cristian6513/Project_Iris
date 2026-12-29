@@ -19,7 +19,7 @@ from core.vision_session import (
 NOTIFICATION_COPY = {
     "returned": (
         "Tu resumen de regreso",
-        "Hay avisos de Vision pendientes. Puedes revisarlos cuando te venga bien.",
+        "Hay avisos pendientes. Puedes revisarlos cuando te venga bien.",
     ),
     "long_session": (
         "Un momento para ti",
@@ -96,8 +96,10 @@ class VisionNotification(VisionContract):
         if isinstance(self.evidence, ReturnEvidence):
             count = len(self.evidence.related_ids)
             body = (
-                f"Al regresar había {count} aviso(s) de Vision pendientes sin resumir. "
-                "No se marcaron como leídos. Puedes revisarlos en esta bandeja."
+                f"Al regresar había {count} avisos pendientes. No se marcaron como leídos. "
+                "Puedes revisarlos en esta bandeja."
+                if count != 1 else
+                "Al regresar había 1 aviso pendiente. No se marcó como leído. Puedes revisarlo en esta bandeja."
             )
         status = (
             "dismissed"

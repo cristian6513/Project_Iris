@@ -28,7 +28,7 @@ from core.response_text import visible_response_text
 _INTERVAL_RE = re.compile(
     r"(?:every\s+)?(\d+)\s*(?:m|mins?|minutes?|h|hrs?|hours?|d|days?)", re.IGNORECASE)
 ZERO_INTERVAL_ERROR = (
-    "Esa rutina se repetiría sin parar y gastaría tu IA. Escribe cada cuánto debe repetirse, por "
+    "Esa tarea se repetiría sin parar y gastaría tu IA. Escribe cada cuánto debe repetirse, por "
     "ejemplo «every 1h» (cada hora), o «in 30m» para que ocurra una sola vez, en 30 minutos."
 )
 

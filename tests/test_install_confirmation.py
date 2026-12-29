@@ -1,4 +1,4 @@
-"""Audit H07 (2026-12-08): a Store app installs only after «Aceptar» in a Windows dialog.
+"""Audit H07 (2026-12-08): a Store app installs only after «Instalar» in a Windows dialog.
 
 An app runs in Iris' own page and can call /api/app-packages like the Store does, so these tests
 call the routes directly, the way such an app would. No real dialog opens: every test passes its
@@ -100,13 +100,13 @@ def test_an_app_calling_the_routes_installs_nothing_without_the_windows_click(tm
             refused = await api.post("/api/app-packages/install", json={"token": token}, headers=ORIGIN)
             assert refused.status_code == 409
             assert refused.json()["error"]["code"] == "not_confirmed"
-            assert "Cancelar" in refused.json()["error"]["message"]
+            assert "«No»" in refused.json()["error"]["message"]
             assert await installed(api) == []
             # The Windows dialog said what it was, from the package Core checked.
             title, text = person.seen[0]
             assert title == install_confirmation.TITLE
             assert "«Contador» 1.0.0" in text and "Python con tus permisos de Windows" in text
-            assert "Si no lo pediste tú en Iris Store, pulsa Cancelar." in text
+            assert "Si no lo pediste tú en Iris Store, pulsa «No»." in text
             # The review is kept: the person can say yes later, once.
             person.answer = True
             done = await api.post("/api/app-packages/install", json={"token": token}, headers=ORIGIN)
@@ -198,14 +198,14 @@ def test_an_app_cannot_erase_another_app_and_its_data_without_the_windows_click(
             refused = await api.delete(ERASE, headers=ORIGIN)
             assert refused.status_code == 409
             assert refused.json()["error"]["code"] == "not_confirmed"
-            assert "Cancelar" in refused.json()["error"]["message"]
+            assert "«No»" in refused.json()["error"]["message"]
             assert await installed(api) == ["contador"]
             assert saved.read_text(encoding="utf-8") == "[1, 2, 3]"
             # One dialog, with the name Core stored: the request cannot choose the text.
             [(title, text)] = person.seen
             assert title == install_confirmation.ERASE_TITLE
             assert "«Contador» 1.0.0" in text and "no se puede recuperar" in text
-            # «Aceptar» erases both.
+            # «Borrar» erases both.
             person.answer = True
             assert (await api.delete(ERASE, headers=ORIGIN)).status_code == 200
             assert await installed(api) == [] and not saved.exists()
@@ -334,3 +334,37 @@ def test_tests_cannot_open_the_real_windows_dialog():
         pytest.skip("only Windows has the dialog")
     with pytest.raises(AssertionError):
         show("t", "x", threading.Event())
+
+
+# ---------------------------------------------------------------- what the buttons say (2026-12-28)
+
+def test_the_box_names_what_its_button_does_and_the_other_is_no(monkeypatch):
+    from contextlib import contextmanager
+
+    from core.install_confirmation import McpRequest, PluginRequest, SkillRequest, dialog_button
+
+    app = {"name": "Demo", "version": "1.0.0", "python": False, "skill": False}
+    requests = {
+        "Instalar": [InstallRequest(**app, update=False), PluginRequest("Demo", "1", "install"), SkillRequest("a", "b"), McpRequest("a", "b")],
+        "Actualizar": [InstallRequest(**app, update=True)], "Activar": [PluginRequest("Demo", "1", "enable")],
+        "Borrar": [UninstallRequest("Demo", "1.0.0")],
+    }
+    named = []
+
+    @contextmanager
+    def naming(accept):
+        named.append(accept)
+        yield
+
+    monkeypatch.setattr(install_confirmation, "_named_buttons", naming)
+    for button, group in requests.items():
+        for request in group:
+            assert dialog_button(request) == button
+            assert asyncio.run(InstallConfirmation(show=lambda *_: True).ask(request)) == "yes" and named[-1] == button
+            assert "«No»" in dialog_text(request) and "Cancelar" not in dialog_text(request)
+            assert "Aceptar" not in dialog_text(request)
+
+
+def test_naming_the_buttons_never_stops_the_question():
+    with install_confirmation._named_buttons("Instalar"):  # the real hook of this thread; no box opens
+        pass

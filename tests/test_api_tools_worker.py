@@ -924,3 +924,55 @@ def test_a_failed_listing_never_fails_the_permission_policy(computer_use):
         "computer_use"}
     assert repair(OFF, ["web"])["ok"]
     assert _config(home)["agent"]["disabled_toolsets"] == ["memory", "web"]
+
+
+# The engine's own install commands stay out of the AI's terminal (2026-12-28): IRIS installs a skill
+# or an MCP server after a Windows box (core.skill_installs).
+
+
+def _approvals(mods):
+    mods["hermes_cli.config"].DEFAULT_CONFIG = {"delegation": {"max_iterations": 250}, "skills": {},
+                                                "approvals": {"mode": "smart", "deny": []}}
+
+
+def test_the_install_commands_join_the_persons_own_rules_and_the_mode_stays(hermes):
+    from core.hermes_api_tools_worker import INSTALL_COMMANDS_OFF
+
+    home, mods, original = hermes
+    _approvals(mods)
+    _write_config(home, {**original, "approvals": {"mode": "off", "timeout": 9, "deny": ["*format c:*", INSTALL_COMMANDS_OFF[0]]}})
+    assert repair(["delegation", "code_execution"])["ok"]
+    assert _config(home)["approvals"] == {"mode": "off", "timeout": 9, "deny": [
+        "*format c:*", INSTALL_COMMANDS_OFF[0], *INSTALL_COMMANDS_OFF[1:]]}
+    before = (home / "config.yaml").read_bytes()
+    assert repair(["delegation", "code_execution"])["ok"]
+    assert (home / "config.yaml").read_bytes() == before
+
+
+def test_the_install_commands_are_kept_out_before_the_gateway_starts_too(hermes):
+    from core.hermes_api_tools_worker import INSTALL_COMMANDS_OFF, connectors_only
+
+    home, mods, _ = hermes
+    _approvals(mods)
+    assert connectors_only(["connections"])["ok"]
+    assert _config(home)["approvals"] == {"deny": [*INSTALL_COMMANDS_OFF]}
+
+
+@pytest.mark.parametrize("approvals", ["texto", {"deny": "una regla"}, {"deny": {"a": 1}}])
+def test_a_profile_iris_does_not_understand_keeps_its_approvals(hermes, approvals):
+    home, mods, original = hermes
+    _approvals(mods)
+    _write_config(home, {**original, "approvals": approvals})
+    assert repair(["delegation", "code_execution"])["ok"]
+    assert _config(home)["approvals"] == approvals
+
+
+def test_an_engine_without_that_list_and_a_managed_one_are_left_alone(hermes):
+    home, mods, _ = hermes
+    _engine_default(mods, 250)
+    assert repair(["delegation", "code_execution"])["ok"]
+    assert "approvals" not in _config(home)
+    _approvals(mods)
+    mods["hermes_cli.managed_scope"].is_key_managed = lambda key: key == "approvals.deny"
+    assert repair(["delegation", "code_execution"])["ok"]
+    assert "approvals" not in _config(home)

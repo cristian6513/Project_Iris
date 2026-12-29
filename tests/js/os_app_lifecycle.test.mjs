@@ -204,6 +204,35 @@ test('choosing a historical delivery cancels the previous routine history reques
     assert.equal(h.state._selectedCronOutputId, 'delivery');
 });
 
+test('IRIS Player hears whether the AI engine answers when it opens and at every change', async () => {
+    const h = harness(); h.window('player'); const told = []; let running = true, waiting = null;
+    const fetch = async () => { if (waiting) await waiting.promise; return { ok: true, json: async () => ({ running }) }; };
+    Object.assign(h.state, { _renderGatewayManager() {}, _renderDashboard() {}, _loadVisibleGatewayLogs() {}, _gatewayLoadedAt: 0,
+        _responseError: async () => 'HTTP error', _gatewayRuntimeState() { return { healthy: this._gatewayStatus?.running === true }; },
+        _playerApp: { load() {}, setHermesConnected: value => told.push(value) } });
+    for (const name of ['loadGatewayStatus', '_syncPlayerEngine']) h.state[name] = method(name, { fetch });
+    const settle = () => new Promise(resolve => setImmediate(resolve));
+    method('_createAppAdapters').call(h.state).player.load({ force: false });
+    await settle();
+    assert.equal(told.at(-1), true, 'opening it asks the service, not only a later drawing of the desktop');
+    waiting = deferred();
+    const first = h.state.loadGatewayStatus(true);
+    running = false; await h.state.loadGatewayStatus(true);  // the engine ended while the answer was on its way
+    waiting.resolve(); waiting = null; await first; await settle();
+    assert.equal(told.at(-1), false);
+});
+
+test('a Diagnóstico cut short by time is shown and asked again on the next visit', async () => {
+    const h = harness(); let reads = 0, incomplete = true;
+    const fetch = async () => { reads++; return { ok: true, json: async () => ({ incomplete, summary: {} }) }; };
+    Object.assign(h.state, { _renderHermesDoctor() {}, _renderDashboard() {}, _hermesDoctorLoadedAt: 0 });
+    const load = method('loadHermesDoctor', { fetch });
+    await load.call(h.state); assert.equal(h.state._hermesDoctor.incomplete, true);
+    incomplete = false;
+    await load.call(h.state); await load.call(h.state);
+    assert.equal(reads, 2, 'the complete one is kept');
+});
+
 for (const cached of [false, true]) {
     test(`Gateway Doctor window loads logs with ${cached ? 'cached' : 'fresh'} status and coalesces reads`, async () => {
         const h = harness(); const window = h.window('doctor'); const logs = deferred();
@@ -212,7 +241,7 @@ for (const cached of [false, true]) {
             if (url.startsWith('/api/gateway-logs')) { logReads++; return logs.promise; }
             statusReads++; return { ok: true, json: async () => ({ running: true }) };
         };
-        Object.assign(h.state, { _renderGatewayManager() {}, _renderDashboard() {},
+        Object.assign(h.state, { _renderGatewayManager() {}, _renderDashboard() {}, _syncPlayerEngine() {},
             _gatewayLoadedAt: cached ? Date.now() : 0, _responseError: async () => 'HTTP error' });
         for (const name of ['loadGatewayStatus', 'loadGatewayLogs', '_loadVisibleGatewayLogs']) {
             h.state[name] = method(name, { fetch });

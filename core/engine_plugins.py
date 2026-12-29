@@ -3,7 +3,7 @@
 Owner decisions of 2026-12-09 (D2, D3):
 
 - Only official and verified catalog entries (``core.hermes_plugin_catalog``), never community.
-- Full access, like Store apps: installing needs «Aceptar» in a Windows box from Core
+- Full access, like Store apps: installing needs «Instalar» in a Windows box from Core
   (``core.install_confirmation``); the download is the catalog's exact 40-character pin; the
   plugin is installed disabled. Enabling also asks in a Windows box (its code starts to run then,
   and a button drawn in Iris' page can be pressed by any app), disabling does not.
@@ -159,7 +159,7 @@ ERRORS = {
     "unknown": "No se pudo completar. Los detalles están en Diagnóstico.",
 }
 NOT_CONFIRMED = {
-    "no": "No se hizo nada: elegiste Cancelar en la ventana de Windows.",
+    "no": "No se hizo nada: elegiste «No» en la ventana de Windows.",
     "timeout": "No se hizo nada: nadie respondió a la ventana de Windows en 2 minutos.",
     "busy": "Ya hay otra ventana de Windows esperando tu respuesta.",
     "unavailable": "Este equipo no puede mostrar la ventana de Windows que lo confirma, así que no se hizo nada.",
@@ -418,6 +418,16 @@ def catalog_cards(repo: Path, home: Path, engine_version: str | None) -> dict[st
                                  env_present=env_present, git=git))
     cards.sort(key=lambda card: (not card["installed"], not card["available"], card["title"].lower()))
     return {"engine_version": engine_version or "", "source": source, "git": git, "plugins": cards}
+
+
+def with_installer(rows: list[dict[str, Any]], cards: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The plugins «Habilidades de IA» shows, each with what its button needs (``installer``): the pin
+    Iris Store would install, or why this PC cannot. Rows that are no plugin of the catalog stay as they are."""
+    by_name = {card["name"]: card for card in cards}
+    return [{**row, "installed": card["installed"] or row["installed"], "installer": {
+        "sha": card["sha"], "available": card["available"], "reason": card["reason"], "allowed": card["allowed"],
+        "managed": card["installed"]}}
+        if row.get("kind") == "plugin" and (card := by_name.get(row["name"])) else row for row in rows]
 
 
 # ── Jobs ──
@@ -685,7 +695,7 @@ def install_request(entry: CatalogEntry):
     from core.install_confirmation import PluginRequest
 
     return PluginRequest(title=title_without_engine(entry.title, entry.name), version=entry.version,
-                         action="install", tier=entry.tier, tools=len(entry.provides_tools),
+                         action="install", tier=entry.tier, origin=entry.repo, tools=len(entry.provides_tools),
                          hooks=len(entry.provides_hooks), middleware=len(entry.provides_middleware))
 
 
@@ -694,7 +704,7 @@ def enable_request(entry: CatalogEntry | None, record: dict[str, Any]):
 
     return PluginRequest(title=record.get("title") or (entry.title if entry else "") or "plugin",
                          version=record.get("version") or (entry.version if entry else ""), action="enable",
-                         tier=entry.tier if entry else "", tools=len(record.get("toolsets") or ()),
+                         tier=entry.tier if entry else "", origin=entry.repo if entry else "", tools=len(record.get("toolsets") or ()),
                          hooks=len(record.get("hooks") or ()), middleware=len(record.get("middleware") or ()))
 
 

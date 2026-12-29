@@ -117,6 +117,10 @@ La versión instalada de IRIS OS trae **Hermes 1.0.0** (commit
   `core/skill_policy.py`: IRIS la usa directamente y el montaje copia los dos archivos al motor
   (`source_additions` en `scripts/runtime_sources.json`, con su hash). Al cambiar uno, hay que
   actualizar su hash. Hermes 1.1.0 ya trae algo equivalente: al migrar, revisar si sobra.
+- **Instalar con tu permiso.** `core/skill_installs_worker.py` se apoya en funciones internas del
+  instalador de Hermes (`do_install`, `_scan_quarantined`, `_install_skill`, `_confirm_install`) y
+  `core/hermes_api_tools_worker.py` en la lista `approvals.deny`. Al migrar, correr
+  `tests/test_engine_skill_installs.py` con el motor nuevo.
 - **Nada de `C:\etc\hermes`.** Hermes lee ajustes de administrador en `/etc/hermes`. En Windows esa ruta es
   `C:\etc\hermes`, que cualquier cuenta del PC puede crear: con ella cambiaría la IA, apagaría las
   aprobaciones o elegiría el programa que se abre como navegador. IRIS fija `HERMES_MANAGED_DIR` en una

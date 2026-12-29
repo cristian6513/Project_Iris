@@ -1,6 +1,6 @@
 # Estado actual de IRIS OS
 
-Revisión: **2026-12-27**.
+Revisión: **2026-12-29**.
 
 Este es el documento que dice qué versión hay y qué trae. El
 [README](../README.md) nombra solo la beta publicada; las demás guías enlazan
@@ -8,11 +8,11 @@ aquí en lugar de repetir números.
 
 | | Qué es | Dónde está |
 | --- | --- | --- |
-| **Publicado** | IRIS OS **0.9.16 beta** (QA37), del 27 de diciembre de 2026 | [Página de descarga](https://github.com/cristian6513/Project_Iris/releases/tag/v0.9.16-beta.qa37) y «Buscar actualizaciones» dentro de Iris |
+| **Publicado** | IRIS OS **0.9.17 beta** (QA38), del 29 de diciembre de 2026 | [Página de descarga](https://github.com/cristian6513/iris-os/releases/tag/v0.9.17-beta.qa38) y «Buscar actualizaciones» dentro de Iris |
 | **Solo en el código** | Los cambios hechos después de esa versión | Todavía en ningún instalador |
 | **Pendiente** | Lo que falta probar, decidir o hacer | [Más abajo](#pendiente) |
 
-## Publicado: 0.9.16 beta
+## Publicado: 0.9.17 beta
 
 Es una versión preliminar para Windows 10 y 11 de 64 bits. El instalador no lleva
 firma digital, así que Windows puede mostrar un aviso de SmartScreen.
@@ -21,8 +21,8 @@ firma digital, así que Windows puede mostrar un aviso de SmartScreen.
 
 | Componente | Versión |
 | --- | --- |
-| Iris | 0.9.16 beta, ID `11e1e522` |
-| Desktop Companion | 0.1.22 |
+| Iris | 0.9.17 beta, ID `5d8e72b5` |
+| Desktop Companion | 0.1.23 |
 | Motor de IA | Hermes Agent 1.0.0 (`2e0157dd`), con cuatro parches revisados y el plugin oficial `google` (Gemini, solo con clave de API) |
 | Control del equipo | cua-driver 0.52.0 |
 | Lector de RAR y 7z | 7-Zip 26.06 |
@@ -31,7 +31,7 @@ firma digital, así que Windows puede mostrar un aviso de SmartScreen.
 | Juegos | Iris Chess 0.4.1, Huerto de Iris 0.3.1 e Iris corre 0.4.4 |
 | Lectores | Lector de documentos 0.3.2 y Lector PDF 0.3.2 |
 
-**Comprobado antes de publicar:** 7559 pruebas de Python y 2166 de JavaScript, sin
+**Comprobado antes de publicar:** 7646 pruebas de Python y 2198 de JavaScript, sin
 fallos, y la verificación del contenido del instalador.
 
 **Sin comprobar todavía en esta versión:** un PC modesto, el Narrador de Windows, el control
@@ -40,55 +40,24 @@ por personas que no conocen el proyecto.
 
 ### Qué añadió
 
-**Juegos**
-- IRIS trae tres juegos que funcionan sin internet: **Iris Chess** (ajedrez contra Iris), **Huerto de
-  Iris** e **Iris corre**. Están en **Aplicaciones › Juegos**, en un perfil nuevo y también al
-  actualizar IRIS.
-- Se instalan solos cuando Iris ya está en pantalla, para no alargar el arranque.
-- Si ya tenías uno, conservas tu partida. IRIS solo lo cambia si trae una versión más nueva.
-- Se pueden desinstalar y no vuelven solos. Para tenerlos otra vez: **Iris Store › Vienen con IRIS ›
-  Recuperar**.
-
-**Abrir documentos**
-- IRIS trae dos lectores: **Lector de documentos** (Word, Excel, PowerPoint, OpenDocument, RTF, CSV,
-  Markdown y texto) y **Lector PDF**, que también anota, rellena formularios y organiza páginas.
-  Están en **Aplicaciones** y se instalan igual que los juegos.
-- Leen los archivos en el PC. Si pides un resumen o un cuestionario, el texto va al proveedor de tu IA.
-
-**Theme Studio, Ajustes y Diagnóstico**
-- Los cajones encajan uno debajo de otro, sin espacios vacíos en medio.
-- Las fotos pesadas, como los pantallazos de juegos, ya no se rechazan: IRIS las convierte a WebP
-  antes de guardarlas. Los GIF se conservan tal cual.
-- **Oscurecer fondo** ahora también funciona en Inicio, y el menú se lee sobre una foto clara.
-- La letra elegida llega a toda la interfaz, incluido IRIS Player, y una letra propia ya no se ve borrosa.
-- Puedes añadir una letra tuya en TTF, OTF o WOFF2, de hasta 10 MB.
-
-**Reportar un problema**
-- Un botón en Ajustes y en Diagnóstico abre un formulario de Google en el navegador. IRIS solo escribe su
-  versión y la de Windows; la persona cuenta qué pasó y lo envía.
-- **Acerca de IRIS OS**, en Ajustes, enseña siempre la versión.
-
-**Ventana de IRIS**
-- El botón «atrás» del ratón ya no devuelve la ventana a «Iniciando Iris…», donde se quedaba parada
-  mientras Iris seguía contestando por los altavoces.
-
-**Iris Store**
-- Una app siempre se puede actualizar. Antes, si la IA cambiaba por su cuenta la guía de una app,
-  la Store rechazaba la actualización y culpaba a la persona.
-- La IA ya no cambia las guías que vienen con IRIS ni las de las apps instaladas: IRIS les pone el
-  candado del propio motor de IA, también a las que ya estaban instaladas.
-- Si una guía ya había cambiado, IRIS pone la nueva, guarda la anterior en la carpeta
-  `guias-cambiadas` del perfil y lo dice en una frase.
-- Un corte a mitad de una actualización se termina solo la próxima vez, y una app con problemas ya
-  no oculta a las demás.
-- Una app abierta justo después de actualizarse se abre a la primera. Antes podía salir
-  «No se pudo abrir».
-- Las apps con muchos archivos abren antes. Los 33 de Iris corre pasaron de 1,5 a 0,2 segundos en
-  el equipo de desarrollo.
-
-**Fiabilidad**
-- Si un archivo de una app o la comprobación de herramientas del chat falla por un momento, IRIS lo
-  intenta otra vez y deja la causa en el registro.
+- **Asistente, paso «Inteligencia artificial».** Nous Portal, OpenRouter, ChatGPT y Grok salen primero;
+  los dos primeros dicen «Tiene modelos gratuitos». Una barra con cuatro pasos dice qué falta, y avisa
+  si se intenta guardar sin elegir un modelo. Hay una casilla «Solo gratuitos». **Probar respuesta**
+  funciona también con una cuenta de OpenRouter y con los modelos que piensan mucho antes de escribir.
+- **Permiso antes de instalar habilidades de IA y servidores MCP.** Desde Habilidades de IA o desde el
+  chat, Windows muestra el nombre, el origen y lo que encontró el revisor, con «Instalar» y «No». De un
+  servidor MCP se ve la orden completa y los ajustes que recibe. Las 16 tarjetas MCP del catálogo se
+  instalan desde ahí.
+- **Diagnóstico** ya no da un error falso cuando el motor de IA tarda en responder.
+- **Correo, Calendario y Bandeja** invitan a conectar una cuenta de Google en lugar de mostrar errores.
+- **Mismas palabras en todo IRIS:** tarea, tarea programada, regla (Automatizaciones) y rutina (lo que
+  Iris hace sola en su sala). También «EN LÍNEA» solo cuando la IA está lista, si no, «FALTA TU IA».
+- **Estilos:** Memoria de IRIS renovada, textos y botones a la vista con texto muy grande, iconos
+  distintos para Inicio y Panel, y casillas con el color del tema.
+- **Accesos rápidos** del Centro de control tiene también **Reportar un problema** y **Discord**. La
+  tarjeta de ayuda de Ajustes y de Diagnóstico enlaza el Discord.
+- **Empezar con IRIS**: un interruptor por aplicación, apagado de fábrica, para que una app con servicio
+  propio empiece a trabajar al abrir IRIS. Está en Administrar aplicaciones.
 
 ## Solo en el código
 
@@ -128,11 +97,11 @@ Nada por ahora: todo lo terminado está en la versión publicada.
 
 | Versión | Publicada | Página |
 | --- | --- | --- |
-| 0.9.15 (QA36) | 2026-12-24 | [Novedades y descarga](https://github.com/cristian6513/Project_Iris/releases/tag/v0.9.15-beta.qa36) |
-| 0.9.13 (QA34) | 2026-12-16 | [Novedades y descarga](https://github.com/cristian6513/Project_Iris/releases/tag/v0.9.13-beta.qa34) |
-| 0.9.12 (QA33) | 2026-12-03 | [Novedades y descarga](https://github.com/cristian6513/Project_Iris/releases/tag/v0.9.12-beta.qa33) |
-| 0.9.11 (QA32) | 2026-12-01 | [Novedades y descarga](https://github.com/cristian6513/Project_Iris/releases/tag/v0.9.11-beta.qa32) |
-| Anteriores | noviembre de 2026 y antes | [Todas las versiones](https://github.com/cristian6513/Project_Iris/releases) |
+| 0.9.16 (QA37) | 2026-12-27 | [Novedades y descarga](https://github.com/cristian6513/iris-os/releases/tag/v0.9.16-beta.qa37) |
+| 0.9.15 (QA36) | 2026-12-24 | [Novedades y descarga](https://github.com/cristian6513/iris-os/releases/tag/v0.9.15-beta.qa36) |
+| 0.9.13 (QA34) | 2026-12-16 | [Novedades y descarga](https://github.com/cristian6513/iris-os/releases/tag/v0.9.13-beta.qa34) |
+| 0.9.12 (QA33) | 2026-12-03 | [Novedades y descarga](https://github.com/cristian6513/iris-os/releases/tag/v0.9.12-beta.qa33) |
+| Anteriores | noviembre de 2026 y antes | [Todas las versiones](https://github.com/cristian6513/iris-os/releases) |
 
 ## Cómo leer este documento
 

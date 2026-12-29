@@ -24,7 +24,7 @@ SUMMARIES: dict[str, str] = {
                                      "experimental y gasta el cupo de esa suscripción.",
     "coreweave": "Usa los modelos de IA de CoreWeave. Tus mensajes se envían a su servicio con tu clave.",
     "cua-spaces": "Hace que la IA use la terminal, los archivos y el código en un equipo aislado que puedes ver en vivo, en "
-                  "este ordenador o en la nube de Cua.",
+                  "esta computadora o en la nube de Cua.",
     "elevenlabs-music": "Crea canciones con ElevenLabs: describes la canción o pegas la letra, y también puede alargarla, "
                         "corregir una parte o separar las voces. Usa tu clave de ElevenLabs.",
     "elevenlabs-sound-effects": "Crea efectos de sonido a partir de una descripción, de medio segundo a 30 segundos. Usa tu "

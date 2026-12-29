@@ -50,10 +50,10 @@ variables del sistema.
 ## Uso
 
 1. Reiniciar el wizard si estaba abierto antes de actualizar Iris y recargar la página.
-2. Elegir el proveedor. El asistente muestra primero **ChatGPT**, **Nous Portal** y **Grok** cuando admiten iniciar sesión. Autoriza en el navegador y completa el código si aparece. Iris carga los modelos al terminar.
+2. Elegir el proveedor. El asistente muestra primero **Nous Portal**, **OpenRouter**, **ChatGPT** y **Grok** cuando admiten iniciar sesión. Los dos primeros llevan la etiqueta **Tiene modelos gratuitos**: tienen límites y la lista cambia. Autoriza en el navegador y completa el código si aparece. Iris carga los modelos al terminar.
 3. Para API key, abrir **Más proveedores** si hace falta. El enlace **Obtener clave** abre el sitio del proveedor. Pega la clave y pulsa **Cargar modelos**. Una clave guardada se puede usar sin volver a escribirla.
-4. Revisar el modelo sugerido por Hermes para esa cuenta o elegir otro. Pulsa **Guardar proveedor** para aplicar la selección. La consulta de modelos solo lee el catálogo.
-5. En los tres proveedores de inicio rápido, **Probar respuesta** envía una frase breve usando el modelo OAuth guardado. Si responde, Iris muestra **Lista para conversar**. La prueba puede consumir cuota.
+4. Revisar el modelo sugerido por Hermes para esa cuenta o elegir otro. OpenRouter no sugiere ninguno: lo elige la persona. En Nous Portal y OpenRouter, **Solo gratuitos** oculta los de pago. Pulsa **Guardar proveedor** para aplicar la selección. Una barra al pie del formulario indica siempre qué falta: conectar o pegar la clave, elegir modelo, guardar e iniciar IRIS. La consulta de modelos solo lee el catálogo.
+5. En los cuatro proveedores de inicio rápido, **Probar respuesta** envía una frase breve usando el modelo OAuth guardado. Si responde, Iris muestra **Lista para conversar**. La prueba puede consumir cuota.
 
 Los proveedores locales y **Agregar otro proveedor** mantienen su flujo propio: una app local no necesita login, y el proveedor adicional no sustituye al principal.
 

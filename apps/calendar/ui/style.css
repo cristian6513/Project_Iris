@@ -41,7 +41,7 @@
 .iris-calendar-mini { border: 1px solid var(--cal-line); border-radius: 12px; padding: 9px; }
 .iris-calendar-mini-head { display: flex; align-items: center; justify-content: space-between; gap: 3px; margin-bottom: 5px; }
 .iris-calendar .iris-calendar-mini-head button { border: 0; padding: 2px; min-height: 27px; width: 22px; }
-.iris-calendar-mini-title { text-transform: capitalize; font-size: 10px; }
+.iris-calendar-mini-title { font-size: 10px; }
 .iris-calendar-mini-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 1px; }
 .iris-calendar-mini-row, .iris-calendar-month-row { display: contents; }
 .iris-calendar-mini-cell { position: relative; display: grid; place-items: center; padding-bottom: 4px; }
@@ -55,7 +55,7 @@
 .iris-calendar-account-label { font-size: 10px; overflow-wrap: anywhere; color: var(--cal-muted); }
 .iris-calendar-calendar-group + .iris-calendar-calendar-group { padding-top: 7px; border-top: 1px solid var(--cal-line); }
 .iris-calendar-calendar-filter { display: flex; align-items: center; gap: 8px; min-width: 0; cursor: pointer; }
-.iris-calendar .iris-calendar-calendar-check { min-height: 0; margin: 0; accent-color: var(--calendar-color, var(--cal-accent)); width: 13px; height: 13px; flex-shrink: 0; }
+.iris-calendar .iris-calendar-calendar-check { min-height: 0; margin: 0; --check: var(--calendar-color, var(--cal-accent)); width: 13px; height: 13px; flex-shrink: 0; }
 .iris-calendar-calendar-name { overflow-wrap: anywhere; }
 .iris-calendar-connections { margin-top: 5px; }
 .iris-calendar-zone-label { display: grid; gap: 4px; color: var(--cal-muted); font-size: 10px; }
@@ -66,7 +66,7 @@
 .iris-calendar-center { min-width: 0; padding: 18px 12px; display: flex; flex-direction: column; gap: 10px; }
 .iris-calendar-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
 .iris-calendar-toolbar-line { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.iris-calendar-period { font-size: 19px; font-weight: 700; text-transform: capitalize; overflow-wrap: anywhere; }
+.iris-calendar-period { font-size: 19px; font-weight: 700; overflow-wrap: anywhere; }
 .iris-calendar-navigation { display: flex; }
 .iris-calendar .iris-calendar-navigation button { padding: 3px; min-width: 27px; font-size: 20px; }
 .iris-calendar .iris-calendar-navigation button:first-child { border-radius: 9px 0 0 9px; }
@@ -98,7 +98,7 @@
 .iris-calendar-chip-time { white-space: nowrap; font-size: 8px; }
 .iris-calendar .iris-calendar-more { padding: 0 2px; min-height: 18px; text-align: left; border: 0; font-size: 9px; color: var(--cal-muted); }
 .iris-calendar-detail { border-left: 1px solid var(--cal-line); padding: 20px 14px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
-.iris-calendar-chosen-date { font-size: 12px; text-transform: capitalize; }
+.iris-calendar-chosen-date { font-size: 12px; }
 .iris-calendar-day-events { display: grid; gap: 6px; }
 .iris-calendar .iris-calendar-event { display: grid; grid-template-columns: auto 1fr; gap: 1px 9px; text-align: left; border-left: 3px solid var(--calendar-color, var(--cal-accent)); padding: 9px 10px; background: color-mix(in srgb, var(--calendar-color, var(--cal-accent)) 5%, transparent); }
 /* A declined invitation stays listed but reads as not attended (review 2026-10-19). */
@@ -116,12 +116,17 @@
 .iris-calendar-event-location, .iris-calendar-event-description { overflow-wrap: anywhere; white-space: pre-wrap; font-size: 11px; }
 .iris-calendar .iris-calendar-join { display: block; text-align: center; text-decoration: none; padding: 9px 12px; color: #09101a; background: var(--cal-second); border: 1px solid var(--cal-second); border-radius: 9px; font-weight: 700; }
 .iris-calendar .iris-calendar-join:hover { color: var(--cal-text); }
+.iris-calendar-invite { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin: 4px 0 14px;
+    border: 1px solid color-mix(in srgb, var(--cal-accent) 35%, var(--cal-line)); border-radius: 12px; padding: 14px 16px;
+    background: color-mix(in srgb, var(--cal-accent) 6%, transparent); }
+.iris-calendar-invite-text { flex: 1 1 220px; font-size: 13px; }
+.iris-calendar .iris-calendar-connect { border-color: var(--cal-accent); color: var(--cal-accent); font-weight: 700; }
 .iris-calendar-empty, .iris-calendar-empty-caption { color: var(--cal-muted); padding: 20px 0; }
 .iris-calendar-empty-small, .iris-calendar-detail-hint { color: var(--cal-muted); font-size: 11px; }
 .iris-calendar-list-view { display: grid; gap: 15px; padding: 5px 0; }
 .iris-calendar-list-day { display: grid; align-content: start; gap: 7px; border: 1px solid var(--cal-line); border-radius: 10px; padding: 12px; }
 .iris-calendar-list-day[data-today="true"] { border-color: color-mix(in srgb, var(--cal-accent) 65%, transparent); }
-.iris-calendar .iris-calendar-list-date { text-align: left; border: 0; padding: 0; text-transform: capitalize; font-weight: 700; }
+.iris-calendar .iris-calendar-list-date { text-align: left; border: 0; padding: 0; font-weight: 700; }
 .iris-calendar[data-view="week"] .iris-calendar-list-view { grid-template-columns: repeat(7, minmax(120px, 1fr)); }
 /* Container queries are keyed to the shell's actual window body, not the monitor viewport. */
 @container (max-width: 1050px) {

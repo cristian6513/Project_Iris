@@ -1,6 +1,6 @@
 /** Silent local inbox. It never opens a window, starts voice or sends a chat turn. */
-import { irisConfirm } from './iris_dialog.js?v=9';
-import { normalizeExperience, normalizeDiagnostics, renderVisionTuning, handleVisionTuning } from './vision_tuning_panel.js?v=3';
+import { irisConfirm } from './iris_dialog.js?v=10';
+import { normalizeExperience, normalizeDiagnostics, renderVisionTuning, handleVisionTuning } from './vision_tuning_panel.js?v=4';
 export function normalizeNotifications(value = {}) {
     value = value && typeof value === 'object' ? value : {};
     const seen = new Set();
@@ -215,7 +215,7 @@ export class NotificationCenterApp {
         } else if (action === 'enable_return' || action === 'disable_return') {
             if (action === 'disable_return' || await irisConfirm({
                 title: 'Resumen al regresar', icon: 'info',
-                message: 'Si quedan avisos de Vision sin resumir, verás un resumen silencioso al regresar. Respeta disponibilidad y presupuesto, y puede acompañarse de un saludo en un solo avatar. No activa la cámara, la voz ni el motor de IA.',
+                message: 'Si quedan avisos sin ver, IRIS te enseña un resumen silencioso cuando regresas. Respeta tu disponibilidad y tus límites, y puede saludarte. No activa la cámara, la voz ni el motor de IA.',
                 question: '¿Habilitarlo?', confirmLabel: 'Habilitar',
             })) {
                 return this._mutation('/preferences', { action });
@@ -238,9 +238,9 @@ export class NotificationCenterApp {
             }
         } else if (action === 'clear') {
             if (await irisConfirm({
-                title: 'Vaciar bandeja de Vision', icon: 'trash', tone: 'danger',
-                message: 'Se conservan los límites para no repetir avisos.',
-                question: '¿Vaciar esta bandeja?', confirmLabel: 'Vaciar', confirmIcon: 'trash',
+                title: 'Vaciar los avisos de la cámara', icon: 'trash', tone: 'danger',
+                message: 'IRIS recuerda cuáles ya te mostró, para no repetirlos.',
+                question: '¿Vaciar estos avisos?', confirmLabel: 'Vaciar', confirmIcon: 'trash',
             })) {
                 return this._request('/clear', { confirm: true });
             }
@@ -330,7 +330,7 @@ export class NotificationCenterApp {
                                             <button data-notify-action="${item.kind === 'returned' ? 'disable_return' : 'disable_kind'}" data-kind="${item.kind}" ${this.busy || this.state.preferences.disabledKinds.includes(item.kind) ? 'disabled' : ''}>No sugerir este tipo</button>
                                         </div>
                                     </details>` : `<button data-notify-action="restore" data-id="${item.id}" ${disabled}>${item.status === 'snoozed' ? 'Mostrar ahora' : 'Restaurar aviso'}</button>`}
-                            </article>`).join('') || `<div class="notify-empty"><span>○</span><h3>${this.loaded ? 'Todo en calma' : 'Bandeja local'}</h3><p>${this.loaded ? 'No hay avisos en este filtro. No hace falta llenar el silencio.' : 'Esperando la primera sincronización con Core.'}</p></div>`}
+                            </article>`).join('') || `<div class="notify-empty"><span>○</span><h3>${this.loaded ? 'Todo en calma' : 'Bandeja local'}</h3><p>${this.loaded ? 'No hay avisos en este filtro. No hace falta llenar el silencio.' : 'Cargando tus avisos…'}</p></div>`}
                         </div>
                     </main>
                     <aside class="notify-controls">
@@ -340,29 +340,29 @@ export class NotificationCenterApp {
                             <h3>${available ? 'Disponible temporalmente' : 'Sin disponibilidad declarada'}</h3>
                             <p>${available ? 'Caduca: ' + escape(clock(availability.expires_at)) : 'IRIS no asume que estás libre. Puedes declararlo por 15 minutos.'}</p>
                             <button data-notify-action="availability" ${this.busy || !this.loaded || (!available && (!vision.enabled || vision.paused || !storageAvailable || !this.state.retentionDays)) ? 'disabled' : ''}>${available ? 'Terminar disponibilidad' : 'Estoy disponible · 15 min'}</button>
-                            <small>No activa Vision, cámara ni micrófono. La actividad detectada tiene prioridad.</small>
+                            <small>No enciende la cámara ni el micrófono. Si estás ocupado, no te interrumpe.</small>
                         </section>
-                        <section><span class="notify-kicker">VISION ASSISTANT</span>
+                        <section><span class="notify-kicker">ASISTENTE DE VISIÓN</span>
                             <h3>Frecuencia y tipos</h3>
-                            <p>${muted ? 'Nuevas sugerencias silenciadas hasta ' + escape(clock(this.state.preferences.mutedUntil)) + '.' : 'Las nuevas sugerencias respetan tu presupuesto y disponibilidad.'}</p>
+                            <p>${muted ? 'Nuevas sugerencias silenciadas hasta ' + escape(clock(this.state.preferences.mutedUntil)) + '.' : 'Las sugerencias respetan tus límites y tu disponibilidad.'}</p>
                             <button data-notify-action="${muted ? 'unmute' : 'mute'}" ${this.busy || !this.loaded ? 'disabled' : ''}>${muted ? 'Quitar silencio temporal' : 'Silenciar nuevas sugerencias · 30 min'}</button>
                             ${this.state.preferences.disabledKinds.map(kind => `<button data-notify-action="enable_kind" data-kind="${kind}" ${disabled}>Habilitar: ${kind === 'long_session' ? 'sesión larga' : 'poco movimiento de cabeza'}</button>`).join('')}
                             <small>Silenciar no pausa la cámara ni borra avisos. Los pospuestos vuelven aquí al vencer el plazo; no crean tareas para Iris.</small>
                         </section>
                         <section><span class="notify-kicker">AL REGRESAR</span>
                             <h3>Retoma a tu ritmo</h3>
-                            <p>Resumen de avisos de Vision pendientes, solo tras una ausencia observada de al menos 30 segundos. Sin novedades, no hay saludo.</p>
+                            <p>Un resumen de los avisos pendientes cuando vuelves, si faltaste al menos 30 segundos. Sin novedades, no hay saludo.</p>
                             <button data-notify-action="${this.state.preferences.returnSummary ? 'disable_return' : 'enable_return'}" aria-pressed="${this.state.preferences.returnSummary}" ${this.busy || !this.loaded ? 'disabled' : ''}>${this.state.preferences.returnSummary ? 'Desactivar resumen de regreso' : 'Habilitar resumen de regreso'}</button>
-                            <small>Apagado por defecto. Face y Companion comparten presupuesto; solo un avatar puede saludar. No activa sensores ni cambia tus permisos.</small>
+                            <small>Viene apagado. IRIS y el Companion comparten los límites y solo saluda uno. No enciende la cámara ni cambia tus permisos.</small>
                         </section>
                         <section><span class="notify-kicker">OBSERVACIÓN LOCAL</span>
                             <h3>${vision.enabled ? vision.paused ? 'Pausado' : 'Habilitado' : 'Apagado'}</h3>
-                            <p data-notify-diagnostic>${escape(vision.decision?.explanation || 'Consulta Vision en Configuración para activar la observación local.')}</p>
-                            <small>Sesión larga, poco movimiento de cabeza y resumen opcional de regreso. Rutinas, runs y Gateway se conectarán después.</small>
+                            <p data-notify-diagnostic>${escape(vision.decision?.explanation || 'Actívalo en la app Cámara.')}</p>
+                            <small>Avisa de una sesión larga, de poco movimiento de cabeza y, si quieres, de tu regreso.</small>
                         </section>
                         <section><span class="notify-kicker">SOLO EN TU EQUIPO</span>
-                            <p>Hasta 100 avisos · retención: ${this.state.retentionDays} días. Sin fotos, audio ni texto de conversaciones.</p>
-                            ${this.loaded && !this.state.retentionDays ? '<small>La retención está apagada. No se guardarán nuevos avisos.</small>' : ''}
+                            <p>Hasta 100 avisos · se guardan ${this.state.retentionDays === 1 ? '1 día' : `${this.state.retentionDays} días`}. Sin fotos, audio ni texto de conversaciones.</p>
+                            ${this.loaded && !this.state.retentionDays ? '<small>El historial está apagado. No se guardan avisos nuevos.</small>' : ''}
                             <button data-notify-action="clear" ${this.busy || !items.length ? 'disabled' : ''}>Vaciar bandeja</button>
                         </section>
                     </aside>

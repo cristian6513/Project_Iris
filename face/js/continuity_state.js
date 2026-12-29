@@ -45,7 +45,7 @@ export function normalizeContinuitySnapshot(payload = {}) {
     })).filter(({ id }) => id);
     const normalizedWorkspaces = workspaces.map((workspace) => ({
         id: safeText(workspace?.id, 80),
-        label: safeText(workspace?.label, 100) || 'Workspace',
+        label: safeText(workspace?.label, 100) || 'Carpeta',
         profile: safeText(workspace?.profile, 64) || 'default',
         sessionCount: safeCount(workspace?.session_count),
         lastActive: safeTimestamp(workspace?.last_active),

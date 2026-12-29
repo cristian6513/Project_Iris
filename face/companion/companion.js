@@ -4,7 +4,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
-import { AvatarManager } from '../js/avatar.js?v=59';
+import { AvatarManager } from '../js/avatar.js?v=60';
 import { TouchReactions } from '../js/touch_reactions.js?v=3';
 import { TouchSounds } from '../js/touch_sounds.js?v=1';
 import { IRIS_AVATAR_FILE, IRIS_AVATAR_REVISION, isPmxArchive } from '../js/avatar_state.js?v=9';
@@ -40,20 +40,20 @@ import {
 } from '../js/surface_protocol.js?v=10';
 import { TtsAudioPlayer } from '../js/tts_audio_player.js?v=6';
 import { SpeechPresentation } from '../js/speech_presentation.js?v=4';
-import { InboxNotice } from '../js/inbox_notice.js?v=4';
-import { InboxVoicePlayer } from '../js/inbox_voice.js?v=4';
+import { InboxNotice } from '../js/inbox_notice.js?v=5';
+import { InboxVoicePlayer } from '../js/inbox_voice.js?v=5';
 import { WebSocketManager } from '../js/websocket.js?v=4';
-import { ManualVoiceController } from '../js/manual_voice.js?v=9';
+import { ManualVoiceController } from '../js/manual_voice.js?v=10';
 import { FrameLimiter } from '../js/frame_limiter.js?v=2';
 import { GraphicsQuality, avatarTextureLimit, graphicsQuality } from '../js/graphics_quality.js?v=3';
 import { LostGraphics } from '../js/lost_graphics.js?v=1';
-import { ScreenSnapshotRequests } from '../js/screen_snapshot.js?v=2';
-import { DesktopActionRequests, desktopActionNotice } from '../js/desktop_actions.js?v=1';
-import { mountGameMode } from '../js/game_capture.js?v=5';
+import { ScreenSnapshotRequests } from '../js/screen_snapshot.js?v=3';
+import { DesktopActionRequests, desktopActionNotice } from '../js/desktop_actions.js?v=2';
+import { mountGameMode } from '../js/game_capture.js?v=6';
 import { layoutGameBubble } from '../js/game_bubble.js?v=2';
-import { BackgroundApprovalRequests, BackgroundTaskBar } from '../js/background_task_bar.js?v=4';
+import { BackgroundApprovalRequests, BackgroundTaskBar } from '../js/background_task_bar.js?v=5';
 import { SeenMessages, newMessageId } from '../js/shared_questions.js?v=1';
-import { TurnStatusBar, keepLastInView } from '../js/turn_status.js?v=2';
+import { TurnStatusBar, keepLastInView } from '../js/turn_status.js?v=3';
 import { attachmentDetail, attachmentIcon, splitAttachments } from '../js/chat_attachments.js?v=1';
 import { errorText } from '../js/error_text.js?v=1';
 import { LiveAnnouncer } from '../js/live_announcer.js?v=1';
@@ -1109,7 +1109,7 @@ class IrisCompanionApp {
                     releaseLease: false,
                     reason: payload.reason === 'capability-policy-changed'
                         ? 'La cámara se cerró por lo que indica la app Permisos.'
-                        : 'La cámara pasó a otra superficie de IRIS.',
+                        : 'La cámara pasó a otra ventana de IRIS.',
                 });
                 break;
 

@@ -17,7 +17,7 @@ if not exist "%~2.release.json" (
 set REPO_DIR=%~dp0..
 set RELEASE=%USERPROFILE%\IrisOS-Release
 set GH="%RELEASE%\tools\gh\bin\gh.exe"
-set REPO=cristian6513/Project_Iris
+set REPO=cristian6513/iris-os
 set TAG=v%~1-beta
 set URL=https://github.com/%REPO%/releases/download/%TAG%/%~nx2
 %GH% release view %TAG% --repo %REPO% >nul 2>&1

@@ -151,7 +151,10 @@ class CalendarService:
         if not inventory_known:
             warnings.append(_warning("nous_pending"))
         available = cache.get("available") is True
-        if not available and inventory_known:
+        unread = cache.get("nous_unread") is True
+        # Nobody has connected Google here: a normal start, not a failure to warn about.
+        first_use = cache.get("needs_account") is True and not available
+        if not available and inventory_known and not first_use:
             warnings.append(_warning("client_unavailable"))
         # Coalesce warning counts instead of echoing remote event ids or hundreds of repeated rows.
         unique = {}
@@ -164,13 +167,16 @@ class CalendarService:
         return {"schema": SCHEMA, "server_now": utc_iso(datetime.fromtimestamp(self.clock(), timezone.utc)),
                 "time_zone": window.time_zone, "range": {"start": window.start_date.isoformat(), "end": window.end_date.isoformat()},
                 "coverage": {"start": utc_iso(window.start), "end": utc_iso(window.end)}, "read_only": True,
-                "available": available, "complete": not warnings, "accounts": accounts, "calendars": calendars,
+                "available": available, "complete": not warnings and (available or not unread),
+                # No account to read from, here or in Nous: the views invite to connect one.
+                "needs_account": first_use and inventory_known and not unread,
+                "accounts": accounts, "calendars": calendars,
                 # This inventory is consumed by reminders to retire removed calendars.
                 # A bounded or malformed projection is not proof that a calendar vanished.
                 "calendar_keys": [calendar["key"] for calendar in calendars] if available and not warnings else None,
                 "connected_account_ids": sorted(connected_ids) if available and inventory_known else None,
                 # Nous accounts in use, not read since IRIS started: «Actualizar» reads them (sync(None)).
-                "nous_unread": cache.get("nous_unread") is True,
+                "nous_unread": unread,
                 "events": sorted(events, key=lambda item: (item["start"], item["end"], item["id"])),
                 "warnings": list(unique.values())}
 

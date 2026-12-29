@@ -1,5 +1,5 @@
 import { FONT_CHOICES, FONT_MAX_BYTES, FONT_ACCEPT, FONT_ID, fontSettings, checkFontBytes } from './os_fonts.js?v=3';
-import { irisConfirm } from './iris_dialog.js?v=9';
+import { irisConfirm } from './iris_dialog.js?v=10';
 
 export class FontStudio {
     constructor({ root, runtime, getTheme, commit, fetchImpl = (...args) => fetch(...args), documentLike = document, confirm = irisConfirm }) {

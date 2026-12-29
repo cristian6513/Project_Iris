@@ -58,6 +58,10 @@ function _providerModelsFor(provider, oauth) {
         && access.result.provider === provider && access.result.use_oauth === oauth ? access.result : null;
 }
 function _renderProviderModelsAccess() {
+    _renderProviderModelsPanel();
+    if (typeof renderLlmGuide === 'function') renderLlmGuide();
+}
+function _renderProviderModelsPanel() {
     const required = _providerModelsRequired();
     const access = _providerModelAccess;
     const matches = access?.context === JSON.stringify(_providerModelsDraft());
@@ -139,6 +143,10 @@ async function loadProviderModels() {
     if (custom && modelSelect?.value === '__custom__') custom.style.display = 'block';
     _renderProviderModelsAccess();
     markModelStepDone();
+    // The choice opens below the sign-in, under the edge of a small window: bring it into view.
+    const chosen = document.getElementById('llm-recommended-model');
+    (chosen && !chosen.hidden ? chosen : document.getElementById('llm-model-section'))
+        ?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
 }
 
 function showProviderModelPicker() {

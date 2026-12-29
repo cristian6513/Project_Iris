@@ -9,7 +9,7 @@
  * says so before every installation. Uninstalling removes the app, its widgets and its shortcut.
  *
  * «Plugins del motor de IA» (2026-12-09): the official and verified plugins of the AI engine's
- * catalog (core/engine_plugins.py). Core installs one only after «Aceptar» in a Windows dialog, at
+ * catalog (core/engine_plugins.py). Core installs one only after «Instalar» in a Windows dialog, at
  * the catalog's exact pin, and disabled; Permisos enables it. This tab lists, installs, removes
  * and stores a plugin's keys in the engine's configuration (never shown again, never kept here).
  */
@@ -35,8 +35,8 @@ export const PLUGIN_API = '/api/engine-plugins';
 export const PLUGIN_INTRO = 'Plugins oficiales y verificados del catálogo del motor de IA. Se instalan desactivados; '
     + 'los activas después en Permisos › Plugins del motor de IA.';
 export const PLUGIN_WARNING = 'Un plugin activado tiene acceso completo, como el motor de IA: tus archivos, tus claves y tus '
-    + 'conversaciones. Permisos puede bloquear sus herramientas, pero no sus ganchos (hooks) ni su middleware: solo '
-    + 'desactivarlo los apaga. Instala solo lo que vayas a usar.';
+    + 'conversaciones. Permisos puede bloquear sus herramientas, pero no lo que hace por su cuenta (sus funciones '
+    + 'automáticas): solo desactivarlo las apaga. Instala solo lo que vayas a usar.';
 export const PLUGIN_WINDOWS_CONFIRM = 'Confirma la instalación del plugin en la ventana de Windows que se abrió.';
 // Uninstalling with the data asks only there, for the same reason as installing.
 export const WINDOWS_CONFIRM_ERASE = 'Confirma el borrado en la ventana de Windows que se abrió.';
@@ -216,8 +216,8 @@ export function createApp(context = {}) {
         const update = !!review.app.current;
         const running = update && !!context.appInUse?.(review.app.id);
         // The review above already showed the kind of app and the warning. Core now opens a
-        // Windows dialog with the same facts («Cancelar» is its default button) and installs
-        // only after «Aceptar». `open` only adds Core's sentence about the restart.
+        // Windows dialog with the same facts («No» is its default button) and installs
+        // only after «Instalar». `open` only adds Core's sentence about the restart.
         set({ busy: WINDOWS_CONFIRM, error: '', notice: '' });
         let data;
         try {
@@ -322,7 +322,7 @@ export function createApp(context = {}) {
 
     function installPlugin(card) {
         // The card already showed what it brings and the warning. Core asks in a Windows dialog
-        // («Cancelar» is its default) and downloads only after «Aceptar».
+        // («No» is its default) and downloads only after «Instalar».
         return startPluginJob('/install', { method: 'POST', headers: JSON_HEADERS,
             body: JSON.stringify({ name: card.name, sha: card.sha }) }, PLUGIN_WINDOWS_CONFIRM);
     }
@@ -404,14 +404,13 @@ export function createApp(context = {}) {
         const provides = el('ul', 'plugin-provides');
         const add = (part, label, names) => { if (names.length) provides.append(el('li', part, listText(label, names))); };
         add('plugin-tools', 'Herramientas', card.provides.tools);
-        add('plugin-hooks', 'Ganchos (hooks)', card.provides.hooks);
-        add('plugin-middleware', 'Middleware', card.provides.middleware);
+        add('plugin-hooks', 'Funciones automáticas', [...card.provides.hooks, ...card.provides.middleware]);
         if (card.provides.mcp) provides.append(el('li', 'plugin-mcp', 'Incluye un servidor MCP.'));
-        add('plugin-env', 'Variables que necesita', card.provides.env);
+        add('plugin-env', 'Claves o datos que necesita', card.provides.env);
         if (!provides.children.length) provides.append(el('li', 'plugin-none', 'No declara herramientas: trae instrucciones o configuración para el motor de IA.'));
         item.append(provides);
         if (card.provides.hooks.length || card.provides.middleware.length) {
-            item.append(el('p', 'plugin-hooks-note', 'Sus ganchos y su middleware se ejecutan mientras esté activado: Permisos no puede limitarlos.'));
+            item.append(el('p', 'plugin-hooks-note', 'Sus funciones automáticas trabajan mientras esté activado: Permisos no puede limitarlas.'));
         }
         for (const issue of card.known_issues || []) item.append(el('p', 'plugin-issue', `Aviso del catálogo: ${issue}`));
         const actions = el('div', 'plugin-actions');

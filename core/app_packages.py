@@ -437,9 +437,21 @@ class AppPackageStore(ProfileSqliteStore):
                 return None
             conn.execute('DELETE FROM files WHERE installation=?', (row[0],))
             conn.execute('DELETE FROM packages WHERE app_id=?', (app_id,))
-            conn.execute('DELETE FROM meta WHERE key=?', ('skill-home:' + app_id,))
+            conn.execute('DELETE FROM meta WHERE key IN (?,?)', ('skill-home:' + app_id, 'start:' + app_id))
             conn.execute('INSERT OR IGNORE INTO meta VALUES (?,?)', ('had:' + app_id, '1'))
             return {'id': app_id, 'version': row[1]}
+
+    def starts(self) -> set[str]:
+        """Apps the person switched on to start with IRIS. An update keeps the choice; an uninstall forgets it."""
+        with self._read() as conn:
+            return {key.partition(':')[2] for key, in conn.execute('SELECT key FROM meta') if key.startswith('start:')}
+
+    def set_start(self, app_id: str, on: bool) -> None:
+        with self._transaction() as conn:
+            if on:
+                conn.execute('INSERT OR IGNORE INTO meta VALUES (?,?)', ('start:' + app_id, '1'))
+            else:
+                conn.execute('DELETE FROM meta WHERE key=?', ('start:' + app_id,))
 
     def had(self) -> set[str]:
         """Apps this profile has or had: IRIS never installs one of them again by itself.
@@ -590,14 +602,14 @@ class _Staging:
 
 # What Core says when the Windows confirmation (core.install_confirmation) gives no yes.
 _NOT_CONFIRMED = {
-    'no': ('No se instaló: elegiste Cancelar en la ventana de Windows.', 'not_confirmed'),
+    'no': ('No se instaló: elegiste «No» en la ventana de Windows.', 'not_confirmed'),
     'timeout': ('No se instaló: nadie respondió a la ventana de Windows en 2 minutos.', 'not_confirmed'),
     'busy': ('Ya hay una ventana de Windows de IRIS esperando tu respuesta.', 'confirmation_busy'),
     'unavailable': ('No se instaló: este equipo no puede mostrar la ventana de Windows que confirma '
                     'la instalación.', 'confirmation_unavailable'),
 }
 _NOT_ERASED = {
-    'no': ('No se desinstaló: elegiste Cancelar en la ventana de Windows.', 'not_confirmed'),
+    'no': ('No se desinstaló: elegiste «No» en la ventana de Windows.', 'not_confirmed'),
     'timeout': ('No se desinstaló: nadie respondió a la ventana de Windows en 2 minutos.', 'not_confirmed'),
     'busy': _NOT_CONFIRMED['busy'],
     'unavailable': ('No se desinstaló: este equipo no puede mostrar la ventana de Windows que confirma el borrado. '
@@ -698,7 +710,7 @@ def create_app_packages_router(home: Callable[[], Path], *, bundled_ids, icon_na
 
     @router.post('/inspect/{app_id}')
     def inspect_included(app_id: str):
-        """Prepare a game that came with IRIS, to have it again. As with a file, only «Aceptar» in
+        """Prepare a game that came with IRIS, to have it again. As with a file, only «Instalar» in
         the Windows dialog installs it: any app in Iris' page can send this request."""
         if included is None:
             raise HTTPException(404, 'Esta copia de IRIS no trae apps incluidas.')
@@ -786,6 +798,29 @@ def create_app_packages_router(home: Callable[[], Path], *, bundled_ids, icon_na
                 cleaned = False
         warnings = removed.pop('warnings', [])
         return {'removed': removed, 'desktop_cleaned': cleaned, **({'warnings': warnings} if warnings else {})}
+
+    @router.get('/starts')
+    async def starts():
+        try:
+            return {'apps': await extensions.starts()}
+        except (PackageStoreError, OSError, sqlite3.Error, ValueError) as exc:
+            return unavailable(exc, 'no se pudo leer qué apps empiezan con IRIS')
+
+    @router.put('/{app_id}/start')
+    async def start_with_iris(app_id: str, request: Request):
+        try:
+            body = await request.json()
+        except (json.JSONDecodeError, UnicodeDecodeError, ValueError):
+            body = None
+        if not isinstance(body, dict) or set(body) != {'on'} or not isinstance(body['on'], bool):
+            return refuse(PackageError('Elige si la app empieza con IRIS.'))
+        try:
+            changed = await extensions.set_start(app_id, body['on'])
+        except (PackageStoreError, OSError, sqlite3.Error, ValueError) as exc:
+            return unavailable(exc, 'no se pudo guardar si la app empieza con IRIS')
+        if not changed:
+            raise HTTPException(404, 'Esa app no está instalada o no ofrece empezar con IRIS.')
+        return {'app': app_id, 'on': body['on']}
 
     @router.post('/{app_id}/call/{action}')
     async def call(app_id: str, action: str, request: Request):

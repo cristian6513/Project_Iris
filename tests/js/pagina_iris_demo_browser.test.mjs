@@ -206,7 +206,21 @@ function touchPoint(page, zone) {
 
 const touchLevels = (page) => page.evaluate(() => ({
     ...window.iris.touchReactions.levels, pokes: window.iris.touchReactions.pokes.filter(Boolean).length,
+    registered: window.iris.touchReactions.mood.pokes.length,
 }));
+
+/**
+ * Waits, with the finger still on her, until a touch level passes 0.5. Her face moves one step per
+ * drawn frame, and GitHub's Windows machine has no graphics card: about one frame a second, so a
+ * reading after a fixed time found the poke already fading (0.498, 2026-12-29).
+ */
+async function untilLevel(page, name, message) {
+    try {
+        await page.waitForFunction((name) => window.iris.touchReactions.levels[name] > 0.5, name, { timeout: 60000 });
+    } catch (error) {
+        assert.fail(`${message}: ${JSON.stringify(await touchLevels(page))} (${error.message.split('\n')[0]})`);
+    }
+}
 
 test('the homepage loads nothing of the demo until the visitor opens «Demo»', { skip: skipReason, timeout: 120000 }, async (t) => {
     const { page, seen } = await demoContext(t);
@@ -223,7 +237,7 @@ test('the homepage loads nothing of the demo until the visitor opens «Demo»', 
     assert.deepEqual(seen.external, []);
 });
 
-test('desktop: Iris appears under the demo CSP, with no Core, WebSocket or third-party requests', { skip: skipReason, timeout: 300000 }, async (t) => {
+test('desktop: Iris appears under the demo CSP, with no Core, WebSocket or third-party requests', { skip: skipReason, timeout: 600000 }, async (t) => {
     if (noWebgl(t)) return;
     const { page, seen } = await demoContext(t);
     const { response, mark } = await openDemo(page);
@@ -282,7 +296,7 @@ test('desktop: Iris appears under the demo CSP, with no Core, WebSocket or third
     await assertClean(page, seen);
 });
 
-test('phone: «Mimos» answers touch on her head and cheeks, with the light preset', { skip: skipReason, timeout: 300000 }, async (t) => {
+test('phone: «Mimos» answers touch on her head and cheeks, with the light preset', { skip: skipReason, timeout: 600000 }, async (t) => {
     if (noWebgl(t)) return;
     const { context, page, seen } = await demoContext(t, {
         viewport: { width: 375, height: 812 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true,
@@ -315,18 +329,20 @@ test('phone: «Mimos» answers touch on her head and cheeks, with the light pres
         await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: top.x + Math.sin(i / 2) * 16, y: top.y }] });
         await page.waitForTimeout(35);
     }
-    assert.ok((await touchLevels(page)).closed > 0.5, 'stroking her head closes her eyes');
+    await untilLevel(page, 'closed', 'stroking her head closes her eyes');
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     await page.waitForTimeout(700);
 
-    await page.touchscreen.tap(cheek.x, cheek.y);
-    await page.waitForTimeout(60);
-    const poked = await touchLevels(page);
-    assert.ok(poked.pokes >= 1 && poked.alert > 0.5, `a poke dents her cheek: ${JSON.stringify(poked)}`);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: cheek.x, y: cheek.y }] });
+    await untilLevel(page, 'alert', 'a finger on her cheek opens her eyes');
+    const pressed = await touchLevels(page);
+    assert.ok(pressed.pokes >= 1, `a poke dents her cheek: ${JSON.stringify(pressed)}`);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await page.waitForFunction(() => window.iris.touchReactions.mood.pokes.length >= 1);
     await assertClean(page, seen);
 });
 
-test('own avatar: a local .vrm is shown in the room and never leaves the browser', { skip: skipReason, timeout: 300000 }, async (t) => {
+test('own avatar: a local .vrm is shown in the room and never leaves the browser', { skip: skipReason, timeout: 600000 }, async (t) => {
     if (noWebgl(t)) return;
     const { page, seen } = await demoContext(t);
     await openDemo(page);

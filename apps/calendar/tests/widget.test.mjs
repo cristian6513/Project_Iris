@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createWidget } from '../ui/widget.js';
 import { createApp } from '../ui/main.js';
-import { createCalendarSource } from '../ui/state.js?v=2';
+import { createCalendarSource } from '../ui/state.js?v=3';
 
 class Node {
     constructor(tag) { Object.assign(this, { tag, children: [], listeners: {}, attributes: {}, dataset: {}, textContent: '', className: '', disabled: false,
@@ -112,6 +112,8 @@ test('empty, disconnected, partial, unavailable and error states stay distinct',
         [{ ...DATA, accounts: [], calendars: [], events: [] }, false, /Conectar Calendario/],
         [{ ...DATA, complete: false, events: [] }, false, /Vista incompleta/],
         [{ ...DATA, available: false, events: [] }, false, /Calendario no disponible/],
+        [{ ...DATA, available: false, needs_account: true, accounts: [], calendars: [], events: [] }, false,
+            /Todavía no hay una cuenta conectada\..*Conectar Calendario/],
         [DATA, true, /No disponible/],
     ]) {
         const { widget, root, source } = setup({ data, fail }); widget.setVisibility(true); await flush();
