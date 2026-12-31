@@ -5509,7 +5509,7 @@ async def player_execute_action(payload: PlayerActionRequest, request: Request) 
     _require_local_player_request(request)
     intent = _validated_player_action(payload)
     result = await _app_actions.execute(intent)
-    return JSONResponse(result, headers={"Cache-Control": "no-store, private"})
+    return JSONResponse(result, headers=_action_headers("player", payload.action))
 
 
 class AppActionRequest(BaseModel):
@@ -5528,6 +5528,13 @@ def _require_local_app_actions(request: Request) -> None:
     peer = request.client.host if request.client else ""
     if not peer or not is_loopback_host(peer):
         raise HTTPException(status_code=403, detail="Las acciones de apps solo están disponibles localmente")
+
+
+def _action_headers(app_id: str, action: str) -> dict[str, str]:
+    """``X-IRIS-Effect`` tells the skill's adapter if the request changed something: then it
+    removes the request's temporary file, so the next one can have the same name."""
+    operation = _app_action_registry.get(app_id, action)
+    return {"Cache-Control": "no-store, private", **({"X-IRIS-Effect": operation.effect} if operation else {})}
 
 
 @app.get("/api/app-actions/catalog")
@@ -5552,7 +5559,7 @@ async def app_actions_execute(payload: AppActionRequest, request: Request) -> JS
         })
     except OperationRejected as exc:
         raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
-    return JSONResponse(result, headers={"Cache-Control": "no-store, private"})
+    return JSONResponse(result, headers=_action_headers(payload.app, payload.action))
 
 
 class VisualRequestBody(BaseModel):

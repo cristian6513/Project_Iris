@@ -253,7 +253,7 @@ def store_reference(row: Mapping[str, Any]) -> str:
         lines += ['| Acción | Qué hace, según su autor | Efecto | Argumentos (todos obligatorios) |', '| --- | --- | --- | --- |']
         lines += [f'| {_code(op["action"], _NAME)} | {quoted(op["label"], 80)} | {_EFFECTS.get(op["effect"], "—")} | '
                   f'{_arguments(op["arguments"], typed=True)} |' for op in for_iris]
-        lines += ['', f'Envíalas con la skill `iris-os`: `app_action.py --catalog` y luego un archivo con '
+        lines += ['', f'Envíalas con la skill `iris-os`: `app_action.py --catalog` y luego un archivo nuevo por petición con '
                       f'`"app": "{app_id}"`. Solo existen si el catálogo las lista; Core valida y pregunta según Permisos.']
     elif window_only:
         lines.append(f'Ninguna. Sus {len(window_only)} operaciones son solo de su ventana (`audience: ui`): '

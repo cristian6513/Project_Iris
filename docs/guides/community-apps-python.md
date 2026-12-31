@@ -194,6 +194,12 @@ una importación grande en tandas que cumplan tanto ese tamaño como los máximo
 de elementos y profundidad; comprueba cada tanda completa antes de enviarla.
 La misma medición de la sección anterior sirve para entradas y resultados.
 
+La ventana de IRIS congela `Object.prototype` y un navegador normal no. Si tu app o una
+biblioteca asigna `Algo.prototype.toString = …` (o `valueOf`, `constructor`), fallará solo
+dentro de IRIS con «Cannot assign to read only property 'toString'». Para verlo en tus
+pruebas, pon `Object.freeze(Object.prototype)` antes de cargar tu app; para resolverlo, usa
+`class` u `Object.defineProperty`.
+
 La llamada queda ligada a la instalación que creó esa vista: después de una
 actualización o desinstalación, una respuesta antigua no puede convertirse en
 un resultado de la versión nueva. El `signal` se cancela al retirar la vista.
@@ -271,8 +277,8 @@ button.addEventListener('click', async () => {
 
 `button` y `status` son elementos de tu interfaz. El gesto debe ocurrir en la
 ventana o widget de esa app, se consume una vez y caduca a los 3 segundos. Una tecla
-y el clic derivado del navegador cuentan como un solo gesto. «Enviar siempre»
-omite el diálogo, no ese requisito. No intentes enviar desde un temporizador ni
+y el clic derivado del navegador cuentan como un solo gesto. «Enviar siempre», o tener
+«Acciones de apps de IRIS OS» en Permitir, omite el diálogo, no ese requisito. No intentes enviar desde un temporizador ni
 después de un proceso largo. La persona puede revocar la opción en Administrar aplicaciones.
 
 Iris muestra el texto y permite revisar todos los datos antes de aprobar. `text`

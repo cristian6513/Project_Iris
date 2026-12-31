@@ -5,11 +5,11 @@ carpeta se llama `games/` porque empezó con los juegos:
 
 | Carpeta | App | Versión |
 | --- | --- | --- |
-| [`iris-chess/`](iris-chess/README.md) | Iris Chess: ajedrez contra Iris | 0.4.1 |
+| [`iris-chess/`](iris-chess/README.md) | Iris Chess: ajedrez contra Iris | 0.4.2 |
 | [`huerto-de-iris/`](huerto-de-iris/README.md) | Huerto de Iris: siembra y cosecha con ella | 0.3.1 |
 | [`iris-corre/`](iris-corre/README.md) | Iris corre: carrera sin fin | 0.4.4 |
 | [`lector-documentos/`](lector-documentos/README.md) | Lector de documentos: Word, Excel, PowerPoint, OpenDocument y texto | 0.3.2 |
-| [`lector-pdf/`](lector-pdf/README.md) | Lector PDF: leer, anotar y organizar | 0.3.2 |
+| [`lector-pdf/`](lector-pdf/README.md) | Lector PDF: leer, anotar y organizar | 0.3.3 |
 
 Son apps normales del [SDK 2](../docs/guides/community-apps-python.md): el mismo ID, la misma
 carpeta de datos y la misma forma de quitarlas que si alguien las instala desde un .zip. No van en

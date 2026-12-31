@@ -10,6 +10,8 @@
      imita QA15–QA17 (sin askIris).
      Carga igual que el host: import { createApp } → controller.mount(root) → dispose(),
      import { createWidget } → setVisibility(false/true) → dispose(). -->
+<!-- La ventana de IRIS congela Object.prototype (freezePrototype, en desktop/src-tauri/tauri.conf.json). -->
+<script>Object.freeze(Object.prototype);</script>
 <link rel="stylesheet" href="../../ui/style.css">
 <link rel="stylesheet" href="../../ui/widget.css">
 <style>

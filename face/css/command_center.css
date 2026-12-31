@@ -474,10 +474,12 @@
 }
 /* Less room, or larger text: the bar of rooms goes under «Conectado» instead of piling up next to it. */
 @media (min-width: 761px) and (max-width: 980px) {
-    body:has(#side-panel.open) #room-selector { top: calc(56px * var(--iris-text-scale, 1)); max-width: calc(100vw - var(--command-center-width) - 24px); }
+    body:has(#side-panel.open) #room-selector { top: calc(60px * var(--iris-text-scale, 1)); max-width: calc(100vw - var(--command-center-width) - 24px); }
+    body:has(#side-panel.open) .vision-privacy-indicator { position: static; margin: 0 auto 0 8px; }
 }
 @media (min-width: 981px) and (max-width: 1160px) {
-    [data-text-size] body:has(#side-panel.open) #room-selector { top: calc(56px * var(--iris-text-scale)); max-width: calc(100vw - var(--command-center-width) - 24px); }
+    [data-text-size] body:has(#side-panel.open) #room-selector { top: calc(60px * var(--iris-text-scale)); max-width: calc(100vw - var(--command-center-width) - 24px); }
+    [data-text-size] body:has(#side-panel.open) .vision-privacy-indicator { position: static; margin: 0 auto 0 8px; }
 }
 /* A low window (the one IRIS opens with is) or larger text: with a section open, what goes above it
    tightens so that the conversation keeps its place. Same icons, names and order; a tall window does not change.

@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { askIrisPreview, askIrisRequest, askIrisSender, askIrisTrust } from '../../face/js/app_ask_iris.js';
+import { askIrisPreview, askIrisRequest, askIrisSender, askIrisTrust, askIrisWithoutDialog } from '../../face/js/app_ask_iris.js';
 
 class Storage {
     constructor() { this.values = new Map(); }
@@ -87,6 +87,21 @@ test('the preview names the app, the line, the data and how Iris takes it', () =
     assert.equal(askIrisPreview('X', { text: 'a', data: long }).details.text, JSON.stringify(long, null, 2));
 });
 
+test('Iris does not ask again for the apps that come with IRIS, nor with their actions in Permitir', async () => {
+    const trust = { has: (id) => id === 'de-confianza' };
+    const center = (mode, ok = true) => async (url) => {
+        assert.equal(url, '/api/capability-center');
+        return { ok, json: async () => ({ capabilities: [{ id: 'camera.capture', mode: 'allow' }, { id: 'apps.actions', mode }] }) };
+    };
+    const never = async () => { throw new Error('Permisos is not read'); };
+    assert.equal(await askIrisWithoutDialog('iris-chess', { included: true, trust, load: never }), true);
+    assert.equal(await askIrisWithoutDialog('de-confianza', { trust, load: never }), true);
+    assert.equal(await askIrisWithoutDialog('otra', { trust, load: center('allow') }), true);
+    for (const load of [center('ask'), center('deny'), center('allow', false), never, async () => ({ ok: true, json: async () => ({}) }), async () => null]) {
+        assert.equal(await askIrisWithoutDialog('otra', { trust, load }), false, 'without a clear «Permitir», Iris asks');
+    }
+});
+
 test('trusting an app is remembered per browser and can be undone', () => {
     const storage = new Storage();
     assert.equal(askIrisTrust.has('iris-chess', storage), false);
@@ -119,8 +134,11 @@ function clickIn(listeners, surface, { trusted = true, type = 'click', key = '',
 test("one click in the app sends one message, after Iris' dialog unless the person trusts the app (Codex SDK02)", async () => {
     const storage = new Storage(), asked = [], sent = [], listeners = {};
     const trust = { has: (id) => askIrisTrust.has(id, storage), set: (id, value) => askIrisTrust.set(id, value, storage) };
-    let choice = 'once';
+    let choice = 'once', included = false, mode = 'ask';
+    const load = async () => ({ ok: true, json: async () => ({ capabilities: [{ id: 'apps.actions', mode }] }) });
     const methods = await shell({ OS_APPS: { get: (id) => (id === 'iris-chess' ? { name: 'Iris Chess' } : null) },
+        INSTALLED: { get: () => (included ? { included: true } : {}) },
+        askIrisWithoutDialog: (id, options) => askIrisWithoutDialog(id, { ...options, trust, load }),
         askIrisRequest, askIrisPreview, askIrisTrust: trust, APP_GESTURE_MS: 3000,
         irisChoice: async (options) => { asked.push(options); return choice; } });
     const view = { ...methods, onAskIris: (...args) => { sent.push(args); return Promise.resolve({ sent: true }); } };
@@ -173,12 +191,28 @@ test("one click in the app sends one message, after Iris' dialog unless the pers
     assert.deepEqual(await methods._appAskIris.call({ ...view, onAskIris: undefined }, 'iris-chess', { text: 'x' }),
         { sent: false, reason: 'offline' });
     await assert.rejects(() => view._appAskIris('otra', { text: 'x' }), /no está disponible/);
+
+    // An app that comes with IRIS, or with the actions of apps in Permitir: the click is enough.
+    trust.set('iris-chess', false);
+    const dialogs = asked.length, messages = sent.length;
+    included = true;
+    clickIn(listeners, chess);
+    assert.deepEqual(await ask('Incluida'), { sent: true });
+    await assert.rejects(() => ask('Sin otro clic'), /clic/, 'one click is still one message');
+    included = false; mode = 'allow';
+    clickIn(listeners, chess);
+    assert.deepEqual(await ask('Permitida'), { sent: true });
+    assert.deepEqual([asked.length, sent.length], [dialogs, messages + 2]);
+    mode = 'deny'; choice = null;
+    clickIn(listeners, chess);
+    assert.deepEqual(await ask('Preguntando'), { sent: false, reason: 'cancelled' });
+    assert.equal(asked.length, dialogs + 1);
 });
 
 test("Enter and the click the browser fires for it are one press: one message (Codex SDK02-R1)", async () => {
     const sent = [], listeners = {};
     const methods = await shell({ OS_APPS: { get: () => ({ name: 'Iris Chess' }) }, askIrisRequest, askIrisPreview,
-        askIrisTrust: { has: () => true, set() {} }, APP_GESTURE_MS: 3000, irisChoice: async () => 'once' });
+        askIrisTrust: { has: () => true, set() {} }, askIrisWithoutDialog: async () => true, INSTALLED: { get: () => null }, APP_GESTURE_MS: 3000, irisChoice: async () => 'once' });
     const view = { ...methods, onAskIris: (...args) => { sent.push(args); return { sent: true }; } };
     view._watchAppGestures({ addEventListener: (type, listener) => (listeners[type] ||= []).push(listener) });
     const chess = { dataset: { appView: 'iris-chess' } };
@@ -231,7 +265,7 @@ test("Enter and the click the browser fires for it are one press: one message (C
 test('a click in the app expires after a moment', async () => {
     const listeners = {};
     const methods = await shell({ OS_APPS: { get: () => ({ name: 'Iris Chess' }) }, askIrisRequest, askIrisPreview,
-        askIrisTrust: { has: () => true, set() {} }, APP_GESTURE_MS: 3000, irisChoice: async () => 'once' });
+        askIrisTrust: { has: () => true, set() {} }, askIrisWithoutDialog: async () => true, INSTALLED: { get: () => null }, APP_GESTURE_MS: 3000, irisChoice: async () => 'once' });
     const view = { ...methods, onAskIris: async () => ({ sent: true }) };
     view._watchAppGestures({ addEventListener: (type, listener) => (listeners[type] ||= []).push(listener) });
     const realNow = Date.now;

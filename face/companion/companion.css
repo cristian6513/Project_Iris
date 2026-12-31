@@ -1029,7 +1029,7 @@ body[data-reduced-motion="true"] *::after {
 
 /* F08b shared inbox notice: same Iris tokens in the compact Companion. */
 .inbox-notice-host {
-    --iris-os-accent: var(--companion-accent, #73f7ff);
+    --iris-os-accent: var(--companion-accent);
     --iris-os-accent2: var(--companion-accent2, #ff74d4);
     left: 8px; right: 8px; bottom: 72px; width: auto;
 }
@@ -1334,3 +1334,13 @@ body[data-game-session="active"] .speech-bubble p { max-height: min(28vh, 160px,
 body[data-game-session="active"][data-game-speech="visible"] .avatar-stage { top: var(--game-avatar-top, 300px); }
 body[data-game-session="active"] .speech-kicker { padding-right: 32px; }
 body[data-controls="hidden"][data-game-session="active"] .speech-bubble:not([hidden]) { display: block; }
+
+/* IRIS' own scrollbar wherever nothing else sets one: Windows' white bar showed there. Any rule of a panel or an app wins. */
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+::-webkit-scrollbar-thumb {
+    border: 2px solid transparent;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--companion-accent) 48%, transparent) padding-box;
+}
+::-webkit-scrollbar-thumb:hover { background-color: color-mix(in srgb, var(--companion-accent) 74%, transparent); }

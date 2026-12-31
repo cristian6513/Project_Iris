@@ -90,5 +90,5 @@
 .voice-conversation-bar [hidden] { display: none; }
 .voice-conversation-bar button:disabled { opacity: .6; cursor: default; }
 .voice-conversation-bar button:focus-visible { outline: 2px solid var(--voice-accent, #73f7ff); outline-offset: 2px; }
-#btn-hermes-voice .quick-icon { color: var(--voice-accent, #73f7ff); }
-#btn-hermes-voice[aria-pressed="true"] .quick-icon { color: var(--voice-accent, #ff74d4); }
+#btn-hermes-voice .quick-icon { color: var(--iris-theme-accent, #73f7ff); }
+#btn-hermes-voice[aria-pressed="true"] .quick-icon { color: var(--iris-theme-accent-2, #ff74d4); }

@@ -52,6 +52,9 @@ for (const match of snippet.matchAll(/^add_header\s+(\S+)\s+"([^"]*)"\s+always;/
     }
 }
 
+// Only stops a test that hangs: on GitHub's Windows machine, a page that takes 2 s here took 17.
+const LIMIT = 60000;
+
 let server;
 let browser;
 let origin;
@@ -174,7 +177,7 @@ async function assertOperationalFocus(page, app = null) {
     if (app) assert.equal(focus.app, app);
 }
 
-test('W01: a superseded wallpaper transition cannot overwrite the current theme', { skip: skipReason, timeout: 20000 }, async (t) => {
+test('W01: a superseded wallpaper transition cannot overwrite the current theme', { skip: skipReason, timeout: LIMIT }, async (t) => {
     const { page } = await freshPage(t, { reducedMotion: 'no-preference' });
     await interactive(page);
     const studio = await openApp(page, 'temas');
@@ -200,7 +203,7 @@ test('W01: a superseded wallpaper transition cannot overwrite the current theme'
     }
 });
 
-test('W01: reduced motion keeps theme controls and the final wallpaper synchronized', { skip: skipReason, timeout: 15000 }, async (t) => {
+test('W01: reduced motion keeps theme controls and the final wallpaper synchronized', { skip: skipReason, timeout: LIMIT }, async (t) => {
     const { page } = await freshPage(t);
     await interactive(page);
     const studio = await openApp(page, 'temas');
@@ -213,7 +216,7 @@ test('W01: reduced motion keeps theme controls and the final wallpaper synchroni
     assert.equal(await studio.locator('[data-theme-set="iris"]').getAttribute('aria-pressed'), 'true');
 });
 
-test('W02: maximize, shrink and restore keeps the titlebar controls inside the desktop', { skip: skipReason, timeout: 15000 }, async (t) => {
+test('W02: maximize, shrink and restore keeps the titlebar controls inside the desktop', { skip: skipReason, timeout: LIMIT }, async (t) => {
     const { page } = await freshPage(t, { viewport: { width: 1920, height: 1080 } });
     await interactive(page);
     const window = await openApp(page, 'que-es');
@@ -227,7 +230,7 @@ test('W02: maximize, shrink and restore keeps the titlebar controls inside the d
     assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= 820, JSON.stringify(bounds));
 });
 
-test('W02: a maximized window remains usable across mobile and desktop layouts', { skip: skipReason, timeout: 15000 }, async (t) => {
+test('W02: a maximized window remains usable across mobile and desktop layouts', { skip: skipReason, timeout: LIMIT }, async (t) => {
     const { page } = await freshPage(t, { viewport: { width: 1920, height: 1080 } });
     await interactive(page);
     const window = await openApp(page, 'que-es');
@@ -242,7 +245,7 @@ test('W02: a maximized window remains usable across mobile and desktop layouts',
     await assertControlsInsideViewport(window);
 });
 
-test('W02: resizing a minimized window preserves a useful size when restored', { skip: skipReason, timeout: 15000 }, async (t) => {
+test('W02: resizing a minimized window preserves a useful size when restored', { skip: skipReason, timeout: LIMIT }, async (t) => {
     const { page } = await freshPage(t, { viewport: { width: 1440, height: 900 } });
     await interactive(page);
     const window = await openApp(page, 'que-es');
@@ -267,7 +270,7 @@ async function assertWindowAboveNavigation(page, window) {
     await assertControlsInsideViewport(window);
 }
 
-test('W08: short viewports keep content above navigation and the footer reachable', { skip: skipReason, timeout: 20000 }, async (t) => {
+test('W08: short viewports keep content above navigation and the footer reachable', { skip: skipReason, timeout: LIMIT }, async (t) => {
     const { page } = await freshPage(t, { viewport: { width: 844, height: 390 } });
     await page.goto(`${origin}/#comunidad`, { waitUntil: 'load' });
     const window = page.locator('.os-window[data-app="comunidad"]');
@@ -293,7 +296,7 @@ test('W08: short viewports keep content above navigation and the footer reachabl
         `a window opened in landscape needs a useful desktop size: ${JSON.stringify(restored)}`);
 });
 
-test('W08: maximized and minimized windows recover after a landscape layout', { skip: skipReason, timeout: 20000 }, async (t) => {
+test('W08: maximized and minimized windows recover after a landscape layout', { skip: skipReason, timeout: LIMIT }, async (t) => {
     const { page } = await freshPage(t);
     await interactive(page);
     const window = await openApp(page, 'funciones');
@@ -314,7 +317,7 @@ test('W08: maximized and minimized windows recover after a landscape layout', { 
     assert.ok(bounds.width >= 400 && bounds.height >= 300, JSON.stringify(bounds));
 });
 
-test('W03: the complete Iris OS title fits narrow viewports after fonts load', { skip: skipReason, timeout: 20000 }, async (t) => {
+test('W03: the complete Iris OS title fits narrow viewports after fonts load', { skip: skipReason, timeout: LIMIT }, async (t) => {
     const { page } = await freshPage(t, { viewport: { width: 390, height: 844 } });
     await interactive(page);
     await page.evaluate(() => document.fonts.ready);
@@ -332,7 +335,7 @@ test('W03: the complete Iris OS title fits narrow viewports after fonts load', {
     }
 });
 
-test('W04: keyboard minimization transfers focus and Escape still closes the visible window', { skip: skipReason, timeout: 15000 }, async (t) => {
+test('W04: keyboard minimization transfers focus and Escape still closes the visible window', { skip: skipReason, timeout: LIMIT }, async (t) => {
     const { page } = await freshPage(t);
     await interactive(page);
     await openApp(page, 'que-es');
@@ -346,7 +349,7 @@ test('W04: keyboard minimization transfers focus and Escape still closes the vis
     await assertOperationalFocus(page);
 });
 
-test('W04: keyboard closing transfers focus to the next visible window', { skip: skipReason, timeout: 15000 }, async (t) => {
+test('W04: keyboard closing transfers focus to the next visible window', { skip: skipReason, timeout: LIMIT }, async (t) => {
     const { page } = await freshPage(t);
     await interactive(page);
     await openApp(page, 'que-es');
@@ -360,7 +363,7 @@ test('W04: keyboard closing transfers focus to the next visible window', { skip:
     await assertOperationalFocus(page);
 });
 
-test('W04: minimizing or closing the last window provides a keyboard return route', { skip: skipReason, timeout: 15000 }, async (t) => {
+test('W04: minimizing or closing the last window provides a keyboard return route', { skip: skipReason, timeout: LIMIT }, async (t) => {
     const { page } = await freshPage(t, { viewport: { width: 1000, height: 900 } });
     await interactive(page);
     let window = await openApp(page, 'que-es');
@@ -414,14 +417,14 @@ async function assertStaticFallback(page) {
     assert.ok(target.y < viewport.height && target.y + target.height > 0, 'static anchor navigation must reach the requested article');
 }
 
-test('W05: blocking only the main script recovers readable and navigable content', { skip: skipReason, timeout: 15000 }, async (t) => {
+test('W05: blocking only the main script recovers readable and navigable content', { skip: skipReason, timeout: LIMIT }, async (t) => {
     const { page, context } = await freshPage(t);
     await context.route('**/js/iris-site.js', (route) => route.abort());
     await page.goto(origin, { waitUntil: 'load' });
     await assertStaticFallback(page);
 });
 
-test('W05: an initialization exception recovers the static content independently', { skip: skipReason, timeout: 15000 }, async (t) => {
+test('W05: an initialization exception recovers the static content independently', { skip: skipReason, timeout: LIMIT }, async (t) => {
     const { page, context } = await freshPage(t, { allowPageErrors: true });
     const errors = [];
     page.on('pageerror', (error) => errors.push(error.message));
@@ -437,7 +440,7 @@ test('W05: an initialization exception recovers the static content independently
     assert.ok(errors.some((message) => message.includes('intentional Iris initialization fixture failure')), 'the intended initialization failure must execute');
 });
 
-test('W05: a main script arriving after recovery cannot reactivate the desktop', { skip: skipReason, timeout: 20000 }, async (t) => {
+test('W05: a main script arriving after recovery cannot reactivate the desktop', { skip: skipReason, timeout: LIMIT }, async (t) => {
     const { page, context } = await freshPage(t);
     let release;
     const blocked = new Promise((done) => { release = done; });
@@ -458,7 +461,7 @@ test('W05: a main script arriving after recovery cannot reactivate the desktop',
     assert.equal(await page.locator('.os-window').count(), 0, 'late initialization must not move the readable articles back into windows');
 });
 
-test('W05: a broken image does not abort otherwise successful initialization', { skip: skipReason, timeout: 15000 }, async (t) => {
+test('W05: a broken image does not abort otherwise successful initialization', { skip: skipReason, timeout: LIMIT }, async (t) => {
     const { page, context } = await freshPage(t);
     await context.route('**/assets/*.webp', (route) => route.abort());
     await interactive(page);
@@ -467,13 +470,13 @@ test('W05: a broken image does not abort otherwise successful initialization', {
     assert.equal(await page.evaluate(() => document.documentElement.classList.contains('no-js')), false);
 });
 
-test('W05: disabling JavaScript preserves readable content and working anchor navigation', { skip: skipReason, timeout: 15000 }, async (t) => {
+test('W05: disabling JavaScript preserves readable content and working anchor navigation', { skip: skipReason, timeout: LIMIT }, async (t) => {
     const { page } = await freshPage(t, { javaScriptEnabled: false });
     await page.goto(origin, { waitUntil: 'load' });
     await assertStaticFallback(page);
 });
 
-test('W06: opening an app from a link keeps the desktop frame in place', { skip: skipReason, timeout: 15000 }, async (t) => {
+test('W06: opening an app from a link keeps the desktop frame in place', { skip: skipReason, timeout: LIMIT }, async (t) => {
     const { page } = await freshPage(t);
     await page.goto(`${origin}/#funciones`, { waitUntil: 'load' });
     await page.locator('.os-window[data-app="funciones"]').waitFor({ state: 'visible' });
@@ -488,7 +491,7 @@ test('W06: opening an app from a link keeps the desktop frame in place', { skip:
     assert.ok(frame.homeTop >= 0 && frame.topbarTop >= 0, JSON.stringify(frame));
 });
 
-test('W06: the top bar status follows the focused window', { skip: skipReason, timeout: 15000 }, async (t) => {
+test('W06: the top bar status follows the focused window', { skip: skipReason, timeout: LIMIT }, async (t) => {
     const { page } = await freshPage(t);
     await interactive(page);
     const status = page.locator('[data-status-readout]');
@@ -507,7 +510,7 @@ test('W06: the top bar status follows the focused window', { skip: skipReason, t
     assert.equal(await page.locator('#tabstrip [data-tab="temas"]').count(), 1, 'minimized, not closed');
 });
 
-test('W07: the tiles under IRIS\'s card open their apps and hide only where they would collide', { skip: skipReason, timeout: 20000 }, async (t) => {
+test('W07: the tiles under IRIS\'s card open their apps and hide only where they would collide', { skip: skipReason, timeout: LIMIT }, async (t) => {
     const { page } = await freshPage(t, { viewport: { width: 1440, height: 900 } });
     await interactive(page);
     const tiles = page.locator('.home-tiles button');
@@ -531,7 +534,7 @@ test('W07: the tiles under IRIS\'s card open their apps and hide only where they
     }
 });
 
-test('W06: an unexpected saved route value does not drop the desktop', { skip: skipReason, timeout: 15000 }, async (t) => {
+test('W06: an unexpected saved route value does not drop the desktop', { skip: skipReason, timeout: LIMIT }, async (t) => {
     const { page, context } = await freshPage(t);
     // Valid JSON that is not a list (an older or edited value) once crashed initialization.
     await context.addInitScript(() => localStorage.setItem('irisSite.visited', '1'));

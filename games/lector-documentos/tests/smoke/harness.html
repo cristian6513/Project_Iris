@@ -7,6 +7,8 @@
 <!-- Banco de pruebas: simula lo mínimo de IRIS OS (tema, ventana, zona de widgets) y carga
      la app igual que el host: import { createApp } → mount(root) → dispose(),
      import { createWidget } → setVisibility(false/true) → dispose(). -->
+<!-- La ventana de IRIS congela Object.prototype (freezePrototype, en desktop/src-tauri/tauri.conf.json). -->
+<script>Object.freeze(Object.prototype);</script>
 <link rel="stylesheet" href="../../ui/style.css">
 <link rel="stylesheet" href="../../ui/widget.css">
 <style>

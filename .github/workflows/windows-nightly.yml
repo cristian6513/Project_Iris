@@ -42,12 +42,14 @@ jobs:
       - name: Install locked Playwright without lifecycle scripts
         run: npm --prefix tests/browser ci --ignore-scripts
 
+      # One file at a time: this machine has no graphics card, so the 3D demo takes the whole
+      # processor and the pages tested beside it ran out of time (2026-12-30).
       - name: Run the browser tests
         env:
           IRIS_SITE_PLAYWRIGHT: ${{ github.workspace }}/tests/browser/node_modules/playwright
           IRIS_SITE_BROWSER_CHANNEL: msedge
         run: |
-          node --test --test-reporter=spec tests/js/os_window_focus.test.mjs tests/js/pagina_iris_demo_browser.test.mjs tests/js/pagina_iris_interactions.test.mjs tests/js/scroll_containment.test.mjs | Tee-Object -Variable report
+          node --test --test-concurrency=1 --test-reporter=spec tests/js/os_window_focus.test.mjs tests/js/pagina_iris_demo_browser.test.mjs tests/js/pagina_iris_interactions.test.mjs tests/js/scroll_containment.test.mjs | Tee-Object -Variable report
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           if (-not ($report -match 'skipped 0$')) { throw 'A browser test was skipped: see its reason above.' }
 

@@ -9,6 +9,8 @@ export class SubtitleManager {
         this.container = document.getElementById('subtitle-text');
         this.hideTimeout = null;
         this.announcer = announcer;
+        this._scrolledAt = -Infinity;
+        this.container?.addEventListener('scroll', () => { this._scrolledAt = performance.now(); }, { passive: true });
     }
 
     /**
@@ -38,15 +40,34 @@ export class SubtitleManager {
 
         // Show with animation
         this.container.classList.add('visible');
+        this._fit();
 
         // Auto-hide after a calculated duration based on text length
         const duration = Math.max(3000, safeText.length * 60); // ~60ms per character
         this.hideTimeout = setTimeout(() => this.hide(), duration);
     }
 
+    /** Hides it, unless the person is reading a long one: then it waits until they leave it. */
     hide() {
         if (!this.container) return;
+        clearTimeout(this.hideTimeout);
+        if (this._reading()) {
+            this.hideTimeout = setTimeout(() => this.hide(), 1000);
+            return;
+        }
         this.container.classList.remove('visible');
+    }
+
+    /** From the top, and with the mouse only when there is more text than fits. */
+    _fit() {
+        this.container.scrollTop = 0;
+        this._scrolledAt = -Infinity;
+        this.container.classList.toggle('scrollable', this.container.scrollHeight > this.container.clientHeight + 1);
+    }
+
+    _reading() {
+        return this.container.classList.contains('scrollable') && this.container.classList.contains('visible')
+            && (this.container.matches(':hover') || performance.now() - this._scrolledAt < 2500);
     }
 
     update(text) {
@@ -54,6 +75,7 @@ export class SubtitleManager {
         if (!this.container) return;
         this.container.textContent = text;
         this.container.classList.add('visible');
+        this._fit();
     }
 }
 

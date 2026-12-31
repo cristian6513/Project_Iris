@@ -1,13 +1,13 @@
 {
   "schema": 1,
   "component": "main",
-  "candidate": "QA38",
-  "version": "0.9.17",
+  "candidate": "QA39",
+  "version": "0.9.18",
   "source_base_commit": "49951db0042405b7a60a0c4dd3d7896bdd920784",
   "source_has_uncommitted_changes": true,
-  "frozen_source_tree_sha256": "a5b96c2987ac5d92b945d9d15a60489e82557dcb19e93397ea3e1f95bbb63656",
-  "build_tree_sha256": "3ea718bf8d977523be66b1cb46710c9ab1da3f910005c7ddc3f4d70f8298016d",
-  "public_base_commit": "9eaa9137dfd8e351c79b7cd0a347e5e25bd822e5",
+  "frozen_source_tree_sha256": "71c0e4ea76aa6dded3bf01195ea9e11e654162d01a5355affcdf8ad8f9b565da",
+  "build_tree_sha256": "302fc1c4771d400627ff24007676511ba6f50e9fbf63edcf6659bbd8e47a21ee",
+  "public_base_commit": "38ce7cc9eaa94b7115bd857119267bbf4f238fab",
   "public_adaptations": [
     "Release version metadata",
     "Public Markdown references and release documentation",
@@ -16,18 +16,15 @@
     "Factory animation manifest uses the same 95 clips as the shipped package"
   ],
   "qa_artifacts": {
-    "candidate": "QA38",
-    "version": "0.9.17",
-    "build_id": "5d8e72b5",
-    "installer_sha256": "1f8688c5a263c9aaf01e820714bfa73d89ecdb82cf540d53526b2a6d78087734",
-    "package_sha256": "07aad86807fb9b91d2f60fee8def0beb816114970313f514a0000705704fe60f",
-    "staging_sha256": "5d8e72b58bfe1cb6e433aacabdae4ed92340e7273cdae1fe285c6749ecb193ff"
+    "candidate": "QA39",
+    "version": "0.9.18",
+    "build_id": "9b89d61a",
+    "installer_sha256": "8a34430e2fd71b5c9bb3b7a04a08db17957f276a440f936b100745dc915cc220",
+    "package_sha256": "5a213692645d273cd7bbb37cc107db12170e30fdc2cf04c587ee34469e7a3ee5",
+    "staging_sha256": "9b89d61afed00cdf947a6021287de2422b6508712332b9e36e3a18f34e50cf5d"
   },
   "installer_acceptance": false,
-  "payload_files": 2268,
-  "content_tree_sha256": "e4be65a0bdb109d0f4c89f545ebbd41d33a7499f695429ebbd3b62f73ea7c4be",
-  "content_tree_definition": "Sorted Git blob paths and SHA-256 values, excluding SOURCE.json",
-  "tests_corrected_after_freeze": [
-    "tests/js/pagina_iris_demo_browser.test.mjs"
-  ]
+  "payload_files": 2274,
+  "content_tree_sha256": "f59df5fca63396f5f0d4efb3e4118c0181cc80119ecc1e6b045923a59f8d6d96",
+  "content_tree_definition": "Sorted Git blob paths and SHA-256 values, excluding SOURCE.json"
 }

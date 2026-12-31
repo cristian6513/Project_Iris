@@ -164,11 +164,12 @@ Bandeja», «Solo en la Bandeja» o «Desactivados». Un recordatorio puede lleg
 la ventana de la app esté cerrada, porque lo conserva Core. La tarjeta depende de
 que Iris esté disponible y de tus preferencias; no abre por sí sola una conversación.
 
-Si una app tiene el botón **Avisar a Iris**, necesitas pulsarlo tú. Iris muestra
-la app, el mensaje y, al abrir **Ver los datos de la app**, todos los datos que se
-enviarán. **Cancelar** no envía nada. «Enviar siempre desde» esa app omite la
-vista previa en los siguientes envíos, pero cada uno sigue necesitando una acción
-tuya; puedes revocarlo en Administrar aplicaciones. Es información de la app para
+Si una app tiene el botón **Avisar a Iris**, necesitas pulsarlo tú. Las que vienen con
+IRIS envían el mensaje al momento. En las demás, Iris muestra primero la app, el mensaje
+y, al abrir **Ver los datos de la app**, todos los datos que se enviarán. **Cancelar** no
+envía nada. «Enviar siempre desde» esa app omite la vista previa en los siguientes envíos,
+y puedes revocarlo en Administrar aplicaciones. Tampoco sale si tienes «Acciones de apps
+de IRIS OS» en **Permitir**, en Permisos. Cada envío sigue necesitando una acción tuya. Es información de la app para
 la conversación actual, no un permiso nuevo para actuar en tu equipo. Las palabras
 del mensaje («mira mi pantalla», «¿qué ves?») no toman fotos ni capturas por sí
 solas. Iris puede pedir una si la necesita, como en tus mensajes, y eso lo decide

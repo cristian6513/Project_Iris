@@ -1,8 +1,8 @@
 // node --test tests/js — «Reiniciar partida» (aviso a Iris) y lectura del tema de IRIS.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildRestartAsk, gameInProgress, RESTART_ASK_WINDOW_MS } from '../../ui/main.js';
-import { themeFromTokens } from '../../ui/model.js';
+import { buildResignAsk, buildRestartAsk, gameInProgress, RESTART_ASK_WINDOW_MS } from '../../ui/main.js';
+import { resultText, sameGame, statusLabel, themeFromTokens } from '../../ui/model.js';
 import { parseCssColor, parseCssColorA } from '../../ui/board3d.js';
 import { askProblem } from '../../ui/sdk.js';
 
@@ -35,6 +35,24 @@ test('buildRestartAsk: un FEN enorme no rompe el tope de 4096 bytes', () => {
   const a = buildRestartAsk({ ...base, fen: 'x'.repeat(9000) });
   assert.equal(askProblem(a), null);
   assert.deepEqual(Object.keys(a.data), ['app', 'event', 'game_id']);
+});
+
+test('«Me rindo»: aviso a Iris, tarjeta del final y estado', () => {
+  const status = { over: true, result: '0-1', reason: 'rendicion' };
+  const s = { ...base, ply: 12, resigned: 'blancas', status };
+  const a = buildResignAsk(s);
+  assert.equal(a.text, 'Me rindo: ganaste la partida de ajedrez.');
+  assert.equal(askProblem(a), null);
+  assert.deepEqual({ ...a.data }, { app: 'iris-chess', event: 'resign', game_id: 7, ply: 12, iris_color: 'negras', result: '0-1' });
+  assert.equal(buildResignAsk({ ...s, opponent: 'builtin' }), null);
+  assert.equal(buildResignAsk(null), null);
+  assert.deepEqual(resultText(s), { title: 'Te rendiste', text: 'Ganó Iris.' });
+  assert.deepEqual(resultText({ ...s, opponent: 'builtin' }), { title: 'Te rendiste', text: 'Ganó el rival.' });
+  assert.deepEqual(resultText({ ...s, opponent: 'humano' }), { title: 'Rendición', text: 'Ganan las negras.' });
+  assert.equal(statusLabel(status, 'ia', 'humano'), 'Rendición · 0-1');
+  // Rendirse no cambia la posición: aun así la ventana tiene que repintar.
+  assert.equal(sameGame(s, { ...s, resigned: '' }), false);
+  assert.equal(sameGame(s, { ...s }), true);
 });
 
 test('gameInProgress y ventana del gesto', () => {

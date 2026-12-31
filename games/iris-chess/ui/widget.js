@@ -4,7 +4,7 @@
  * y devuelve { setVisibility(visible), configure(), dispose() }.
  * Sondea get_state cada 8 s solo mientras el widget se ve; dispose() lo para todo.
  */
-import { APP_ID } from './model.js';
+import { APP_ID, spanishSan } from './model.js';
 
 const POLL_MS = 8000;
 
@@ -38,7 +38,7 @@ export function createWidget(context = {}) {
   function show(s) {
     const over = s.status?.over;
     if (over) {
-      status.textContent = s.status.reason === 'mate' ? 'Jaque mate' : 'Tablas';
+      status.textContent = { mate: 'Jaque mate', rendicion: 'Rendición' }[s.status.reason] || 'Tablas';
     } else if (s.side_to_play === 'ia') {
       status.textContent = 'Le toca a Iris';
     } else if (s.side_to_play === 'builtin') {
@@ -47,7 +47,7 @@ export function createWidget(context = {}) {
       status.textContent = s.turn === 'w' ? 'Turno de las blancas' : 'Turno de las negras';
     }
     const san = (s.moves_san || '').trim().split(/\s+/).filter(Boolean);
-    const last = san.length ? san[san.length - 1] : '—';
+    const last = san.length ? spanishSan(san[san.length - 1]) : '—';
     meta.textContent = `Jugada ${s.ply || 0} · ${last}`;
   }
 

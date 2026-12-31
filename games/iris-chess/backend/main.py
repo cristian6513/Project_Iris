@@ -94,6 +94,8 @@ def _default():
         'restarts': 0,
         'restarted_ms': 0,
         'restarted_by': '',
+        # Color que se rindió ('blancas' / 'negras'), o '' si nadie.
+        'resigned': '',
     }
 
 
@@ -147,6 +149,17 @@ def _board_live(state) -> Board:
     return b
 
 
+def _status(state, b: Board) -> dict:
+    """Estado de la partida contando con que alguien se haya rendido."""
+    st = b.status()
+    loser = state.get('resigned')
+    if loser in ('blancas', 'negras') and not st['over']:
+        result = '0-1' if loser == 'blancas' else '1-0'
+        b.tags['Result'] = result
+        st = {**st, 'over': True, 'result': result, 'reason': 'rendicion'}
+    return st
+
+
 def _side_to_play(state) -> str:
     b = _board_live(state)
     turn = 'blancas' if b.turn == 'w' else 'negras'
@@ -179,7 +192,7 @@ def _clip_list(items, limit=MAX_LIST):
 
 def _public(state, include_legal=True):
     b = _board_live(state)
-    st = b.status()
+    st = _status(state, b)
     hist = state.get('history') or []
     ply = len(hist)
     moves_san = _moves_san_string(hist)
@@ -239,6 +252,7 @@ def _public(state, include_legal=True):
         'restarts': int(state.get('restarts') or 0),
         'restarted_ms': int(state.get('restarted_ms') or 0),
         'restarted_by': str(state.get('restarted_by') or ''),
+        'resigned': str(state.get('resigned') or ''),
         'check': st['check'],
         'ascii': b.ascii(),
         'tags': {
@@ -292,7 +306,7 @@ def _sync_from_board(state, b: Board):
 
 def _apply_move(state, uci, comment, by):
     b = _board_live(state)
-    if b.status()['over']:
+    if _status(state, b)['over']:
         return None, 'partida_terminada'
     try:
         entry = b.push_uci(uci, comment)
@@ -315,7 +329,7 @@ def _maybe_builtin(state):
     if _side_to_play(state) != 'builtin':
         return None
     b = _board_live(state)
-    if b.status()['over']:
+    if _status(state, b)['over']:
         return None
     choice = choose_move(b, state['difficulty'])
     if not choice:
@@ -480,10 +494,28 @@ def a_move(state, args, context):
     return out
 
 
+def a_resign(state, args, context):
+    """«Me rindo» de la ventana: pierde la persona. Entre dos personas, quien tiene el turno."""
+    if not state['history']:
+        return {'ok': False, 'error': 'sin_empezar', 'message': 'La partida no ha empezado.', **_public(state)}
+    b = _board_live(state)
+    if _status(state, b)['over']:
+        return {'ok': False, 'error': 'partida_terminada', 'message': 'La partida ya terminó.', **_public(state)}
+    turn = 'blancas' if b.turn == 'w' else 'negras'
+    state['resigned'] = turn if state['opponent'] == 'humano' else state['human_side']
+    _save(context, state)
+    return {'ok': True, **_public(state)}
+
+
 def a_undo(state, args, context):
     plies = int(args['plies'])
     if not 1 <= plies <= 4:
         raise ValueError('plies fuera de rango')
+    if state.get('resigned'):
+        # Lo último que pasó fue rendirse: se deshace eso y no una jugada.
+        state['resigned'] = ''
+        _save(context, state)
+        return {'ok': True, **_public(state)}
     if len(state['history']) < 1:
         return {'ok': False, 'error': 'nada_que_deshacer', 'message': 'No hay jugadas.', **_public(state)}
 
@@ -548,7 +580,7 @@ def a_set_style(state, args, context):
 
 def a_export_pgn(state, args, context):
     b = _board_from_history(state)
-    st = b.status()  # fija tags['Result'] (1-0 / 0-1 / 1/2-1/2 / *)
+    st = _status(state, b)  # fija tags['Result'] (1-0 / 0-1 / 1/2-1/2 / *)
     pgn = b.pgn()
     if len(pgn) > 8000:
         pgn = pgn[:8000]
@@ -557,7 +589,7 @@ def a_export_pgn(state, args, context):
 
 def a_hint(state, args, context):
     b = _board_live(state)
-    if b.status()['over']:
+    if _status(state, b)['over']:
         return {'ok': False, 'error': 'partida_terminada', 'message': 'La partida ya terminó.'}
     choice = choose_move(b, max(1, min(3, int(state['difficulty']))), budget_s=1.5)
     if not choice:
@@ -570,6 +602,7 @@ ACTIONS = {
     'move': ({'uci': 'string', 'comment': 'string', 'by': 'string'}, a_move, True),
     'new_game': ({'opponent': 'string', 'side': 'string', 'difficulty': 'integer'}, a_new_game, True),
     'restart': ({}, a_restart, True),
+    'resign': ({}, a_resign, True),
     'undo': ({'plies': 'integer'}, a_undo, True),
     'set_control': ({'mode': 'string'}, a_set_control, True),
     'set_style': ({'pieces': 'string', 'board': 'string'}, a_set_style, True),

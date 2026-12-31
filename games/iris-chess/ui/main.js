@@ -68,7 +68,7 @@ export function buildAsk(state) {
   const irisColor = state.human_side === 'blancas' ? 'negras' : 'blancas';
   const tail = state.history_tail || [];
   const last = tail.length ? tail[tail.length - 1] : null;
-  const lastTxt = last ? ` Última jugada: ${last.san || last.uci} (${last.uci}).` : ' Abres tú la partida.';
+  const lastTxt = last ? ` Última jugada: ${spanishSan(last.san || last.uci)} (${last.uci}).` : ' Abres tú la partida.';
   const text = clip(`Te toca en Iris Chess: juegas con ${irisColor}.${lastTxt}${state.check ? ' Estás en jaque.' : ''}`, 300);
   let data = {
     app: 'iris-chess',
@@ -113,6 +113,21 @@ export function buildRestartAsk(state) {
     difficulty: Number(state.difficulty) || 0,
   };
   if (askProblem({ text, data })) data = { app: 'iris-chess', event: 'restart', game_id: Number(state.game_id) || 0 };
+  return askProblem({ text, data }) ? null : { text, data };
+}
+
+/** Texto y datos para contarle a Iris que la persona se rindió. Null si no se juega contra ella. */
+export function buildResignAsk(state) {
+  if (!state || state.opponent !== 'iris') return null;
+  const data = {
+    app: 'iris-chess',
+    event: 'resign',
+    game_id: Number(state.game_id) || 0,
+    ply: Number(state.ply) || 0,
+    iris_color: state.human_side === 'blancas' ? 'negras' : 'blancas',
+    result: String(state.status?.result || ''),
+  };
+  const text = 'Me rindo: ganaste la partida de ajedrez.';
   return askProblem({ text, data }) ? null : { text, data };
 }
 
@@ -210,6 +225,20 @@ export function createApp(context = {}) {
   ui.restartConfirm.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') { e.preventDefault(); hideRestartConfirm(); ui.restart?.focus(); }
   });
+  // «Me rindo»: también con confirmación en línea. Entre dos personas pierde quien tiene el turno.
+  ui.resign = button('ic-resign', 'Me rindo', () => {
+    if (busy || disposed || !gameInProgress(state)) return;
+    showResignConfirm();
+  });
+  ui.resignConfirm = el('div', 'ic-confirm', null, { role: 'group', 'aria-label': 'Confirmar rendición' });
+  ui.resignConfirm.hidden = true;
+  ui.resignText = el('span', 'ic-confirm-text', '');
+  ui.resignYes = button('ic-danger ic-resign-yes', 'Sí, me rindo', () => { hideResignConfirm(); void doResign(); });
+  ui.resignNo = button('ic-resign-no', 'No', () => { hideResignConfirm(); ui.resign?.focus(); });
+  ui.resignConfirm.append(ui.resignText, ui.resignYes, ui.resignNo);
+  ui.resignConfirm.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') { e.preventDefault(); hideResignConfirm(); ui.resign?.focus(); }
+  });
   ui.hint = button(null, 'Pista', async () => {
     ui.notice.hidden = false; delete ui.notice.dataset.kind;
     ui.notice.textContent = 'Buscando una pista…';
@@ -274,7 +303,7 @@ export function createApp(context = {}) {
     brand,
     ui.badge,
     el('span', 'ic-spacer'),
-    group('Partida', ui.toggle, ui.restart, ui.restartConfirm, ui.undo, ui.hint),
+    group('Partida', ui.toggle, ui.restart, ui.restartConfirm, ui.undo, ui.hint, ui.resign, ui.resignConfirm),
     ui.newOpen,
     ui.viewOpen,
     ui.newPanel,
@@ -429,19 +458,22 @@ export function createApp(context = {}) {
     if (!state || !ui.undo) return;
     ui.undo.disabled = !(state.ply > 0) || busy;
     ui.hint.disabled = !!(state.status && state.status.over) || busy;
+    ui.resign.disabled = !gameInProgress(state) || busy;
+    if (!gameInProgress(state)) hideResignConfirm();
   }
 
   function paint() {
     if (!state || disposed || !ui.root) return;
     applyTheme();
     syncLegal();
-    const iaTurn = state.control === 'ia' && state.side_to_play === 'ia';
-    const iaBadge = state.control === 'ia' && state.side_to_play === 'ia';
-    ui.badge.textContent = iaBadge ? 'Juega Iris' : 'Juegas tú';
+    const over = Boolean(state.status && state.status.over);
+    const iaTurn = state.control === 'ia' && state.side_to_play === 'ia' && !over;
+    const iaBadge = iaTurn;
+    ui.badge.textContent = over ? 'Terminada' : iaBadge ? 'Juega Iris' : 'Juegas tú';
     ui.badge.dataset.who = iaBadge ? 'ia' : 'humano';
     ui.toggle.textContent = state.control === 'ia' ? 'Tomar el control' : 'Dejar jugar a Iris';
     ui.stage.dataset.ia = iaTurn ? '1' : '0';
-    if (iaTurn && !(state.status && state.status.over)) {
+    if (iaTurn) {
       ui.banner.hidden = false;
       if (canAsk()) {
         // Se prepara ahora, no en el clic: el gesto caduca a los 3 s.
@@ -488,7 +520,8 @@ export function createApp(context = {}) {
     ui.iris.dataset.thinking = thinking ? '1' : '0';
     ui.irisText.textContent = thinking ? 'Está pensando su jugada…'
       : said ? `«${said.comment}»`
-        : herTurn ? 'Le toca. Pulsa «Avisar a Iris» y te responde.' : 'Te toca a ti.';
+        : herTurn ? 'Le toca. Pulsa «Avisar a Iris» y te responde.'
+          : over ? 'La partida terminó.' : 'Te toca a ti.';
   }
 
   /** Piezas que ha capturado cada bando y quién va ganando material. */
@@ -550,6 +583,7 @@ export function createApp(context = {}) {
   /** Al terminar: resultado y revancha, hasta que la persona cierre la tarjeta. */
   function paintOver() {
     const out = resultText(state);
+    if (!out) overDismissed = -1;   // al deshacer y volver a terminar, la tarjeta sale otra vez
     if (!out || overDismissed === state.game_id) { hideOver(); return; }
     ui.overTitle.textContent = out.title;
     ui.overText.textContent = out.text;
@@ -588,6 +622,7 @@ export function createApp(context = {}) {
 
   function showRestartConfirm() {
     if (!ui.restartConfirm) return;
+    hideResignConfirm();
     ui.restart.hidden = true;
     ui.restartConfirm.hidden = false;
     ui.restartNo.focus();
@@ -596,6 +631,21 @@ export function createApp(context = {}) {
     if (!ui.restartConfirm) return;
     ui.restartConfirm.hidden = true;
     ui.restart.hidden = false;
+  }
+  function showResignConfirm() {
+    if (!ui.resignConfirm) return;
+    hideRestartConfirm();
+    const winner = state.opponent === 'iris' ? 'Iris'
+      : state.opponent === 'humano' ? (state.turn === 'w' ? 'negras' : 'blancas') : 'el rival';
+    ui.resignText.textContent = state.opponent === 'humano' ? `¿Rendirse? Ganan las ${winner}.` : `¿Te rindes? Gana ${winner}.`;
+    ui.resign.hidden = true;
+    ui.resignConfirm.hidden = false;
+    ui.resignNo.focus();
+  }
+  function hideResignConfirm() {
+    if (!ui.resignConfirm) return;
+    ui.resignConfirm.hidden = true;
+    ui.resign.hidden = false;
   }
   function setNotice(text, kind) {
     if (!ui.notice) return;
@@ -613,14 +663,30 @@ export function createApp(context = {}) {
     if (disposed || !r || r.ok === false || !r.fen) return;
     selected = null;
     board?.resetCamera(state?.human_side === 'negras');
-    let text = 'Partida reiniciada.';
+    await tellIris(r, 'Partida reiniciada.', buildRestartAsk(r), 'que empezamos de nuevo', t0);
+  }
+
+  // Igual que el reinicio: solo desde el clic de «Sí, me rindo».
+  async function doResign() {
+    if (disposed || busy) return;
+    const t0 = performance.now();
+    const r = await act('resign', {});
+    if (disposed || !r || r.ok === false || !r.fen) return;
+    selected = null;
+    refreshBoard();
+    const winner = r.status?.result === '1-0' ? 'blancas' : 'negras';
+    await tellIris(r, r.opponent === 'humano' ? `Ganan las ${winner}.` : 'Te rendiste.', buildResignAsk(r), 'que te rendiste', t0);
+  }
+
+  /** Cuenta en la ventana lo que pasó y, si se juega contra Iris, se lo avisa. */
+  async function tellIris(r, done, payload, what, t0) {
+    let text = done;
     let kind = 'ok';
     if (r.opponent === 'iris') {
-      const payload = buildRestartAsk(r);
       if (!canAsk() || !payload) {
-        text += ' Escríbele a Iris en el chat que empezamos de nuevo.';
+        text += ` Escríbele a Iris en el chat ${what}.`;
       } else if (askBusy || performance.now() - t0 > RESTART_ASK_WINDOW_MS) {
-        text += ' No pude avisar a Iris a tiempo; escríbele en el chat que empezamos de nuevo.';
+        text += ` No pude avisar a Iris a tiempo; escríbele en el chat ${what}.`;
         kind = 'offline';
       } else {
         askBusy = true;

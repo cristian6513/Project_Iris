@@ -286,6 +286,7 @@ def test_app_action_endpoints_are_local_only_and_reject_unknown_operations(tmp_p
     assert unknown.value.status_code == 422
     response = asyncio.run(run({"app": "player", "action": "pause"}))
     assert json.loads(response.body)["status"] == "unavailable"
+    assert response.headers["X-IRIS-Effect"] == "local", "the adapter needs it to remove the request's file"
     with pytest.raises(HTTPException) as catalog_lan:
         asyncio.run(server.app_actions_catalog(_request("192.168.1.20", "/api/app-actions/catalog")))
     assert catalog_lan.value.status_code == 403
@@ -350,8 +351,9 @@ def test_the_skill_adapter_reads_a_file_talks_to_loopback_and_reports_honestly(t
     seen: list[tuple[str, str, Any]] = []
 
     class Answer:
-        def __init__(self, body: dict) -> None:
+        def __init__(self, body: dict, headers: dict | None = None) -> None:
             self.body = json.dumps(body).encode("utf-8")
+            self.headers = headers or {}
 
         def __enter__(self):
             return self
@@ -380,6 +382,34 @@ def test_the_skill_adapter_reads_a_file_talks_to_loopback_and_reports_honestly(t
         ("POST", "http://127.0.0.1:8765/api/app-actions", {"schema": "iris.app-intent/v1", "app": "notas", "action": "contar", "args": {}}),
     ], "loopback only, and the model's request_id never travels"
     assert '"status": "denied"' in capsys.readouterr().out
+
+
+def test_the_adapter_removes_the_request_file_only_after_an_action_that_changes_something(tmp_path: Path) -> None:
+    """A request left in the engine's temporary folder blocked the next one with the same name
+    (Iris Chess, 2026-12-30). What the person keeps elsewhere is never removed."""
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("control_player_under_test", ROOT / ".hermes/skills/iris-os/scripts/control_player.py")
+    adapter = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(adapter)
+    request = {"schema": "iris.app-intent/v1", "app": "iris-chess", "action": "move", "args": {}}
+
+    def left_after(path: Path, payload: dict, effect: str) -> bool:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(payload), encoding="utf-8")
+        adapter._forget_payload(path, payload, effect)
+        return path.exists()
+
+    scratch = tmp_path / "cache" / "scratch"
+    assert not left_after(scratch / "move.json", request, "local")
+    assert not left_after(scratch / "move.json", request, "external")
+    assert left_after(scratch / "state.json", request, "read"), "a question can be sent again as it is"
+    assert left_after(scratch / "old-core.json", request, ""), "an IRIS that does not say the effect"
+    assert left_after(scratch / "move.txt", request, "local")
+    assert left_after(scratch / "other.json", {"schema": "algo/v1"}, "local")
+    assert adapter._forget_payload(scratch / "missing.json", request, "local") is None
+    with pytest.raises(ValueError, match="escribe otro"):
+        adapter._read_payload(scratch / "move.json")
 
 
 ISOLATED_PYTHONS = [pytest.param([__import__("sys").executable, "-I", "-S", "-X", "utf8"], id="dev-isolated")]

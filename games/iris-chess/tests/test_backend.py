@@ -1,4 +1,5 @@
 """Pruebas del backend de Iris Chess (emulador de Core, portable)."""
+import json
 import pathlib
 import random
 import sys
@@ -46,6 +47,54 @@ class BackendTests(unittest.TestCase):
         # new_game cuenta como partida nueva: sube game_id y pone a cero los reinicios.
         n = self.core.call('new_game', {'opponent': 'humano', 'side': 'blancas', 'difficulty': 1})
         self.assertEqual((n['game_id'], n['restarts'], n['restarted_ms']), (gid + 3, 0, 0))
+
+    def test_resign_ends_the_game_and_undo_brings_it_back(self):
+        for side, result in (('blancas', '0-1'), ('negras', '1-0')):
+            self.core.call('new_game', {'opponent': 'iris', 'side': side, 'difficulty': 1})
+            if side == 'negras':
+                self.core.call('move', {'uci': 'e2e4', 'comment': '', 'by': 'ia'}, caller='iris')
+            else:
+                self.assertEqual(self.core.call('resign', {})['error'], 'sin_empezar')
+                self.core.call('move', {'uci': 'e2e4', 'comment': '', 'by': 'humano'})
+            r = self.core.call('resign', {})
+            self.assertTrue(r['ok'])
+            self.assertEqual((r['status']['over'], r['status']['result'], r['status']['reason'], r['resigned']),
+                             (True, result, 'rendicion', side))
+            self.assertEqual((r['tags']['Result'], r['legal_uci'], r['ply']), (result, '', 1))
+            # Se guarda, sale en la partida copiada y nadie puede seguir jugando.
+            self.assertTrue(self.core.call('export_pgn', {})['pgn'].rstrip().endswith(result))
+            self.assertEqual(self.core.call('hint', {})['error'], 'partida_terminada')
+            self.assertEqual(self.core.call('resign', {})['error'], 'partida_terminada')
+            who = {'blancas': ('e7e5', 'ia', 'iris'), 'negras': ('e7e5', 'humano', 'ui')}[side]
+            m = self.core.call('move', {'uci': who[0], 'comment': '', 'by': who[1]}, caller=who[2])
+            self.assertEqual((m['ok'], m['error'], m['ply']), (False, 'partida_terminada', 1))
+            # Deshacer quita la rendición, no la jugada.
+            u = self.core.call('undo', {'plies': 1})
+            self.assertEqual((u['status']['over'], u['resigned'], u['ply'], u['tags']['Result']), (False, '', 1, '*'))
+            self.core.call('resign', {})
+            n = self.core.call('restart', {})
+            self.assertEqual((n['status']['over'], n['resigned']), (False, ''))
+
+    def test_resign_against_the_built_in_rival_and_between_two_people(self):
+        self.core.call('new_game', {'opponent': 'builtin', 'side': 'blancas', 'difficulty': 1})
+        self.core.call('move', {'uci': 'e2e4', 'comment': '', 'by': 'humano'})
+        r = self.core.call('resign', {})
+        self.assertEqual((r['status']['result'], r['ply']), ('0-1', 2))
+        # Entre dos personas se rinde quien tiene el turno: aquí, las negras.
+        self.core.call('new_game', {'opponent': 'humano', 'side': 'blancas', 'difficulty': 1})
+        self.core.call('move', {'uci': 'e2e4', 'comment': '', 'by': 'humano'})
+        r = self.core.call('resign', {})
+        self.assertEqual((r['status']['result'], r['resigned']), ('1-0', 'negras'))
+
+    def test_a_saved_game_from_before_resigning_existed_still_opens(self):
+        self.core.call('new_game', {'opponent': 'humano', 'side': 'blancas', 'difficulty': 1})
+        self.core.call('move', {'uci': 'e2e4', 'comment': '', 'by': 'humano'})
+        path = pathlib.Path(self.tmp.name) / 'estado.json'
+        old = json.loads(path.read_text(encoding='utf-8'))
+        del old['resigned']
+        path.write_text(json.dumps(old), encoding='utf-8')
+        g = self.core.call('get_state', {'include_legal': True})
+        self.assertEqual((g['ply'], g['resigned'], g['status']['over']), (1, '', False))
 
     def test_restart_builtin_opens_when_person_is_black(self):
         self.core.call('new_game', {'opponent': 'builtin', 'side': 'negras', 'difficulty': 1})

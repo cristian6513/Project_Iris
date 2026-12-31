@@ -188,6 +188,9 @@ Apache License
 
 Archivos: ui/pdf-lib.min.js
 
+Cambio de IRIS (2026-12-30): `__own`, para que cada clase pueda definir su `toString` cuando
+`Object.prototype` está congelado, como en la ventana de IRIS. Lo demás es el original.
+
 ```text
 MIT License
 

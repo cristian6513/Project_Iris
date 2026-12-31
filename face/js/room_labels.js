@@ -8,8 +8,8 @@ export const ROOM_STATUS_LABELS = Object.freeze({
 export function normalizeRoomText(root = document, irisVersion = '') {
     const labels = {
         '.IRIS-name': 'IRIS', '.IRIS-version': String(irisVersion).trim() ? `v${String(irisVersion).trim()}` : 'v—',
-        '#room-selector .room-sel-label': 'Habitación', '#pose-menu-toggle': 'Poses',
-        '#emotion-emoji': 'ÁNIMO', '#inspect-top-toggle': 'Explorar',
+        '#room-selector .hud-label': 'Habitación', '#pose-menu-toggle .hud-label': 'Poses',
+        '#emotion-display .emotion-caption': 'Ánimo', '#inspect-top-toggle .hud-label': 'Explorar',
         '#btn-cam .btn-label': 'Visión', '#btn-chat .btn-label': 'Chat',
         '#btn-brain .btn-label': 'Estado', '#btn-iris-os .btn-label': 'Inicio',
         '#btn-inspector .btn-label': 'Habitación', '#btn-hermes-voice .btn-label': 'Hablar',

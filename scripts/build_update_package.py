@@ -290,8 +290,17 @@ def private_keys_in(archive: zipfile.ZipFile, chunk: int = 4 * 1024 * 1024) -> l
     return found
 
 
+# Addresses a channel had before its repository was renamed (2026-12-28). GitHub redirects them, and
+# the versions published until then carry them inside: their package cannot change. Never create a
+# repository with the old name: the redirect would stop.
+FORMER_CHANNEL_URLS = {
+    "https://github.com/cristian6513/iris-os/releases/download/channel-beta/beta.json":
+        "https://github.com/cristian6513/Project_Iris/releases/download/channel-beta/beta.json",
+}
+
+
 def _package_problems(path: Path, release: updates.Release, channel: str, url: str,
-                      production: dict[str, bytes]) -> list[str]:
+                      production: dict[str, bytes], former: str | None = None) -> list[str]:
     problems = []
     if path.stat().st_size != release.size:
         problems.append("el tamaño no coincide con el manifiesto")
@@ -314,7 +323,7 @@ def _package_problems(path: Path, release: updates.Release, channel: str, url: s
             return problems + [f"channel.json no es válido: {exc}"]
         if document.get("test") is not False:
             problems.append("channel.json es de prueba (test: true)")
-        if document.get("url") != url:
+        if document.get("url") not in {url, former or url}:
             problems.append(f"channel.json apunta a {document.get('url')!r}, no a {url!r}")
         if document.get("channel") != channel:
             problems.append(f"channel.json es del canal {document.get('channel')!r}, no de {channel!r}")
@@ -324,6 +333,27 @@ def _package_problems(path: Path, release: updates.Release, channel: str, url: s
         if leaked:
             problems.append(f"contiene claves privadas: {leaked[:5]}")
     return problems
+
+
+def _former_address(channel_url: str, previous: Path, client) -> tuple[str | None, bool, str]:
+    """The channel's address before the rename, only while it still serves the published manifest."""
+    former = FORMER_CHANNEL_URLS.get(channel_url)
+    if former is None:
+        return None, True, ""
+    import httpx
+
+    served = b""
+    try:
+        with updates._get(client, former, test=False, what="la dirección anterior del canal") as response:
+            for chunk in response.iter_bytes() if response.status_code == 200 else ():
+                served += chunk
+                if len(served) > updates.MAX_MANIFEST:
+                    break
+    except (updates.UpdateError, httpx.HTTPError) as exc:
+        return None, False, f"{former} no responde: {exc}"
+    if served != previous.read_bytes():
+        return None, False, f"{former} ya no entrega el manifiesto publicado: las versiones viejas no se actualizarían"
+    return former, True, f"{former} entrega el mismo manifiesto; vale para las versiones ya publicadas"
 
 
 def check(manifest_path: Path, channel_url: str, key_paths: list[Path], packages: list[Path],
@@ -365,6 +395,7 @@ def check(manifest_path: Path, channel_url: str, key_paths: list[Path], packages
     expires = datetime.fromisoformat(document["expires_at"].replace("Z", "+00:00"))
     days = (expires - datetime.now(timezone.utc)).total_seconds() / 86400
     result("vigencia", days >= min_days, f"vence en {days:.1f} días ({document['expires_at']})")
+    former, published = None, set()
     if previous is not None:
         try:
             old = strict_json(verify_envelope(previous.read_bytes(), production))
@@ -373,6 +404,10 @@ def check(manifest_path: Path, channel_url: str, key_paths: list[Path], packages
         else:
             result("secuencia", old.get("channel") == name and parsed["sequence"] > old.get("sequence", 0),
                    f"{parsed['sequence']} tras {old.get('sequence')} del canal {old.get('channel')}")
+            published = {entry["id"] for entry in old.get("releases", ())}
+            if remote and channel_url in FORMER_CHANNEL_URLS:
+                former, ok, detail = _former_address(channel_url, previous, client or anonymous_client())
+                result("dirección anterior", ok, detail)
     else:
         result("secuencia", True, f"{parsed['sequence']}; primera publicación del canal")
     by_hash = {_sha256(path): path for path in packages}
@@ -392,7 +427,8 @@ def check(manifest_path: Path, channel_url: str, key_paths: list[Path], packages
             result(label, False, "falta el paquete local con ese hash; no se puede comprobar")
             continue
         try:
-            problems = _package_problems(path, release, name, channel_url, production)
+            problems = _package_problems(path, release, name, channel_url, production,
+                                         former if release.id in published else None)
         finally:
             if downloaded:
                 shutil.rmtree(downloaded, ignore_errors=True)

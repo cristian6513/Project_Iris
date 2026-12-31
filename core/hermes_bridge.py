@@ -74,6 +74,7 @@ from core.model_selection import ModelSelectionService, normalize_inventory, par
 from core.request_security import is_loopback_url, is_safe_service_url
 from core.response_text import iris_response_envelope
 from core.safe_errors import log_failure
+from core.turn_writes import TurnWrites
 
 logger = logging.getLogger("IRIS.hermes_bridge")
 
@@ -1949,6 +1950,7 @@ class HermesBridge:
         exit_reason = ""
         # Computer-use approvals being answered; whatever is still open when the stream ends is cancelled.
         approvals: list[asyncio.Task] = []
+        writes = TurnWrites()
         try:
             if not await self._prepare_turn_tools(turn):
                 return await self._finish_session_turn(
@@ -2030,6 +2032,7 @@ class HermesBridge:
                         if isinstance(delta, str):
                             chunks.append(delta)
                     elif name in _SESSION_TOOL_STATUS:
+                        writes.note(name, data)
                         self._forward_tool_event(progress_callback, name, data)
                     elif name == "approval.request":
                         self._start_approval(turn, data, approvals)
@@ -2109,7 +2112,8 @@ class HermesBridge:
                 # completed; for Iris the model did not answer (2026-12-04).
                 status, error, reply = "failed", notice.error, notice_reply(notice)
         elif status == "completed":
-            reply = self._parse_iris_response(content)
+            # A temporary file written again and sent did not fail for the person (core.turn_writes).
+            reply = self._parse_iris_response(writes.settle(content))
         elif status == "cancelled":
             reply = (
                 self._parse_iris_response(content)

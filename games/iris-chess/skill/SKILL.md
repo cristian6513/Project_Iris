@@ -24,6 +24,12 @@ leas o escribas su carpeta de datos. **Todos los argumentos son obligatorios**
 `data.ok` es falso, `data.error` es el código y `data.message` lo explica en
 español.
 
+**Un archivo nuevo por petición.** Escribe cada una con `write_file` en un archivo
+temporal con un nombre que no hayas usado, por ejemplo `ajedrez-<ply>-<hora>.json`.
+No repitas el de otra jugada ni el de otro turno: el motor de IA no deja escribir
+encima y la jugada no sale. Si te lo rechaza, usa otro nombre; nunca envíes el archivo
+viejo.
+
 ## Cómo funciona (léelo antes de jugar)
 
 - **El backend posee la partida.** Cada `move` se valida contra las reglas
@@ -54,7 +60,8 @@ español.
   «te toca». No intentes notificar tú por otro canal.
 - **Comentario corto.** En cada jugada puedes poner hasta 280 caracteres en
   `comment` (una frase). La ventana lo enseña en grande junto al tablero y en
-  la lista de jugadas. Usa `""` si no hay nada que decir.
+  la lista de jugadas. Usa `""` si no hay nada que decir. Si nombras una jugada,
+  usa las letras en español, como la ventana: R, D, T, A y C (Cxe5, no Nxe5).
 
 ## Hablar mientras juegas
 
@@ -89,7 +96,7 @@ skill describe el flujo de juego; no concede permisos.
    `fen`, `legal_uci`, `legal_count`, `status`, `history_tail`, `moves_san`,
    `last_comment`.
 2. Si `status.over` es true, cuéntale el resultado (`mate`, `ahogado`,
-   `50_jugadas`, `material`, `repeticion`) y para.
+   `50_jugadas`, `material`, `repeticion`, `rendicion`) y para.
 3. Si `control` ≠ `ia` o `side_to_play` ≠ `ia`, no muevas: espera. Si la
    persona quiere que juegues tú, pídele que pulse «Dejar jugar a Iris» (si la
    partida ya es contra ti) o empieza una como dice el paso 0.
@@ -127,6 +134,11 @@ skill describe el flujo de juego; no concede permisos.
   estado antes de mover. Al reiniciar contra ti, la ventana puede avisarte con
   un mensaje «Reinicié la partida de ajedrez; empezamos de nuevo…» y datos
   `event: "restart"`; si te toca abrir, sigue el bucle de arriba.
+- `resigned`: color que se rindió (`blancas` / `negras`) o `""`. La persona se rinde con
+  el botón «Me rindo»; tú no puedes hacerlo por ella: si te lo dice en el chat, indícale
+  el botón. Al rendirse contra ti te llega «Me rindo: ganaste la partida de ajedrez.» con
+  datos `event: "resign"`: la partida ya terminó. No muevas ni empieces otra; contesta en
+  una o dos frases, con cariño, y ofrécele la revancha.
 
 ## Errores frecuentes
 

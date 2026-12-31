@@ -1,4 +1,4 @@
-# Avisos de licencia y créditos — Iris Chess 0.4.1
+# Avisos de licencia y créditos — Iris Chess 0.4.2
 
 Iris Chess es una app de IRIS OS con motor de reglas propio, rival minimax
 integrado y tablero 3D con piezas generadas por torno/procedural. **No usa

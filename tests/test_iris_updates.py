@@ -1194,6 +1194,43 @@ def test_check_remote_downloads_each_package_anonymously(tmp_path, production, m
         tooling.verify_key(production.pem, [_other_public(tmp_path)])
 
 
+def test_check_accepts_the_address_before_a_rename_only_for_published_versions(tmp_path, production, monkeypatch):
+    """The repository was renamed (2026-12-28): what was published before carries the old address."""
+    former = "https://github.com/o/old-name/releases/download/channel-beta/beta.json"
+    new_package = GITHUB_PACKAGE.replace("0.9.1", "0.9.2")
+    monkeypatch.setattr(tooling, "FORMER_CHANNEL_URLS", {GITHUB_CHANNEL: former})
+
+    def package(folder, url, marker):
+        return _real_package(tmp_path / folder, [production.entry], marker=marker, channel={
+            "schema": 1, "channel": "beta", "url": url, "keys": [production.entry], "test": False})
+
+    old, new, stale = package("old", former, "old"), package("new", GITHUB_CHANNEL, "new"), package("stale", former, "stale")
+    first = tmp_path / "beta-1.json"
+    tooling.manifest("beta", 1, production.pem, [f"{old}={GITHUB_PACKAGE}"], first)
+
+    def checked(newest, name, redirected):
+        signed = tmp_path / name
+        tooling.manifest("beta", 2, production.pem, [f"{old}={GITHUB_PACKAGE}", f"{newest}={new_package}"], signed)
+        served = {GITHUB_PACKAGE: old.read_bytes(), new_package: newest.read_bytes(), former: redirected}
+
+        def handler(request):
+            body = served[str(request.url)]
+            return httpx.Response(404) if body is None else httpx.Response(200, content=body)
+
+        client = httpx.Client(transport=httpx.MockTransport(handler), follow_redirects=False)
+        return tooling.check(signed, GITHUB_CHANNEL, [production.public], [], previous=first, remote=True, client=client)
+
+    report = checked(new, "ok.json", first.read_bytes())
+    assert report["ok"], report
+    # A version that is new in the channel must carry the current address.
+    failed = checked(stale, "stale.json", first.read_bytes())
+    assert len(_failed(failed)) == 1 and "old-name" in failed["checks"][-1]["detail"]
+    # The old address no longer serves the channel: those versions would get no updates.
+    for number, redirected in enumerate((None, b"another repository")):
+        broken = _failed(checked(new, f"broken-{number}.json", redirected))
+        assert broken[0] == "dirección anterior" and len(broken) == 2
+
+
 class FakeGitHub:
     """Release assets of one tag, driven through the gh command lines the renewal uses."""
 

@@ -44,11 +44,11 @@ logger = logging.getLogger('IRIS.included_games')
 # Game → fingerprint of what is installed (`fingerprint` below). After changing games/<id>/, run
 # `python -m core.included_games` and copy here what it prints.
 GAMES: Mapping[str, str] = {
-    'iris-chess': '329707469208895cc495e5e3b128aa30ae950800399a52994cd357a8dcf0b041',
+    'iris-chess': '6bf13a1c6ac2de2f3f1ca9ee182c963492a2269768a4ff31aac3395cdc0485c7',
     'huerto-de-iris': '05d05aae152157275436bed20828b64ec896808a3348bc0c9331ceeba3260317',
     'iris-corre': 'fdf914bdd1cbeee9c2748e27f442b938d597522a4902788317598976f455ad9c',
     'lector-documentos': '607e40765953111a4585aa03aae64774cd071608d8a21440081ff18156416ba6',
-    'lector-pdf': '9335dadfab82c621188601a5a9b948052874fcbc5b98b8f1775f4659c3787fa6',
+    'lector-pdf': 'd75ee3ba5565b5a42d3654818a84809dd11eb0f1c241b5476ca0dbcad75ac3c7',
 }
 # Included, but not games: they are listed with the everyday apps.
 READERS = frozenset({'lector-documentos', 'lector-pdf'})

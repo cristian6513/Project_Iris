@@ -3,7 +3,7 @@
   "sdkVersion": 2,
   "id": "lector-pdf",
   "name": "Lector PDF",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "description": "Lee y anota PDF con índice, marcadores y copias de tus datos",
   "icon": "notes",
   "accent": "amber",

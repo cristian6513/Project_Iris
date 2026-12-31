@@ -156,6 +156,9 @@ async function demoContext(t, contextOptions = {}) {
         sessionStorage.setItem('irisSite.booted', '1');
     });
     const page = await context.newPage();
+    // Without a graphics card she is drawn about once a second and a click waits for the page:
+    // Playwright's 30 s ran out on GitHub's Windows machine (2026-12-30).
+    page.setDefaultTimeout(120000);
     page.on('websocket', (socket) => seen.sockets.push(socket.url()));
     page.on('pageerror', (error) => seen.errors.push(`pageerror: ${error.message}`));
     page.on('console', (message) => { if (message.type() === 'error') seen.errors.push(message.text()); });
@@ -281,7 +284,7 @@ test('desktop: Iris appears under the demo CSP, with no Core, WebSocket or third
 
     await page.locator('button[data-panel="voice"]').click();
     await page.locator('button[data-action="voice"][data-value="hola"]').click();
-    await page.waitForFunction(() => /Hola, soy Iris/.test(document.getElementById('caption').textContent), null, { timeout: 15000 });
+    await page.waitForFunction(() => /Hola, soy Iris/.test(document.getElementById('caption').textContent));
 
     await page.locator('button[data-panel="explore"]').click();
     await page.locator('button[data-action="view"][data-value="isometricView"]').click();
