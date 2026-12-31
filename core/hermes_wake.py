@@ -39,6 +39,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from core.config import IRISConfig
 from core.capability_permissions import CapabilityPermissionStore
+from core.child_lifetime import end_with_this_process
 from core.companion_auth import (
     COMPANION_TOKEN_HEADER,
     is_tauri_companion_origin,
@@ -662,6 +663,8 @@ class HermesWakeRuntime:
                     "Abre Configuración, elige «Reparar el motor» y vuelve a intentarlo."
                 )
                 raise HermesGatewayError(self.last_error) from exc
+            # «Detener» or a crash ends Core without running ``close()``.
+            end_with_this_process(self.process)
             self._log_task = asyncio.create_task(
                 self._drain_server_logs(), name="Hermes-wake-server-log"
             )

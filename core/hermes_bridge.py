@@ -66,8 +66,8 @@ from core.hermes_lost_turn import (
     ENGINE_LOST, ENGINE_LOST_SPOKEN, LOST_TURN, SPOKEN as LOST_TURN_SPOKEN, is_lost_turn_error,
 )
 from core.hermes_notices import (
-    HermesNotice, empty_reply_notice, find_notice, is_interrupted_text, left_core_provider_notice, notice_reply,
-    provider_failure_notice,
+    HermesNotice, empty_reply_notice, find_notice, is_interrupted_text, left_core_provider_notice, limit_cause,
+    notice_reply, provider_failure_notice,
 )
 from core.hermes_runtime import keep_unusable_tools_off
 from core.model_selection import ModelSelectionService, normalize_inventory, parse_runtime
@@ -2345,7 +2345,8 @@ class HermesBridge:
             )
             emotion = "pensativa"
         elif code == 429:
-            spoken = (
+            cause = limit_cause(content)
+            spoken = cause[1][0] if cause else (
                 "Estoy yendo muy rápido para mi proveedor. "
                 "Espera un momento o cambia a otro modelo."
             )

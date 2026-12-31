@@ -108,6 +108,12 @@ def check_response(request):
         status = getattr(exc, "status_code", None) or getattr(getattr(exc, "response", None), "status_code", None)
         code = {401: "missing_oauth", 402: "quota", 403: "forbidden", 404: "model_unavailable",
                 429: "quota"}.get(status, "no_response")
+        if status == 429:  # Whose limit it is; the provider's words never leave this process.
+            words = str(exc)
+            if "free-models-per-day" in words:
+                code = "free_day_limit"
+            elif "Provider returned error" in words or "rate-limited upstream" in words:
+                code = "model_busy"
         return {"status": "error", "code": code}
     return {"status": "error", "code": "no_response"}
 

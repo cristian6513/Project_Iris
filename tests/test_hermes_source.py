@@ -480,6 +480,8 @@ def test_the_pinned_runtime_patches_are_valid_and_documented():
         # So does Hermes 1.1.0 with the markers of its Docker image (C:\etc\hermes): drop it with that version.
         "hermes_cli/browser_runtime.py": "no-image-markers-on-windows",
         "hermes_cli/image_provenance.py": "no-image-markers-on-windows",
+        # Hermes 1.1.0 preloads the first turn's modules at start (2026-12-31): drop it with that version.
+        "gateway/run_startup.py": "preload-first-turn-at-start",
     }
     for path, spec in patches.items():
         # Every patched file says where the change comes from, so a reader of the tree can tell.

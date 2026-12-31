@@ -12,11 +12,11 @@
     "license": "Python-2.0"
   },
   "iris": {
-    "version": "0.9.18",
+    "version": "0.9.19",
     "pyproject_sha256": "70b776420650376f7cab4039a39d03b0f4227f333e331a6a42434ff055e25935",
     "uv_lock_sha256": "e6bab5e7c5ee9fd4ad2d30c3643deec27cc07e4a2e71d6dd20eeaa33da4b4725",
-    "wheel_sha256": "93fca28b4e1131d840331cc85071356c0850d31752fdd7140b31207e316fad1e",
-    "wheel_filename": "iris_os-0.9.18-py3-none-any.whl"
+    "wheel_sha256": "3bad93e50ed9a2b9596bcef60c1c5df6d6769cae99db5a30165a80c531a1be4f",
+    "wheel_filename": "iris_os-0.9.19-py3-none-any.whl"
   },
   "hermes": {
     "version": "1.0.0",
@@ -357,6 +357,27 @@
               {
                 "old": "IMAGE_PROVENANCE_PATH = Path(\"/etc/hermes/image-provenance.json\")\n",
                 "new": "IMAGE_PROVENANCE_PATH = Path(\"/etc/hermes/image-provenance.json\")\nif sys.platform == \"win32\":  # IRIS patch no-image-markers-on-windows (Hermes 1.1.0 does the same)\n    IMAGE_PROVENANCE_PATH = Path(sys.executable) / \"image-provenance.json\"\n"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "preload-first-turn-at-start",
+        "reason": "Hermes 1.0.0 imports the agent's own modules and the OpenAI SDK inside the first turn, after the start-up warm-up. On a new PC (and after every IRIS update) their bytecode does not exist yet, so the first message waited 88 s before any request in the owner's clean VM (2026-12-31); on the owner's PC 5-25 s. Hermes 1.1.0 preloads the same list at start (agent/turn_preload.py, agent/process_bootstrap.warm_openai_sdk). This does it in the background once the warm-up ends: no request, no turn waits for it, and it stops when the gateway is closing. Drop it when IRIS moves to Hermes 1.1.",
+        "files": [
+          {
+            "path": "gateway/run_startup.py",
+            "sha256": "a9ea477c38fcba676667527633035164e5e70927a304af62f0e167972100374e",
+            "patched_sha256": "73341fce5e8e0a74772c36e25e99773ebb41760adfde7b659130ca4879cbc7df",
+            "replace": [
+              {
+                "old": "            logger.info(\n                \"Turn machinery warmed in %.1fs (%d tool schema(s) materialized)\",\n                time.monotonic() - t0, tool_count,\n            )\n",
+                "new": "            logger.info(\n                \"Turn machinery warmed in %.1fs (%d tool schema(s) materialized)\",\n                time.monotonic() - t0, tool_count,\n            )\n        # IRIS patch preload-first-turn-at-start: best effort in the background; no turn waits for it.\n        self._first_turn_preload = asyncio.ensure_future(self._run_boot_probe_in_launch_scope(\n            lambda: _preload_first_turn(lambda: self._draining or self._shutdown_event.is_set())))\n        self._first_turn_preload.add_done_callback(\n            self._late_failure_callback(\"first-turn preload failed\", level=logging.DEBUG))\n"
+              },
+              {
+                "old": "def recover_left_core_in(home: Path, *, hydrate_secrets: bool = True) -> list[str]:\n",
+                "new": "# IRIS patch preload-first-turn-at-start: what the first turn imports (``agent.turn_preload`` of Hermes 1.1.0).\n_FIRST_TURN_MODULES = (\n    \"agent.agent_init\", \"agent.chat_completion_helpers\", \"gateway.stream_consumer\", \"agent.subagent_lifecycle\",\n    \"agent.title_generator\", \"agent.system_prompt\", \"agent.bedrock_adapter\", \"agent.anthropic_adapter\",\n    \"agent.transports.chat_completions\", \"agent.side_question_lease\", \"agent.reasoning_timeouts\", \"agent.relay_llm\",\n    \"agent.turn_facade_lease\", \"agent.vault_backends.unlock\", \"gateway.session_cli_turn\", \"gateway.session_ingress\",\n    \"gateway.session_managed_worker\", \"gateway.status_phrases\", \"hermes_cli.profile_distribution\",\n    \"tools.message_agent_tool\", \"openai.resources.chat\", \"openai.resources.responses\",\n)\n\n\ndef _preload_first_turn(stopping) -> None:\n    \"\"\"IRIS patch preload-first-turn-at-start: import at start what the first turn would import, and pay\n    the OpenAI SDK's once-per-process costs. On a new PC those files are not compiled yet: the first\n    message waited 88 s for them (2026-12-31). No request is sent, *stopping* ends it between modules,\n    and a turn that comes sooner or a module that fails is loaded by that turn, as upstream does.\"\"\"\n    import importlib\n\n    t0 = time.monotonic()\n    for name in _FIRST_TURN_MODULES:\n        if stopping():\n            return\n        try:\n            importlib.import_module(name)\n        except Exception:\n            logger.debug(\"First-turn module %s did not preload\", name, exc_info=True)\n    try:\n        from agent.process_bootstrap import _load_openai_cls\n        from openai import __version__\n        from openai._base_client import platform_headers\n\n        _load_openai_cls()\n        platform_headers(__version__, platform=None)\n    except Exception:\n        logger.debug(\"OpenAI SDK preload failed; the first request pays for it\", exc_info=True)\n    logger.info(\"First-turn modules preloaded in %.1fs\", time.monotonic() - t0)\n\n\ndef recover_left_core_in(home: Path, *, hydrate_secrets: bool = True) -> list[str]:\n"
               }
             ]
           }

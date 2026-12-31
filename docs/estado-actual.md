@@ -1,6 +1,6 @@
 # Estado actual de IRIS OS
 
-Revisión: **2026-12-30**.
+Revisión: **2026-12-31**.
 
 Este es el documento que dice qué versión hay y qué trae. El
 [README](../README.md) nombra solo la beta publicada; las demás guías enlazan
@@ -8,11 +8,11 @@ aquí en lugar de repetir números.
 
 | | Qué es | Dónde está |
 | --- | --- | --- |
-| **Publicado** | IRIS OS **0.9.18 beta** (QA39), del 31 de diciembre de 2026 | [Página de descarga](https://github.com/cristian6513/iris-os/releases/tag/v0.9.18-beta.qa39) y «Buscar actualizaciones» dentro de Iris |
+| **Publicado** | IRIS OS **0.9.19 beta** (QA40), del 31 de diciembre de 2026 | [Página de descarga](https://github.com/cristian6513/iris-os/releases/tag/v0.9.19-beta.qa40) y «Buscar actualizaciones» dentro de Iris |
 | **Solo en el código** | Los cambios hechos después de esa versión | Todavía en ningún instalador |
 | **Pendiente** | Lo que falta probar, decidir o hacer | [Más abajo](#pendiente) |
 
-## Publicado: 0.9.18 beta
+## Publicado: 0.9.19 beta
 
 Es una versión preliminar para Windows 10 y 11 de 64 bits. El instalador no lleva
 firma digital, así que Windows puede mostrar un aviso de SmartScreen.
@@ -21,9 +21,9 @@ firma digital, así que Windows puede mostrar un aviso de SmartScreen.
 
 | Componente | Versión |
 | --- | --- |
-| Iris | 0.9.18 beta, ID `9b89d61a` |
+| Iris | 0.9.19 beta, ID `892f5889` |
 | Desktop Companion | 0.1.24 |
-| Motor de IA | Hermes Agent 1.0.0 (`2e0157dd`), con cuatro parches revisados y el plugin oficial `google` (Gemini, solo con clave de API) |
+| Motor de IA | Hermes Agent 1.0.0 (`2e0157dd`), con cinco parches revisados y el plugin oficial `google` (Gemini, solo con clave de API) |
 | Control del equipo | cua-driver 0.52.0 |
 | Lector de RAR y 7z | 7-Zip 26.06 |
 | Avatar | IRIS, revisión 17 |
@@ -31,31 +31,23 @@ firma digital, así que Windows puede mostrar un aviso de SmartScreen.
 | Juegos | Iris Chess 0.4.2, Huerto de Iris 0.3.1 e Iris corre 0.4.4 |
 | Lectores | Lector de documentos 0.3.2 y Lector PDF 0.3.3 |
 
-**Comprobado antes de publicar:** 7669 pruebas de Python y 2209 de JavaScript, sin
+**Comprobado antes de publicar:** 7725 pruebas de Python y 2209 de JavaScript, sin
 fallos, y la verificación del contenido del instalador.
 
-**Sin comprobar todavía en esta versión:** un PC modesto, el Narrador de Windows, el control
-del equipo con un modelo real, Gmail y Google Calendar con una cuenta real de Nous, y el uso
-por personas que no conocen el proyecto.
+**Sin comprobar todavía en esta versión:** cuánto tarda el primer mensaje en un equipo lento, un PC
+modesto, el Narrador de Windows, el control del equipo con un modelo real, Gmail y Google Calendar
+con una cuenta real de Nous, y el uso por personas que no conocen el proyecto.
 
 ### Qué añadió
 
-- **Iris Chess 0.4.2.** Ya no sale «hubo un problema al guardar un archivo» cuando la jugada sí se
-  hizo. Hay un botón **Me rindo**, y **Deshacer** recupera la partida.
-- **Avisar a Iris** ya no abre una ventana en las aplicaciones que vienen con IRIS, en las que son de
-  confianza, ni cuando el permiso está en «Permitido».
-- **Lector PDF 0.3.3** vuelve a abrir documentos dentro de la ventana de IRIS.
-- **Respuestas largas.** El cuadro que sale sobre la habitación se baja con la rueda y no se cierra
-  mientras lo lees. Las barras de desplazamiento son las de IRIS en el escritorio, Companion y el
-  asistente.
-- **Habitación.** La barra de habitaciones, Poses, Explorar, Mimos, la versión, el ánimo y los botones
-  de abajo usan los colores del tema. El ánimo tiene una cara para cada emoción.
-- **Visión local**, el aviso que dice qué está haciendo la cámara, ya se ve: quedaba detrás de la barra
-  de habitaciones.
-- La comprobación del canal de actualizaciones acepta la dirección que tenía el repositorio antes de
-  cambiar de nombre, solo en las versiones que ya estaban publicadas.
-- En Linux, leer la lista de animaciones mientras otro proceso la cambia ya no puede dar un error. Solo
-  afectaba a las pruebas de GitHub.
+- **El primer mensaje llega antes a la IA.** El motor carga sus piezas al arrancar y no dentro del primer
+  mensaje. En el PC de desarrollo, recién instalado, la IA recibía la pregunta a los 7 s y ahora a 1 s; en
+  la máquina virtual de prueba eran 88 s, y ahí falta medirlo. Lo que tarde el modelo no cambia.
+- **Avisos de límite más claros.** Iris distingue un modelo gratuito lleno, el límite gratis del día y
+  demasiados mensajes por minuto. Antes decía «llegaste a su límite» en los tres casos. También en
+  **Probar respuesta**, en Configuración.
+- **La voz se cierra con IRIS.** Después de usar el micrófono, **Detener** dejaba abierto el motor de voz,
+  unos 200 MB, hasta reiniciar el PC.
 
 ## Solo en el código
 
@@ -95,10 +87,10 @@ Nada por ahora: todo lo terminado está en la versión publicada.
 
 | Versión | Publicada | Página |
 | --- | --- | --- |
+| 0.9.18 (QA39) | 2026-12-31 | [Novedades y descarga](https://github.com/cristian6513/iris-os/releases/tag/v0.9.18-beta.qa39) |
 | 0.9.17 (QA38) | 2026-12-29 | [Novedades y descarga](https://github.com/cristian6513/iris-os/releases/tag/v0.9.17-beta.qa38) |
 | 0.9.16 (QA37) | 2026-12-27 | [Novedades y descarga](https://github.com/cristian6513/iris-os/releases/tag/v0.9.16-beta.qa37) |
 | 0.9.15 (QA36) | 2026-12-24 | [Novedades y descarga](https://github.com/cristian6513/iris-os/releases/tag/v0.9.15-beta.qa36) |
-| 0.9.13 (QA34) | 2026-12-16 | [Novedades y descarga](https://github.com/cristian6513/iris-os/releases/tag/v0.9.13-beta.qa34) |
 | Anteriores | noviembre de 2026 y antes | [Todas las versiones](https://github.com/cristian6513/iris-os/releases) |
 
 ## Cómo leer este documento

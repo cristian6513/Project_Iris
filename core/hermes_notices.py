@@ -305,8 +305,9 @@ _PROVIDER_FAILURES: tuple[tuple[str, re.Pattern[str], tuple[str, str, bool]], ..
         "el servicio está fallando ahora mismo", True)),
     ("provider_rate_limited", re.compile(
         r".{1,120}? (?:rate-limited every one of \d+ attempts|is rate-limiting requests right now)"), (
-        "Tu servicio de IA no acepta más mensajes por ahora: llegaste a su límite. Espera un rato o elige otro modelo.",
-        "llegaste al límite de mensajes del servicio", True)),
+        "Tu servicio de IA no acepta más mensajes por ahora: puede que llegaras a tu límite o que el modelo esté muy "
+        "ocupado. Espera un rato o elige otro modelo.",
+        "el servicio no acepta más mensajes por ahora", True)),
     ("provider_auth", re.compile(r".{1,120}? rejected your (?:API key|sign-in|saved sign-in), so the model can't be reached"), (
         "Tu servicio de IA no aceptó la clave o la cuenta. Conéctala otra vez en Configuración, "
         "paso «Inteligencia artificial».",
@@ -318,11 +319,37 @@ _PROVIDER_FAILURES: tuple[tuple[str, re.Pattern[str], tuple[str, str, bool]], ..
 )
 
 
+# Why a provider refused for its limit (HTTP 429), when its own words say it. A free OpenRouter model
+# that everybody was using was told as «llegaste a su límite» (the owner's clean Windows, 2026-12-31).
+_LIMIT_CAUSES: tuple[tuple[str, re.Pattern[str], tuple[str, str, bool]], ...] = (
+    # Any free model counts towards it, so another free one does not help.
+    ("provider_free_day_limit", re.compile(r"free-models-per-day"), (
+        "Ya usaste los mensajes gratis de hoy en OpenRouter. El límite se renueva cada día; mientras tanto, "
+        "elige otro proveedor o un modelo de pago.",
+        "ya usaste los mensajes gratis de hoy en OpenRouter, y eso cuenta para todos sus modelos gratuitos", False)),
+    ("provider_free_minute_limit", re.compile(r"free-models-per-min"), (
+        "Fueron demasiados mensajes seguidos para un modelo gratuito. Espera un minuto y escríbeme otra vez.",
+        "fueron demasiados mensajes seguidos para un modelo gratuito", True)),
+    # OpenRouter's wrapper for the company behind the model: the person's account is fine.
+    ("provider_model_busy", re.compile(
+        r"Provider returned error|rate-limited upstream|upstream_provider_shared_pool", re.IGNORECASE), (
+        "Ese modelo está lleno ahora mismo: lo usa mucha gente a la vez. Elige otro modelo o prueba en unos minutos.",
+        "está lleno ahora mismo porque lo usa mucha gente a la vez", True)),
+)
+
+
+def limit_cause(text: str) -> tuple[str, tuple[str, str, bool]] | None:
+    """The kind and Iris's words for a limit whose cause ``text`` names; None when it does not."""
+    return next(((kind, copy) for kind, pattern, copy in _LIMIT_CAUSES if pattern.search(text or "")), None)
+
+
 def provider_failure_notice(text: str) -> HermesNotice | None:
     """Hermes' own sentence for a provider that failed, as Iris says it; None for any other text."""
     raw = (text or "").strip()
     for kind, pattern, (spoken, error, retryable) in _PROVIDER_FAILURES:
         if pattern.match(raw):
+            if kind == "provider_rate_limited" and (cause := limit_cause(raw)) is not None:
+                kind, (spoken, error, retryable) = cause
             return HermesNotice(kind=kind, raw=raw, leading="", spoken=spoken, error=error, retryable=retryable)
     return None
 

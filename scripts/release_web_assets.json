@@ -2403,7 +2403,7 @@
     {
       "path": "wizard/ui/index.html",
       "size": 113231,
-      "sha256": "3f5e25e48315312b04e429cbf2682a88e48fd87eff9c787aec59add81cbc9f61"
+      "sha256": "06e35ef61c99c9854dbf9f49c310fb60f242f85d20114b583a98f959572e5c6e"
     },
     {
       "path": "wizard/ui/llm_setup.js",
@@ -2727,8 +2727,8 @@
     },
     {
       "path": "wizard/ui/wizard.js",
-      "size": 386222,
-      "sha256": "024a7fed5d153429477d691c9adc0d1ba051ddeb849f25289a14eb6bcdc8076c"
+      "size": 386646,
+      "sha256": "0820b0b4998500e3d6013c8711212d72490f32e300fa6891f474937021c29ebe"
     },
     {
       "path": "wizard/ui/wizard_icon_tokens.js",
