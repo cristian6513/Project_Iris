@@ -108,9 +108,9 @@ La versión instalada de IRIS OS trae **Hermes 1.0.0** (commit
 `2e0157dd930767521e3f9ed1a7f61a7b59a0576d`), fijado por hash en
 `scripts/runtime_sources.json`. Hermes usa su propio Python 3.14.8; IRIS sigue en Python 3.11.
 
-- **Cuatro parches revisados.** `release-microphone-on-voice-off` cierra el micrófono al terminar
+- **Cinco parches revisados.** `release-microphone-on-voice-off` cierra el micrófono al terminar
   cada captura, `bundled-provider-plugin-present` hace que el motor reconozca el plugin de Google
-  incluido, y los otros dos se explican abajo. El plugin lleva el suyo, `gemini-api-key-only`, que lo
+  incluido, y los otros tres se explican abajo. El plugin lleva el suyo, `gemini-api-key-only`, que lo
   deja solo con clave de API.
 - **Skills más seguras.** El parche `no-skills-sh-clawhub-or-revoked-skills` quita skills.sh y ClawHub
   del motor y rechaza los repositorios de `core/revoked_skills.json`. La regla está en
@@ -127,6 +127,10 @@ La versión instalada de IRIS OS trae **Hermes 1.0.0** (commit
   ruta imposible (`core/hermes_runtime.py`) y el parche `no-image-markers-on-windows` quita las otras dos
   lecturas. Si un administrador ya fijó `HERMES_MANAGED_DIR`, se respeta. Hermes 1.1.0 lo corrige: al
   migrar, quitar el parche y revisar si sobra la variable.
+- **Primer mensaje más rápido.** Hermes 1.0.0 carga parte de sus piezas dentro del primer mensaje, y en un
+  PC nuevo además tiene que compilarlas: la IA tardaba hasta 88 s en recibir la pregunta. El parche
+  `preload-first-turn-at-start` las carga al arrancar, en segundo plano y sin consultar a ninguna IA.
+  Hermes 1.1.0 ya lo hace: al migrar, quitar el parche.
 - **Gemini.** Desde 1.0.0 es un plugin aparte (`google`). IRIS lo incluye, así que no hay que
   instalarlo. Véase [Licencias](licenses.md).
 - **Plugins.** Se instalan desde la [Iris Store](iris-store.md#plugins-del-motor-de-ia).

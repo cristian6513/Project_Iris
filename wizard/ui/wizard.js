@@ -4405,6 +4405,8 @@ async function testProviderResponse() {
     const failures = {
         missing_oauth: 'Vuelve a conectar tu cuenta y repite la prueba.',
         quota: 'El proveedor indicó un límite de uso o de saldo. Revisa tu cuenta y reintenta.',
+        model_busy: 'Tu cuenta funciona, pero ese modelo está lleno ahora mismo: lo usa mucha gente a la vez. Elige otro o prueba en unos minutos.',
+        free_day_limit: 'Ya usaste los mensajes gratis de hoy en OpenRouter. El límite se renueva cada día; mientras tanto, elige otro proveedor o un modelo de pago.',
         forbidden: 'La cuenta se conectó, pero el proveedor rechazó la prueba. Revisa el plan y el modelo.',
         model_unavailable: 'El modelo dejó de estar disponible. Elige otro y reintenta.',
         selection_changed: 'La configuración cambió. Recarga y vuelve a probar.',
@@ -4422,7 +4424,7 @@ async function testProviderResponse() {
             check.message = 'Lista para conversar. El modelo respondió a la prueba.';
             check.tone = 'ok';
         } else {
-            check.message = failures[result.code] || 'El modelo no respondió a la prueba. Revisa la conexión y reintenta.';
+            check.message = failures[result.code] || 'El modelo no respondió a la prueba. Revisa tu conexión. Si es gratuito, puede estar ocupado o tardar más la primera vez: espera un minuto y prueba otra vez, o elige otro.';
             check.tone = 'error';
         }
     } catch {

@@ -119,6 +119,31 @@ def test_response_probe_accepts_a_model_that_was_still_thinking(monkeypatch, con
     assert namespace["check_response"]({"slug": "openrouter", "model": "model"}) == expected
 
 
+@pytest.mark.parametrize("words,code", [
+    ("Provider returned error", "model_busy"),
+    ("google/gemma-4-26b-a4b-it:free is temporarily rate-limited upstream", "model_busy"),
+    ("Rate limit exceeded: free-models-per-day. Add 10 credits", "free_day_limit"),
+    ("Too many requests", "quota"),
+])
+def test_response_probe_tells_a_busy_model_from_a_spent_limit(monkeypatch, words, code):
+    def create(**kwargs):
+        raise httpx.HTTPStatusError(words, request=httpx.Request("POST", "https://example.test"),
+                                    response=httpx.Response(429))
+
+    pkg, adapter = ModuleType("agent"), ModuleType("agent.auxiliary_client")
+    pkg.__path__ = []
+    adapter.resolve_provider_client = lambda provider, model: (
+        SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=create))), model)
+    monkeypatch.setitem(sys.modules, "agent", pkg)
+    monkeypatch.setitem(sys.modules, "agent.auxiliary_client", adapter)
+    namespace = {"__name__": "probe_test"}
+    exec(PROBE_SOURCE, namespace)
+    # Only the code leaves the process, and the wizard has a sentence for each one.
+    assert namespace["check_response"]({"slug": "openrouter", "model": "model"}) == {"status": "error", "code": code}
+    wizard_js = (Path(wizard.__file__).parent / "ui" / "wizard.js").read_text(encoding="utf-8")
+    assert f"        {code}: '" in wizard_js
+
+
 def test_response_probe_uses_one_fixed_prompt_and_reports_a_provider_rejection(monkeypatch):
     calls = []
 

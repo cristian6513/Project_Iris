@@ -7,7 +7,7 @@
 <p align="center"><strong>Una asistente de IA con presencia propia: habla, recuerda y vive en tu escritorio.</strong></p>
 
 <p align="center">
-  <a href="https://github.com/cristian6513/iris-os/releases/tag/v0.9.18-beta.qa39"><img alt="Beta publicada 0.9.18" src="https://img.shields.io/badge/beta-0.9.18-ff78cb?style=flat-square"></a>
+  <a href="https://github.com/cristian6513/iris-os/releases/tag/v0.9.19-beta.qa40"><img alt="Beta publicada 0.9.19" src="https://img.shields.io/badge/beta-0.9.19-ff78cb?style=flat-square"></a>
   <a href="#instalar-en-windows"><img alt="Windows 10 y 11 de 64 bits" src="https://img.shields.io/badge/Windows-10%20%7C%2011%20x64-48cae4?style=flat-square"></a>
   <a href="pyproject.toml"><img alt="Python 3.11+" src="https://img.shields.io/badge/Python-3.11%2B-48cae4?style=flat-square&amp;logo=python&amp;logoColor=white"></a>
   <a href="scripts/runtime_sources.json"><img alt="Hermes fijado 1.0.0" src="https://img.shields.io/badge/Hermes-1.0.0-9b5de5?style=flat-square"></a>
@@ -19,7 +19,7 @@ memoria y sus propias aplicaciones. La configuración es guiada y puedes elegir 
 proveedor de IA. Su motor es [Hermes Agent](https://github.com/NousResearch/hermes-agent),
 de Nous Research, y viene incluido.
 
-**Beta publicada: [0.9.18](https://github.com/cristian6513/iris-os/releases/tag/v0.9.18-beta.qa39)**,
+**Beta publicada: [0.9.19](https://github.com/cristian6513/iris-os/releases/tag/v0.9.19-beta.qa40)**,
 del 31 de diciembre de 2026. El [estado actual](docs/estado-actual.md) separa lo que trae esa
 versión, lo que está solo en este código y lo que falta.
 
@@ -50,7 +50,7 @@ no descarga modelos locales ni instala Ollama o LM Studio sin que lo pidas.
 Necesitas Windows 10 u 11 de 64 bits, internet y una cuenta o clave de un proveedor de
 IA (o un modelo local que ya tengas funcionando).
 
-1. Abre la [página de la beta](https://github.com/cristian6513/iris-os/releases/tag/v0.9.18-beta.qa39)
+1. Abre la [página de la beta](https://github.com/cristian6513/iris-os/releases/tag/v0.9.19-beta.qa40)
    y descarga el archivo que termina en `setup.exe`.
 2. Ejecútalo. Todavía no lleva firma digital, así que Windows puede mostrar «Windows
    protegió su PC». Comprueba que lo descargaste de esa página y pulsa **Más información ›
@@ -118,7 +118,7 @@ persistencia, flujos de conversación y límites de confianza.
 | Componente | Política actual |
 | --- | --- |
 | Python | 3.11 o superior; declarado para 3.11–3.13. |
-| Hermes del paquete Windows | `1.0.0` fijado por revisión, con cuatro parches revisados, el plugin oficial `google` (Gemini con clave de API) y Python privado `3.14.8`; Iris usa Python privado `3.11.16`. |
+| Hermes del paquete Windows | `1.0.0` fijado por revisión, con cinco parches revisados, el plugin oficial `google` (Gemini con clave de API) y Python privado `3.14.8`; Iris usa Python privado `3.11.16`. |
 | Hermes externo en desarrollo | Compatibilidad base mínima `0.19.0`, con capacidades negociadas; no garantiza los contratos avanzados de cualquier versión. |
 | Instalador de Iris | Windows 10/11 **x64**, en beta y sin firma digital. No hay versión ARM64. |
 | Linux/WSL2 y macOS | Solo desarrollo desde el código. No hay instalador. |
