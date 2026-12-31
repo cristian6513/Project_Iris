@@ -12,11 +12,11 @@
     "license": "Python-2.0"
   },
   "iris": {
-    "version": "0.9.17",
+    "version": "0.9.18",
     "pyproject_sha256": "70b776420650376f7cab4039a39d03b0f4227f333e331a6a42434ff055e25935",
     "uv_lock_sha256": "e6bab5e7c5ee9fd4ad2d30c3643deec27cc07e4a2e71d6dd20eeaa33da4b4725",
-    "wheel_sha256": "65b6a8638ff0e368f19558785eb6bd84bc3e662401c1f449603ca6ea7d3fd8a9",
-    "wheel_filename": "iris_os-0.9.17-py3-none-any.whl"
+    "wheel_sha256": "93fca28b4e1131d840331cc85071356c0850d31752fdd7140b31207e316fad1e",
+    "wheel_filename": "iris_os-0.9.18-py3-none-any.whl"
   },
   "hermes": {
     "version": "1.0.0",

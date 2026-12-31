@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.4.2 — 2026-12-30
+
+### Añadido
+- **Me rindo.** Termina la partida y gana el rival. Pide confirmación antes, y si juegas
+  contra Iris se lo cuenta. Entre dos personas se rinde quien tiene el turno. «Deshacer»
+  la recupera.
+
+### Corregido
+- Al deshacer un final y volver a terminar, la tarjeta del resultado sale otra vez.
+- La guía pide a Iris un archivo nuevo para cada jugada. Al repetir el de la jugada
+  anterior, el motor de IA lo rechazaba: la pieza se movía, pero el chat decía «Hubo un
+  problema al guardar un archivo».
+- «Avisar a Iris» y el widget escriben la última jugada con las mismas letras que la
+  lista de jugadas (Dh5, no Qh5). La guía pide lo mismo a Iris en sus comentarios.
+
 ## 0.4.1 — 2026-12-26
 
 ### Corregido

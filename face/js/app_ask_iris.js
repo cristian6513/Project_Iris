@@ -127,6 +127,21 @@ export function askIrisPreview(appName, request) {
     };
 }
 
+/**
+ * Whether an app sends without Iris' dialog. The person already pressed «Avisar a Iris» in it, so
+ * asking again only helps with an app from somewhere else (owner, 2026-12-30). Never for the ones
+ * that come with IRIS; nor when the person chose «Enviar siempre» or has «Acciones de apps de IRIS
+ * OS» in Permitir. When Permisos cannot be read, Iris asks.
+ */
+export async function askIrisWithoutDialog(appId, { included = false, trust = askIrisTrust, load = globalThis.fetch } = {}) {
+    if (included || trust.has(appId)) return true;
+    try {
+        const response = await load('/api/capability-center', { cache: 'no-store' });
+        const rows = response?.ok ? (await response.json())?.capabilities : null;
+        return Array.isArray(rows) && rows.some((row) => row?.id === 'apps.actions' && row.mode === 'allow');
+    } catch { return false; }
+}
+
 /** Apps the person let send without the dialog, in this browser; revocable in Administrar aplicaciones. */
 export const askIrisTrust = {
     list(storage = globalThis.localStorage) {

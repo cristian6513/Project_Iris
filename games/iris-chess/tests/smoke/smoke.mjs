@@ -678,6 +678,57 @@ try {
     await page.evaluate(() => window.__app.refresh());
   });
 
+  await step('«Me rindo»: confirma en línea, termina la partida, avisa a Iris y se puede deshacer', async () => {
+    const view = () => page.evaluate(() => ({
+      confirm: !document.querySelector('.ic-resign-yes').closest('.ic-confirm').hidden,
+      text: document.querySelector('.ic-resign-yes').closest('.ic-confirm').textContent,
+      disabled: document.querySelector('.ic-resign').disabled,
+      over: document.querySelector('.ic-over').hidden ? '' : document.querySelector('.ic-over').textContent,
+      notice: document.querySelector('.ic-notice')?.hidden ? '' : (document.querySelector('.ic-notice')?.textContent || ''),
+      asks: window.__log.asks.length,
+    }));
+    const g0 = await iris('get_state', { include_legal: false }, 'iris');
+    assert.equal(g0.ply, 3);
+    await page.evaluate(() => { window.__ask.mode = 'sent'; window.__log.asks.length = 0; });
+    await page.click('.ic-resign');
+    let v = await view();
+    assert.equal(v.confirm, true);
+    assert.match(v.text, /¿Te rindes\? Gana Iris\./);
+    await snap('45-rendirse-confirmar', '#win');
+    await page.click('.ic-resign-no');
+    assert.equal((await view()).confirm, false);
+    assert.equal((await iris('get_state', { include_legal: false }, 'iris')).status.over, false);
+    // Las dos confirmaciones no se enciman.
+    await page.click('.ic-resign');
+    await page.click('.ic-restart');
+    assert.equal((await view()).confirm, false);
+    await page.click('.ic-restart-no');
+    await page.click('.ic-resign');
+    await page.click('.ic-resign-yes');
+    await until(async () => /Mensaje enviado a Iris/.test((await view()).notice), 3000, 'aviso de rendición');
+    v = await view();
+    assert.equal(v.notice, 'Te rendiste. Mensaje enviado a Iris.');
+    assert.match(v.over, /Te rendisteGanó Iris\./);
+    assert.deepEqual([v.disabled, v.asks], [true, 1]);
+    const sent = await page.evaluate(() => window.__log.asks[0]);
+    assert.deepEqual([sent.activation, sent.data.event, sent.data.result], [true, 'resign', '0-1']);
+    const g1 = await iris('get_state', { include_legal: true }, 'iris');
+    assert.deepEqual([g1.status.reason, g1.resigned, g1.ply, g1.legal_uci], ['rendicion', 'blancas', 3, '']);
+    await snap('46-rendirse-final', '#win');
+    // «Ver el tablero», deshacer y volver a rendirse: la tarjeta sale otra vez.
+    await page.click('.ic-over-close');
+    await page.click('button:has-text("Deshacer")');
+    await until(async () => (await view()).disabled === false, 3000, 'partida recuperada');
+    assert.equal((await iris('get_state', { include_legal: false }, 'iris')).ply, 3);
+    await page.click('.ic-resign');
+    await page.click('.ic-resign-yes');
+    await until(async () => /Te rendiste/.test((await view()).over), 3000, 'tarjeta otra vez');
+    await page.click('.ic-over-close');
+    await page.click('button:has-text("Deshacer")');
+    await until(async () => (await view()).disabled === false, 3000, 'partida recuperada otra vez');
+    await page.evaluate(() => { window.__log.asks.length = 0; });
+  });
+
   await step('sin askIris (QA15–QA17): vuelve el texto «te toca»', async () => {
     await page.evaluate(() => { window.__harness.disposeApp(); window.__harness.mountApp({ askIris: false }); });
     await until(() => page.evaluate(() => /te toca/.test(document.querySelector('.ic-banner')?.textContent || '')), 5000, 'banner antiguo');

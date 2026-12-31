@@ -14,11 +14,13 @@ _FIELDS = ('output', 'result', 'summary', 'content', 'text', 'message', 'respons
 _TEXT_TYPES = {'', 'text', 'input_text', 'output_text', 'message', 'error'}
 _IMAGE_TYPES = {'image', 'image_url', 'input_image'}
 _MAX_DEPTH = 12
+# In English, or in Spanish when the engine's own language is Spanish (its locales/es.yaml).
 _FILE_MUTATION_HEADER = re.compile(
-    r'⚠\ufe0f?\s*File-mutation verifier:\s*(?P<count>[1-9][0-9]{0,8}) '
-    r'file edit\(s\) FAILED this turn\b'
+    r'⚠\ufe0f?\s*(?:File-mutation verifier|Verificador de modificación de archivos):\s*(?P<count>[1-9][0-9]{0,8}) '
+    r'(?:file edit\(s\) FAILED this turn|edición\(es\) de archivo FALLARON en este turno)\b'
 )
 _FILE_MUTATION_LINE = re.compile(r'^\s*' + _FILE_MUTATION_HEADER.pattern, re.MULTILINE)
+_FAILED_WRITE = re.compile(r'\s*•\s+`(?P<path>[^`]+)`\s+—\s+\[write_file\]\s')
 
 
 def _mutation_failure(match: re.Match) -> dict:
@@ -33,6 +35,22 @@ def _mutation_failure(match: re.Match) -> dict:
         'animacion_virtual': 'idle',
         '_file_mutation_error': {'code': 'file_write_failed', 'failed_count': int(match['count'])},
     }
+
+
+def split_failed_writes(text: str) -> tuple[str, list[str]]:
+    """The answer and the paths of the engine's failed-write notice at its end.
+
+    No paths when there is no notice, or when it does not list every failure as a ``write_file``
+    (a cut list, a patch, more text after it): then nothing can be said about those files.
+    """
+    footer = next((match for match in _FILE_MUTATION_LINE.finditer(text)
+                   if text[:match.start()].count('```') % 2 == 0), None)
+    if footer is None:
+        return text, []
+    entries = [_FAILED_WRITE.match(line) for line in text[footer.end():].split('\n')[1:] if line.strip()]
+    if len(entries) != int(footer['count']) or not all(entries):
+        return text, []
+    return text[:footer.start()].rstrip(), [entry['path'] for entry in entries]
 
 
 def iris_response_envelope(text: str) -> dict | None:

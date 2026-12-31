@@ -356,6 +356,39 @@ def test_process_interruption_at_each_publication_phase_is_recoverable(library, 
         process.close()
 
 
+class _Looked(type(Path())):
+    """A path whose first ``links`` looks find a file with that many names (0: just replaced)."""
+
+    links: list[int] = []
+
+    # Some Python versions call stat() inside these two; the test counts only the store's own looks.
+    def exists(self, **_):
+        return True
+
+    def resolve(self, strict=False):
+        return self
+
+    def stat(self, *, follow_symlinks=True):
+        info = super().stat(follow_symlinks=follow_symlinks)
+        if self.name != "manifest.json" or not follow_symlinks or not type(self).links:
+            return info
+        fields = list(info)
+        fields[3] = type(self).links.pop(0)
+        return os.stat_result(fields)
+
+
+@pytest.mark.parametrize("links, accepted", [([0], True), ([0, 0, 0], True), ([2], False), ([0] * 40, False)])
+def test_a_file_replaced_while_it_is_looked_up_is_not_an_alias(library, monkeypatch, links, accepted):
+    """On Linux the replaced file is seen with 0 names; a second name (hard link) is still refused."""
+    monkeypatch.setattr(_Looked, "links", list(links))
+    if accepted:
+        assert store._plain_file(_Looked(library), "manifest.json").name == "manifest.json"
+        assert _Looked.links == []
+    else:
+        with pytest.raises(store.AnimationStoreError, match="no regular"):
+            store._plain_file(_Looked(library), "manifest.json")
+
+
 def _parallel_writer(root, slot, identity, barrier, results):
     barrier.wait(timeout=15)
     for index in range(4):

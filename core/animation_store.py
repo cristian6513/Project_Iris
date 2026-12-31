@@ -92,6 +92,12 @@ def _plain_file(root: Path, name: str) -> Path:
         raise AnimationStoreError("El almacén contiene un enlace no permitido.", 409)
     if path.exists():
         info = path.stat()
+        for _ in range(20):
+            if info.st_nlink:
+                break
+            # Linux: another process replaced the file while it was being looked up, and this is
+            # the old one, already without a name. Look at the file that has the name now.
+            info = path.stat()
         if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
             raise AnimationStoreError("El almacén contiene un archivo no regular.", 409)
     return path

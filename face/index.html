@@ -12,8 +12,8 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Syne:wght@600;700;800&family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 
-    <link rel="stylesheet" href="css/styles.css?v=104">
-    <link rel="stylesheet" href="css/command_center.css?v=3">
+    <link rel="stylesheet" href="css/styles.css?v=106">
+    <link rel="stylesheet" href="css/command_center.css?v=4">
     <link rel="stylesheet" href="css/notifications.css?v=3">
     <link rel="stylesheet" href="css/automations.css?v=6">
     <link rel="stylesheet" href="css/inbox.css?v=3">
@@ -25,11 +25,12 @@
     <link rel="stylesheet" href="css/iris_os_responsive.css?v=9">
     <link rel="stylesheet" href="css/command_palette.css?v=4">
     <link rel="stylesheet" href="css/iris_player.css?v=5">
-    <link rel="stylesheet" href="css/room_atmosphere.css?v=1">
-    <link rel="stylesheet" href="css/manual_voice.css?v=7">
+    <link rel="stylesheet" href="css/room_atmosphere.css?v=2">
+    <link rel="stylesheet" href="css/room_hud.css?v=1">
+    <link rel="stylesheet" href="css/manual_voice.css?v=8">
     <link rel="stylesheet" href="css/async_agents.css?v=1">
     <link rel="stylesheet" href="css/iris_cursor.css?v=1">
-    <link rel="stylesheet" href="css/touch_reactions.css?v=2">
+    <link rel="stylesheet" href="css/touch_reactions.css?v=3">
     <link rel="stylesheet" href="css/engine_status.css?v=2">
     <link rel="stylesheet" href="css/lost_graphics.css?v=1">
 
@@ -68,8 +69,8 @@
             </div>
             <div id="vision-privacy-indicator" class="vision-privacy-indicator" data-state="off" hidden>
                 <span class="vision-privacy-dot"></span>
-                <strong>VISIÓN LOCAL</strong>
-                <span class="vision-privacy-state">APAGADA</span>
+                <strong>Visión local</strong>
+                <span class="vision-privacy-state">Apagada</span>
             </div>
             <div class="IRIS-identity">
                 <span class="IRIS-name">IRIS</span>
@@ -78,9 +79,11 @@
         </div>
 
         <!-- Emotion Indicator -->
-        <div id="emotion-display">
-            <span class="emotion-emoji" id="emotion-emoji">ÁNIMO</span>
-            <span class="emotion-label" id="emotion-label">neutral</span>
+        <div id="emotion-display" data-mood="neutral">
+            <span class="emotion-emoji" id="emotion-emoji" aria-hidden="true">
+                <svg class="hud-icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 9.6v1M15 9.6v1"/><path class="mood-brows" d="M7.8 7.4l2.6 1.2M16.2 7.4l-2.6 1.2"/><path class="mood-mouth" d="M8.8 15.4h6.4"/></svg>
+            </span>
+            <span class="emotion-copy"><span class="emotion-caption">Ánimo</span> <span class="emotion-label" id="emotion-label">neutral</span></span>
             <div class="emotion-energy">
                 <div class="emotion-energy-fill" id="emotion-energy-bar"></div>
             </div>
@@ -236,7 +239,7 @@
 
         <!-- Room Skin Selector HUD -->
         <div id="room-selector" title="Cambiar estilo de la habitación">
-            <span class="room-sel-label">Habitación</span>
+            <span class="room-sel-label"><svg class="hud-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11 12 4.5 20 11"/><path d="M6 9.8V19h12V9.8M10 19v-5h4v5"/></svg><span class="hud-label">Habitación</span></span>
             <button class="room-btn active" data-room="cyber" title="Habitación Cyber">Cyber</button>
             <button class="room-btn" data-room="sakura" title="Habitación Sakura">Sakura</button>
             <button class="room-btn" data-room="hacker" title="Habitación Hacker">Hacker</button>
@@ -329,12 +332,12 @@
             </div>
         </div>
 
-        <!-- Poses · Explorar · Mimos: one row under the room bar (#room-top-actions in styles.css).
+        <!-- Poses · Explorar · Mimos: one row under the room bar (#room-top-actions in room_hud.css).
              The pose tray opens below the row. -->
         <div id="room-top-actions">
         <!-- Pose Menu HUD (dynamic — buttons are rebuilt from idle_system) -->
         <div id="pose-menu" title="Poses predeterminadas">
-            <button id="pose-menu-toggle" class="pose-toggle" type="button" aria-expanded="false" aria-controls="pose-menu-items">Poses</button>
+            <button id="pose-menu-toggle" class="pose-toggle" type="button" aria-expanded="false" aria-controls="pose-menu-items"><svg class="hud-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="4.8" r="2"/><path d="M4.5 7.5 12 10l7.5-2.5M12 10v5M12 15l-3.5 5.5M12 15l3.5 5.5"/></svg><span class="hud-label">Poses</span></button>
             <div id="pose-menu-items" class="pose-items hidden">
                 <p class="pose-empty" style="opacity:0.65; font-size:0.85em; padding:6px 8px; margin:0;">
                     Cargando poses disponibles...
@@ -344,11 +347,11 @@
 
         <button id="inspect-top-toggle" class="pose-toggle inspect-top-toggle" type="button"
                 title="Explorar la habitación con la cámara libre">
-            Explorar
+            <svg class="hud-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="m15.5 8.5-2 5-5 2 2-5Z"/></svg><span class="hud-label">Explorar</span>
         </button>
         <button id="touch-top-toggle" class="pose-toggle touch-top-toggle" type="button" aria-pressed="false"
                 title="Mimos: acércate a su cara para acariciarla" aria-label="Activar el modo Mimos">
-            Mimos
+            <svg class="hud-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19.5S4.5 15 4.5 9.6A3.9 3.9 0 0 1 12 8a3.9 3.9 0 0 1 7.5 1.6c0 5.4-7.5 9.9-7.5 9.9Z"/></svg><span class="hud-label">Mimos</span>
         </button>
         </div>
 
@@ -717,7 +720,7 @@
         <!-- Subtitle Overlay -->
         <!-- A copy, for the eyes, of what the chat holds and live_announcer.js says. -->
         <div id="subtitle-container" aria-hidden="true">
-            <div id="subtitle-text"></div>
+            <div id="subtitle-text" tabindex="-1"></div>
         </div>
 
         <!-- Listening Indicator -->
@@ -735,7 +738,7 @@
     <link rel="stylesheet" href="/face/css/os_shell.css?v=3">
     <link rel="stylesheet" href="/face/css/os_fonts.css?v=3">
     <link rel="stylesheet" href="/face/css/text_size.css?v=2">
-    <script type="module" src="js/face_bootstrap.js?v=69"></script>
+    <script type="module" src="js/face_bootstrap.js?v=70"></script>
     <script type="module" src="js/memory_panel.js?v=8"></script>
     <script type="module" src="js/skills_panel.js?v=8"></script>
 </body>

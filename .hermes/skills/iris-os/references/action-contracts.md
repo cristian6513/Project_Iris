@@ -114,6 +114,8 @@ para evitar las confirmaciones de Core.
    anterior. Si Hermes rechaza una sobrescritura, no ejecutes el adaptador con el
    contenido antiguo ni desactives la protección: crea un temporal nuevo con la
    petición actual. No anuncies una jugada o acción aplicada sin su resultado.
+   IRIS OS borra el archivo de cada petición que cambió algo cuando la recibe; el de
+   una consulta se queda y puedes repetirla igual.
 3. Envíalo:
    `terminal(command='python "${HERMES_SKILL_DIR}/scripts/app_action.py" --payload-file "<ruta-temporal>"', timeout=190)`.
 

@@ -1,4 +1,4 @@
-# Pruebas de Iris Chess 0.4.1
+# Pruebas de Iris Chess 0.4.2
 
 ## Verificación 0.4.1 — 2026-12-26
 

@@ -576,7 +576,7 @@ export const OS_APP_CATALOG = [
 
 // Modules of the apps with their own code (ui.module or ui.entry), as static imports chosen by the build.
 export const OS_APP_MODULES = Object.freeze({
-    "app-manager": () => import("./os_app_manager.js?v=d983c97041"),
+    "app-manager": () => import("./os_app_manager.js?v=fc5db32429"),
     "automations": () => import("./automation_app.js?v=97cccffa16"),
     "calendar": () => import("../apps/calendar/main.js?v=ada86b202f"),
     "conexiones": () => import("../apps/conexiones/main.js?v=4301e002c5"),

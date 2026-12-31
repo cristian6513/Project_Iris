@@ -2,7 +2,7 @@
 
 Ajedrez 3D dentro de IRIS OS que puedes jugar **tú o tu IA**. Motor de
 reglas propio (stdlib), rival minimax integrado y piezas originales
-generadas por código que siguen el tema de IRIS. Versión **0.4.1**.
+generadas por código que siguen el tema de IRIS. Versión **0.4.2**.
 
 > **Versión de Iris:** 0.3.x y 0.4.x usan la ampliación del 28 de octubre del SDK 2
 > (`audience`, «Avisar a Iris», datos en `openApp`), que está en fuente

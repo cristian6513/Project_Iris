@@ -35,7 +35,7 @@ import { TouchSounds } from './touch_sounds.js?v=1';
 import { WebSocketManager } from './websocket.js?v=4';
 import { ManualVoiceController } from './manual_voice.js?v=10';
 import { LiveAnnouncer } from './live_announcer.js?v=1';
-import { SubtitleManager } from './subtitles.js?v=2';
+import { SubtitleManager } from './subtitles.js?v=3';
 import { applyTextSize } from './text_size.js?v=2';
 import { LipSyncEngine } from './lipsync.js?v=5';
 
@@ -51,9 +51,9 @@ import { prepareFirstFrame, requestClippedShaders, requestPassShaders, requestSh
 import { getRoomAction } from './room_actions.js?v=30';
 import { FloatingBook, ThinkingCloud, DataStream, MemorySymbol } from './contextual_fx.js?v=2';
 import { IdleSystem } from './idle_system.js?v=74';
-import { SidePanel } from './panel.js?v=96';
+import { SidePanel } from './panel.js?v=97';
 import { RoomSurfaceVisibility } from './room_surface_visibility.js?v=2';
-import { normalizeRoomText, ROOM_STATUS_LABELS } from './room_labels.js?v=2';
+import { normalizeRoomText, ROOM_STATUS_LABELS } from './room_labels.js?v=3';
 import { AmbientAudio } from './ambient_audio.js?v=2';
 import { CameraMocap } from './camera_mocap.js?v=4';
 import { applyVisionCalibration } from './vision_calibration_command.js?v=1';
@@ -64,15 +64,15 @@ import { InboxNotice } from './inbox_notice.js?v=5';
 import { InboxVoicePlayer } from './inbox_voice.js?v=5';
 import { CalendarNotice } from './calendar_notice.js?v=9';
 import { AppNotice } from './app_notice.js?v=5';
-import { askIrisSender } from './app_ask_iris.js?v=3';
+import { askIrisSender } from './app_ask_iris.js?v=4';
 import { EmotionClassifier } from './emotion_classifier.js';
 import { SpeechAnimator } from './speech_animator.js?v=5';
 import { MicroLife } from './micro_life.js?v=14';
-import { HermesActivityCanvas, refreshAppCatalog } from './hermes_activity.js?v=169';
+import { HermesActivityCanvas, refreshAppCatalog } from './hermes_activity.js?v=170';
 import { EngineStatus } from './engine_status.js?v=3';
 import { errorText } from './error_text.js?v=1';
 import { isEngineWakePhrase, wakeListeningLabel, wakeSayText } from './wake_settings_state.js?v=2';
-import { loadInstalledApps } from './os_app_sources.js?v=12';
+import { loadInstalledApps } from './os_app_sources.js?v=13';
 import { openChatSurface } from './open_chat_surface.js?v=1';
 import { SnapshotPrompt, SnapshotRequests } from './vision_snapshot.js?v=5';
 import { ScreenSnapshotRequests } from './screen_snapshot.js?v=3';
@@ -1241,7 +1241,7 @@ class IrisApp {
         const toggle = document.getElementById('touch-top-toggle');
         toggle?.classList.toggle('active-mode', on);
         toggle?.setAttribute('aria-pressed', String(on));
-        if (on) this.subtitles?.show('Mimos: acaricia su cabeza o toca sus cachetes. Esc para salir.', 4200);
+        if (on) this.subtitles?.show('Mimos: acaricia su cabeza o sus mejillas. Esc para salir.', 4200);
     }
 
     /** Touch moods go through the emotion system, without covering one the agent gave her. */
@@ -1292,7 +1292,7 @@ class IrisApp {
 
             btn?.classList.add('active-mode');
             document.getElementById('inspect-top-toggle')?.classList.add('active-mode');
-            this.subtitles?.show('Modo Inspector activo - arrastra para orbitar', 2500);
+            this.subtitles?.show('Explora la habitación: arrastra para girar la cámara', 2500);
             console.log('Inspector mode ON');
 
         } else {
@@ -1639,14 +1639,14 @@ class IrisApp {
         const label = indicator.querySelector('.vision-privacy-state');
         if (label) {
             const labels = {
-                observing: 'ANALIZANDO',
-                loading: 'CARGANDO',
-                error: 'ERROR LOCAL',
-                paused: 'PAUSADO',
-                camera: 'CÁMARA',
-                waiting: 'EN ESPERA',
+                observing: 'Analizando',
+                loading: 'Cargando',
+                error: 'Error local',
+                paused: 'En pausa',
+                camera: 'Cámara',
+                waiting: 'En espera',
             };
-            label.textContent = labels[state] || 'EN ESPERA';
+            label.textContent = labels[state] || 'En espera';
         }
     }
 
@@ -2684,10 +2684,10 @@ class IrisApp {
         this.particles?.setMood(emotion);
         this.emotionFx?.setMood(emotion);
 
-        const el1 = document.getElementById('emotion-emoji');
-        const el2 = document.getElementById('emotion-label');
-        if (el1) el1.textContent = EMOTIONS[emotion]?.label || 'ÁNIMO';
-        if (el2) el2.textContent = emotion;
+        const box = document.getElementById('emotion-display');
+        const word = document.getElementById('emotion-label');
+        if (box) box.dataset.mood = EMOTIONS[emotion]?.base || 'neutral';   // the face on it (room_hud.css)
+        if (word) word.textContent = emotion;
 
         // Drive the energy bar (was hard-pinned to 50% in CSS).
         this._updateEmotionEnergy(emotion);

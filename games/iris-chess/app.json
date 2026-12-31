@@ -3,7 +3,7 @@
   "sdkVersion": 2,
   "id": "iris-chess",
   "name": "Iris Chess",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "description": "Ajedrez 3D con piezas propias que siguen el tema de IRIS; juegas tú o tu IA",
   "icon": "sparkle",
   "accent": "cyan",
@@ -84,6 +84,13 @@
       {
         "action": "restart",
         "label": "Reiniciar la partida con el mismo rival, color y nivel",
+        "effect": "local",
+        "arguments": {},
+        "audience": "ui"
+      },
+      {
+        "action": "resign",
+        "label": "Rendirse y terminar la partida",
         "effect": "local",
         "arguments": {},
         "audience": "ui"

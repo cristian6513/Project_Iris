@@ -4,8 +4,8 @@ import { countOf } from './plural.js?v=1';
 import { ThemeFonts } from './os_fonts.js?v=3';
 import { FontStudio } from './os_font_studio.js?v=5';
 import { publishDesktopTheme } from './desktop_host.js';
-import { DesktopWidgets } from './os_widgets.js?v=20';
-import { ThemeHomePreview } from './os_theme_home_preview.js?v=22';
+import { DesktopWidgets } from './os_widgets.js?v=21';
+import { ThemeHomePreview } from './os_theme_home_preview.js?v=23';
 import { CardColumns } from './card_columns.js?v=1';
 import { connectReportButtons, reportCard, reportFormReady, REPORT_FORM } from './problem_report.js?v=2';
 import { PHOTO_ACCEPT, homeBackgroundLight, prepareThemeImage } from './theme_background.js?v=1';
@@ -16,7 +16,7 @@ import { decodeThemeFile, encodeThemeFile, normalizeStoredTheme, managedThemeIma
 import { DesktopHome, HomePreferences } from './os_desktop_home.js?v=13';
 import { OS_ICON_PATHS, osIconSvg } from './os_icons.js?v=4';
 // F17: bundled apps plus the ones installed from Iris Store, read once when the desktop loads.
-import { OS_APP_CATALOG, OS_APP_MODULES, OS_APP_STYLES, OS_WIDGET_CATALOG, INSTALLED_APPS, INCLUDED_GAMES, reloadInstalledApps } from './os_app_sources.js?v=12';
+import { OS_APP_CATALOG, OS_APP_MODULES, OS_APP_STYLES, OS_WIDGET_CATALOG, INSTALLED_APPS, INCLUDED_GAMES, reloadInstalledApps } from './os_app_sources.js?v=13';
 import { createAppHost } from './os_app_host.js?v=5';
 import { createAppRegistry } from './os_app_registry.js?v=6';
 import { OS_THEME_DEFAULT, OS_THEME_PRESETS } from './os_theme.js?v=4';
@@ -52,7 +52,7 @@ import {
 } from './wake_settings_state.js?v=2';
 import { irisAlert, irisConfirm, irisChoice, irisForm } from './iris_dialog.js?v=10';
 import { formatUpdateSize, systemUpdateDialog, systemUpdateProgress } from './system_update_view.js?v=2';
-import { askIrisPreview, askIrisRequest, askIrisTrust } from './app_ask_iris.js?v=3';
+import { askIrisPreview, askIrisRequest, askIrisTrust, askIrisWithoutDialog } from './app_ask_iris.js?v=4';
 import { appNoticeModes } from './app_notice.js?v=5';
 import { appStarts } from './app_starts.js?v=1';
 import { SttLanguageField, saveSttSettings, sttLanguageLabel, sttSettingsReady } from './stt_language.js?v=2';
@@ -4035,8 +4035,8 @@ ${this._moduleViewsHtml()}
 
     /**
      * «Avisar a Iris» from an app's window or widget. Only right after a real click by the person;
-     * Iris' dialog shows the app, the line and the data before sending, unless the person chose to
-     * trust that app. Goes to the current conversation as the app's information (Core frames it).
+     * Iris' dialog shows the app, the line and the data before sending, except where the person
+     * already decided (askIrisWithoutDialog). Goes to the current conversation as the app's information (Core frames it).
      * Answers `{ sent }` once Core took it, or `reason` («cancelled», «refused» with Core's
      * `message`, «offline») when it was not sent.
      */
@@ -4046,7 +4046,7 @@ ${this._moduleViewsHtml()}
         if (!app) throw new Error('La app no está disponible.');
         // One message per action of the person in this app, even when it is trusted (Codex SDK02).
         if (!this._takeAppGesture(id)) throw new Error('«Avisar a Iris» necesita un clic de la persona en la app.');
-        if (!askIrisTrust.has(id)) {
+        if (!await askIrisWithoutDialog(id, { included: INSTALLED.get(id)?.included === true })) {
             const choice = await irisChoice({
                 title: 'Avisar a Iris', ...askIrisPreview(app.name, request), question: '¿Enviarlo?',
                 choices: [{ value: 'once', label: 'Enviar' }, { value: 'always', label: `Enviar siempre desde ${app.name}` }],

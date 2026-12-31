@@ -70,7 +70,8 @@ export function createApp(context) {
                     box.addEventListener('change', () => void setStart(app.id, box.checked));
                     start.append(box, node('span', 'Empezar con IRIS: trabaja aunque no la abras')); row.append(start);
                 }
-                if (trusted.includes(app.id)) {
+                // The apps that come with IRIS never ask (askIrisWithoutDialog): there is nothing to undo.
+                if (!installed.included && trusted.includes(app.id)) {
                     row.append(node('p', 'Puede avisar a Iris sin preguntarte; cada aviso sigue necesitando tu clic.'),
                         button('Volver a preguntar antes de avisar a Iris', `ask:${app.id}`, () => { askIrisTrust.set(app.id, false); signature = ''; render(); }));
                 }

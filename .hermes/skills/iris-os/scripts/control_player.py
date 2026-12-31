@@ -40,6 +40,8 @@ def _iris_port() -> int:
 
 
 def _read_payload(path: Path) -> dict[str, Any]:
+    if not path.exists():
+        raise ValueError("Ese archivo no existe. IRIS OS borra el de cada petición que ya hizo: escribe otro con la petición de ahora.")
     try:
         if not path.is_file() or path.stat().st_size > 8192:
             raise ValueError("La solicitud debe ser un archivo JSON de hasta 8 KB.")
@@ -55,7 +57,27 @@ def _read_payload(path: Path) -> dict[str, Any]:
     return document
 
 
-def _send(payload: dict[str, Any]) -> dict[str, Any]:
+def _forget_payload(path: Path, payload: dict[str, Any], effect: str) -> None:
+    """Remove the file of a request that IRIS OS already answered.
+
+    The engine does not overwrite a file it has not read in this turn, so a move left from another
+    turn, or another day, blocked the next one with the same name (Iris Chess, 2026-12-30). Only a
+    request that changes something: a question can be sent again as it is. And only a request file in
+    a temporary folder; if it cannot be removed, nothing else changes.
+    """
+    try:
+        real = path.resolve(strict=True)
+        folder = f"/{real.parent.as_posix().casefold()}/"
+        if (effect in {"local", "external"} and payload.get("schema") == "iris.app-intent/v1"
+                and not path.is_symlink() and real.suffix.casefold() == ".json"
+                and ("/cache/scratch/" in folder or "/appdata/local/temp/" in folder)):
+            real.unlink()
+    except OSError:
+        pass
+
+
+def _send(payload: dict[str, Any]) -> tuple[dict[str, Any], str]:
+    """IRIS OS' answer and the effect of the action it was asked for (``read``, ``local``…)."""
     encoded = json.dumps(payload, ensure_ascii=False).encode("utf-8")
     request = urllib.request.Request(
         f"http://127.0.0.1:{_iris_port()}/api/player/actions",
@@ -68,6 +90,7 @@ def _send(payload: dict[str, Any]) -> dict[str, Any]:
         # playback. Keep the transport timeout comfortably above that bound.
         with urllib.request.urlopen(request, timeout=24) as response:
             result = json.loads(response.read(131_072).decode("utf-8"))
+            effect = response.headers.get("X-IRIS-Effect") or ""
     except urllib.error.HTTPError as exc:
         try:
             detail = json.loads(exc.read(16_384).decode("utf-8")).get("detail")
@@ -80,7 +103,7 @@ def _send(payload: dict[str, Any]) -> dict[str, Any]:
         raise RuntimeError("IRIS Core devolvió una respuesta no válida.") from exc
     if not isinstance(result, dict) or result.get("schema") != "iris.app-result/v1":
         raise RuntimeError("IRIS Core devolvió un contrato no compatible.")
-    return result
+    return result, effect
 
 
 def main() -> int:
@@ -88,7 +111,10 @@ def main() -> int:
     parser.add_argument("--payload-file", required=True, type=Path)
     args = parser.parse_args()
     try:
-        result = _send(_read_payload(args.payload_file.expanduser()))
+        path = args.payload_file.expanduser()
+        payload = _read_payload(path)
+        result, effect = _send(payload)
+        _forget_payload(path, payload, effect)
     except (ValueError, RuntimeError) as exc:
         print(json.dumps({"status": "error", "message": str(exc)}, ensure_ascii=False))
         return 1

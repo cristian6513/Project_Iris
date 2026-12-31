@@ -1734,7 +1734,7 @@ export class SidePanel {
                     <button id="btn-ambient" class="setting-btn">NO</button>
                 </div>
                 <div class="setting-row">
-                    <label for="btn-touch-sounds" title="Un «pop» suave al picar sus cachetes y un sonido al soltar un estirón. Siguen el volumen de abajo.">Sonidos de mimos</label>
+                    <label for="btn-touch-sounds" title="Un «pop» suave al picar sus mejillas y un sonido al soltar un estirón. Siguen el volumen de abajo.">Sonidos de mimos</label>
                     <button id="btn-touch-sounds" class="setting-btn" aria-pressed="true">ON</button>
                 </div>
                 <div class="setting-row">

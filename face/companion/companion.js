@@ -64,7 +64,7 @@ const THEME_STORAGE_KEY = 'irisOsTheme.v1';
 // pixels, and how long the close-up waits for a touch before it goes back on its own.
 const COMPANION_TOUCH_TOLERANCE = 16;
 const COMPANION_CLOSE_UP_IDLE_MS = 25000;
-const COMPANION_CLOSE_UP_HINT = 'Mimos: acaricia su cabeza o toca sus cachetes. Esc o «Volver» para alejarte.';
+const COMPANION_CLOSE_UP_HINT = 'Mimos: acaricia su cabeza o sus mejillas. Esc o «Volver» para alejarte.';
 const THEME_DEFAULT = Object.freeze({
     accent: '#73f7ff',
     accent2: '#ff74d4',

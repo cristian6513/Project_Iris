@@ -75,6 +75,10 @@ test('buildAsk: texto y datos dentro de los límites, también con comentarios l
   assert.match(a.text, /e4 \(e2e4\)/);
   assert.equal(a.data.iris_color, 'negras');
   assert.equal(a.data.last_move_uci, 'e2e4');
+  // El texto se lee con las letras de la lista de jugadas; los datos llevan la notación del motor.
+  const dama = buildAsk({ ...st, history_tail: [{ uci: 'd1h5', san: 'Qh5', comment: '', by: 'humano' }] });
+  assert.match(dama.text, /Última jugada: Dh5 \(d1h5\)\./);
+  assert.equal(dama.data.last_move_san, 'Qh5');
   const b = buildAsk({ ...st, human_side: 'negras', history_tail: [], ply: 0 });
   assert.match(b.text, /juegas con blancas\. Abres tú/);
   assert.equal(buildAsk(null), null);

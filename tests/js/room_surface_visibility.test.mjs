@@ -77,7 +77,7 @@ test('room normalization translates authored labels without modifying the draft,
     const room = { dataset: { room: 'sakura' }, textContent: 'old' };
     const effort = { value: 'high', textContent: 'old' }, input = { value: 'Mi mensaje de prueba' };
     normalizeRoomText({ querySelector: get, querySelectorAll: key => key === '.room-btn' ? [room] : [effort], getElementById: () => input }, '0.9.2');
-    assert.equal(get('#room-selector .room-sel-label').textContent, 'Habitación');
+    assert.equal(get('#room-selector .hud-label').textContent, 'Habitación');
     assert.equal(get('#btn-memory .btn-label').textContent, 'Memoria');
     assert.equal(get('#panel-brain .module-title').textContent, 'Estado de Iris');
     assert.equal(get('.IRIS-version').textContent, 'v0.9.2');

@@ -11,6 +11,3 @@
 .room-atmosphere-select:focus-visible { outline: 2px solid var(--iris-blue, #8defff); outline-offset: 3px; }
 .room-atmosphere-select:disabled { opacity: .45; }
 .room-atmosphere-note { display: block; margin-top: 7px; color: var(--iris-white, #edf4f6); opacity: .65; font-size: 10px; line-height: 1.5; overflow-wrap: anywhere; }
-@media (min-width: 901px) {
-    .inspect-room-hud { max-height: calc(100vh - 170px); overflow-y: auto; }
-}

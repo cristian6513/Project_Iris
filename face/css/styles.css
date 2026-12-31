@@ -54,6 +54,16 @@ html, body {
 /* The browser's own placeholder grey stays under 4.5:1 on these panels. Any rule of an app wins. */
 :where(input, textarea)::placeholder { color: rgba(222, 237, 246, 0.6); opacity: 1; }
 
+/* IRIS' own scrollbar wherever nothing else sets one: Windows' white bar showed there. Any rule of a panel or an app wins. */
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+::-webkit-scrollbar-thumb {
+    border: 2px solid transparent;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--iris-os-accent, var(--iris-theme-accent, #73f7ff)) 48%, transparent) padding-box;
+}
+::-webkit-scrollbar-thumb:hover { background-color: color-mix(in srgb, var(--iris-os-accent, var(--iris-theme-accent, #73f7ff)) 74%, transparent); }
+
 /* Atmospheric radial background — replaces dead black */
 body::before {
     content: '';
@@ -218,264 +228,6 @@ body::after {
     .loader-ring, .loader-ring::before, .loader-text, .loader-bar::before { animation: none; transition: none; }
 }
 
-/* --- Status Bar --- */
-#status-bar {
-    position: fixed;
-    top: 16px;
-    left: 16px;
-    right: 16px;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    z-index: 100;
-    pointer-events: none;
-    /* Stagger reveal */
-    animation: hud-in 0.6s cubic-bezier(0.34,1.56,0.64,1) both;
-    animation-delay: 1.4s;
-}
-
-.status-indicator {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 8px 16px;
-    background: var(--glass-bg);
-    backdrop-filter: blur(20px);
-    border: 1px solid var(--glass-border);
-    border-radius: 24px;
-    pointer-events: auto;
-    position: relative;
-    overflow: hidden;
-}
-
-/* Noise grain overlay on glass panels */
-.status-indicator::before,
-.IRIS-identity::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    background-image: var(--noise);
-    background-size: 180px 180px;
-    opacity: 0.6;
-    pointer-events: none;
-    border-radius: inherit;
-}
-
-@keyframes hud-in {
-    from { opacity: 0; transform: translateY(-12px); }
-    to   { opacity: 1; transform: translateY(0); }
-}
-
-.status-dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: #ef4444;
-    transition: background 0.3s ease;
-    animation: dot-pulse 2s ease-in-out infinite;
-}
-
-.status-dot.connected {
-    background: #22c55e;
-}
-
-.status-dot.listening {
-    background: var(--iris-blue);
-}
-
-.status-dot.thinking {
-    background: var(--iris-gold);
-}
-
-@keyframes dot-pulse {
-    0%, 100% { opacity: 1; }
-    50% { opacity: 0.5; }
-}
-
-.status-text {
-    font-size: 12px;
-    font-weight: 400;
-    color: rgba(255, 255, 255, 0.7);
-    letter-spacing: 0.5px;
-}
-
-/* --- IRIS Identity chip (display font + glow border) --- */
-.IRIS-identity {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 8px 18px;
-    background: var(--glass-bg);
-    backdrop-filter: blur(20px);
-    border-radius: 24px;
-    pointer-events: auto;
-    position: relative;
-    overflow: hidden;
-    /* Gradient border trick */
-    box-shadow:
-        inset 0 0 0 1px rgba(212,160,23,0.25),
-        0 0 18px rgba(212,160,23,0.08);
-}
-
-.IRIS-name {
-    font-family: var(--font-display);
-    font-size: 15px;
-    font-weight: 700;
-    color: var(--iris-gold);
-    letter-spacing: 0.04em;
-    text-shadow: 0 0 12px rgba(212,160,23,0.4);
-}
-
-.IRIS-version {
-    font-size: 10px;
-    font-weight: 300;
-    color: rgba(255, 255, 255, 0.49);
-    letter-spacing: 0.08em;
-}
-
-/* --- Emotion Display (Enhanced) --- */
-#emotion-display {
-    position: fixed;
-    bottom: 100px;
-    right: 24px;
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 10px 18px;
-    background: var(--glass-bg);
-    backdrop-filter: blur(16px);
-    border: 1px solid rgba(168,216,234,0.15);
-    border-radius: 24px;
-    z-index: 100;
-    opacity: 0.75;
-    transition: opacity 0.3s ease, box-shadow 0.3s ease;
-    animation: hud-in 0.6s cubic-bezier(0.34,1.56,0.64,1) both;
-    animation-delay: 1.7s;
-    /* Subtle outer glow to lift it from background */
-    box-shadow:
-        0 4px 20px rgba(0,0,0,0.3),
-        inset 0 0 0 1px rgba(168,216,234,0.08);
-}
-
-#emotion-display:hover {
-    opacity: 1;
-    box-shadow:
-        0 4px 24px rgba(0,0,0,0.4),
-        0 0 20px rgba(168,216,234,0.06),
-        inset 0 0 0 1px rgba(168,216,234,0.15);
-}
-
-/* Energy ring around emotion display.
-   A 6px halo just outside the pill. The mask cuts the pill area out, so
-   only the ring shows and the label stays readable. What spins is the
-   gradient's start angle (the registered --energy-angle), not the box:
-   rotating the pill-shaped box swung it past the pill like a propeller.
-   Filter blur softens the gold/blue conic gradient so it reads as
-   "energy" rather than a hard wedge. */
-@property --energy-angle {
-    syntax: '<angle>';
-    inherits: false;
-    initial-value: 0deg;
-}
-
-#emotion-display::before {
-    content: '';
-    position: absolute;
-    inset: -6px;
-    padding: 6px;
-    border-radius: 30px;
-    background: conic-gradient(
-        from var(--energy-angle),
-        var(--iris-gold) 0deg,
-        var(--iris-blue) 120deg,
-        var(--iris-gold) 240deg,
-        var(--iris-gold) 360deg
-    );
-    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-    -webkit-mask-composite: xor;
-            mask-composite: exclude;
-    opacity: 0;
-    z-index: -1;
-    filter: blur(2px);
-    animation: energy-spin 3s linear infinite;
-    transition: opacity 0.4s ease;
-}
-
-#emotion-display.speaking::before {
-    opacity: 0.75;
-}
-
-#emotion-display.active::before {
-    opacity: 0.55;
-}
-
-@keyframes energy-spin {
-    to { --energy-angle: 360deg; }
-}
-
-.emotion-emoji {
-    font-size: 22px;
-    display: inline-block;
-    transition: transform 0.3s cubic-bezier(0.34,1.56,0.64,1);
-    position: relative;
-}
-
-/* Glow pulse when active */
-.emotion-emoji.speaking {
-    animation: emotion-glow 0.8s ease-in-out infinite;
-}
-
-@keyframes emotion-glow {
-    0%, 100% {
-        filter: drop-shadow(0 0 4px var(--iris-gold));
-        transform: scale(1);
-    }
-    50% {
-        filter: drop-shadow(0 0 12px var(--iris-gold));
-        transform: scale(1.15);
-    }
-}
-
-.emotion-emoji.bounce {
-    animation: emotion-bounce 0.5s cubic-bezier(0.34,1.56,0.64,1);
-}
-
-@keyframes emotion-bounce {
-    0%   { transform: scale(1); }
-    40%  { transform: scale(1.5) rotate(-8deg); }
-    70%  { transform: scale(0.88) rotate(4deg); }
-    100% { transform: scale(1) rotate(0); }
-}
-
-/* Energy meter bar */
-.emotion-energy {
-    width: 50px;
-    height: 5px;
-    background: rgba(255,255,255,0.08);
-    border-radius: 3px;
-    overflow: hidden;
-    position: relative;
-}
-
-.emotion-energy-fill {
-    height: 100%;
-    background: linear-gradient(90deg, var(--iris-gold), var(--iris-blue));
-    border-radius: 3px;
-    transition: width 0.5s ease;
-    width: 50%;
-    box-shadow: 0 0 8px rgba(212,160,23,0.4);
-}
-
-.emotion-label {
-    font-size: 11px;
-    font-weight: 500;
-    color: rgba(255, 255, 255, 0.55);
-    text-transform: capitalize;
-    letter-spacing: 0.04em;
-    min-width: 70px;
-    text-align: center;
-}
-
 /* Speaking indicator rings — DISABLED at user request.
    The visual signal that IRIS is speaking is already provided by:
      • The lip-sync animation on the avatar's mouth
@@ -525,10 +277,19 @@ body::after {
     transform: translateY(0) scale(1);
 }
 
+/* Longer than the box: it takes the mouse, so it can be scrolled and copied. A short one lets the
+   clicks through to the room. Set by face/js/subtitles.js. */
+#subtitle-text.visible.scrollable {
+    pointer-events: auto;
+    overscroll-behavior: contain;
+}
+
+/* Clear of the round corners. */
+#subtitle-text::-webkit-scrollbar-track { margin: 12px 0; }
+
 #subtitle-text .highlight {
-    color: var(--iris-gold);
-    font-weight: 800;
-    text-shadow: 0 0 16px rgba(212,160,23,0.5);
+    color: var(--iris-theme-accent, #73f7ff);
+    text-shadow: 0 0 16px color-mix(in srgb, var(--iris-theme-accent, #73f7ff) 50%, transparent);
 }
 
 /* --- Listening Indicator --- */
@@ -703,550 +464,6 @@ body::after {
     50% { opacity: 0.3; }
 }
 
-/* --- Room Selector HUD --- */
-#room-selector {
-    position: fixed;
-    top: 16px;
-    left: 50%;
-    transform: translateX(-50%);
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 6px;
-    max-width: min(92vw, 520px);
-    padding: 6px 12px;
-    background: var(--glass-bg);
-    backdrop-filter: blur(20px);
-    border-radius: 24px;
-    box-shadow: inset 0 0 0 1px rgba(168,216,234,0.15);
-    z-index: 150;
-    animation: hud-in 0.6s cubic-bezier(0.34,1.56,0.64,1) both;
-    animation-delay: 1.6s;
-}
-
-.room-sel-label {
-    font-size: 14px;
-    opacity: 0.6;
-    margin-right: 2px;
-}
-
-.room-btn {
-    padding: 4px 12px;
-    background: transparent;
-    border: 1px solid rgba(255,255,255,0.08);
-    border-radius: 16px;
-    color: rgba(255,255,255,0.49);
-    font: 500 11px/1 var(--font-main);
-    letter-spacing: 0.06em;
-    cursor: pointer;
-    transition: all 0.2s ease;
-}
-
-.room-btn:hover {
-    border-color: rgba(168,216,234,0.3);
-    color: var(--iris-blue);
-}
-
-.room-btn.active {
-    background: rgba(168,216,234,0.1);
-    border-color: rgba(168,216,234,0.4);
-    color: var(--iris-blue);
-    text-shadow: 0 0 8px rgba(168,216,234,0.5);
-}
-
-/* --- Inspect Room HUD --- */
-.inspect-room-hud {
-    position: fixed;
-    top: 92px;
-    right: 18px;
-    z-index: 151;
-    width: 278px;
-    padding: 12px;
-    display: grid;
-    gap: 10px;
-    background:
-        linear-gradient(145deg, rgba(7, 14, 24, 0.78), rgba(7, 9, 18, 0.58)),
-        rgba(7, 12, 20, 0.58);
-    border: 1px solid rgba(145, 232, 255, 0.18);
-    border-radius: 12px;
-    box-shadow:
-        inset 0 1px 0 rgba(255,255,255,0.08),
-        inset 0 0 0 1px rgba(255,255,255,0.03),
-        0 18px 46px rgba(0,0,0,0.34),
-        0 0 28px rgba(75, 214, 255, 0.08);
-    backdrop-filter: blur(22px) saturate(1.15);
-    opacity: 0;
-    pointer-events: none;
-    transform: translate3d(12px, -6px, 0) scale(0.985);
-    transition: opacity 0.18s ease, transform 0.18s ease;
-}
-
-.inspect-room-hud[hidden] {
-    display: none !important;
-}
-
-.inspect-room-hud.active {
-    opacity: 1;
-    visibility: visible;
-    pointer-events: auto;
-    transform: translate3d(0, 0, 0) scale(1);
-}
-
-.inspect-hud-header {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 10px;
-    padding-bottom: 8px;
-    border-bottom: 1px solid rgba(255,255,255,0.08);
-}
-
-.inspect-hud-kicker {
-    display: block;
-    color: rgba(142, 235, 255, 0.62);
-    font: 700 9px/1 var(--font-main);
-    letter-spacing: 0.13em;
-}
-
-.inspect-hud-header strong {
-    display: block;
-    margin-top: 5px;
-    color: rgba(245, 253, 255, 0.94);
-    font: 700 13px/1.1 var(--font-display);
-}
-
-.inspect-presets,
-.room-hotspot-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 5px;
-    opacity: 0;
-    pointer-events: none;
-}
-
-.inspect-room-hud.active .inspect-presets,
-.inspect-room-hud.active .room-hotspot-actions,
-.inspect-presets.active,
-.room-hotspot-actions.active {
-    opacity: 1;
-    pointer-events: auto;
-}
-
-.inspect-preset-btn,
-.room-hotspot-btn,
-.inspect-zone-card {
-    border: 1px solid rgba(255,255,255,0.08);
-    color: rgba(235, 250, 255, 0.68);
-    font-family: var(--font-main);
-    cursor: pointer;
-    transition:
-        transform 0.16s ease,
-        border-color 0.16s ease,
-        background 0.16s ease,
-        color 0.16s ease,
-        box-shadow 0.16s ease;
-}
-
-.inspect-preset-btn {
-    flex: 1 0 48px;
-    height: 24px;
-    padding: 0 7px;
-    background: rgba(125, 232, 255, 0.045);
-    border-radius: 7px;
-    font-size: 10px;
-    font-weight: 700;
-}
-
-.room-hotspot-btn {
-    flex: 1 0 68px;
-    height: 25px;
-    padding: 0 8px;
-    background: rgba(255, 184, 107, 0.045);
-    border-radius: 7px;
-    color: rgba(255, 241, 220, 0.72);
-    font-size: 10px;
-    font-weight: 700;
-}
-
-.inspect-zone-map {
-    position: relative;
-    height: 132px;
-    border-radius: 10px;
-    overflow: hidden;
-    border: 1px solid rgba(255,255,255,0.075);
-    background:
-        linear-gradient(rgba(125,232,255,0.07) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(255,184,107,0.055) 1px, transparent 1px),
-        radial-gradient(circle at 50% 54%, rgba(255, 95, 221, 0.14), transparent 24%),
-        radial-gradient(circle at 80% 32%, rgba(125, 232, 255, 0.14), transparent 18%),
-        rgba(2, 7, 13, 0.48);
-    background-size: 26px 26px, 26px 26px, auto, auto, auto;
-}
-
-.inspect-zone-map::before {
-    content: '';
-    position: absolute;
-    inset: 12px 14px;
-    border: 1px solid rgba(145, 232, 255, 0.16);
-    border-top-color: rgba(145, 232, 255, 0.34);
-    border-radius: 8px;
-    pointer-events: none;
-}
-
-.inspect-zone-map::after {
-    content: '';
-    position: absolute;
-    left: 14px;
-    right: 14px;
-    top: 22px;
-    height: 2px;
-    background: linear-gradient(90deg, transparent, rgba(125, 232, 255, 0.45), transparent);
-    box-shadow: 0 0 16px rgba(125, 232, 255, 0.22);
-    pointer-events: none;
-}
-
-.inspect-zone-card {
-    position: absolute;
-    left: var(--zone-x);
-    top: var(--zone-y);
-    transform: translate(-50%, -50%);
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    min-width: 54px;
-    height: 22px;
-    padding: 0 7px;
-    border-radius: 999px;
-    background: rgba(5, 12, 20, 0.72);
-    color: rgba(236, 250, 255, 0.72);
-    font-size: 9px;
-    font-weight: 800;
-    box-shadow: 0 8px 18px rgba(0,0,0,0.28);
-}
-
-.zone-dot {
-    width: 6px;
-    height: 6px;
-    flex: 0 0 6px;
-    border-radius: 50%;
-    background: rgba(125, 232, 255, 0.82);
-    box-shadow: 0 0 10px rgba(125, 232, 255, 0.62);
-}
-
-.inspect-preset-btn:hover,
-.inspect-preset-btn.active,
-.room-hotspot-btn:hover,
-.room-hotspot-btn.active,
-.room-hotspot-btn.zone-active,
-.inspect-zone-card:hover,
-.inspect-zone-card.zone-active {
-    transform: translateY(-1px);
-    color: rgba(255,255,255,0.98);
-    border-color: rgba(125, 232, 255, 0.42);
-    background: rgba(125, 232, 255, 0.12);
-    box-shadow: 0 0 18px rgba(125, 232, 255, 0.16);
-}
-
-.room-hotspot-btn:hover,
-.room-hotspot-btn.active,
-.room-hotspot-btn.zone-active {
-    border-color: rgba(255, 184, 107, 0.42);
-    background: rgba(255, 184, 107, 0.12);
-    box-shadow: 0 0 18px rgba(255, 184, 107, 0.14);
-}
-
-.inspect-zone-card:hover,
-.inspect-zone-card.zone-active {
-    transform: translate(-50%, -50%) translateY(-1px);
-}
-
-.inspect-zone-card.zone-active .zone-dot,
-.inspect-zone-card:hover .zone-dot {
-    background: rgba(255, 184, 107, 0.95);
-    box-shadow: 0 0 12px rgba(255, 184, 107, 0.72);
-}
-
-/* Inspect Mode redesign: compact room navigator, not a debug panel. */
-.inspect-room-hud {
-    top: 96px;
-    left: 22px;
-    right: auto;
-    width: 300px;
-    padding: 11px;
-    gap: 10px;
-    border-radius: 18px;
-    background:
-        radial-gradient(ellipse 120% 70% at 20% 0%, rgba(141,239,255,0.075), transparent 58%),
-        rgba(3, 7, 16, 0.50);
-    border: 1px solid rgba(141,239,255,0.12);
-    box-shadow: 0 18px 52px rgba(0,0,0,0.30), inset 0 1px 0 rgba(255,255,255,0.07);
-    backdrop-filter: blur(22px) saturate(1.14);
-}
-
-.inspect-hud-header {
-    align-items: center;
-    padding: 2px 2px 9px;
-    border-bottom: 1px solid rgba(255,255,255,0.055);
-}
-
-.inspect-hud-kicker {
-    color: var(--os-amber, #ffb86b);
-    font: 800 8px/1 var(--font-display);
-    letter-spacing: 0.16em;
-    text-transform: uppercase;
-}
-
-.inspect-hud-header strong {
-    margin-top: 4px;
-    color: rgba(245,253,255,0.92);
-    font: 700 13px/1.1 var(--font-main);
-}
-
-.inspect-hud-controls {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-}
-
-.inspect-icon-btn {
-    height: 25px;
-    padding: 0 9px;
-    border: 1px solid rgba(141,239,255,0.11);
-    border-radius: 999px;
-    background: rgba(255,255,255,0.035);
-    color: rgba(236,247,255,0.66);
-    font: 700 10px/1 var(--font-main);
-    cursor: pointer;
-    transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease, transform 0.16s ease;
-}
-
-.inspect-icon-btn:hover {
-    transform: translateY(-1px);
-    color: rgba(255,255,255,0.94);
-    border-color: rgba(141,239,255,0.26);
-    background: rgba(141,239,255,0.08);
-}
-
-.inspect-section {
-    display: grid;
-    gap: 6px;
-}
-
-.inspect-section-label {
-    color: rgba(222,237,246,0.54);
-    font: 800 9px/1 var(--font-display);
-    letter-spacing: 0.13em;
-    text-transform: uppercase;
-}
-
-.inspect-presets,
-.room-hotspot-actions {
-    gap: 5px;
-}
-
-.inspect-preset-btn,
-.room-hotspot-btn {
-    height: 25px;
-    border-radius: 999px;
-    border-color: transparent;
-    background: rgba(255,255,255,0.035);
-    color: rgba(236,247,255,0.62);
-    box-shadow: none;
-}
-
-.inspect-preset-btn {
-    flex: 1 0 64px;
-}
-
-.inspect-preset-btn[data-camera-preset="avatarCloseUp"] {
-    flex-basis: 126px;
-}
-
-.room-hotspot-btn {
-    flex: 1 0 78px;
-}
-
-.inspect-preset-btn:hover,
-.inspect-preset-btn.active {
-    color: rgba(245,253,255,0.94);
-    border-color: rgba(141,239,255,0.20);
-    background: rgba(141,239,255,0.095);
-    box-shadow: 0 0 18px rgba(141,239,255,0.08);
-}
-
-.room-hotspot-btn:hover,
-.room-hotspot-btn.active,
-.room-hotspot-btn.zone-active {
-    color: rgba(255,248,236,0.94);
-    border-color: rgba(255,184,107,0.22);
-    background: rgba(255,184,107,0.10);
-    box-shadow: 0 0 18px rgba(255,184,107,0.08);
-}
-
-.room-hotspot-btn.disabled-action,
-.room-hotspot-btn[aria-disabled="true"] {
-    opacity: 0.42;
-    cursor: not-allowed;
-    color: rgba(236,247,255,0.38);
-}
-
-.room-hotspot-btn.disabled-action::before {
-    content: 'LOCK';
-    margin-right: 5px;
-    color: rgba(255,184,107,0.58);
-    font-size: 8px;
-    letter-spacing: 0.08em;
-}
-
-.room-hotspot-btn.disabled-action:hover {
-    transform: none;
-    background: rgba(255,255,255,0.03);
-    border-color: transparent;
-    box-shadow: none;
-}
-
-.inspect-zone-map {
-    height: 118px;
-    border-radius: 15px;
-    border-color: rgba(141,239,255,0.09);
-    background:
-        linear-gradient(rgba(141,239,255,0.045) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(255,184,107,0.035) 1px, transparent 1px),
-        radial-gradient(circle at 50% 54%, rgba(243,107,206,0.12), transparent 24%),
-        radial-gradient(circle at 80% 32%, rgba(141,239,255,0.12), transparent 18%),
-        rgba(2, 7, 13, 0.34);
-    background-size: 30px 30px, 30px 30px, auto, auto, auto;
-}
-
-.inspect-zone-card {
-    height: 21px;
-    min-width: 58px;
-    padding: 0 8px;
-    background: rgba(3, 7, 16, 0.66);
-    border-color: rgba(255,255,255,0.055);
-    color: rgba(236,247,255,0.66);
-}
-
-.inspect-zone-card:hover,
-.inspect-zone-card.zone-active {
-    color: rgba(255,255,255,0.96);
-    border-color: rgba(141,239,255,0.22);
-    background: rgba(141,239,255,0.11);
-    box-shadow: 0 0 18px rgba(141,239,255,0.08);
-}
-
-@media (max-width: 760px) {
-    .inspect-room-hud {
-        left: 10px;
-        right: 10px;
-        top: 86px;
-        width: auto;
-        max-height: calc(100vh - 170px);
-        overflow-y: auto;
-    }
-}
-
-/* --- Pose Menu --- */
-#pose-menu {
-    position: fixed;
-    top: 64px;
-    left: 50%;
-    transform: translateX(-50%);
-    z-index: 150;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 8px;
-    animation: hud-in 0.6s cubic-bezier(0.34,1.56,0.64,1) both;
-    animation-delay: 1.8s;
-}
-
-.pose-toggle {
-    padding: 5px 14px;
-    background: var(--glass-bg);
-    backdrop-filter: blur(20px);
-    border: 1px solid rgba(212,160,23,0.25);
-    border-radius: 18px;
-    color: rgba(255,255,255,0.7);
-    font: 500 11px/1 var(--font-main);
-    letter-spacing: 0.06em;
-    cursor: pointer;
-    transition: all 0.2s ease;
-}
-
-.pose-toggle:hover {
-    border-color: rgba(212,160,23,0.55);
-    color: var(--iris-gold, #D4A017);
-    text-shadow: 0 0 8px rgba(212,160,23,0.5);
-}
-
-.pose-items {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 5px;
-    max-width: 480px;
-    padding: 8px 10px;
-    background: var(--glass-bg);
-    backdrop-filter: blur(20px);
-    border-radius: 14px;
-    box-shadow: inset 0 0 0 1px rgba(212,160,23,0.15);
-}
-
-.pose-items.hidden {
-    display: none;
-}
-
-.pose-btn {
-    padding: 4px 10px;
-    background: transparent;
-    border: 1px solid rgba(255,255,255,0.08);
-    border-radius: 12px;
-    color: rgba(255,255,255,0.55);
-    font: 500 10px/1 var(--font-main);
-    letter-spacing: 0.04em;
-    cursor: pointer;
-    transition: all 0.18s ease;
-}
-
-.pose-btn:hover {
-    border-color: rgba(212,160,23,0.45);
-    color: var(--iris-gold, #D4A017);
-    background: rgba(212,160,23,0.08);
-}
-
-/* Poses backed by a professional VRMA clip get a subtle gold dot */
-.pose-btn.has-vrma {
-    color: rgba(212,160,23,0.85);
-    border-color: rgba(212,160,23,0.3);
-}
-.pose-btn.has-vrma::before {
-    content: '';
-    display: inline-block;
-    width: 5px; height: 5px;
-    margin-right: 5px;
-    border-radius: 50%;
-    background: var(--iris-gold, #D4A017);
-    box-shadow: 0 0 4px rgba(212,160,23,0.6);
-    vertical-align: middle;
-}
-
-/* Custom scene-interaction poses (walk + gesture) — cyan tint */
-.pose-btn.is-custom {
-    color: rgba(120,220,255,0.9);
-    border-color: rgba(120,220,255,0.35);
-}
-.pose-btn.is-custom:hover {
-    color: #8ae4ff;
-    border-color: rgba(120,220,255,0.65);
-    background: rgba(120,220,255,0.08);
-}
-
-.pose-empty {
-    color: rgba(255,255,255,0.49);
-}
-
 /* ============================================================
    IRIS Room/UI Remodel - command deck skin
    ============================================================ */
@@ -1263,39 +480,6 @@ body::after {
     background:
         linear-gradient(90deg, rgba(0,0,0,0.32), transparent 18%, transparent 82%, rgba(0,0,0,0.5)),
         radial-gradient(ellipse 75% 68% at 50% 48%, transparent 46%, var(--vignette-color, rgba(0, 0, 0, 0.4)) 100%);
-}
-
-#status-bar {
-    top: 18px;
-    left: 18px;
-    right: 18px;
-}
-
-.status-indicator,
-.IRIS-identity,
-#emotion-display,
-#room-selector,
-.pose-toggle,
-.pose-items {
-    background:
-        linear-gradient(135deg, rgba(255,255,255,0.045), rgba(255,255,255,0.012)),
-        var(--deck-bg);
-    border: 1px solid var(--deck-line);
-    box-shadow:
-        0 18px 48px rgba(0,0,0,0.42),
-        inset 0 1px 0 rgba(255,255,255,0.08);
-}
-
-.status-indicator,
-.IRIS-identity {
-    border-radius: 10px;
-    padding: 9px 14px;
-}
-
-.IRIS-name {
-    color: #f4b52e;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
 }
 
 #action-buttons {
@@ -1351,68 +535,6 @@ body::after {
         rgba(8, 10, 20, 0.9);
 }
 
-#room-selector {
-    top: 18px;
-    padding: 7px 10px;
-    border-radius: 12px;
-    gap: 5px;
-}
-
-.room-sel-label {
-    padding: 4px 8px;
-    border-radius: 999px;
-    background: rgba(232,160,32,0.1);
-    color: var(--iris-gold);
-    opacity: 1;
-    font: 800 9px/1 var(--font-display);
-    letter-spacing: 0.11em;
-}
-
-.room-btn {
-    padding: 6px 10px;
-    border-radius: 9px;
-    color: var(--deck-text-soft);
-    background: rgba(255,255,255,0.025);
-}
-
-.room-btn.active {
-    background: rgba(125,211,234,0.13);
-    border-color: rgba(125,211,234,0.45);
-    color: #dff8ff;
-}
-
-#pose-menu {
-    top: 62px;
-    gap: 7px;
-}
-
-.pose-toggle {
-    border-radius: 11px;
-    padding: 7px 14px;
-    color: var(--iris-gold);
-    font-weight: 800;
-}
-
-.pose-items {
-    max-width: min(520px, 72vw);
-    max-height: 112px;
-    overflow-y: auto;
-    padding: 9px;
-    border-radius: 14px;
-}
-
-.pose-btn {
-    border-radius: 8px;
-    background: rgba(255,255,255,0.03);
-    color: rgba(255,255,255,0.64);
-}
-
-#emotion-display {
-    right: 24px;
-    bottom: 92px;
-    border-radius: 14px;
-}
-
 @media (max-width: 640px) {
     #action-buttons {
         left: 10px;
@@ -1425,41 +547,6 @@ body::after {
     .action-btn {
         min-width: 66px;
         width: 66px;
-    }
-
-    #room-selector {
-        top: 56px;
-        max-width: calc(100vw - 22px);
-    }
-
-    #pose-menu {
-        top: 106px;
-    }
-
-    .inspect-room-hud {
-        top: 148px;
-        left: 10px;
-        right: 10px;
-        width: auto;
-        max-height: 34vh;
-        overflow-y: auto;
-        padding: 10px;
-    }
-
-    .inspect-zone-map {
-        height: 94px;
-    }
-
-    .inspect-preset-btn {
-        flex-basis: 54px;
-    }
-
-    .room-hotspot-btn {
-        flex-basis: 70px;
-    }
-
-    .pose-items {
-        max-width: calc(100vw - 24px);
     }
 
 }
@@ -1488,30 +575,10 @@ body.drag-hover::after {
         padding: 10px 16px;
     }
 
-    .IRIS-identity {
-        display: none;
-    }
-
-    #emotion-display {
-        bottom: 80px;
-        right: 12px;
-    }
-
     #action-buttons {
         bottom: 12px;
         left: 12px;
         gap: 6px;
-    }
-
-    #room-selector {
-        top: 58px;
-        padding: 5px 8px;
-        gap: 4px;
-    }
-
-    .room-btn {
-        padding: 4px 8px;
-        font-size: 10px;
     }
 
     .action-btn {
@@ -1824,7 +891,6 @@ select.memory-input option {
     .memory-btn-secondary { margin-left: 0; }
 }
 
-
 /* ── Skills Panel rows (Fase 2.A) ──────────────────────────────────
    Reuses .memory-modal + .memory-panel chrome from above; only the
    per-row layout is unique. Each row is a checkbox + emoji + name +
@@ -1898,8 +964,6 @@ select.memory-input option {
 }
 .skill-desc.hidden { display: none; }
 
-
-
 /* The task Iris left running in the background (core.background_tasks). */
 .background-task-bar {
     display: flex;
@@ -1963,81 +1027,8 @@ select.memory-input option {
         linear-gradient(90deg, rgba(0,0,0,0.16), transparent 24%, transparent 74%, rgba(0,0,0,0.22));
 }
 
-.status-indicator,
-.IRIS-identity,
-#room-selector,
-#pose-menu,
-#emotion-display,
 .action-btn {
     backdrop-filter: blur(22px) saturate(1.3);
-}
-
-.status-indicator,
-.IRIS-identity {
-    padding: 7px 14px;
-    border-color: rgba(126,232,255,0.18);
-    box-shadow:
-        0 10px 34px rgba(0,0,0,0.34),
-        inset 0 1px 0 rgba(255,255,255,0.075);
-}
-
-.IRIS-name {
-    letter-spacing: 0.16em;
-    text-shadow: 0 0 18px rgba(255,79,216,0.22);
-}
-
-#room-selector,
-#pose-menu {
-    background:
-        linear-gradient(180deg, rgba(126,232,255,0.075), rgba(255,79,216,0.025)),
-        rgba(4,7,17,0.58);
-    border: 1px solid rgba(126,232,255,0.18);
-    border-radius: 10px;
-    box-shadow:
-        0 12px 42px rgba(0,0,0,0.34),
-        inset 0 1px 0 rgba(255,255,255,0.08);
-}
-
-#room-selector {
-    top: 22px;
-    gap: 8px;
-    padding: 7px 10px;
-}
-
-.room-sel-label,
-#pose-menu-toggle {
-    color: var(--iris-gold);
-    letter-spacing: 0.14em;
-    opacity: 0.92;
-}
-
-.room-btn,
-.pose-btn {
-    min-height: 22px;
-    padding: 4px 10px;
-    border-radius: 999px;
-    background: rgba(255,255,255,0.035);
-    border: 1px solid rgba(255,255,255,0.09);
-    color: rgba(255,255,255,0.72);
-    box-shadow: none;
-}
-
-.room-btn.active,
-.room-btn:hover,
-.pose-btn:hover {
-    background: rgba(126,232,255,0.13);
-    border-color: rgba(126,232,255,0.42);
-    color: #e9fbff;
-}
-
-#pose-menu {
-    top: 62px;
-    max-width: min(430px, calc(100vw - 40px));
-}
-
-.pose-items {
-    gap: 5px;
-    padding: 7px;
 }
 
 #action-buttons {
@@ -2084,39 +1075,7 @@ select.memory-input option {
     transform: translateY(-2px);
 }
 
-#emotion-display {
-    right: 24px;
-    bottom: 78px;
-    min-width: 190px;
-    padding: 10px 14px;
-    background:
-        linear-gradient(90deg, rgba(255,79,216,0.06), rgba(126,232,255,0.04)),
-        rgba(4,7,17,0.54);
-    border-color: rgba(126,232,255,0.18);
-    border-radius: 14px;
-}
-
-.emotion-emoji {
-    font-size: 18px;
-    filter: drop-shadow(0 0 8px rgba(255,192,96,0.36));
-}
-
-.emotion-label {
-    color: rgba(255,255,255,0.72);
-    letter-spacing: 0.02em;
-}
-
 @media (max-width: 760px) {
-    /* Centred by the «Top controls» rule below (left/right 0 + auto margins). */
-    #room-selector {
-        max-width: calc(100vw - 24px);
-        overflow-x: auto;
-    }
-
-    #pose-menu {
-        top: 66px;
-    }
-
     #action-buttons {
         left: 12px;
         right: 12px;
@@ -2129,11 +1088,6 @@ select.memory-input option {
         height: 52px;
     }
 
-    #emotion-display {
-        right: 12px;
-        bottom: 76px;
-        min-width: 150px;
-    }
 }
 
 /* Final calm override v2. Kept as the last block on purpose. */
@@ -2260,73 +1214,6 @@ select.memory-input option {
         linear-gradient(90deg, rgba(0,0,0,0.10), transparent 28%, transparent 78%, rgba(0,0,0,0.18));
 }
 
-#status-bar {
-    top: 18px;
-    left: 18px;
-    right: 18px;
-}
-
-.status-indicator,
-.IRIS-identity {
-    padding: 6px 12px;
-    min-height: 30px;
-    border-radius: 999px;
-    background: rgba(4, 8, 18, 0.34);
-    border-color: rgba(141,239,255,0.10);
-    box-shadow: 0 10px 28px rgba(0,0,0,0.22);
-}
-
-.IRIS-identity {
-    opacity: 0.88;
-}
-
-.status-text,
-.IRIS-version {
-    font-size: 10px;
-}
-
-.IRIS-name {
-    font-size: 12px;
-    letter-spacing: 0.14em;
-}
-
-#room-selector {
-    top: 18px;
-    padding: 5px 7px;
-    background: rgba(4, 8, 18, 0.38);
-    border-color: rgba(141,239,255,0.10);
-    box-shadow: 0 12px 32px rgba(0,0,0,0.24);
-}
-
-.room-sel-label {
-    padding: 4px 8px;
-    background: transparent;
-}
-
-.room-btn {
-    padding: 4px 9px;
-    font-size: 11px;
-    color: rgba(236,247,255,0.54);
-}
-
-.room-btn.active {
-    background: rgba(141,239,255,0.10);
-    border-color: rgba(141,239,255,0.25);
-    box-shadow: none;
-}
-
-#pose-menu {
-    top: 56px;
-}
-
-.pose-toggle {
-    min-height: 26px;
-    padding: 5px 13px;
-    background: rgba(4, 8, 18, 0.36);
-    border-color: rgba(255,184,107,0.12);
-    box-shadow: 0 10px 28px rgba(0,0,0,0.20);
-}
-
 #action-buttons {
     bottom: 16px;
     gap: 5px;
@@ -2386,24 +1273,6 @@ select.memory-input option {
     background: rgba(141,239,255,0.14);
 }
 
-#emotion-display {
-    right: 20px;
-    bottom: 76px;
-    min-width: 154px;
-    padding: 8px 10px;
-    background: rgba(4,8,18,0.38);
-    border-color: rgba(141,239,255,0.10);
-    box-shadow: 0 14px 36px rgba(0,0,0,0.24);
-}
-
-.emotion-label {
-    font-size: 11px;
-}
-
-.emotion-energy {
-    height: 3px;
-}
-
 @media (min-width: 981px) {
     #action-buttons {
         left: calc((100vw - var(--command-center-width)) / 2);
@@ -2428,52 +1297,8 @@ select.memory-input option {
     --os-muted: rgba(222, 237, 246, 0.60);
 }
 
-#action-buttons,
-#room-selector,
-#pose-menu,
-#emotion-display,
-.status-indicator,
-.IRIS-identity {
+#action-buttons {
     backdrop-filter: blur(22px) saturate(1.18);
-}
-
-#status-bar {
-    top: 18px;
-    left: 20px;
-    right: 20px;
-}
-
-.status-indicator,
-.IRIS-identity {
-    min-height: 30px;
-    padding: 6px 12px;
-    border-radius: 999px;
-    background: rgba(4, 8, 18, 0.34);
-    border: 1px solid var(--os-line);
-    box-shadow: 0 10px 28px rgba(0,0,0,0.22);
-}
-
-.status-dot {
-    width: 7px;
-    height: 7px;
-    box-shadow: 0 0 12px currentColor;
-}
-
-.status-dot.connected { color: #3af28d; }
-.status-dot.listening { color: var(--os-cyan); }
-.status-dot.thinking { color: var(--os-amber); }
-
-.status-text,
-.IRIS-version {
-    color: var(--os-muted);
-    font-size: 11px;
-}
-
-.IRIS-name {
-    color: var(--os-amber);
-    font-size: 13px;
-    letter-spacing: 0.18em;
-    text-transform: uppercase;
 }
 
 /* DockButton: bottom navigation becomes a quiet OS dock. */
@@ -2558,120 +1383,6 @@ select.memory-input option {
     color: var(--os-muted);
 }
 
-/* Top controls: quieter glass, clear active theme, compact pose tray. */
-#room-selector {
-    /* Centred with no transform at all (left/right 0 + auto margins): the HUD entrance animation
-       owns `transform`, and in the desktop app the bar's `translate: -50%` was lost, leaving its
-       left edge in the middle of the window (QA32, 2026-12-03). */
-    left: 0;
-    right: 0;
-    margin-inline: auto;
-    width: fit-content;
-    translate: none;
-    transform: none;
-    top: 18px;
-    padding: 6px 8px;
-    gap: 6px;
-    border-radius: 999px;
-    background:
-        linear-gradient(180deg, rgba(255,255,255,0.055), rgba(255,255,255,0.012)),
-        rgba(4, 8, 18, 0.48);
-    border: 1px solid rgba(141,239,255,0.14);
-    box-shadow: 0 14px 44px rgba(0,0,0,0.32), inset 0 1px 0 rgba(255,255,255,0.08);
-}
-
-.room-sel-label {
-    min-width: auto;
-    padding: 5px 8px;
-    color: var(--os-amber);
-    background: rgba(255,184,107,0.09);
-    border-radius: 999px;
-}
-
-.room-btn {
-    min-height: 24px;
-    padding: 5px 10px;
-    border-radius: 999px;
-    background: transparent;
-    border: 1px solid transparent;
-    color: rgba(236,247,255,0.62);
-}
-
-.room-btn.active {
-    color: #eafbff;
-    background: rgba(141,239,255,0.12);
-    border-color: rgba(141,239,255,0.36);
-    box-shadow: 0 0 18px rgba(141,239,255,0.10);
-}
-
-#pose-menu {
-    top: 58px;
-}
-
-.pose-toggle {
-    min-height: 28px;
-    padding: 6px 14px;
-    border-radius: 999px;
-    color: var(--os-amber);
-    background: rgba(4,8,18,0.48);
-    border: 1px solid rgba(255,184,107,0.16);
-}
-
-.pose-items {
-    max-width: min(440px, 72vw);
-    max-height: 160px;
-    border-radius: 16px;
-    background: rgba(4,8,18,0.70);
-    border: 1px solid rgba(141,239,255,0.13);
-}
-
-.pose-btn {
-    border-radius: 999px;
-    padding: 6px 10px;
-}
-
-/* MoodIndicator / StatusPill */
-#emotion-display {
-    right: 24px;
-    bottom: 88px;
-    min-width: 176px;
-    padding: 9px 12px;
-    border-radius: 16px;
-    background:
-        linear-gradient(90deg, rgba(243,107,206,0.07), rgba(141,239,255,0.045)),
-        rgba(4,8,18,0.52);
-    border: 1px solid rgba(141,239,255,0.15);
-    box-shadow: 0 16px 46px rgba(0,0,0,0.34), inset 0 1px 0 rgba(255,255,255,0.08);
-}
-
-/* Keep the energy ring concentric with the 16px pill (16 + 6px inset). */
-#emotion-display::before {
-    border-radius: 22px;
-}
-
-.emotion-emoji {
-    color: var(--os-amber);
-    font: 800 10px/1 var(--font-display);
-    letter-spacing: 0.12em;
-}
-
-.emotion-label {
-    color: var(--os-text);
-    font-size: 12px;
-}
-
-.emotion-energy {
-    height: 4px;
-    border-radius: 999px;
-    background: rgba(255,255,255,0.08);
-    overflow: hidden;
-}
-
-.emotion-energy-fill {
-    background: linear-gradient(90deg, var(--os-amber), var(--os-cyan));
-    box-shadow: 0 0 12px rgba(141,239,255,0.24);
-}
-
 @media (min-width: 981px) {
     #action-buttons {
         left: calc((100vw - var(--command-center-width)) / 2);
@@ -2709,11 +1420,6 @@ select.memory-input option {
         font-size: 8px;
     }
 
-    #emotion-display {
-        right: 12px;
-        bottom: 76px;
-        min-width: 150px;
-    }
 }
 /* Hermes Activity Canvas --------------------------------------------------
    Compact workbench opened from the PC monitor. It keeps operational
@@ -5106,89 +3812,6 @@ select.memory-input option {
     display: none !important;
 }
 
-/* Poses · Explorar · Mimos: one centred row under the room bar with even gaps. The pose tray
-   opens below the row, centred, so it never slides under «Explorar» or «Mimos». */
-#room-top-actions {
-    position: fixed;
-    /* index.html sets --room-bar-bottom from the bar's real height (it wraps on narrow windows). */
-    top: calc(var(--room-bar-bottom, 56px) + 6px);
-    /* Centred like the room bar: no transform (see #room-selector under «Top controls»). */
-    left: 0;
-    right: 0;
-    margin-inline: auto;
-    width: fit-content;
-    z-index: 151;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    animation: hud-in 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) 1.8s both;
-}
-
-#room-top-actions > #pose-menu {
-    position: static;
-    display: block;
-    max-width: none;
-    padding: 0;
-    background: none;
-    border: 0;
-    box-shadow: none;
-    backdrop-filter: none;
-    transform: none;
-    animation: none;
-}
-
-#room-top-actions > #pose-menu > .pose-items {
-    position: absolute;
-    top: calc(100% + 8px);
-    left: 50%;
-    translate: -50% 0;
-    width: min(440px, calc(100vw - 32px));
-    max-width: none;
-}
-
-#room-top-actions > #pose-menu > .pose-items.hidden {
-    display: none;
-}
-
-#room-top-actions .pose-toggle {
-    min-height: 28px;
-    padding-inline: 14px;
-    transform: none;
-}
-
-#room-top-actions > #pose-menu > .pose-toggle {
-    display: block;
-}
-
-/* The Explorar panel opens under that row: bar + 6px gap + 28px row + 8px. */
-.inspect-room-hud {
-    top: max(96px, calc(var(--room-bar-bottom, 56px) + 42px));
-}
-
-@media (max-width: 760px) {
-    .inspect-room-hud {
-        top: calc(var(--room-bar-bottom, 86px) + 42px);
-    }
-}
-
-#room-top-actions > #pose-menu > .pose-toggle[aria-expanded="true"] {
-    color: #eafbff;
-    border-color: rgba(141,239,255,0.46);
-    background:
-        linear-gradient(180deg, rgba(141,239,255,0.16), rgba(255,184,107,0.055)),
-        rgba(4,8,18,0.72);
-    box-shadow: 0 0 22px rgba(141,239,255,0.16), inset 0 1px 0 rgba(255,255,255,0.08);
-}
-
-#inspect-top-toggle.active-mode {
-    color: #eafbff;
-    border-color: rgba(141,239,255,0.46);
-    background:
-        linear-gradient(180deg, rgba(141,239,255,0.16), rgba(255,184,107,0.055)),
-        rgba(4,8,18,0.72);
-    box-shadow: 0 0 22px rgba(141,239,255,0.16), inset 0 1px 0 rgba(255,255,255,0.08);
-}
-
 body.IRIS-workbench-focus #action-buttons,
 body.IRIS-workbench-focus #room-selector,
 body.IRIS-workbench-focus #pose-menu,
@@ -6683,20 +5306,21 @@ body.IRIS-workbench-focus .workbench-shell::after {
     text-shadow: 0 0 18px rgba(115,247,255,0.32), 0 0 28px rgba(255,116,212,0.16);
 }
 
+/* The dock of the room, in the colours of the theme like the rest of what floats over it (room_hud.css). */
 .action-btn:hover,
 .action-btn.active-mode {
-    background: rgba(115,247,255,0.09);
-    border-color: rgba(255,116,212,0.34);
-    box-shadow: 0 8px 24px rgba(115,247,255,0.1), inset 0 0 0 1px rgba(255,116,212,0.12);
+    background: color-mix(in srgb, var(--iris-theme-accent, #73f7ff) 9%, transparent);
+    border-color: color-mix(in srgb, var(--iris-theme-accent-2, #ff74d4) 34%, transparent);
+    box-shadow: 0 8px 24px color-mix(in srgb, var(--iris-theme-accent, #73f7ff) 10%, transparent), inset 0 0 0 1px color-mix(in srgb, var(--iris-theme-accent-2, #ff74d4) 12%, transparent);
 }
 
 #action-buttons {
     padding: 8px 10px;
     border-radius: 999px;
     background:
-        linear-gradient(135deg, rgba(115,247,255,0.06), rgba(255,116,212,0.035)),
+        linear-gradient(135deg, color-mix(in srgb, var(--iris-theme-accent, #73f7ff) 6%, transparent), color-mix(in srgb, var(--iris-theme-accent-2, #ff74d4) 3.5%, transparent)),
         rgba(5, 10, 19, 0.72);
-    border: 1px solid rgba(115,247,255,0.14);
+    border: 1px solid color-mix(in srgb, var(--iris-theme-accent, #73f7ff) 14%, transparent);
     box-shadow: 0 18px 42px rgba(0,0,0,0.34), inset 0 1px 0 rgba(255,255,255,0.04);
     backdrop-filter: blur(18px);
 }
@@ -6710,7 +5334,7 @@ body.IRIS-workbench-focus .workbench-shell::after {
 }
 
 .action-btn::after {
-    background: linear-gradient(105deg, transparent 38%, rgba(115,247,255,0.12) 50%, transparent 62%);
+    background: linear-gradient(105deg, transparent 38%, color-mix(in srgb, var(--iris-theme-accent, #73f7ff) 12%, transparent) 50%, transparent 62%);
 }
 
 .action-btn .quick-icon {
@@ -6719,12 +5343,19 @@ body.IRIS-workbench-focus .workbench-shell::after {
     display: grid;
     place-items: center;
     border-radius: 999px;
-    color: #73f7ff;
+    color: var(--iris-theme-accent, #73f7ff);
     background:
-        radial-gradient(circle at 35% 30%, rgba(115,247,255,0.22), transparent 58%),
-        rgba(115,247,255,0.07);
-    border: 1px solid rgba(115,247,255,0.15);
-    box-shadow: inset 0 0 0 1px rgba(255,255,255,0.02), 0 0 14px rgba(115,247,255,0.12);
+        radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--iris-theme-accent, #73f7ff) 22%, transparent), transparent 58%),
+        color-mix(in srgb, var(--iris-theme-accent, #73f7ff) 7%, transparent);
+    border: 1px solid color-mix(in srgb, var(--iris-theme-accent, #73f7ff) 15%, transparent);
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,0.02), 0 0 14px color-mix(in srgb, var(--iris-theme-accent, #73f7ff) 12%, transparent);
+}
+
+/* Over `.action-btn span:first-child`, whose fixed blue won. */
+.action-btn span.quick-icon {
+    color: var(--iris-theme-accent, #73f7ff);
+    border-color: color-mix(in srgb, var(--iris-theme-accent, #73f7ff) 10%, transparent);
+    background: color-mix(in srgb, var(--iris-theme-accent, #73f7ff) 7%, transparent);
 }
 
 .action-btn .quick-icon svg {
@@ -6740,12 +5371,12 @@ body.IRIS-workbench-focus .workbench-shell::after {
 .action-btn:hover .quick-icon,
 .action-btn.active-mode .quick-icon,
 .action-btn[aria-pressed="true"] .quick-icon {
-    color: #ff74d4;
-    border-color: rgba(255,116,212,0.28);
+    color: var(--iris-theme-accent-2, #ff74d4);
+    border-color: color-mix(in srgb, var(--iris-theme-accent-2, #ff74d4) 28%, transparent);
     background:
-        radial-gradient(circle at 35% 30%, rgba(255,116,212,0.24), transparent 58%),
-        rgba(255,116,212,0.08);
-    box-shadow: 0 0 16px rgba(255,116,212,0.16);
+        radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--iris-theme-accent-2, #ff74d4) 24%, transparent), transparent 58%),
+        color-mix(in srgb, var(--iris-theme-accent-2, #ff74d4) 8%, transparent);
+    box-shadow: 0 0 16px color-mix(in srgb, var(--iris-theme-accent-2, #ff74d4) 16%, transparent);
 }
 
 .action-btn .btn-label {
@@ -6915,7 +5546,6 @@ body.IRIS-workbench-focus .workbench-shell::after {
     text-align: center;
     font: 900 0.68rem/1.2 var(--font-body);
 }
-
 
 .os-window-layer {
     position: absolute;
@@ -7218,12 +5848,6 @@ body.IRIS-workbench-focus .workbench-shell::after {
         rgba(1, 7, 15, 0.58);
     backdrop-filter: blur(var(--iris-blur-intensity, 22px));
 }
-
-
-
-
-
-
 
 .os-snap-preview {
     position: absolute;
@@ -7675,59 +6299,6 @@ body.IRIS-workbench-focus .workbench-shell::after {
     height: 54px;
     color: var(--iris-os-accent);
 }
-
-.vision-privacy-indicator {
-    display: flex;
-    align-items: center;
-    gap: 7px;
-    min-height: 30px;
-    padding: 6px 12px;
-    border-radius: 999px;
-    background: rgba(4, 8, 18, 0.76);
-    border: 1px solid rgba(141, 239, 255, 0.22);
-    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28);
-    color: rgba(236, 247, 255, 0.72);
-    font: 700 9px/1 var(--font-display);
-    letter-spacing: 0.1em;
-}
-
-.vision-privacy-indicator[hidden] { display: none; }
-
-.vision-privacy-dot {
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    background: #ffca68;
-    box-shadow: 0 0 12px rgba(255, 202, 104, 0.76);
-}
-
-.vision-privacy-indicator[data-state="observing"] {
-    border-color: rgba(70, 246, 174, 0.42);
-}
-
-.vision-privacy-indicator[data-state="observing"] .vision-privacy-dot {
-    background: #46f6ae;
-    box-shadow: 0 0 14px rgba(70, 246, 174, 0.82);
-    animation: dot-pulse 1.45s ease-in-out infinite;
-}
-
-.vision-privacy-indicator[data-state="loading"] .vision-privacy-dot {
-    background: var(--os-cyan, #8defff);
-    box-shadow: 0 0 14px color-mix(in srgb, var(--os-cyan, #8defff) 72%, transparent);
-    animation: dot-pulse 1.1s ease-in-out infinite;
-}
-
-.vision-privacy-indicator[data-state="error"] {
-    border-color: rgba(255, 105, 143, 0.48);
-}
-
-.vision-privacy-indicator[data-state="error"] .vision-privacy-dot {
-    background: #ff698f;
-    box-shadow: 0 0 12px rgba(255, 105, 143, 0.72);
-}
-
-.vision-privacy-indicator[data-state="paused"] .vision-privacy-dot { background: #ffca68; }
-.vision-privacy-state { color: var(--os-cyan, #8defff); }
 
 .os-camera-window { overflow: auto; }
 .os-camera-stage,
@@ -8295,11 +6866,6 @@ body.IRIS-workbench-focus .workbench-shell::after {
 }
 
 @media (max-width: 980px) {
-    #room-top-actions .pose-toggle {
-        padding-inline: 10px;
-        font-size: 10px;
-    }
-
     body.IRIS-workbench-focus .hermes-workbench {
         top: 8px;
         bottom: 8px;
@@ -9936,9 +8502,6 @@ body.IRIS-workbench-focus .workbench-shell::after {
     background: #eaffff;
 }
 
-
-
-
 /* Theme propagation pass: shared OS chrome should follow Sakura/Hacker/etc. */
 .hermes-workbench {
     font-family: var(--font-main); /* texts without a font of their own follow Theme Studio */
@@ -10149,7 +8712,6 @@ body.IRIS-workbench-focus .workbench-shell::after {
             rgba(255, 255, 255, 0.065) 0
         ) !important;
 }
-
 
 .os-device-core,
 .os-doctor-score {
@@ -12148,17 +10710,6 @@ body.IRIS-workbench-focus .workbench-shell::after {
     color: #041016;
 }
 
-/* Resource links in the pose menu use the panel accent instead of the browser's blue. */
-.pose-items a,
-.pose-items a:visited {
-    color: var(--os-cyan);
-    text-underline-offset: 2px;
-}
-
-.pose-items a:hover,
-.pose-items a:focus-visible {
-    color: var(--os-magenta);
-}
 .background-task-bar[data-state="unresolved"] .background-task-pulse { animation: none; background: var(--iris-os-accent-2, #ff74d4); }
 
 /* Keyboard focus. These controls drop the browser's outline for a tint of their border or glow that

@@ -28,7 +28,7 @@ def test_face_shell_uses_the_ids_expected_by_javascript_and_css() -> None:
 def test_face_shell_identity_uses_the_styled_iris_classes() -> None:
     html = (ROOT / "face" / "index.html").read_text(encoding="utf-8")
     app_js = (ROOT / "face" / "js" / "app.js").read_text(encoding="utf-8")
-    styles = (ROOT / "face" / "css" / "styles.css").read_text(encoding="utf-8")
+    styles = (ROOT / "face" / "css" / "room_hud.css").read_text(encoding="utf-8")
 
     for class_name in ("IRIS-identity", "IRIS-name", "IRIS-version"):
         assert f'class="{class_name}"' in html

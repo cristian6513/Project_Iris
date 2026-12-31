@@ -14,7 +14,7 @@ from core_emulator import Core, CoreRejected, manifest  # noqa: E402
 
 EXPECTED = {
     'get_state': 'all', 'move': 'all', 'new_game': 'all', 'export_pgn': 'all', 'hint': 'all',
-    'undo': 'ui', 'set_control': 'ui', 'set_style': 'ui', 'restart': 'ui',
+    'undo': 'ui', 'set_control': 'ui', 'set_style': 'ui', 'restart': 'ui', 'resign': 'ui',
 }
 
 

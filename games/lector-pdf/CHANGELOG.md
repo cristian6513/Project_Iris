@@ -1,3 +1,10 @@
+# 0.3.3 — 2026-12-30
+
+- **Ningún PDF se abría en IRIS instalado.** Salía «No se pudo cargar el lector de PDF:
+  Cannot assign to read only property 'toString'». La ventana de IRIS protege una parte
+  básica de JavaScript y la biblioteca que guarda los PDF necesitaba escribir en ella. En
+  un navegador normal no pasa, y ahí se había probado. Las pruebas ya imitan esa protección.
+
 # 0.3.2 — 2026-12-26
 
 - Viene con IRIS desde la versión 0.9.16.

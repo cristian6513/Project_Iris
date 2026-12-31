@@ -95,6 +95,8 @@ def test_the_nightly_job_runs_what_ci_skips_and_a_skip_fails_it() -> None:
     assert 'PERFT_COMPLETO: "1"' in workflow and "PERFT_COMPLETO" in (
         ROOT / "games/iris-chess/tests/test_chess.py").read_text(encoding="utf-8")
     assert workflow.count("was skipped: see its reason above") == 2
+    # Side by side they starve each other on a machine without a graphics card (2026-12-30).
+    assert "node --test --test-concurrency=1 " in workflow
     # Every browser test that needs Playwright is in the list.
     for test in (ROOT / "tests/js").glob("*.test.mjs"):
         if "IRIS_SITE_PLAYWRIGHT" in test.read_text(encoding="utf-8"):

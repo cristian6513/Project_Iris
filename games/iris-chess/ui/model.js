@@ -67,7 +67,7 @@ export function readTheme(el) {
 export function statusLabel(st, control, sideToPlay, canAsk = false) {
   if (!st) return '…';
   if (st.over) {
-    const map = { mate: 'Jaque mate', ahogado: 'Ahogado', '50_jugadas': 'Tablas (50 jugadas)', material: 'Tablas (material)', repeticion: 'Tablas (repetición)' };
+    const map = { mate: 'Jaque mate', ahogado: 'Ahogado', '50_jugadas': 'Tablas (50 jugadas)', material: 'Tablas (material)', repeticion: 'Tablas (repetición)', rendicion: 'Rendición' };
     return (map[st.reason] || 'Fin') + (st.result && st.result !== '*' ? ` · ${st.result}` : '');
   }
   const ask = canAsk ? 'pulsa «Avisar a Iris»' : 'escríbele en el chat: «te toca»';
@@ -261,6 +261,11 @@ export function resultText(state) {
   if (!st?.over) return null;
   const reason = { mate: 'Jaque mate', ahogado: 'Ahogado', '50_jugadas': 'Tablas por 50 jugadas',
     material: 'Tablas por material', repeticion: 'Tablas por repetición' }[st.reason] || 'Fin de la partida';
+  if (st.reason === 'rendicion') {
+    const winner = st.result === '1-0' ? 'blancas' : 'negras';
+    if (state.opponent === 'humano') return { title: 'Rendición', text: `Ganan las ${winner}.` };
+    return { title: 'Te rendiste', text: `Ganó ${state.opponent === 'iris' ? 'Iris' : 'el rival'}.` };
+  }
   if (st.result === '1/2-1/2' || st.reason !== 'mate') return { title: reason, text: 'La partida termina en tablas.' };
   const whiteWon = st.result === '1-0';
   const humanWhite = state.human_side === 'blancas';
@@ -273,5 +278,5 @@ export function resultText(state) {
 export function sameGame(a, b) {
   if (!a || !b) return false;
   return ['game_id', 'restarts', 'ply', 'fen', 'control', 'opponent', 'human_side', 'difficulty',
-    'style_pieces', 'style_board', 'last_comment'].every((key) => a[key] === b[key]);
+    'style_pieces', 'style_board', 'last_comment', 'resigned'].every((key) => a[key] === b[key]);
 }
